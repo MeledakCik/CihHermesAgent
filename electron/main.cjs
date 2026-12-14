@@ -24,6 +24,8 @@ const lab=require('./agent-lab.cjs')
 const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
+const {mcpIntent}=require('./phrasing.cjs')
+const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
 const {terminalIntent,runTask}=require('./agent-terminal.cjs')
 const {visionIntent,screenPreview,browserAction}=require('./visual-control.cjs')
@@ -1602,29 +1604,23 @@ function startChat(event, request) {
       if(!reuse && !lesson && local.kind==='timeline')await learning.propose({trigger:'cek jadwal kuliah',action:'timeline'},'Browser')
       send('chunk', result); send('done'); return
     }
-    if (/^\s*(?:(?:coba|tolong)\s+)*(?:cek|lihat|daftar|tampilkan)\s+(?:tools?\s+)?mcp(?:\s+(?:aktif|proyek|saya))?[.!?]?\s*$/i.test(request.prompt)) {
-      const cachedMcp = await getCachedTool('mcp.catalog', { workspace })
+    if (mcpIntent(request.prompt)) {
+      const servers = settings.mcpServers.filter(server=>server.enabled)
+      const cacheInput = { workspace, servers:mcpCatalog.signature(servers) }
+      const cachedMcp = await getCachedTool('mcp.catalog', cacheInput)
       if (cachedMcp) {
         await noteUse()
         send('provider','MCP lokal')
         send('chunk', String(cachedMcp)); send('done'); return
       }
       send('provider','MCP lokal')
-      const servers = settings.mcpServers.filter(server=>server.enabled)
-      const rows = []
-      for (const server of servers) {
-        if (cancelledRuns.has(requestId)) break
-        validateMcpServer(server)
-        send('activity','Memeriksa MCP · ' + server.name,'agent')
-        try {
-          const connection = await connectMcpServer(server)
-          try { rows.push(server.name + ' · ' + (connection.result.tools.map(tool=>tool.name).join(', ') || 'Belum ada tool')) }
-          finally { await connection.close().catch(()=>{}) }
-        } catch { rows.push(server.name + ' · Koneksi belum berhasil.') }
+      const listed = await mcpCatalog.catalog(servers, connectMcpServer, server=>send('activity','Memeriksa MCP · ' + server.name,'agent'))
+      if (cancelledRuns.has(requestId)) throw new Error('Dihentikan.')
+      const mcpText = listed.text || 'Belum ada server MCP aktif. Aktifkan koneksi dari menu Server MCP.'
+      if (servers.length && listed.complete) {
+        await cacheTool('mcp.catalog', cacheInput, mcpText, 60_000)
+        await noteUse()
       }
-      const mcpText = rows.join('\n\n') || 'Belum ada server MCP aktif. Aktifkan koneksi dari menu Server MCP.'
-      await cacheTool('mcp.catalog', { workspace }, mcpText, 60_000)
-      if(servers.length && !mcpText.includes('Koneksi belum berhasil'))await noteUse()
       send('chunk',mcpText)
       send('done'); return
     }
@@ -2177,7 +2173,7 @@ async function connectMcpServer(server) {
   const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js')
   const { SSEClientTransport } = await import('@modelcontextprotocol/sdk/client/sse.js')
   const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
-  const client = new Client({ name: 'cikharmes-agent', version: '0.1.6' })
+  const client = new Client({ name: 'cikharmes-agent', version: app.getVersion() })
   let transport
   const headers = Object.fromEntries(Object.entries(server.headers || {}).map(([key, value]) => [key, interpolateEnvironment(value)]))
   if (server.transport === 'http') {
@@ -2195,9 +2191,10 @@ async function connectMcpServer(server) {
       stderr: 'pipe',
     })
   }
-  await client.connect(transport)
+  const limits = { timeout:30_000 }
   try {
-    const result = await client.listTools()
+    await client.connect(transport, limits)
+    const result = await mcpCatalog.allTools(client, limits)
     return { result, close: () => client.close() }
   } catch (error) {
     await client.close().catch(() => {})

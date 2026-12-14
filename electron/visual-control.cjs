@@ -2,10 +2,12 @@ const {setTimeout:delay}=require('node:timers/promises')
 const {randomUUID}=require('node:crypto')
 const {webAddress}=require('./browser-panel.cjs')
 const vision=require('./vision.cjs')
+const {tidy}=require('./phrasing.cjs')
 function visionIntent(prompt){
   const query=vision.visualQuery(prompt)
   if(query)return query
-  const q=prompt.trim().replace(/^(?:(?:tolong|coba) )+/i,'').replace(/[.?!]$/,'')
+  const q=tidy(prompt).replace(/[.?!]$/,'')
+  if(/^(?:(?:lihat|cek|tampilkan|ambil) )?(?:screenshot|tangkapan layar)(?: (?:layar|desktop))?(?: (?:saya|aku|sekarang|laptop|komputer))?$/i.test(q))return {op:'screen'}
   if(/^(?:lihat|cek|tampilkan) (?:layar|desktop)(?: (?:saya|aku|sekarang|laptop|komputer))?$/i.test(q))return {op:'screen'}
   if(/^(?:cek|lihat|daftar|tampilkan) tombol(?: (?:di )?(?:halaman ini|browser kerja|tab aktif))?$/i.test(q))return {op:'buttons'}
   const match=/^(?:klik|tekan) tombol (.{1,96}?)(?: di browser kerja)?$/i.exec(q)

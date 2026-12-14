@@ -1,12 +1,17 @@
 const {probe,focusChromeSite}=require('./private-session.cjs')
 const {webAddress}=require('./browser-panel.cjs')
+const {tidy}=require('./phrasing.cjs')
+const known='(?:google )?chrome|(?:ms|microsoft )?edge|firefox|vs code|visual studio code|notepad|word|excel|powerpoint|spotify|discord|figma|explorer'
 
 // Only explicit user commands reach this path. Recipes never get a focus or navigation primitive.
 function parseRemote(prompt){
-  const text=String(prompt).trim().replace(/^(?:(?:tolong|coba)\s+)+/i,'')
+  const text=tidy(prompt)
   if(/^(?:(?:cek|lihat|periksa|tampilkan|kasih tahu)\s+)?(?:(?:saya|aku|gue|gw)\s+(?:(?:lagi|sedang|sekarang)\s+)?(?:ngapain|melakukan apa|buka apa|buka aplikasi apa)|aktivitas (?:saya|aku|komputer|laptop|desktop)|(?:aplikasi|jendela) (?:apa )?yang (?:sedang )?(?:aktif|saya buka|aku buka)|apa yang (?:sedang |lagi )?(?:aku|saya) lakukan)(?: sekarang| saat ini)?[.?!]*$/i.test(text))return {op:'activity'}
   if(/^(?:buka|tampilkan)\s+(?:terminal|powershell|cmd)(?: proyek)?[.?!]?$/i.test(text))return {op:'terminal',shell:/\bcmd\b/i.test(text)?'cmd':'powershell'}
   if(/^(?:lihat|daftar|tampilkan|cek)\s+(?:aplikasi|jendela)(?: yang)?(?: aktif| terbuka| berjalan)?[.?!]?$/i.test(text))return {op:'apps'}
+  if(/^(?:(?:lihat|cek|tampilkan) )?(?:apa (?:aja|saja) )?(?:aplikasi|jendela)(?: apa (?:aja|saja))? (?:yang )?(?:(?:lagi|sedang|sudah|udah) )?(?:terbuka|kebuka|dibuka|berjalan|jalan)(?: sekarang)?[.?!]*$/i.test(text)&&/\bapa\b|^(?:lihat|cek|tampilkan)/i.test(text))return {op:'apps'}
+  const direct=new RegExp('^(?:fokus(?:kan)?|pindah|aktifkan)(?: ke)? ('+known+')[.!?]?$','i').exec(text)
+  if(direct)return {op:'focus',target:direct[1]}
   const buttons=/^(?:cek|lihat|daftar|tampilkan) tombol (?:di )?(?:aplikasi|jendela) ([\p{L}0-9 ._-]{1,60})$/iu.exec(text)
   if(buttons)return {op:'buttons',target:buttons[1].trim().replace(/\.exe$/i,'')}
   const match=/^(?:fokus(?:kan)?|aktifkan|pindah ke)\s+(?:aplikasi|jendela)\s+([\p{L}0-9 ._-]{1,60})$/iu.exec(text)
@@ -18,10 +23,10 @@ function parseRemote(prompt){
   if(/^(?:lihat|cek|daftar|tampilkan)\s+tab(?: yang)?(?: aktif| terbuka)?(?: (?:di )?browser kerja)?[.!?]?$/i.test(text))return {op:'list'}
   const tab=/^(?:pilih|aktifkan|buka|pindah ke)\s+tab\s+([\w.-]+(?::\d{1,5})?)(?: di browser kerja)?$/i.exec(text)
   if(tab&&tab[1].toLowerCase()!=='baru')return {op:'select',target:tab[1]}
-  const move=/^(?:scroll|gulir)\s+(?:ke\s+)?(atas|bawah|awal|akhir)(?: (?:di )?browser kerja)?[.!]?$/i.exec(text)
+  const move=/^(?:scroll|gulir)\s+(?:ke\s+)?(atas|bawah|awal|akhir)(?: (?:sedikit|dikit))?(?: (?:di )?browser kerja)?[.!]?$/i.exec(text)
   if(move)return {op:'scroll',target:move[1].toLowerCase()}
-  const nav=/^(kembali|maju|muat ulang)(?: halaman)? (?:di )?browser kerja$/i.exec(text)
-  if(nav)return {op:{kembali:'back',maju:'forward','muat ulang':'reload'}[nav[1].toLowerCase()]}
+  const nav=/^(kembali|maju|muat ulang|refresh|reload)(?: halaman)? (?:di )?browser kerja[.!]?$/i.exec(text)
+  if(nav)return {op:{kembali:'back',maju:'forward','muat ulang':'reload',refresh:'reload',reload:'reload'}[nav[1].toLowerCase()]}
   return null
 }
 async function runRemote(action,{browser,workspace,signal,activity,check=probe,update,indicatorReady}){

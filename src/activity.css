@@ -31,7 +31,7 @@
 .trace-bar button {margin-left:auto; padding:4px; color:#aeb7c3; flex:none}
 .trace-foot {gap:5px; font-size:11px; background:none; padding-block:7px}
 .trace-foot span {margin-right:auto}
-.trace-console,.trace-code {margin:0; color:#cbd1db; max-height:212px; overflow:auto; white-space:pre; tab-size:2; font:12px/1.65 Consolas,"Cascadia Mono",monospace; user-select:text; scrollbar-width:thin; scrollbar-color:#474d56 transparent}
+.trace-console,.trace-code {margin:0; color:#cbd1db; max-height:212px; overflow:auto; white-space:pre; tab-size:2; font:12px/1.65 Consolas,"Cascadia Mono",monospace; user-select:text; scrollbar-width:auto;}
 .trace-console {padding:10px 12px 4px}
 .trace-console b {color:#e4e9f0; font-weight:500}
 .trace-code>div {display:flex; width:max-content; min-width:100%; padding-right:14px; border-left:3px solid transparent}

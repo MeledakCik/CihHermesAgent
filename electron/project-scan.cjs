@@ -7,8 +7,10 @@ const aliases=new Map(Object.entries({javascript:'.js',typescript:'.ts',python:'
 function query(text){
   let q=text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ').replace(/[?!.]+$/,'')
   if(q.length>200)return
-  q=q.replace(/^(?:(?:boleh|bisa|tolong|coba|mohon|please|ada) )+/,'').replace(/ (?:dong|ya|sih)$/,'')
-  const sub=/ (?:termasuk|beserta|sampai|hingga|di semua|dan|including|with) (?:semua )?(?:subfolders?|subdirektori|subfoldernya|folder anak)$| (?:secara )?(?:rekursif|recursively)$/
+  q=q.replace(/^(?:(?:boleh|bisa|tolong|coba|mohon|please|ada) )+/,'').replace(/ (?:dong|ya|sih|nih|deh)(?= |$)/g,'').replace(/^(.*\b(?:files?|berkas) (?:\.?[a-z0-9]{1,12})) ?nya$/,'$1')
+  // "file js di subfolder ada berapa" asks the same thing as "berapa file js di subfolder".
+  q=q.replace(/^(?:(?:jumlah|total) )?((?:files?|berkas) .+?) (?:(?:itu|nya) )?(?:ada |jumlahnya )?berapa(?: banyak)?$/,'berapa $1')
+  const sub=/ (?:termasuk|beserta|sampai|hingga|di semua|di|dalam|dan|including|with) (?:semua )?(?:subfolders?|subdirektori|subfoldernya|folder anak)$| (?:secara )?(?:rekursif|recursively)$/
   q=q.replace(/ (?:di |dalam )?(?:proyek|project|folder) ini$| in this project$/,'')
   const tree=sub.test(q)
   q=q.replace(sub,'').replace(/ (?:di |dalam )?(?:proyek|project|folder) ini$| in this project$/,'')

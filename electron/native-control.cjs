@@ -1,4 +1,5 @@
 const path=require('node:path')
+const {lead,trailing}=require('./phrasing.cjs')
 const {spawn}=require('node:child_process')
 const {createInterface}=require('node:readline')
 const {split,quoteError}=require('./command-parts.cjs')
@@ -9,7 +10,7 @@ const aliases=new Map([['google chrome','chrome'],['vs code','Code'],['visual st
 const unquote=s=>s?.trim().replace(/^["“](.*)["”]$/u,'$1')||''
 const help='Coba “lihat kontrol di Chrome”, “klik tombol Detail di Chrome”, atau “ketik "Halo" di kolom Catatan di Chrome”.'
 function destination(raw){
-  const parts=/^(?:(?:aplikasi|jendela|app)\s+)?([\p{L}\d _.-]{1,64}?)(?:\s+#(\d{1,12}))?(?:\s+(?:pada|situs|di)\s+([a-z\d.-]+(?::\d{1,5})?))?$/iu.exec(raw)
+  const parts=/^(?:(?:aplikasi|jendela|app)\s+)?([\p{L}\d _.-]{1,64}?)(?:\s+#(\d{1,12}))?(?:\s+(?:pada|situs|di)\s+([a-z\d.-]+(?::\d{1,5})?))?$/iu.exec(trailing(raw))
   if(!parts)return null
   const name=parts[1].trim().toLowerCase().replace(/\s+(?:yang )?(?:(?:sudah|udah) )?(?:terbuka|kebuka|aktif)$/,'').replace(/\.exe$/,'')
   const app=aliases.get(name)||name
@@ -17,7 +18,7 @@ function destination(raw){
   return {app,hwnd:Number(parts[2])||0,host:parts[3]?.toLowerCase()||''}
 }
 function nativeIntent(text){
-  const q=String(text||'').trim().replace(/^(?:(?:tolong|coba|silakan)\s+)+/i,'')
+  const q=lead(text)
   const point=/^(?:tunjukkan|temukan|sorot|tandai)\s+(tombol|kolom)\s+(.{1,96}?)\s+di\s+(.{1,155}?)\s*[.?!]?$/i.exec(q)
   if(point){
     const dest=destination(point[3])

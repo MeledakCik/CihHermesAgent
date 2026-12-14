@@ -47,7 +47,7 @@
 .model-popover button,.workspace-panel button,.dock-toggle { border:0; background:none; display:flex; gap:8px; align-items:center; justify-content:center; font:inherit; color:inherit; border-radius:7px; padding:7px; cursor:pointer; }
 .model-popover label { display:flex; align-items:center; gap:10px; padding:13px 15px; border-bottom:1px solid #ffffff12; color:#a9b2c0; }
 .model-popover input,.workspace-panel input { width:100%; min-width:0; background:transparent; color:#eef1f6; border:0; outline:0; padding:0; font:inherit; }
-.choice-scroll { overflow-y:auto; padding:5px 6px; max-height:clamp(146px,calc(100vh - 430px),330px); scrollbar-width:thin; scrollbar-color:#50545c transparent; overscroll-behavior:contain; }
+.choice-scroll { overflow-y:auto; padding:5px 6px; max-height:clamp(146px,calc(100vh - 430px),330px); scrollbar-width:auto; overscroll-behavior:contain; }
 .model-popover small { display:block; padding:10px 10px 5px; font-size:11px; color:#a5adba; }
 .model-item { display:flex; align-items:center; border-radius:8px; }
 .model-item button:first-child { flex:1; min-width:0; justify-content:space-between; padding:8px 10px; }
@@ -138,7 +138,7 @@
   .app-shell:has(.workspace-panel) .sidebar { visibility:hidden; }
 }
 
-.recent-pages { max-height:min(190px,29vh); overflow:auto; scrollbar-width:thin; }
+.recent-pages { max-height:min(190px,29vh); overflow:auto; scrollbar-width:auto; }
 .recent-pages .work-label { margin:20px 0 8px; }
 .recent-page,.retry-row { display:flex; gap:6px; align-items:center; }
 .recent-page button:first-child { flex:1; min-width:0; justify-content:flex-start; text-align:left; color:#c4d2e7; }
@@ -154,7 +154,7 @@
 .tool-suggest { position:absolute; z-index:30; bottom:calc(100% + 8px); left:0; width:min(460px,100%); padding:6px; border-radius:15px; border:1px solid #393e48; color:#e6eaf2; background:#21242a; box-shadow:0 12px 40px #0006; font-size:13px; }
 .tool-suggest header { display:flex; align-items:center; gap:8px; padding:7px 9px 11px; color:#bcc5d3; border-bottom:1px solid #ffffff12; font-size:12px; }
 .tool-suggest header span { margin-left:auto; color:#aab2bf; font-size:11px; }
-.tool-options { max-height:min(320px,39vh); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; margin-top:5px; }
+.tool-options { max-height:min(320px,39vh); overflow:auto; scrollbar-width:auto; overscroll-behavior:contain; margin-top:5px; }
 .tool-options button { display:flex; width:100%; align-items:center; text-align:left; border:0; border-radius:9px; padding:9px 11px; gap:11px; background:transparent; font:inherit; color:inherit; cursor:pointer; }
 .tool-options button[aria-selected=true] { background:#303b4d; }
 .tool-options button:hover { background:#343944; }

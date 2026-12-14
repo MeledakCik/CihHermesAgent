@@ -46,7 +46,7 @@
 .app-select-search:focus-within { border-color: #6b8dbb; box-shadow: 0 0 0 2px #597aa52a; }
 .app-select-search input { min-width: 0; width: 100%; border: 0; outline: 0; color: #e1e9f3; background: transparent; font: inherit; font-size: 11px; }
 .app-select-search input::placeholder { color: #77869a; }
-.app-select-options { max-height: 310px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #45556b transparent; scrollbar-width: thin; }
+.app-select-options { max-height: 310px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width:auto; }
 .app-select-option { width: 100%; min-height: 35px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 9px; border: 0; border-radius: 7px; color: #c4d0df; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .app-select-option:hover, .app-select-option:focus-visible { outline: 0; color: #edf4ff; background: #263446; }
 .app-select-option[aria-selected="true"] { color: #d9e8fc; background: #26374d; }

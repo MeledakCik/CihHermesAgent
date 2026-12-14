@@ -68,7 +68,7 @@
 @media(max-height:690px){.course-mark{height:32px}.welcome-heading{gap:6px}.chat-column .launchpad{margin-top:9px}}
 .app-shell .sidebar .new-chat{min-height:38px;flex-shrink:0}
 .app-shell .sidebar .command-button{min-height:32px}
-.app-shell .conversation-history{flex:1 1 130px;min-height:62px;max-height:none;overflow-y:auto;scrollbar-width:thin}
+.app-shell .conversation-history{flex:1 1 130px;min-height:62px;max-height:none;overflow-y:auto;scrollbar-width:auto}
 .app-shell .conversation-history+.sidebar-spacer{flex:none;height:9px}
 .studio-scroll:has(section){max-height:min(65vh,595px);padding-inline:14px}
 .studio .segments{margin:15px 0 10px;background:var(--paper);padding:4px;border-radius:10px;gap:3px}
@@ -108,3 +108,6 @@
 .settings-page .settings-tabs{flex-wrap:wrap}
 
 
+/* The mode switch is an action, not a selected tab. */
+.settings-page .settings-tabs .mode-switch[aria-pressed=true]{border-color:transparent;color:var(--dim)}
+.settings-page .settings-tabs .mode-switch:hover{color:var(--ink)}

@@ -16,7 +16,7 @@
 .operation footer button.accept-operation{background:#b2cefb;color:#142136}
 .operation footer button.accept-operation:hover{background:#c7defd}
 .operation button:focus-visible{outline:2px solid #8eb8fc}
-.native-controls{max-height:27vh;overflow:auto;padding:6px;border-top:1px solid #ffffff12;background:#15181e;scrollbar-width:thin}
+.native-controls{max-height:27vh;overflow:auto;padding:6px;border-top:1px solid #ffffff12;background:#15181e;scrollbar-width:auto}
 .operation .native-controls button{display:grid;grid-template-columns:18px 48px minmax(0,1fr) 16px;gap:7px;color:#dae4ef;width:100%;text-align:left;font-size:13px;padding:9px;border-radius:6px;outline-offset:-2px}
 .native-controls button:is(:hover,:focus-visible):enabled{background:#252e3c}
 .native-controls :is(small,svg){font-size:12px;color:#9cb4d3}

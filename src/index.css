@@ -32,7 +32,7 @@ button { color: inherit; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid #8fb3f5; outline-offset: 2px; }
 ::selection { background: #45699f; color: #f3f6fc; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #3b4351; border-radius: 8px; }
+::-webkit-scrollbar-thumb { background: var(--edge,#3b4351); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 .boot-screen { height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--bg); color: var(--muted); font-size: 13px; }

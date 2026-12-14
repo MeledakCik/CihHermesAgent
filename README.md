@@ -4,6 +4,14 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.6.3
+
+Kalimat sehari-hari seperti **pencet tombol Detail di Chrome dong**, **screenshot layar**, **aplikasi apa saja yang terbuka**, **file js ada berapa** dan **mcp apa aja yang aktif** langsung memakai tool lokal. Kalimat dengan larangan atau pertanyaan cara tidak menjalankan kontrol. Daftar MCP memeriksa semua server sekaligus, membaca seluruh halaman tool, membatasi waktu tunggu dan menjelaskan server yang gagal.
+
+### CikHarmes 0.6.2
+
+Memori proyek tersinkron otomatis untuk akun aktif. Pilihan yang pernah dimatikan tetap mati.
+
 ### CikHarmes 0.6.1
 
 Tampilan sederhana aktif saat pertama kali dibuka. Pilih **Pengaturan → Mode lanjutan** untuk melihat Training, Skills, Server MCP, pengaturan kunci model dan statistik. Gunakan **Tampilan sederhana** untuk kembali. Pilihan ini tersimpan di perangkat.

@@ -1,0 +1,25 @@
+.shell-pane{display:flex;flex-direction:column;min-height:0;flex:1;background:#14161a;color:#abb2bf}
+.shell-bar,.shell-tabs,.shell-tabs>div,.shell-pane footer,.shell-pane footer span,.shell-notice{display:flex;align-items:center}
+.shell-bar{height:40px;flex:none;background:#191b20;border-bottom:1px solid #ffffff0f;padding:0 9px;gap:1px}
+.shell-pane button{font-size:12px;padding:6px;gap:6px;flex-shrink:0;border-radius:5px}
+.shell-tabs{overflow:auto;scrollbar-width:none;min-width:0;flex:1;gap:4px;height:100%}
+.shell-tabs>div{border-bottom:2px solid transparent;flex:none;height:100%;padding-top:1px}
+.shell-tabs>div[data-current=true]{border-color:#87aff2;color:#e4e8ef}
+.workspace-panel .shell-tabs button[aria-pressed=true]{background:none;color:inherit}
+.shell-tabs>div[data-current=true] svg:first-child{color:#abc7f5}
+.shell-tabs>div button+button{padding:4px;opacity:.75}
+.shell-picker{position:relative}
+.shell-picker .shell-menu{position:absolute;top:32px;right:0;z-index:12;background:#23262d;border:1px solid #383e48;border-radius:10px;padding:5px;box-shadow:0 5px 24px #0006}
+.shell-menu button{justify-content:flex-start;width:100%;white-space:nowrap;padding:9px 14px 9px 9px;gap:10px}
+.terminal-mount{min-height:0;flex:1;overflow:hidden;padding:12px 4px 6px 14px}
+.terminal-surface,.terminal-surface .xterm{height:100%;width:100%}
+.terminal-surface .xterm .xterm-viewport{background-color:#14161a}
+.shell-pane .xterm,.shell-pane .xterm *{font-variant-ligatures:none}
+.shell-pane .xterm textarea.xterm-helper-textarea{min-width:0;min-height:0;padding:0;border:0;resize:none}
+.shell-pane .xterm .xterm-rows{user-select:none}
+.shell-pane footer{border-top:1px solid #ffffff0c;font:11px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;gap:15px;flex:none;height:29px;padding:0 14px;color:#929cab}
+.shell-pane footer span{gap:6px;white-space:nowrap;flex:none}
+.shell-pane footer span:first-child{flex:1;min-width:0;overflow:hidden}
+.shell-notice{font-size:12px;background:#20242b;padding:9px 12px;gap:7px;flex-wrap:wrap;border-top:1px solid #333944}
+.shell-notice button:first-of-type{margin-left:auto}
+.shell-notice button:last-child{background:#303a4d;color:#d2e5ff;padding-inline:11px}

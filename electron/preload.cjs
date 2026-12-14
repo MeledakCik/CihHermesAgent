@@ -1,0 +1,149 @@
+const { contextBridge, ipcRenderer } = require('electron')
+const authCallbackListeners = new Set()
+const pendingAuthCallbacks = []
+
+function safeString(value, maxLength = 4096) {
+  return typeof value === 'string' ? value.slice(0, maxLength) : ''
+}
+
+function safeObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null
+}
+
+function safePositiveInt(value, fallback = 0, max = 1_000_000) {
+  const number = Number(value)
+  return Number.isFinite(number) ? Math.max(0, Math.min(max, Math.trunc(number))) : fallback
+}
+
+function safeId(value) {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null
+}
+
+function safeWorkspacePath(value) {
+  return typeof value === 'string' && value.length <= 1024 ? value : ''
+}
+
+
+ipcRenderer.on('auth:callback', (_, url) => {
+  if (authCallbackListeners.size === 0) pendingAuthCallbacks.push(url)
+  else for (const listener of authCallbackListeners) listener(url)
+})
+
+contextBridge.exposeInMainWorld('hermes', {
+  terminal:(op,id,value)=>ipcRenderer.invoke('terminal:control',safeString(op,12),safeId(id),value),
+  onTerminal:callback=>{
+    const listener=(_event,data)=>callback(data)
+    ipcRenderer.on('terminal:event',listener)
+    return ()=>ipcRenderer.removeListener('terminal:event',listener)
+  },
+  workspaceTools:(action,value)=>ipcRenderer.invoke('workspace:tools',safeString(action,20),value),
+  browserPanel:(action,value)=>ipcRenderer.invoke('workspace:browser',safeString(action,20),value),
+  onBrowserState:callback=>{
+    const listener=(_event,state)=>callback(state)
+    ipcRenderer.on('workspace:browser-state',listener)
+    return ()=>ipcRenderer.removeListener('workspace:browser-state',listener)
+  },
+  trainingAuth:(owner,token)=>ipcRenderer.invoke('training:auth',safeId(owner),safeString(token,12000)),
+  studio:(op='view',id='',scope='',delay=0)=>ipcRenderer.invoke('studio:view',safeString(op,20),safeString(id,64),safeString(scope,80),delay),
+  onStudioNotice:fn=>{
+    const notify=(_,text)=>fn(text)
+    ipcRenderer.on('studio:notice',notify)
+    return ()=>ipcRenderer.removeListener('studio:notice',notify)
+  },
+  exportAnswer:(format,text)=>ipcRenderer.invoke('studio:export',format,text),
+  trainingPanel:(op='view',value)=>ipcRenderer.invoke('training:panel',safeString(op,20),typeof value==='boolean'?value:safeString(value,80)),
+  privateIntent: (text, history) => ipcRenderer.invoke('private:intent', text, history),
+  openWorkBrowser: () => ipcRenderer.invoke('work-browser:open'),
+  beginPrivate: () => ipcRenderer.invoke('private:begin'),
+  openPrivate: (id, kind, address, action) => ipcRenderer.invoke('private:open', id, kind, address, action),
+  checkPrivate: id => ipcRenderer.invoke('private:check', id),
+  recheckPrivate: id => ipcRenderer.invoke('private:recheck', id),
+  listPrivateApps: id => ipcRenderer.invoke('private:apps', id),
+  invokePrivate: (id, method) => ipcRenderer.invoke('private:invoke', id, method),
+  finishPrivate: (id, result) => ipcRenderer.invoke('private:finish', id, result),
+  closePrivate: id => ipcRenderer.invoke('private:close', id),
+  bootstrap: () => ipcRenderer.invoke('app:bootstrap'),
+  authOpenOAuth: (url) => ipcRenderer.invoke('auth:open-oauth', url),
+  authStorageGet: (key) => ipcRenderer.invoke('auth:storage-get', key),
+  authStorageSet: (key, value) => ipcRenderer.invoke('auth:storage-set', key, value),
+  authStorageRemove: (key) => ipcRenderer.invoke('auth:storage-remove', key),
+  onAuthCallback: (callback) => {
+    if (typeof callback !== 'function') throw new Error('Callback autentikasi tidak valid.')
+    authCallbackListeners.add(callback)
+    for (const url of pendingAuthCallbacks.splice(0)) callback(url)
+    return () => authCallbackListeners.delete(callback)
+  },
+  refreshProviders: () => ipcRenderer.invoke('provider:refresh'),
+  connectCodex: () => ipcRenderer.invoke('provider:connect-codex'),
+  connectHermes: () => ipcRenderer.invoke('provider:connect-hermes'),
+  connectHermesCodex: () => ipcRenderer.invoke('provider:connect-hermes-codex'),
+  connectPortal: () => ipcRenderer.invoke('provider:connect-portal'),
+  openDockerDesktop: () => ipcRenderer.invoke('runtime:open-docker'),
+  installComputerUse: () => ipcRenderer.invoke('runtime:install-computer-use'),
+  installBrowser: () => ipcRenderer.invoke('runtime:install-browser'),
+  openSkillCatalog: (catalog) => ipcRenderer.invoke('skills:open-catalog', catalog),
+  openClaudeWeb: () => ipcRenderer.invoke('provider:open-claude-web'),
+  openGoogleInfo: () => ipcRenderer.invoke('provider:open-google-info'),
+  saveSettings: (settings) => {
+    const candidate = safeObject(settings)
+    if (!candidate) throw new Error('Pengaturan tidak valid.')
+    return ipcRenderer.invoke('app:save-settings', candidate)
+  },
+  listConversations: () => ipcRenderer.invoke('conversation:list'),
+  loadConversation: (id) => ipcRenderer.invoke('conversation:load', id),
+  saveConversation: (conversation) => {
+    const candidate = safeObject(conversation)
+    if (!candidate || !safeId(candidate.id) || !Array.isArray(candidate.messages) || candidate.messages.length > 240) throw new Error('Percakapan tidak valid.')
+    return ipcRenderer.invoke('conversation:save',{...candidate,messages:candidate.messages.map(m=>!Array.isArray(m?.trace)?m:{
+      ...m,trace:m.trace.map(({id,kind,label,step,state,ms,code,added,removed})=>({id,kind,label:kind==='file'?label:undefined,step,state,ms,code,added,removed}))
+    })})
+  },
+  deleteConversation: (id) => ipcRenderer.invoke('conversation:delete', id),
+  loadWorkspaceMemory: (workspacePath) => ipcRenderer.invoke('memory:load', workspacePath),
+  saveWorkspaceMemory: (workspacePath, content) => ipcRenderer.invoke('memory:save', safeWorkspacePath(workspacePath), safeString(content, 12_000)),
+  chooseFolder: () => ipcRenderer.invoke('app:choose-folder'),
+  importMcp: () => ipcRenderer.invoke('app:import-mcp'),
+  importExistingMcp: () => ipcRenderer.invoke('app:import-existing-mcp'),
+  testMcp: (id) => ipcRenderer.invoke('mcp:test', id),
+  startChat: (request) => {
+    const candidate = safeObject(request)
+    if (!candidate || !safeId(candidate.id) || typeof candidate.prompt !== 'string' || candidate.prompt.length > 80_000) throw new Error('Permintaan chat tidak valid.')
+    candidate.prompt = safeString(candidate.prompt, 80_000)
+    candidate.workspacePath = safeWorkspacePath(candidate.workspacePath)
+    candidate.conversationHistory = Array.isArray(candidate.conversationHistory) ? candidate.conversationHistory.slice(-96) : []
+    candidate.mcpServerIds = Array.isArray(candidate.mcpServerIds) ? candidate.mcpServerIds.filter(value => typeof value === 'string').slice(0,50) : []
+    return ipcRenderer.invoke('chat:start', candidate)
+  },
+  cancelChat: (id) => ipcRenderer.invoke('chat:cancel', id),
+  pausePlan:(id,value)=>ipcRenderer.invoke('chat:pause-plan',safeId(id),value),
+  decideOperation:(id,token,allow)=>ipcRenderer.invoke('chat:decision',safeId(id),safeId(token),allow),
+  listAgentTools: () => ipcRenderer.invoke('agent:tools'),
+  matchAgentLesson: (workspacePath, prompt) => ipcRenderer.invoke('agent:lesson-match', workspacePath, prompt),
+  saveAgentLesson: (workspacePath, lesson) => ipcRenderer.invoke('agent:lesson-save', workspacePath, lesson),
+  loadAgentMemory: (workspacePath) => ipcRenderer.invoke('agent:memory-load', workspacePath),
+  syncTursoMemory: () => ipcRenderer.invoke('agent:turso-sync'),
+  clearToolCache: (workspacePath) => ipcRenderer.invoke('agent:tool-cache-clear', workspacePath || ''),
+  rejectAgentLesson: (workspacePath, pattern) => ipcRenderer.invoke('agent:lesson-reject', workspacePath, pattern),
+  getCachedTool: (name, input) => ipcRenderer.invoke('agent:cached-tool', name, input),
+  cacheTool: (name, input, result, ttlMs) => ipcRenderer.invoke('agent:cache-tool', safeString(name, 120), safeObject(input) || {}, result, safePositiveInt(ttlMs, 600_000, 3_600_000)),
+  registerAgentTool: (tool) => ipcRenderer.invoke('agent:register-tool', tool),
+  saveCheckpoint: (checkpoint) => {
+    const candidate = safeObject(checkpoint)
+    if (!candidate || JSON.stringify(candidate).length > 20_000) throw new Error('Checkpoint tidak valid.')
+    return ipcRenderer.invoke('agent:checkpoint-save', candidate)
+  },
+  listCheckpoints: (requestId) => requestId!==undefined&&!safeId(requestId)?Promise.resolve([]):ipcRenderer.invoke('agent:checkpoint-list', safeId(requestId)),
+  latestCheckpoint: (requestId) => requestId!==undefined&&!safeId(requestId)?Promise.resolve(null):ipcRenderer.invoke('agent:checkpoint-latest', safeId(requestId)),
+  getSecuritySnapshot: () => ipcRenderer.invoke('security:snapshot'),
+  listSecurityAudit: () => ipcRenderer.invoke('security:audit-list'),
+  resetUsage: () => ipcRenderer.invoke('usage:reset'),
+  auditAgentText: (text) => ipcRenderer.invoke('security:audit', text),
+  exportTrainingData: (workspacePath) => ipcRenderer.invoke('agent:training-export', safeWorkspacePath(workspacePath)),
+  clearAgentLessons: (workspacePath) => ipcRenderer.invoke('agent:lesson-clear', safeWorkspacePath(workspacePath)),
+  onChatEvent: (callback) => {
+    if (typeof callback !== 'function') throw new Error('Callback chat tidak valid.')
+    const listener = (_, event) => callback(event)
+    ipcRenderer.on('chat:event', listener)
+    return () => ipcRenderer.removeListener('chat:event', listener)
+  },
+})

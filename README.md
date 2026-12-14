@@ -4,6 +4,34 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.6.1
+
+Tampilan sederhana aktif saat pertama kali dibuka. Pilih **Pengaturan → Mode lanjutan** untuk melihat Training, Skills, Server MCP, pengaturan kunci model dan statistik. Gunakan **Tampilan sederhana** untuk kembali. Pilihan ini tersimpan di perangkat.
+
+Di **Pengaturan → Akun & model → Data proyek**, pengguna dengan akses aktif dan sinkronisasi menyala dapat menyimpan skor dan statistik alat di akun. **Ingat proyek di perangkat lain** menambahkan jenis proyek serta urutan pemeriksaan ke memori akun. Chat mentah, kode, catatan pribadi dan aturan program lengkap tetap di perangkat. [Dokumentasi backend](backend/README.md) menjelaskan isi arsip, pemisahan akun dan migrasi.
+
+Untuk menguji salinan GitHub, jalankan `npm ci`, `npm ci --prefix backend`, `npm test --prefix backend` dan `node --test scripts/test-memory-bridge.mjs`. Untuk membangun aplikasi gunakan Node.js 24 dan Windows x64. Salin .env.example ke .env.local dan isi konfigurasi publik Supabase proyek yang cocok dengan konfigurasi OAuth dan CSP aplikasi.
+
+### CikHarmes 0.6.0
+
+Tekan **Ctrl+K** untuk membuka **Antrean**, **Tool proyek** atau **Catatan**. Pilih folder dan mode Agent untuk memeriksa proyek. Tugas lokal pada tabel berikut dapat dijalankan tanpa menunggu jawaban model.
+
+| Coba di chat | Yang terjadi |
+| --- | --- |
+| **Total file JavaScript ada berapa?** | Menghitung file berakhiran .js di akar. Jika ada aturan identik yang aktif, CikHarmes menggunakan aturan itu dan menampilkan versinya. |
+| **Buat tool total js lengkap untuk hitung file .js termasuk subfolder** | CikHarmes menguji aturan di folder contoh dan meminta persetujuan. Gunakan **count JavaScript files recursively** di chat baru untuk mengecek ulang data terbaru. |
+| **Simpan keputusan: basis data SQLite** | Periksa dan setujui catatan. Ketik **cari catatan database** di chat baru pada proyek yang sama. |
+| **Inventaris subfolder** atau **Kesiapan pengujian** | Pemeriksa lokal mengelompokkan jenis file, mencari nama tes dan, untuk kesiapan pengujian, memeriksa konfigurasi serta nama skrip npm. Tes proyek tidak dijalankan. |
+| **Jadwalkan inventaris subfolder dalam 15 menit** | Lihat status dengan **antrean** dan laporan dengan **hasil inventaris**. Pilihan waktu di Antrean adalah sekarang, 5, 15 atau 60 menit. |
+| **Sorot teks Simpan di layar 2** | Memilih monitor dari kiri ke kanan, lalu atas ke bawah jika sejajar. Tanpa nomor, monitor mengikuti posisi kursor. Berlaku juga untuk **Sorot ikon ini di layar 2** dengan potongan PNG. |
+| **Latihan agent** | Menjalankan 16 latihan pada data contoh. Buka **Pengaturan → Training** untuk melihat hingga 12 sesi dan penggunaan tool proyek. |
+
+**Cakupan pemeriksaan.** Akar dibatasi 350 item. Pemindaian rekursif dibatasi 12 tingkat, 800 folder termasuk akar dan 12.000 entri. Tautan, nama sensitif, file tersembunyi dan beberapa folder keluaran atau pustaka dilewati. Batas tercapai atau bagian yang tidak dapat diakses ditandai pada hasil. Daftar menampilkan maksimal 50 nama dan 3.000 karakter. Hitungan hanya berlaku pada cakupan pemindaian. Aturan tersimpan berupa filter dan operasi baca. Lima versi terakhir tersedia di Tool proyek. Pulihkan versi sebelumnya dengan konfirmasi dua kali. Penggunaan dihitung sepanjang umur tool, keberhasilan dan waktu rata-rata dihitung per versi.
+
+**Jadwal dan jeda.** Tugas sekali jalan menunggu aplikasi terbuka, proyek dan akun sesuai, mode Agent aktif serta sesi privat selesai. Boleh meminimalkan jendela. Pekerjaan yang lewat jadwal dapat dimulai saat kondisi terpenuhi lagi. Antrean menyimpan hingga sepuluh tugas dan mengulangi satu kali kegagalan I/O sementara setelah sedikitnya lima detik. **Mulai sekarang** memajukan jadwal tugas yang dijeda. Tombol **Jeda** pada indikator remote menunggu batas langkah rencana. Gunakan **Hentikan** untuk membatalkan.
+
+**Privasi.** Pencarian catatan memakai sinonim dan potongan kata lokal. Paling banyak 80 catatan per akun dan proyek disimpan dalam penyimpanan terenkripsi di perangkat. Tidak ada sinkronisasi isi catatan atau pelatihan bobot model. **Lupakan memori** juga menghapus catatan proyek. Riwayat chat yang sudah ada tetap tersimpan sampai dihapus terpisah. Draf teks chat yang sudah berisi pesan dipertahankan dalam memori saat berpindah chat di proyek yang sama. Setelah berpindah chat atau memulai ulang aplikasi, lampirkan kembali dokumen untuk mencoba ulang. CikHarmes meminta konfirmasi untuk mengirim cuplikan dokumen setiap kali dicoba.
+
 ### CikHarmes 0.5.0
 
 Tekan **Ctrl+K** untuk mencari chat dan perintah, mengganti tema, membuka antrean, atau memeriksa tool proyek. Tombol panel kiri di bilah atas menyembunyikan sidebar. Tekan **Esc** untuk menghentikan pembacaan dan dikte ketika jendela chat aktif. Saat dikte aktif, ucapkan **hentikan dikte** untuk berhenti tanpa mengirim draf. Dikte memerlukan layanan pengenalan suara yang tersedia.

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Latihan komputer · CikHarmes</title>
+<style>
+*{box-sizing:border-box}
+body{background:#141922;color:#e4edf9;font:14px 'Segoe UI',sans-serif;margin:26px}
+header,footer{display:flex;align-items:center;gap:9px;color:#acbdd4;font-size:12px}
+header::before{content:'';width:7px;height:7px;border-radius:100%;background:#8bb7fa;box-shadow:0 0 0 4px #82abfc16}
+header span{margin-left:auto;font-variant-numeric:tabular-nums}
+h1{font-size:21px;letter-spacing:-.3px;margin:22px 0 6px}
+p{color:#9eacc0;margin:0 0 18px}
+main{display:flex;flex-direction:column;gap:10px}
+button,input{padding:10px 14px;background:#232e40;color:#dae8ff;border:1px solid #344660;border-radius:9px;font:inherit;text-align:left}
+button{cursor:pointer}button[aria-pressed=true],button:hover{border-color:#7ca8ed;background:#263e60}
+input{width:100%;background:#101621}input:focus{outline:1px solid #8db4fb}
+output,.block_timeline{display:block;color:#a2d3c2}button:disabled,input:disabled{opacity:.5}
+footer{position:fixed;bottom:18px;left:26px;right:26px;justify-content:space-between;border-top:1px solid #ffffff13;padding-top:12px}
+</style></head>
+<body>
+<header>Simulasi lokal <span id="count"></span></header>
+<h1></h1><p></p><main></main>
+<footer>Data contoh · tanpa koneksi internet <span>Tutup untuk berhenti</span></footer>
+<script src="computer-practice.js"></script>
+</body></html>

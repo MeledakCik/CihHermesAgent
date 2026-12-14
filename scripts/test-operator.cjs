@@ -1,0 +1,111 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {EventEmitter}=require('node:events')
+const path=require('node:path')
+const os=require('node:os')
+const fs=require('node:fs/promises')
+const {randomUUID}=require('node:crypto')
+const {modelRecovery,rank,observe,overview}=require('../electron/adaptive.cjs')
+const {createTraining}=require('../electron/training.cjs')
+const {terminalIntent,cleanLine,plan,runTask,diagnostic}=require('../electron/agent-terminal.cjs')
+const {decide,operator}=require('../electron/operator.cjs')
+const {visionIntent}=require('../electron/visual-control.cjs')
+const {mayRetry}=require('../electron/browser-panel.cjs')
+const {runRemote,parseRemote}=require('../electron/remote-actions.cjs')
+
+test('only exact local requests use the dedicated task runner',()=>{
+  assert.equal(terminalIntent('Tolong jalankan npm run build').name,'build')
+  assert.equal(terminalIntent('uji proyek').explicit,undefined)
+  for(const s of ['npm run dev -- --host','npm test && npm run bad','npm run deploy','npm run start','npm run lint\nnpm test'])assert.equal(terminalIntent(s),null)
+  assert.match(diagnostic('TS2340'),/TypeScript/)
+  assert.match(diagnostic('MODULE_NOT_FOUND'),/dependensi/)
+  assert.equal(cleanLine('\x1b[32mhello\x1b[0m'),'hello')
+  assert.doesNotMatch(cleanLine('Bearer abc123'),/abc123/)
+})
+test('one-shot review rejects wrong senders, tokens, replay, late consent and changed projects',async()=>{
+  const sender=new EventEmitter(),id=randomUUID(),controller=new AbortController()
+  sender.mainFrame={};sender.isDestroyed=()=>false
+  let token,valid=true
+  sender.send=(_channel,e)=>{if(e.data.token)token=e.data.token}
+  const {ask}=operator({id,sender,signal:controller.signal,valid:()=>valid})
+  const pending=ask({kind:'terminal'})
+  const event={sender,senderFrame:sender.mainFrame}
+  assert.equal(decide({...event,sender:{}},id,token,true),false)
+  assert.equal(decide({...event,senderFrame:{}},id,token,true),false)
+  assert.equal(decide(event,id,randomUUID(),true),false)
+  const old=token
+  assert.equal(decide(event,id,old,true),true)
+  assert.equal(await pending,true)
+  assert.equal(decide(event,id,old,true),false)
+  const changed=ask({kind:'browser'})
+  valid=false
+  decide(event,id,token,true)
+  await assert.rejects(changed,/berubah/)
+  valid=true
+  const aborted=ask({})
+  controller.abort()
+  await assert.rejects(aborted)
+  assert.equal(decide(event,id,token,true),false)
+})
+test('learning retains only bounded known outcomes, reset and disabled state persist per account and project',async()=>{
+  const store=new Map()
+  const root=path.join(os.tmpdir(),randomUUID())
+  const init=()=>createTraining({root,read:async(k,d)=>structuredClone(store.get(k)||d),write:async(k,v)=>store.set(k,v),serialize:fn=>fn()})
+  const first=init()('p','one')
+  await first.outcome('test',false)
+  await first.outcome('test:unit',true)
+  await first.outcome('secret-output',true)
+  const reopen=init()
+  const next=reopen('p','one')
+  const options=['test','test:unit']
+  assert.equal((await next.rank(options))[0],'test:unit')
+  assert.equal((await next.snapshot()).adaptive.total,2)
+  assert.equal((await reopen('p','two').snapshot()).adaptive.total,0)
+  assert.equal((await reopen('q','one').snapshot()).adaptive.total,0)
+  assert.ok(!JSON.stringify([...store.values()]).includes('secret-output'))
+  await next.action('enabled',false)
+  await next.outcome('test',true)
+  assert.equal((await next.snapshot()).adaptive.total,2)
+  assert.deepEqual(await next.rank(options),options)
+  await next.action('resetAdaptive',next.scope)
+  assert.equal((await next.snapshot()).adaptive.total,0)
+  let rows=[]
+  for(let i=0;i<52;i++)rows=observe(rows,'build',i>9,i)
+  assert.equal(overview(rows).total,40)
+  assert.equal(overview(rows).passed,40)
+})
+test('smart ordering never overrides named task, Plan never launches or asks for execution',async t=>{
+  const folder=await fs.mkdtemp(path.join(os.tmpdir(),'ci-operator-'))
+  t.after(()=>fs.rm(folder,{recursive:true,force:true}))
+  await fs.writeFile(path.join(folder,'package.json'),JSON.stringify({scripts:{test:'node app.cjs','test:unit':'node unit.cjs'}}))
+  const order=keys=>rank(keys,[{key:'test',ok:false},{key:'test:unit',ok:true}])
+  assert.equal((await plan(folder,terminalIntent('uji proyek'),order)).key,'test:unit')
+  assert.equal((await plan(folder,terminalIntent('npm test'),order)).key,'test')
+  const result=await runTask(terminalIntent('npm test'),{folder,learning:{rank:order},agent:false,signal:new AbortController().signal,ask:()=>assert.fail()})
+  assert.match(result,/Rencana/)
+})
+test('model recovery is bounded and blocked for authentication, prior work, tools, chat output and manual selection',()=>{
+  const base={chosen:'codex',preferred:'auto',mode:'plan',available:true,detail:'HTTP 429'}
+  assert.equal(modelRecovery(base),'hermes')
+  assert.equal(modelRecovery({...base,detail:'fetch failed'}),'codex')
+  for(const override of [{interaction:true},{preferred:'codex'},{mode:'agent'},{started:true},{count:1},{servers:1},{attempt:1},{answer:'ok'},{detail:'HTTP 401 fetch failed'},{available:false}])assert.equal(modelRecovery({...base,...override}),null)
+})
+test('navigation retry only targets connection failures without private paths or query data',()=>{
+  const e={code:'ERR_CONNECTION_REFUSED'}
+  assert.equal(mayRetry('http://localhost:3145/',e),true)
+  for(const u of ['https://example.com/login','https://example.com/oauth','https://example.com/?code=abcd','https://example.com/#token'])assert.equal(mayRetry(u,e),false)
+  for(const code of ['ERR_CERT_INVALID','ERR_ABORTED','ERR_TIMED_OUT'])assert.equal(mayRetry('https://example.com/',{code}),false)
+})
+test('Windows UI discovery resolves one target, keeps labels local, and respects cancellation',async()=>{
+  assert.equal(visionIntent('lihat layar').op,'screen')
+  assert.equal(visionIntent('klik tombol “Lanjut” di browser kerja').label,'Lanjut')
+  const controller=new AbortController()
+  const action=parseRemote('lihat tombol aplikasi VS Code')
+  const ctx={signal:controller.signal,activity(){},update:data=>assert.equal(data.detail,'Editor'),
+    check:async(target,op)=>op==='list'?JSON.stringify([{label:'Code',key:'234-456'}]):target.address==='234-456'?'["Editor"]':''}
+  const result=await runRemote(action,ctx)
+  assert.match(result,/1 tombol/)
+  assert.doesNotMatch(result,/Editor/)
+  controller.abort()
+  await assert.rejects(runRemote(action,ctx))
+})

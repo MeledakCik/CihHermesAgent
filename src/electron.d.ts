@@ -1,0 +1,193 @@
+type StudioAttachment={name:string;text?:string;png?:Uint8Array}
+type StudioData={scope:string;feedback:string;enabled:boolean;notes:{id:string;text:string;time:number}[];rows:{id:string;kind:string;title:string;due:number;finished?:number;retries:number;state:'waiting'|'running'|'paused'|'failed'|'done';step:number;created:number;report?:{details:string[];next:string};error?:string}[]
+  tools:{name:string;summary:string;id:string;uses:number;version:number;canRollback:boolean;history:{version:number;summary:string;passed:number;failures:number;last:number;ms:number}[]}[]}
+type BrowserPanelState = {recent:string[];historyError:string;tabs:{id:string;title:string}[];active:string;address:string;error:string;loading:boolean;back:boolean;forward:boolean}
+type ToolCatalog = {tasks:Record<string,string[]>; saved:{id:string;trigger:string;steps:string[];uses:number;source:string}[]}
+declare const __APP_VERSION__:string
+type ProjectFile = {name:string;dir:boolean}
+type ToolResult = {steps:string[];results:{id:string;label:string;text:string}[]}
+type HermesSkill = { id: string; name: string; description: string; path: string }
+type TrainingData = {
+  archiveStatus:'local'|'ready'|'syncing'|'pending';archiveAt?:number;archiveTrials:number
+  trials:{at:number;passed:number;total:number}[]
+  ruleStats:{name:string;uses:number;version:number;failures:number}[]
+  shareMemory:boolean; memorySynced:boolean
+  job:null|{next:number;labels:string[];uncertain:boolean}
+  metrics:{reused:number;saved:number;repairs:number;rollbacks:number;routes:{at:number;kind:'light'|'normal'|'deep'|'visual';model:string;provider:string;limited:boolean;ok:boolean;quota?:number}[]}
+  useMemory:boolean
+  memory:{enabled:boolean;traits:string[];last:{labels:string[];count:number}|null;frequent:{labels:string[];count:number}|null;recovered:number;attempts:number;lastFix:string;site:string}
+  builds:{passed:number;failed:number}
+  agentLab:{passed:number;total:number;items:{id:string;title:string;ok:boolean}[]}
+  tools?:{count:number;items:{step:string;label:string;prompt:string;passed:number;runs:number;local:number;elapsed:number}[];shortcuts:{prompt:string;labels:string[]}[]}
+  plans:{total:number;passed:number;items:{keys:string[];labels:string[];attempts:number;passed:number;failed:number}[]}
+  adaptive:{limit:number;total:number;passed:number;items:{key:string;label:string;passed:number;count:number;last:boolean}[]}
+  scope:string; practicing:boolean; feedback:string
+  practice:{total:number;limit:number;at:number;cases:{id:string;title:string;detail:string;attempts:number;passed:number;last:boolean|null;ms:number|null;issue:string}[]}
+  key:string; enabled:boolean; autoRead:boolean; cloud:boolean; status:string; backup:string; queue:number; lastSync:number; mcp:string
+  rows: { id:string; changed:number; uses:number; attempts:number; passed:number; failures:number; source:string; revision:number; rolledBack:boolean; checked:boolean; decision:'pending'|'active'|'rejected'
+    tool:{trigger:string;action:'research'|'timeline'|'read'|'catalog'|'skill'|'workflow';steps?:string[];topic?:string;skill?:string} }[]
+}
+type HermesConversation = { id: string; title: string; updatedAt: number; workspacePath: string; messageCount: number }
+type PlanRow={key:string;label:string;state:'pending'|'active'|'done'|'stopped'|'failed';explicit?:boolean}
+type ActivityRow = {
+  id:string;kind:'terminal'|'file'|'tool'|'browser'|'desktop'|'training';label:string;state:'running'|'ok'|'failed'|'stopped'
+  started?:number;ms?:number;code?:number;archived?:boolean;log?:string;added?:number;removed?:number;clipped?:boolean
+  lines?:{mark:string;n:number;text:string}[]
+}
+type HermesStoredMessage = { hasAttachment?:boolean; id: string; role: 'user' | 'assistant'; text: string; error?: boolean; provider?: string; steps?: string[]; trace?:ActivityRow[]; outputs?:string[];plan?:PlanRow[];partial?:string;previousChat?:string }
+type HermesConversationData = HermesConversation & { messages: HermesStoredMessage[] }
+type HermesMcpServer = {
+  id: string
+  name: string
+  enabled: boolean
+  transport: 'stdio' | 'http' | 'sse'
+  command?: string
+  args?: string[]
+  env?: Record<string, string>
+  cwd?: string
+  sourceProvider?: 'codex' | 'claude' | 'gemini'
+  sourceName?: string
+  url?: string
+  headers?: Record<string, string>
+}
+type HermesSettings = {
+  skillRoot: string
+  workspacePath: string
+  projectFolders: string[]
+  provider: 'auto' | 'codex' | 'hermes'
+  codexModel: string
+  thinking: string
+  hermesProvider: 'default' | 'nous' | 'openai-codex' | 'anthropic' | 'gemini' | 'deepseek' | 'custom'
+  hermesModel: string
+  modelProvider: 'default' | 'copilot' | 'codex' | 'claude' | 'gemini' | 'groq' | 'openai' | 'openrouter' | 'nous' | 'local'
+  modelId: string
+  apiKeys: Record<string, string>
+  localModel: string
+  mode: 'plan' | 'agent'
+  sandbox: 'docker' | 'local'
+  startAtLogin: boolean
+  closeToTray: boolean
+  tursoUrl: string
+  tursoAuthToken: string
+  smartMode: boolean
+  maxTurns: number
+  maxToolCalls: number
+  budgetTokens: number
+  budgetMinutes: number
+  selectedSkill: string | null
+  mcpServers: HermesMcpServer[]
+}
+type HermesBootstrap = {
+  settings: HermesSettings
+  codexModels: { slug: string; displayName: string; description: string; efforts:string[] }[]
+  modelCatalog: { id: string; name: string; description: string; kind: 'account' | 'api-key' | 'local' | 'default'; provider: string; authenticated: boolean | null; apiKeyRequired: boolean; recommended?: boolean }[]
+  localModels: { id: string; name: string; runtime: string; available: boolean }[]
+  usage: { provider:string; requests:number; estimatedTokens:number; limitTokens:number|null; limitReset:string|null }[]
+  providers: {
+    codex: { available: boolean; authenticated: boolean | null; command: string }
+    hermes: { available: boolean; authenticated: boolean | null; command: string }
+    claude: { available: boolean; authenticated: boolean | null; command: string }
+    gemini: { available: boolean; authenticated: boolean | null; command: string }
+  }
+  docker: { available: boolean; running: boolean; version: string }
+  skillsDirectory: string | null
+  skills: HermesSkill[]
+}
+type Operation={kind:'terminal'|'browser'|'desktop'|'model';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
+type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}
+
+interface Window {
+  flushChatOnClose?: () => Promise<void>
+  hermes: {
+    privateIntent(text: string, history?: {role:string; text:string}[]): Promise<{ action: PrivateAction | null; site: string; nativeTyping?: boolean }>
+    openWorkBrowser(): Promise<boolean>
+    beginPrivate(): Promise<string>
+    openPrivate(id: string, kind: 'web' | 'app' | 'running', address: string, action: PrivateAction): Promise<{ label: string } | null>
+    listPrivateApps(id: string): Promise<{ key: string; label: string }[]>
+    invokePrivate(id: string, method: 'form' | 'google'): Promise<string>
+    checkPrivate(id: string): Promise<{ state: string; message: string }>
+    recheckPrivate(id: string): Promise<{ state: string; message: string }>
+    finishPrivate(id: string, choice: 'verify' | 'in' | 'out'): Promise<PrivateResult>
+    closePrivate(id: string): Promise<void>
+    bootstrap: () => Promise<HermesBootstrap>
+    authOpenOAuth: (url: string) => Promise<boolean>
+    authStorageGet: (key: string) => Promise<string | null>
+    authStorageSet: (key: string, value: string) => Promise<void>
+    authStorageRemove: (key: string) => Promise<void>
+    onAuthCallback: (callback: (url: string) => void) => () => void
+    refreshProviders: () => Promise<HermesBootstrap>
+    connectCodex: () => Promise<{ message: string }>
+    connectHermes: () => Promise<{ message: string }>
+    connectHermesCodex: () => Promise<{ message: string }>
+    connectPortal: () => Promise<{ started: boolean; message: string }>
+    openDockerDesktop: () => Promise<{ message: string }>
+    installComputerUse: () => Promise<{ message: string }>
+    installBrowser: () => Promise<{ message: string }>
+    openSkillCatalog: (catalog: 'codex' | 'claude' | 'microsoft' | 'apple') => Promise<boolean>
+    openClaudeWeb: () => Promise<void>
+    openGoogleInfo: () => Promise<void>
+    saveSettings: (settings: HermesSettings) => Promise<HermesBootstrap>
+    listConversations: () => Promise<HermesConversation[]>
+    loadConversation: (id: string) => Promise<HermesConversationData | null>
+    saveConversation: (conversation: { id: string; title?: string; workspacePath: string; messages: HermesStoredMessage[] }) => Promise<HermesConversation>
+    deleteConversation: (id: string) => Promise<boolean>
+    loadWorkspaceMemory: (workspacePath: string) => Promise<string>
+    saveWorkspaceMemory: (workspacePath: string, content: string) => Promise<string>
+    chooseFolder: () => Promise<string | null>
+    importMcp: () => Promise<{ settings: HermesSettings; added: string[] }>
+    importExistingMcp: () => Promise<{ settings: HermesSettings; added: string[] }>
+    testMcp: (id: string) => Promise<{ name: string; description?: string }[]>
+    startChat: (request: {
+      attachment?:StudioAttachment
+      id: string
+      prompt: string
+      conversationHistory: { role: 'user' | 'assistant'; text: string }[]
+      provider: HermesSettings['provider']
+      mode: HermesSettings['mode']
+      sandbox: HermesSettings['sandbox']
+      skillId: string | null
+      workspacePath: string
+      mcpServerIds: string[]
+    }) => Promise<string>
+    cancelChat: (id: string) => Promise<boolean>
+    listAgentTools: () => Promise<{tools: {name:string;kind:string;description:string;reusable:boolean}[]; invocations:Record<string,unknown>; lessons:{pattern:string;instruction:string;uses:number}[]}>
+    matchAgentLesson: (workspacePath:string, prompt:string) => Promise<{pattern:string;instruction:string} | null>
+    saveAgentLesson: (workspacePath:string, lesson:{pattern:string;instruction:string;success?:boolean}) => Promise<boolean>
+    loadAgentMemory: (workspacePath:string) => Promise<{tools:string[];lessons:unknown[];failures:unknown[];preferences:unknown[]}|null>
+    syncTursoMemory: () => Promise<{synced:boolean;reason?:string;records?:number}>
+    clearToolCache: (workspacePath?:string) => Promise<boolean>
+    rejectAgentLesson: (workspacePath:string, pattern:string) => Promise<unknown>
+    getCachedTool: (name:string, input:unknown) => Promise<unknown|null>
+    cacheTool: (name:string, input:unknown, result:unknown, ttlMs?:number) => Promise<boolean>
+    saveCheckpoint: (checkpoint:Record<string,unknown>) => Promise<unknown>
+    listCheckpoints: (requestId?:string) => Promise<unknown[]>
+    latestCheckpoint: (requestId?:string) => Promise<unknown|null>
+    registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
+    resetUsage: () => Promise<boolean>
+    workspaceTools(action:"files"):Promise<ProjectFile[]>
+    workspaceTools(action:"file",value:string):Promise<string>
+    workspaceTools(action:"catalog"):Promise<ToolCatalog>
+    workspaceTools(action:"run",value:{id?:string;line?:string}):Promise<ToolResult>
+    workspaceTools(action:"save",value:{trigger:string;steps:string[]}):Promise<unknown>
+    workspaceTools(action:"copy"|"rotate"):Promise<boolean>
+    browserPanel:(action:string,value?:string|{x:number;y:number;width:number;height:number})=>Promise<BrowserPanelState|null>
+    onBrowserState:(callback:(state:BrowserPanelState)=>void)=>()=>void
+    terminal:(op:'open'|'input'|'resize'|'close'|'ack',id:string,value?:unknown)=>Promise<void>
+    onTerminal:(callback:(event:{id:string;type:'data';text:string}|{id:string;type:'ready';pid:number}|{id:string;type:'exit';code:number;error?:string})=>void)=>()=>void
+    studio:(op?:string,id?:string,scope?:string,delay?:number)=>Promise<StudioData>
+    onStudioNotice:(fn:(text:string)=>void)=>()=>void
+    exportAnswer:(format:string,text:string)=>Promise<boolean>
+    trainingPanel: (op?:string,value?:string|boolean)=>Promise<TrainingData>
+    trainingAuth: (owner:string,token:string)=>Promise<void>
+    listSecurityAudit: () => Promise<{id:string;ts:number;category:string;action:string;outcome:string}[]>
+    getSecuritySnapshot: () => Promise<{hwid:string;integrity:string;contextIsolation:boolean;nodeIntegration:boolean;sandbox:boolean}>
+    auditAgentText: (text:string) => Promise<{fatal:boolean;suspicious:boolean;signals:string[]}>
+    exportTrainingData: (workspacePath:string) => Promise<{canceled:boolean;count:number;filePath?:string}>
+    clearAgentLessons: (workspacePath:string) => Promise<boolean>
+    onChatEvent: (callback: (event: HermesChatEvent) => void) => () => void
+    pausePlan:(id:string,value:boolean)=>Promise<boolean>
+    decideOperation:(id:string,token:string,allow:boolean)=>Promise<boolean>
+  }
+}
+type PrivateAction = 'login' | 'logout' | 'check'
+type PrivateResult = { target: string; signedIn: boolean; verified: boolean }

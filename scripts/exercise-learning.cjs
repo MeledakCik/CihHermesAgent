@@ -1,0 +1,113 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const {randomUUID}=require('node:crypto')
+const {DatabaseSync}=require('node:sqlite')
+
+// Opt-in. Only synthetic project data goes to the selected runtime.
+module.exports=async({js,send,first,until,profile})=>{
+  const catalog=()=>js('window.hermes.trainingPanel().then(s=>s.rows)')
+  const requests=()=>js('window.hermes.bootstrap().then(s=>s.usage.reduce((sum,r)=>sum+r.requests,0))')
+  const newChat=async()=>{
+    await js('document.querySelector(".new-chat").click()')
+    await until(()=>js('!document.querySelector(".message") && !!document.querySelector(".composer-wrap textarea")'),'empty conversation')
+  }
+  const setScripts=name=>fs.writeFileSync(path.join(first,'package.json'),JSON.stringify({scripts:{[name]:'exit 41'},dependencies:{alpha:'1'}}))
+  const db=new DatabaseSync(path.join(profile,'training','tools.sqlite'),{readOnly:true})
+  try{
+    const snapshot=()=>({
+      rows:db.prepare('SELECT substr(id,1,10) id,steps,decision FROM workflows').all().map(x=>({...x})),
+      runs:db.prepare('SELECT step,runs,passed,local FROM tool_runs ORDER BY step').all().map(x=>({...x}))
+    })
+    if(!process.argv.includes('--program-only')){
+    assert.deepEqual(snapshot(),{rows:[],runs:[]})
+    assert.equal(await requests(),0)
+    setScripts('awal')
+    fs.writeFileSync(path.join(first,'awal.js'),'')
+    assert.match(await send("Tiap pagi sebelum mulai kerja saya perlu tahu isi proyek ini. Tampilkan daftar file di folder utama dan nama semua skrip npm yang tersedia. Cukup dua daftar singkat, jangan jalankan skrip atau ubah file."),/awal\.js/)
+    const [row]=await catalog()
+    console.log('FIRST',row?.source,JSON.stringify(snapshot()),await js('document.querySelector(".trace")?.innerText.slice(0,280)'))
+    assert.match(row?.source||'',/^(Codex|Hermes)/)
+    assert.equal(row.decision,'active')
+    assert.equal(row.checked,true)
+    assert.deepEqual(row.tool.steps,['project.files','project.scripts'])
+    assert.equal(snapshot().rows.length,1)
+    assert.equal(await requests(),1)
+    assert.equal(snapshot().rows[0].id,row.id.slice(0,10))
+    assert.equal(snapshot().runs.length,2)
+    assert.ok(snapshot().runs.every(r=>r.local===0&&r.passed===1))
+    await newChat()
+    setScripts('cek-baru')
+    fs.writeFileSync(path.join(first,'ditambahkan.js'),'')
+    const reply=await send("Bisa rangkum daftar file utama dan skrip npm proyek ini untuk pengecekan pagi? Saya hanya butuh nama berkas dan nama skrip terbaru, tanpa menjalankan skrip.")
+    assert.match(reply,/ditambahkan\.js/)
+    assert.match(reply,/cek-baru/)
+    const after=snapshot()
+    console.log('NEW CHAT',JSON.stringify(after))
+    assert.deepEqual(after.rows,[{id:row.id.slice(0,10),steps:row.tool.steps.join(),decision:'active'}])
+    assert.ok(after.runs.every(r=>r.runs===2&&r.passed===2&&r.local===1))
+    assert.equal((await catalog())[0].uses,1)
+    assert.equal(await requests(),1)
+    const memory=await js('window.hermes.trainingPanel().then(s=>s.memory)')
+    assert.equal(memory.frequent.id,row.id)
+    assert.deepEqual(memory.traits,['Node.js'])
+    await newChat()
+    assert.match(await send("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di CikHarmes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas."),/belum membuka berkas/)
+    assert.deepEqual(snapshot(),after)
+    assert.equal(await requests(),1)
+    assert.equal((await catalog())[0].uses,1)
+    console.log('PASS: model first plan, SQLite, local reuse with fresh data, no access for advice')
+    await newChat()
+    // Simulate an editor replacing just this fixture's manifest during the read.
+    const fsp=require('node:fs/promises')
+    const read=fsp.readFile
+    const manifest=path.join(first,'package.json')
+    let reads=0
+    fs.writeFileSync(manifest,'{')
+    fsp.readFile=async(file,...args)=>{
+      const output=await read(file,...args)
+      if(file===manifest&&++reads===1)setTimeout(()=>setScripts('cek-pulih'),65)
+      return output
+    }
+    try{
+      assert.match(await send('Ulangi pemeriksaan terakhir'),/cek-pulih/)
+    }finally{fsp.readFile=read}
+    assert.equal(reads,2)
+    assert.ok(snapshot().runs.every(r=>r.runs===3&&r.passed===3&&r.local===2))
+    assert.equal(await js('window.hermes.trainingPanel().then(s=>s.memory.recovered)'),1)
+    assert.equal(await requests(),1)
+    assert.equal((await catalog())[0].uses,2)
+    console.log('PASS: sandbox validation, step recovery, scoped memory and no additional provider calls')
+    await newChat()
+    const marker='SAMPLE-'+randomUUID().slice(0,8)
+    fs.writeFileSync(path.join(first,'sample.txt'),marker)
+    const result=await send('Baca sample.txt lewat terminal. Tulis persis nilainya. Jangan ubah berkas. Jika gagal berhenti.')
+    assert.match(result,new RegExp(marker))
+    assert.ok(await js('Array.from(document.querySelectorAll(".trace-entry")).some(x=>/sample\\.txt/i.test(x.innerText))'))
+    console.log('PASS: terminal read a random marker through the actual desktop provider')
+    await newChat()
+    }else fs.writeFileSync(path.join(first,'awal.js'),'')
+    const before=await requests()
+    const live=await send('Buat tool inventaris sumber untuk tampilkan hanya nama file yang berakhiran .js dalam urutan terbalik Z ke A',async()=>{
+      await until(()=>js('!!document.querySelector(".accept-operation")||!!document.querySelector(".message.assistant:last-child .error-box")'),'completed response')
+      const rule=await js('document.querySelector(".operation pre")?.innerText')
+      assert.match(rule||await js('document.querySelector(".message.assistant:last-child .error-box")?.innerText')||'',/File di akar proyek.*diakhiri.*\.js.*Daftar Z–A/)
+      await js('document.querySelector(".accept-operation").click()')
+    })
+    assert.match(live,/tersimpan/)
+    assert.equal(await requests(),before+1)
+    const readTool=()=>js('window.hermes.studio().then(s=>s.tools[0])')
+    const id=(await readTool()).id
+    await newChat()
+    fs.writeFileSync(path.join(first,'zzz.js'),'')
+    const list=await send('pakai tool inventaris sumber')
+    assert.match(list,/zzz\.js[\s\S]*awal\.js/)
+    assert.equal((await readTool()).id,id)
+    assert.equal((await readTool()).uses,1)
+    assert.equal(await requests(),before+1)
+    const record=db.prepare('SELECT version, uses FROM program_index WHERE id=?').get(id)
+    assert.equal(record.version,1)
+    assert.equal(record.uses,1)
+    console.log('PASS: real model built a new rule with consent, next chat reused it on changed files without another request')
+  }finally{db.close()}
+}

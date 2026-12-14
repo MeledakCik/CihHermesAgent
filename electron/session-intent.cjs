@@ -1,0 +1,58 @@
+const { lessonCommand } = require('./project-lessons.cjs')
+const taskWords = new Set('coba tolong dong ya yuk aku saya apakah apa ada cek check lihat baca periksa tampilkan tugas tenggat deadline linimasa lms kuliah yang sudah udah masih login masuk baru hari ini besok belum di dan kapan aja saja sekarang'.split(' '))
+function hasCredentials(text) {
+  return /\b(?:pass(?:word|wd)|pwd|pw|sandi|otp|user\s*(?:name|pw)|nim)\s*[:=]/i.test(text) ||
+    /\b(?:pass(?:word|wd)|pwd|pw|sandi|user\s*pw)\s+(?!manager\b|reset\b)\S+/i.test(text)
+}
+
+function timelineIntent(value, history = []) {
+  const text = String(value || '').trim()
+  if (hasCredentials(text) || /\b(?:logout|log\s+out|keluar|submit|kirim|kerjakan|upload|unggah|hapus|buatkan|buat|bikin)\b/i.test(text)) return null
+  if (!/\b(?:tugas|deadline|tenggat|linimasa|timeline|assignment[s]?)\b/i.test(text) ||
+      !/\b(?:cek|periksa|lihat|baca|tampilkan|check|list|apakah|apa|kapan|ada|ringkas)\b/i.test(text)) return null
+  if (/\b(?:log\s*in|masuk)\b/i.test(text) && !/\b(?:sudah|udah|telah|masih|setelah)\s+(?:log\s*in|masuk)\b/i.test(text)) return null
+  if (/\blms\s+unikom\b|(?:^|\s)(?:https:\/\/)?lms\.unikom\.ac\.id(?=$|\s|\/|[!?,]|\.$)/i.test(text)) return 'explicit'
+  const otherService = /\b(?:github|gitlab|jira|notion|asana|trello|classroom|kantor|proyek|projek|project|tim)\b|https?:\/\/|\b[\w-]+\.[a-z]{2,}\b/i
+  if (otherService.test(text)) return null
+  const generic=text.toLowerCase().replace(/\bbrowser kerja\b|\b(?:(?:pakai|pake|gunakan|lewat|dengan|via)\s+)?(?:google\s+)?chrome(?:\s+(?:yang\s+)?(?:sudah|udah|lagi)\s+(?:terbuka|kebuka|dibuka|aktif))?\b|[?.,!]/g,' ').trim().split(/\s+/).every(word=>taskWords.has(word))
+  if(!generic)return null
+  const recent = (Array.isArray(history) ? history.slice(-12) : []).reverse().find(turn => typeof turn?.text === 'string' && /\b(?:lms|classroom|jira|notion|trello|github|gitlab|asana|chrome)\b|\b[\w-]+\.[a-z]{2,}\b/i.test(turn.text))
+  if (recent && /\blms(?:\s+|\.)unikom\b/i.test(recent.text)) return 'explicit'
+  return 'active'
+}
+
+function sessionIntent(value, history = []) {
+  const text = String(value || '')
+  if (hasCredentials(text)) return 'login'
+  if (lessonCommand(text)) return null
+  if (timelineIntent(text, history)) return null
+  if (/\b(?:implement|debug|implementasi|desain|jelaskan|perbaiki|bikin|buatkan|buat|design|build|fix)\b.{0,50}\b(?:fitur|fungsi|halaman|dialog|komponen|kode|bug|page|component|form)\b/i.test(text)) return null
+  const status = /\b(?:cek|check|periksa|status|sudah|masih|sudh|udah)\b/i.test(text)
+  const logout = /\b(?:log\s*out|lgout|sign\s*out|keluar(?:kan)?)\b/i.test(text)
+  const login = /\b(?:log\s*in|lgin|sign\s*in|masuk|autofill)\b/i.test(text)
+  if (status && (login || logout || /\b(?:sesi|session)\b/i.test(text))) return 'check'
+  if (logout) return 'logout'
+  if (login) return 'login'
+  return null
+}
+
+function safeSite(value) {
+  const input = String(value || '').trim()
+  if (!input || input.length > 2048 || /[\s\\]/.test(input)) return null
+  try {
+    const url = new URL(input.includes('://') ? input : 'https://' + input)
+    if (url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.')) return null
+    // Send only an origin to the launcher. A pasted link can contain login codes.
+    return url.origin
+  } catch { return null }
+}
+
+function suggestedSite(prompt) {
+  const text = String(prompt || '').replace(/\b(?:username|user|password|passwd|pwd|pw|sandi|otp|nim)\b(?:\s*[:=]\s*|\s+)(?:"[^"]*"|'[^']*'|\S+)/gi, '').replace(/\S+@\S+/g, '')
+  if (/\b(?:lms\s+unikom|unikom\s+lms)\b/i.test(text)) return 'https://lms.unikom.ac.id'
+  const match = text.match(/(?:https?:\/\/[^\s,;]+|\b(?:[\w-]+\.)+[a-z]{2,}\b)/i)
+  if (match) return safeSite(match[0]) || ''
+  return /\b(?:ke|buka|to)\s+gmail\b/i.test(text) ? 'https://mail.google.com' : ''
+}
+
+module.exports = { sessionIntent, safeSite, suggestedSite, timelineIntent }

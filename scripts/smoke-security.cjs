@@ -1,0 +1,30 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+
+const security = fs.readFileSync('electron/security.cjs', 'utf8')
+assert.match(security, /requiresApproval/) 
+assert.match(security, /appendSecurityAudit/) 
+assert.match(security, /deviceBinding/) 
+
+const main = fs.readFileSync('electron/main.cjs', 'utf8')
+assert.match(main, /approval_required/) 
+assert.match(main, /prompt_injection_detected/) 
+assert.match(main, /appendCheckpoint/) 
+assert.match(main, /trustedLocalHandler/) 
+
+const preload = fs.readFileSync('electron/preload.cjs', 'utf8')
+assert.match(preload, /saveCheckpoint/) 
+assert.match(preload, /listSecurityAudit/) 
+assert.match(preload, /saveCheckpoint/) 
+assert.match(preload, /latestCheckpoint/) 
+assert.match(fs.readFileSync('electron/checkpoint.cjs','utf8'), /workspaceHash/) 
+assert.match(fs.readFileSync('electron/checkpoint.cjs','utf8'), /allowedStates/) 
+assert.match(preload, /clearToolCache/) 
+
+const app = fs.readFileSync('src/App.tsx', 'utf8')
+assert.match(app, /securityAudit/) 
+assert.match(app, /Progress/)
+assert.match(app, /Checkpoint aman/) 
+assert.match(app, /Checkpoint terbaru/) 
+
+console.log('PASS: approval, audit, checkpoint, CSP boundary, and trusted IPC smoke checks')

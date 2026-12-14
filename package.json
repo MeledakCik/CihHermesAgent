@@ -1,0 +1,101 @@
+{
+  "name": "cikharmes-agent",
+  "private": true,
+  "version": "0.6.1",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
+    "dev:ui": "vite --host 127.0.0.1",
+    "dev:electron": "wait-on http://127.0.0.1:5173 && electron .",
+    "dev:cloud": "npm --prefix ../CikHarmesBe run dev",
+    "build:native": "node scripts/build-native.cjs",
+    "predev": "npm run build:native",
+    "build": "npm run build:native && tsc -b && vite build",
+    "build:cloud": "npm --prefix ../CikHarmesBe run build",
+    "test:cloud": "node scripts/smoke-cloud.cjs",
+    "test:security": "node scripts/smoke-security.cjs",
+    "test:desktop": "node scripts/smoke-workbench.cjs",
+    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs",
+    "test:activity": "node scripts/smoke-workbench.cjs --activity-only",
+    "test:learning:live": "node scripts/smoke-workbench.cjs --live-learning",
+    "test:planner": "node scripts/smoke-workbench.cjs --planner-only",
+    "test:native": "npm run build:native && node scripts/exercise-native.cjs",
+    "test:native-ui": "node scripts/smoke-workbench.cjs --native-only",
+    "test:web": "node scripts/smoke-workbench.cjs --web-only",
+    "test:indicator": "electron scripts/smoke-indicator.cjs",
+    "test:all": "npm run test:training && npm run test:cloud && npm run test:security && npm run test:desktop",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "dist": "npm run build && electron-builder --win nsis"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "id.cikharmes.agent",
+    "productName": "CikHarmes Agent",
+    "npmRebuild": false,
+    "asarUnpack": [
+      "electron/native/*.exe",
+      "electron/session-probe.ps1",
+      "electron/terminal-host.cjs",
+      "node_modules/node-pty/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "!node_modules/node-pty/{deps,src,scripts,typings}/**/*",
+      "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**/*",
+      "!node_modules/node-pty/**/*.pdb",
+      "package.json"
+    ],
+    "win": {
+      "icon": "public/cikharmes.svg",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "diff": "^9.0.0",
+    "docx": "9.16.2",
+    "exceljs": "4.4.0",
+    "fflate": "0.8.4",
+    "lucide-react": "^1.89.0",
+    "node-pty": "1.1.0",
+    "pdfjs-dist": "6.5.438",
+    "pptxgenjs": "4.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "smol-toml": "^1.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.94.0",
+    "pdf-lib": "1.17.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "wait-on": "^9.5.1"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8"
+  }
+}

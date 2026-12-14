@@ -1,0 +1,31 @@
+name: CikHarmes CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm test --prefix backend
+      - run: node --test scripts/test-memory-bridge.mjs
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:training
+      - run: npm run test:cloud
+      - run: node scripts/smoke-security.cjs
+      - run: node --check electron/main.cjs
+      - run: node --check electron/preload.cjs
+      - run: node --check electron/security.cjs
+      - run: node --check electron/checkpoint.cjs

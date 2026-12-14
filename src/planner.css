@@ -1,0 +1,40 @@
+.chat-column:has(.welcome-content){overflow:auto;justify-content:safe center}
+.chat-column:has(.welcome-content) .composer-area{flex-shrink:0}
+.chat-column:has(.welcome-content) .composer-area{width:100%;padding-bottom:5vh}
+.chat-column:has(.welcome-content) .composer-wrap,.chat-column .launchpad,.chat-column .welcome-content h2{width:min(668px,100%);margin-inline:auto}
+.chat-column .welcome-content{padding:0 24px 16px;align-items:stretch}
+.chat-column .welcome-content h2{text-align:left;font-size:clamp(21px,4cqw,28px);font-weight:550;letter-spacing:-.65px;color:#eceff4}
+.chat-column .launchpad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px;margin-top:20px}
+.launchpad button,.task-plan button{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;cursor:pointer;color:#b8c0ce;background:none;border:0;border-radius:8px;font:400 13px/1.45 "Segoe UI",sans-serif;padding:10px}
+.launchpad button>span{flex:1;min-width:0}
+.launchpad button svg{color:#9eb4d4;flex:none}
+.launchpad button svg:last-child{opacity:0}
+.launchpad button:is(:hover,:focus-visible) svg:last-child{opacity:1}
+.launchpad button:hover:enabled,.task-plan button:hover{background:#ffffff0b;color:#f5f8fc}
+.launchpad button:disabled{opacity:.54;cursor:default}
+.launchpad button:focus-visible,.task-plan button:focus-visible{outline:2px solid #aacbfc}
+.task-plan{color:#b2bdca;font:13px/1.5 "Segoe UI",sans-serif;max-width:540px;min-width:0;margin:9px 0 14px}
+.plan-title{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.task-plan .plan-title button{padding:5px 8px;gap:6px;color:#ccd5e2;font-size:12.5px;font-weight:550}
+.task-plan button:first-child{margin-left:-6px}
+.task-plan button[aria-expanded=false] svg{transform:rotate(-90deg)}
+.task-plan small{font:12px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#9ca9bb;margin-left:5px}
+.task-plan button.pause-plan{border:1px solid #ffffff25;color:#c3d6ee;font-size:12px}
+.task-plan ol{padding:0;margin:4px 0 7px 2px;list-style:none;border:0}
+.task-plan li{display:flex;align-items:center;gap:10px;margin:0;padding:5px 0;position:relative;line-height:1.45;color:#a0adbd}
+.task-plan li svg{flex:none}
+.task-plan li+li:before{content:"";position:absolute;left:6px;top:-5px;height:10px;width:1px;background:#414854}
+.task-plan li[data-state=done] svg{color:#8ec9ac}
+.task-plan li[data-state=active]{color:#aecfff;font-weight:550}
+.task-plan li:is([data-state=failed],[data-state=stopped]){color:#ebbc88}
+.task-plan p{font-size:12px;color:#9faebe;margin:6px 0 0 26px}
+.plan-results{margin:10px 0 14px;min-width:0}
+.plan-results summary{cursor:pointer;font-size:13px;font-weight:500;color:inherit;opacity:.85}
+.plan-results summary:hover{opacity:1}
+.previous-chat{display:flex;gap:6px;align-items:center;margin:14px auto 0;padding:6px 10px;color:inherit;opacity:.72;background:transparent;border:0;font-size:13px;cursor:pointer}
+.previous-chat:enabled:hover{opacity:1;text-decoration:underline}
+.previous-chat:disabled{cursor:default}
+.plan-results .markdown-body{margin-top:8px;padding-inline-start:14px;border-left:2px solid #8296ad55;max-height:15rem;overflow:auto;overflow-wrap:anywhere;font-size:14px}
+@media(prefers-reduced-motion:no-preference){.task-plan li[data-state=active] svg{animation:plan-spin 3s linear infinite}}
+@keyframes plan-spin{to{transform:rotate(360deg)}}
+@container(max-width:515px){.chat-column .launchpad{grid-template-columns:1fr;gap:0;margin-top:10px}.launchpad button{padding-block:7px}}

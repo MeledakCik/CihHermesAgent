@@ -1,0 +1,44 @@
+import {useState} from 'react'
+import {Check, CircleAlert, CircleDashed, ChevronDown, ArrowUpLeft, Pause, Play, Square, FolderSearch, MousePointer2, PanelsTopLeft, Globe2, TestTube2,Search} from 'lucide-react'
+import './planner.css'
+
+const presets=[
+  {label:'Cek kesiapan proyek',icon:FolderSearch,value:'Cek kesiapan proyek'},
+  {label:'Kontrol Chrome',icon:MousePointer2,value:'Lihat kontrol di Chrome'},
+  {label:'Latihan remote',icon:TestTube2,value:'Latihan remote'},
+  {label:'Ringkas tab Chrome',icon:Globe2,value:'Ringkas tab aktif di Chrome'},
+  {label:'Buat contoh toko',icon:PanelsTopLeft,value:'Buatkan website toko sepatu modern sampai bisa dijalankan'},
+  {label:'Riset cepat',icon:Search,value:'Cari penjelasan tentang '},
+]
+export function Launchpad({disabled,onPick}:{disabled:boolean;onPick:(text:string)=>void}){
+  return <div className="launchpad" aria-label="Contoh perintah">
+    {presets.map(({label,value,icon:Icon})=><button type="button" key={label} title={value} disabled={disabled} onClick={()=>onPick(value)}>
+      <Icon size={15} strokeWidth={1.7}/><span>{label}</span><ArrowUpLeft size={13}/>
+    </button>)}
+  </div>
+}
+const states={pending:'Menunggu',active:'Berjalan',done:'Selesai',failed:'Gagal',stopped:'Dihentikan'}
+export function PlanView({rows,id,running,paused,hint}:{rows:PlanRow[];id?:string;running:boolean;paused?:boolean;hint?:string}){
+  const [folded,fold]=useState<boolean>()
+  const [note,notice]=useState('')
+  const done=rows.filter(row=>row.state==='done').length
+  const open=!(folded??(!!id&&!running&&done===rows.length))
+  const title=running?paused?'Jeda sebelum langkah berikutnya':'Rencana kerja':done===rows.length?'Rencana selesai':rows.every(r=>r.state==='pending')?'Rencana siap':'Rencana terhenti'
+  async function toggle(){
+    if(!id)return
+    try{if(!await window.hermes.pausePlan(id,!paused))notice('Rencana sudah berakhir.')}
+    catch{notice('Status jeda belum dapat diubah.')}
+  }
+  return <div className="task-plan">
+    <div className="plan-title">
+      <button type="button" aria-expanded={open} onClick={()=>fold(open)}><ChevronDown size={14}/>{title}<small>{done}/{rows.length}</small></button>
+      {id&&running&&(paused||rows.slice(1).some(row=>row.state==='pending'))&&<button className="pause-plan" type="button" onClick={()=>void toggle()} title="Jeda berlaku di antara langkah">{paused?<Play size={13}/>:<Pause size={13}/>}{paused?'Lanjut':'Jeda'}</button>}
+    </div>
+    {open&&<ol>{rows.map(({key,state,label},i)=>{
+      const shown=state==='active'&&!running?'stopped':state
+      const Icon={done:Check,active:CircleDashed,pending:CircleDashed,failed:CircleAlert,stopped:Square}[shown]
+      return <li key={i+key} data-state={shown}><Icon aria-label={states[shown]} size={14}/><span>{label}</span></li>
+    })}</ol>}
+    {(note||open&&hint)&&<p>{note||hint}</p>}
+  </div>
+}

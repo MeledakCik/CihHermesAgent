@@ -1,0 +1,18 @@
+project_id = "cikharmes-cloud"
+
+[api]
+enabled = true
+
+[db]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["cikharmes://auth/callback"]
+
+[functions.portal-health]
+verify_jwt = false
+
+[functions.portal-account]
+verify_jwt = true

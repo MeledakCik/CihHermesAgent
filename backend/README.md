@@ -1,0 +1,53 @@
+# CikHarmes API
+
+Backend untuk profil pengguna, penggunaan model, dan latihan proyek. Supabase memverifikasi akun dan menjalankan kebijakan akses per pengguna. Aplikasi desktop menjalankan browser, CLI, dan computer use.
+
+Deployment produksi berada di tim Vercel `meledakciks-projects` dengan nama proyek `cikharmes-be`. Desktop Windows mulai versi 0.1.12 memakai URL ini secara default. [Status API produksi](https://cikharmes-be.vercel.app/api/health)
+
+## Arsip Turso 1.2.0
+
+Desktop 0.6.1 mengirim hasil lewat `POST /api/training`. API memeriksa sesi Supabase, akses beta dan kunci proyek. Pemilik selalu berasal dari sesi terverifikasi. Gunakan `DELETE /api/training?project=<kunci-proyek>` untuk menghapus arsip akun pada proyek itu. Hentikan sinkronisasi pada perangkat jika tidak ingin arsip dikirim ulang. Penghapusan arsip terpisah dari penghapusan lesson dan data lokal.
+
+Tabel **training_results** menyimpan cuplikan hingga 12 skor latihan agent terakhir dan **tool_stats** memuat jumlah alur, aturan, penggunaan serta perbaikan. Tiap akun dan proyek menyimpan satu cuplikan terbaru per tabel. Perangkat lain dengan riwayat berbeda dapat menggantikan cuplikan skor dan statistik. **codebase_memory** menyimpan penanda teknologi dan hingga 30 urutan langkah baca bila pengguna mengaktifkan memori antarperangkat. Versi memori dibandingkan berdasarkan waktu dan revisi. **training_overflow** tetap dipakai untuk cadangan lesson saat Supabase kehabisan kapasitas.
+
+Di Vercel isi TURSO_DATABASE_URL, TURSO_AUTH_TOKEN dan CIK_TRAINING_KEY dari pengelola rahasia. Kunci terakhir berupa 32 byte acak dalam Base64 untuk enkripsi dan pemetaan ID. Pertahankan nilai itu saat mengganti token Turso. Kehilangannya membuat arsip tidak terbaca. Migrasi produksi saat build membuat tabel jika diperlukan, lalu menguji penyimpanan, pembacaan, isolasi serta pembersihan pada proyek acak sementara. Jangan menaruh rahasia backend di desktop.
+
+Cuplikan hanya memuat metrik dan penanda terbatas. Tidak ada chat, kode, nama file, domain, catatan bebas, atau persetujuan menjalankan alat dalam skema arsip. Penggunaan data untuk melatih model lintas pengguna memerlukan keputusan dan persetujuan terpisah.
+
+## Menjalankan lokal
+
+Gunakan Node.js 24. Salin dua nilai dari proyek Supabase Anda ke .env.local sesuai .env.example.
+
+    npm ci
+    npm test
+    npm run dev
+
+Server lokal melayani http://127.0.0.1:3000/api/health. Tes menggunakan akun dan data simulasi.
+
+## Mengunggah ke Vercel
+
+1. Unggah isi folder CikHarmesBe ke repositori backend, lalu impor repositori tersebut di Vercel. Pilih **Other** dan gunakan direktori yang berisi package.json sebagai **Root Directory**.
+2. Isi **SUPABASE_URL** dan **SUPABASE_PUBLISHABLE_KEY** untuk lingkungan deployment. Endpoint data menggunakan token sesi Supabase pengguna dengan kebijakan RLS.
+3. Jalankan migrasi yang masih tertunda di Supabase menurut urutan nama file dalam `supabase/migrations`. Migrasi 202612120003 membatasi tabel cloud ke profil aktif serta menambahkan ID unik untuk pengiriman ulang statistik.
+4. Jalankan **Deploy**, lalu kunjungi **/api/health** pada domain hasil deployment. Endpoint **/api/me** mengembalikan 401 sampai menerima token pengguna.
+5. Di proyek desktop, isi **VITE_CIKHARMES_API_URL** dengan URL deployment yang diakhiri **/api** sebelum membangun installer.
+
+## Endpoint
+
+| Metode | Rute | Kegunaan |
+|---|---|---|
+| GET | /api/health | Memeriksa fungsi HTTP |
+| GET | /api/me | Membaca profil pengguna yang masuk |
+| POST | /api/usage | Mencatat penggunaan yang dilaporkan klien |
+| GET, POST | /api/lessons | Membaca atau menyimpan latihan pengguna |
+| DELETE | /api/lessons?workspace=… | Menghapus latihan pengguna di satu proyek |
+
+Semua endpoint data menggunakan header Authorization dengan skema Bearer. Pemeriksaan kesehatan bersifat publik.
+
+## Akses beta dan cadangan
+
+Profil baru memiliki status `waitlist`. Pengelola dapat menetapkan status `active` melalui dashboard Supabase. Profil `suspended` dan `waitlist` hanya bisa memeriksa profil sendiri. API memverifikasi identitas dan status sebelum mengakses data, termasuk cadangan.
+
+Simpan `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` sebagai secret produksi di Vercel untuk database Turso khusus. URL harus menggunakan skema libsql dan host turso.io. Backend membuat tabel `training_overflow` saat pertama diakses. Bila penulisan latihan ditolak karena kapasitas atau mode baca saja, API memakai Turso dan melaporkan `storage` pada respons. GET menggabungkan dua sumber per pengguna, proyek, dan pola dengan memilih entri terbaru. Nilai `backup` menunjukkan kesiapan cadangan. Hapus entri dengan filter proyek dan pola untuk membersihkan kedua penyimpanan.
+
+Turso menyimpan data latihan yang melimpah. Otentikasi dan profil masih memerlukan Supabase. Kegagalan jaringan, kegagalan otorisasi, dan statistik yang gagal terkirim ditangani oleh antrean desktop. Untuk statistik, kirim UUID `eventId` yang sama pada percobaan ulang.

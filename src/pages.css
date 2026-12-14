@@ -1,0 +1,149 @@
+/* One visual system for Settings, Skills and MCP. Loaded last and built only from the theme tokens. */
+:root{--good:mediumaquamarine;--switch:rgb(57 119 206)}
+:root[data-theme=light]{--good:seagreen}
+.app-shell .secondary-page{--hair:color-mix(in srgb,var(--edge) 62%,transparent)}
+.app-shell .page-heading h1{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-size:22px;font-weight:600;letter-spacing:-.3px;color:var(--ink)}
+.app-shell .page-heading p{font-size:13px;color:var(--dim)}
+.app-shell .page-heading .eyebrow{display:none}
+.app-shell .page-heading{border-color:var(--line2)}
+.app-shell .topbar-actions .secondary-button{font-size:12px;min-height:32px}
+.app-shell .crumb-sep{color:var(--dim)}
+
+.app-shell :is(.settings-card,.skill-card,.server-card,.skill-catalog-panel,.mcp-callout){background:var(--surface);border:1px solid var(--hair);border-radius:12px;box-shadow:none}
+.settings-page .settings-card{padding:20px}
+.settings-page .simple-sync{padding:4px 20px}
+.settings-page .simple-sync>div+div{border-color:var(--hair)}
+
+/* Headings line up with the first line of their text. */
+.settings-page .settings-card-heading{align-items:flex-start;gap:12px;margin-bottom:14px}
+.settings-page .settings-card-heading>div:last-child{min-width:0}
+.settings-page :is(.settings-icon,.learn-line .settings-icon,.practice-title .settings-icon){width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:var(--selected);color:var(--blue)}
+.settings-page :is(.settings-card-heading b,.learning b,.simple-sync .sync-heading b){font-size:15px;font-weight:600;color:var(--ink)}
+.settings-page :is(.settings-card-heading p,.learning p,.simple-sync p){margin-top:2px;font-size:13px;line-height:1.5;color:var(--dim);max-width:68ch}
+.settings-page .settings-card-heading code{font-size:12px;color:var(--ink)}
+
+/* Rows are separated by a hairline instead of a box inside a box. */
+.settings-page :is(.provider-settings-row,.model-default-row,.model-provider-row,.api-key-row,.usage-row,.google-availability){display:flex;align-items:center;gap:12px;min-height:60px;padding:11px 0;margin:0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none}
+.settings-page .usage-row{display:grid}
+.settings-page .settings-card :is(.provider-settings-row,.model-default-row,.model-provider-row,.api-key-row,.google-availability)>div:not(.provider-logo){display:block;flex:1;min-width:0}
+.settings-page .settings-card :is(.provider-settings-row,.model-default-row,.model-provider-row,.api-key-row,.google-availability,.usage-row) b{display:block;font-size:14px;font-weight:500;color:var(--ink)}
+.settings-page .settings-card :is(.provider-settings-row,.model-default-row,.model-provider-row,.api-key-row,.google-availability,.usage-row)>div:not(.provider-logo)>span{display:block;margin-top:2px;font-size:13px;line-height:1.5;color:var(--dim);max-width:68ch}
+.settings-page .provider-logo{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:var(--hover);color:var(--dim);font:600 14px "Segoe UI",sans-serif}
+.settings-page .model-catalog-card{gap:0}
+.settings-page .model-catalog-group{gap:0;margin-top:18px}
+.settings-page .model-group-title{padding-bottom:8px;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--dim)}
+.settings-page :is(.settings-callout,.provider-note){display:flex;gap:8px;margin:6px 0 14px;padding:0;border:0;background:none;font-size:13px;line-height:1.5;color:var(--dim);max-width:74ch}
+.settings-page .provider-note{display:block;margin:12px 0}
+.settings-page .provider-note strong{color:var(--ink);font-weight:600}
+.settings-page .settings-callout svg{margin-top:3px;color:var(--dim)}
+.settings-page .settings-callout span{font-size:13px}
+.settings-page .provider-refresh-row{flex-wrap:wrap;margin:4px 0 12px}
+.settings-page .provider-refresh-row>span{font-size:13px;color:var(--dim)}
+.settings-page .connection-message{font-size:13px;color:var(--dim);margin:8px 0 0}
+.settings-page .connection-message.cloud-auth-error{color:var(--ink)}
+
+.settings-page .cloud-account-card{display:grid;gap:14px}
+.account-line{display:flex;align-items:center;gap:14px}
+.account-avatar{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--selected);color:var(--blue);font-size:17px;font-weight:600;text-transform:uppercase}
+.account-line>div:not(.account-avatar){flex:1;min-width:0}
+.account-line b{display:block;font-size:15px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-line p{display:flex;align-items:center;gap:7px;margin:2px 0 0;font-size:13px;color:var(--dim)}
+.account-line .account-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--dim)}
+.account-line .account-dot.active{background:var(--good)}
+.account-note{margin:0;padding-top:13px;border-top:1px solid var(--hair);font-size:13px;line-height:1.5;color:var(--dim)}
+
+/* Controls */
+.main-area .secondary-page :is(.primary-button,.secondary-button){min-height:34px;padding:0 13px;border-radius:8px;font-size:13px;font-weight:500;gap:7px;white-space:nowrap;flex:none}
+.main-area :is(.secondary-page .secondary-button,.topbar-actions .secondary-button){border:1px solid var(--edge);color:var(--ink);background:transparent}
+.main-area :is(.secondary-page .secondary-button,.topbar-actions .secondary-button):hover:not(:disabled){background:var(--hover);border-color:var(--edge);color:var(--ink)}
+.main-area .secondary-page :is(.primary-button,.practice-start){border:1px solid transparent;background:var(--blue);color:var(--paper);font-size:13px}
+.main-area .secondary-page :is(.primary-button,.practice-start):hover:not(:disabled){background:color-mix(in srgb,var(--blue) 86%,var(--ink))}
+.main-area .secondary-page .primary-button:disabled{opacity:1;background:var(--selected);color:var(--blue)}
+.main-area .secondary-page .text-button{font-size:13px;color:var(--blue);gap:6px}
+.main-area .secondary-page .danger-text{color:var(--dim)}
+.main-area .secondary-page .danger-text:hover{color:var(--ink)}
+.secondary-page .toggle{width:36px;height:20px;flex:0 0 36px;margin:0 0 0 auto}
+.secondary-page .toggle span{border:0;background:var(--edge)}
+.secondary-page .toggle span::after{width:14px;height:14px;top:3px;left:3px;background:white}
+.secondary-page .toggle input:checked+span{background:var(--switch)}
+.secondary-page .toggle input:checked+span::after{left:19px;background:white}
+.secondary-page .settings-card :is(input:not([type=checkbox]),textarea),.settings-page .folder-control code,.secondary-page .search-box{border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px}
+.secondary-page .settings-card :is(input:not([type=checkbox]),textarea):focus{border-color:var(--blue);box-shadow:none}
+.secondary-page :is(input,textarea)::placeholder{color:var(--dim)}
+.settings-page .folder-control code{padding:8px 11px;font-size:12px}
+.settings-page .memory-footer>span{font-size:12px;color:var(--dim)}
+
+/* Computer, security and limits */
+.settings-page :is(.capability-grid,.security-grid){gap:0 28px;margin:0}
+.settings-page :is(.capability-grid,.security-grid)>div{padding:12px 0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;color:var(--blue)}
+.settings-page .capability-grid svg{margin-top:3px;flex:none}
+.settings-page :is(.capability-grid,.security-grid) b{font-size:14px;font-weight:500;color:var(--ink)}
+.settings-page :is(.capability-grid small,.security-grid span){font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.settings-page .mode-choice{min-height:58px;padding:10px 13px;gap:11px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--dim)}
+.settings-page .mode-choice:hover{background:var(--hover)}
+.settings-page .mode-choice.active{border-color:var(--blue);background:var(--selected);color:var(--blue)}
+.settings-page .mode-choice b{font-size:14px;font-weight:500;color:var(--ink)}
+.settings-page .mode-choice small{margin-top:1px;font-size:13px;color:var(--dim)}
+.settings-page .sandbox-choice-row{margin-bottom:12px}
+.settings-page .budget-grid{gap:14px;margin-top:12px}
+.settings-page .budget-grid label{font-size:13px;color:var(--dim)}
+.settings-page :is(.checkpoint-list,.audit-list){gap:0;margin-top:16px}
+.settings-page :is(.checkpoint-list,.audit-list)>div{padding:8px 0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none}
+.settings-page :is(.checkpoint-list,.audit-list) :is(b,span){font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+.settings-page :is(.checkpoint-list,.audit-list)>b{padding-bottom:8px;font-size:13px;color:var(--ink)}
+.settings-page .training-metrics div{border-color:var(--hair);background:none}
+.settings-page .settings-version,.settings-page .settings-version span{font:12px "Segoe UI",sans-serif;color:var(--dim)}
+.settings-page .learn-tabs button span{color:inherit}
+.settings-page .learn-heading span{color:var(--dim)}
+
+/* Skills and MCP */
+.secondary-page .page-toolbar{justify-content:flex-start;flex-wrap:wrap;gap:9px}
+.secondary-page .search-box{height:36px;flex:1 1 220px;width:auto;max-width:360px;margin-right:auto}
+.secondary-page .search-box input{font-size:13px;color:var(--ink)}
+.secondary-page .section-title{margin-right:auto}
+.secondary-page .section-title span{display:none}
+.secondary-page .section-title b{font-size:15px;color:var(--ink)}
+.secondary-page .button-row{flex-wrap:wrap}
+.secondary-page .skill-catalog-panel{padding:16px 18px;margin-bottom:14px}
+.secondary-page :is(.skill-catalog-panel,.mcp-callout) b{font-size:14px;font-weight:600;color:var(--ink)}
+.secondary-page :is(.skill-catalog-panel p,.mcp-callout p){font-size:13px;color:var(--dim);max-width:72ch}
+.secondary-page .skill-catalog-panel>small{font-size:12px;color:var(--dim)}
+.secondary-page .skill-catalog-panel code{font-size:12px;color:var(--ink)}
+.secondary-page .skill-catalog-links button{padding:7px 11px;border-color:var(--edge);background:none;color:var(--ink);font-size:13px}
+.secondary-page .skill-catalog-links button:hover{border-color:var(--edge);background:var(--hover);color:var(--ink)}
+.secondary-page .skill-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.secondary-page .skill-card{padding:16px;min-height:0}
+.secondary-page .skill-card:hover{border-color:var(--edge);background:var(--hover);transform:none}
+.secondary-page .skill-card.selected{border-color:var(--blue);background:var(--selected)}
+.secondary-page :is(.skill-card-icon,.callout-symbol,.server-mark){width:34px;height:34px;flex:0 0 34px;border:0;border-radius:9px;background:var(--selected);color:var(--blue)}
+.secondary-page .skill-card>b{font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.secondary-page .skill-card>p{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--dim)}
+.secondary-page .skill-card-footer{display:none}
+.secondary-page :is(.selected-label,.inactive-label){font-size:12px;color:var(--dim)}
+.secondary-page .selected-label{color:var(--blue)}
+.secondary-page .mcp-callout{padding:16px 18px;gap:13px;align-items:flex-start}
+.secondary-page .protocol-tag{display:none}
+.secondary-page .empty-state-panel{border-color:var(--edge);border-radius:12px;background:none}
+.secondary-page .empty-state-panel h3{font:600 16px "Segoe UI",sans-serif;color:var(--ink)}
+.secondary-page .empty-state-panel p{font-size:13px;color:var(--dim);max-width:52ch}
+.secondary-page .empty-state-panel code{font-size:12px;color:var(--ink)}
+.secondary-page .server-card{padding:16px 18px}
+.secondary-page .server-main{gap:13px}
+.secondary-page .server-name-row>b{font-size:14px;color:var(--ink)}
+.secondary-page .transport-badge{border-color:var(--edge);background:none;color:var(--dim);font:12px "Segoe UI",sans-serif}
+.secondary-page .server-info>code{font-size:12px;color:var(--dim)}
+.secondary-page :is(.server-runtime,.tool-discovery-head,.server-error){font-size:12px}
+.secondary-page :is(.server-runtime,.tool-discovery-head,.server-action-hint){color:var(--dim)}
+.secondary-page .server-error{color:var(--ink)}
+.secondary-page :is(.tool-discovery,.server-actions,.server-error){margin-left:47px;border-color:var(--hair)}
+.secondary-page .server-actions{flex-wrap:wrap}
+.secondary-page .tool-pills span{border-color:var(--hair);background:var(--hover);color:var(--ink);font-size:12px}
+.secondary-page .server-action-hint,.secondary-page .security-footnote,.main-area .mcp-scope-note{font-size:12px;color:var(--dim)}
+.secondary-page .import-notice{margin:0 0 13px;font-size:13px;border-color:var(--hair);background:var(--selected);color:var(--ink)}
+
+@media(max-width:850px){
+  .settings-page .settings-card{padding:16px}
+  .settings-page .simple-sync{padding:4px 16px}
+  .settings-page .mode-choice-row{grid-template-columns:1fr}
+  .settings-page .api-key-row{flex-wrap:wrap}
+}

@@ -699,7 +699,7 @@ function App() {
     chat: ['Ruang kerja', 'Percakapan dengan konteks skill dan MCP pilihan Anda'],
     skills: ['Pustaka skill', `${skills.length} skill terdeteksi dari folder plugin`],
     mcp: ['Koneksi MCP', 'Kelola tools dan sumber data yang boleh dipakai agent'],
-    settings: ['Pengaturan', 'Atur folder kerja, direktori skill, dan preferensi agent'],
+    settings: ['Pengaturan', 'Akun, model, folder proyek, dan izin komputer'],
   } satisfies Record<Page, [string, string]>)[page], [page, skills.length])
 
   const openTerminal=()=>{setPage('chat');setProgressOpen(false);setPanelOpen(true);revealPanel({view:'terminal'})}
@@ -1225,21 +1225,30 @@ function CloudAccountCard() {
     }
   }
 
-  return <section className="settings-card cloud-account-card">
-    <div className="settings-card-heading"><div className="settings-icon blue"><UserRound size={17} /></div><div><b>Akun CikHarmes</b><p>Masuk dengan Google untuk menghubungkan profil CikHarmes.</p></div></div>
-    <div className="provider-settings-row cloud-account-row">
-      <div className="provider-logo gemini-logo"><Globe2 size={16} /></div>
-      <div><b>{email || 'Belum masuk'}</b><span>{email ? 'Google terhubung ke akun CikHarmes.' : authReady ? 'Gunakan akun Google untuk masuk.' : 'Memeriksa sesi…'}</span></div>
+  const access = cloud.profile?.accessStatus
+  const state = !supabaseConfigured ? 'Login belum tersedia pada versi ini.'
+    : !authReady ? 'Memeriksa sesi…'
+    : !email ? 'Masuk agar data proyek tersimpan di akunmu.'
+    : !cloud.configured ? 'Masuk dengan Google'
+    : cloud.loading ? 'Memeriksa akses…'
+    : access === 'active' ? 'Masuk dengan Google · Tersambung'
+    : access === 'waitlist' ? 'Masuk dengan Google · Menunggu persetujuan akses'
+    : access === 'suspended' ? 'Akses akun sedang ditangguhkan'
+    : 'Masuk dengan Google · Status akses belum bisa dimuat'
+
+  return <section className="settings-card cloud-account-card" aria-label="Akun CikHarmes">
+    <div className="account-line">
+      <div className="account-avatar" aria-hidden="true">{email ? email.slice(0, 1) : <UserRound size={19} />}</div>
+      <div><b title={email || undefined}>{email || 'Akun CikHarmes'}</b><p role="status">{email && <span className={access === 'active' ? 'account-dot active' : 'account-dot'} />}{state}</p></div>
       {!supabaseConfigured
         ? <button className="secondary-button" disabled>Login belum disiapkan</button>
         : email
           ? <button className="secondary-button" disabled={busy} onClick={() => void signOut()}><LogOut size={14} /> Keluar</button>
           : <button className="primary-button" disabled={busy || !authReady} onClick={() => void signIn()}>{busy ? <><span className="loading-ring small" /> Membuka…</> : <><LogIn size={14} /> Masuk dengan Google</>}</button>}
     </div>
-    {email && cloud.configured && <div className="connection-message" role="status">{cloud.loading ? 'Memeriksa profil cloud…' : cloud.profile ? 'Akses cloud · ' + cloud.profile.accessStatus : 'Profil cloud belum tersedia.'}</div>}
     {!supabaseConfigured && <div className="connection-message cloud-auth-error"><CircleAlert size={14} /> Koneksi CikHarmes belum disiapkan pada build aplikasi ini.</div>}
     {notice && <div className={noticeIsError ? 'connection-message cloud-auth-error' : 'connection-message'} role={noticeIsError ? 'alert' : 'status'}>{noticeIsError ? <CircleAlert size={14} /> : <CircleCheck size={14} />}{notice}</div>}
-    <div className="settings-callout cloud-account-note"><ShieldCheck size={15} /><span>Akun ini untuk profil CikHarmes. Akses model ChatGPT, Claude, Gemini, DeepSeek, atau Groq tetap mengikuti akun dan paket masing-masing.</span></div>
+    <p className="account-note">Akun ini hanya untuk CikHarmes. ChatGPT, Claude, Gemini, dan model lain memakai akun dan paketnya sendiri.</p>
   </section>
 }
 

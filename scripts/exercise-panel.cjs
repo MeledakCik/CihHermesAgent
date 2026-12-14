@@ -129,8 +129,10 @@ async function testPanel({win,js,until,delay,send,first}){
   await until(()=>!win.contentView.children.includes(tab),'switch away from web panel')
   assert.match(await send('buat tool contoh => langkah asing'),/Gunakan langkah/)
   const total=await js('document.querySelectorAll(".message.user").length')
+  // The old row stays until the retry starts, so wait for the row of the new reply.
+  await js('document.querySelector(".retry-row").dataset.before="1"')
   await click('.retry-row button')
-  await until(()=>js('document.querySelector(".retry-row") && !document.querySelector(".message:last-child .agent-status")'),'retry resolved')
+  await until(()=>js('!!document.querySelector(".retry-row:not([data-before])") && !document.querySelector(".message:last-child .agent-status")'),'retry resolved')
   assert.equal(await js('document.querySelectorAll(".message.user").length'),total)
   await js('Array.from(document.querySelectorAll(".retry-row button")).find(b=>b.innerText==="Edit pesan").click()')
   assert.equal(await js('document.querySelector(".composer-wrap textarea").value'),'buat tool contoh => langkah asing')

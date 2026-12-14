@@ -52,7 +52,7 @@ if (!process.versions.electron) {
   async function test() {
     const win = await until(() => BrowserWindow.getAllWindows().find(w => /dist\/index\.html$/.test(w.webContents.getURL())), 'main window')
     const js = source => win.webContents.executeJavaScript(source).catch(error=>{
-      if(process.env.CIKHARMES_TEST_PHASE==='activity')console.error('Activity fixture failed at',source.slice(0,130))
+      console.error('Page step failed:',source.slice(0,160))
       throw error
     })
     const ready = () => until(() => js('Boolean(document.querySelector(".composer-wrap textarea"))'), 'composer')

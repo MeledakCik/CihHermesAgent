@@ -4,6 +4,10 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.6.5
+
+Menu proyek tidak lagi terpotong di sidebar. Daftar chat lebih lega, dan sidebar menyesuaikan jendela yang pendek.
+
 ### CikHarmes 0.6.4
 
 Pengaturan, Skills dan Server MCP memakai satu gaya yang sama di tema gelap dan terang, dengan teks yang lebih besar dan kartu akun yang lebih ringkas.

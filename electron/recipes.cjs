@@ -30,14 +30,18 @@ function recipe(input) {
   return result
 }
 const sourceName=value=>typeof value==='string' && /^(?:Codex|Hermes|MCP|Riset|Browser|Tool|Pengguna)(?: [a-z0-9._ -]{1,48})?$/i.test(value)&&!sensitive.test(value) ? value : 'Model'
-const guidance = 'Utamakan tool aktif. Alur baru yang berulang boleh diusulkan untuk ditinjau pada baris terakhir, tanpa info pribadi, URL, kode, perintah atau rahasia.'
-const workflowGuide='CIK_TOOL {"trigger":"orientasi kode","action":"workflow","steps":["project.files","cli.versions"]} (1–5 ID: '+ids.join(',')+'). Action lain tanpa steps: timeline, read, catalog, skill (+skill ID), research (+topic publik).'
+const guidance = 'Utamakan tool aktif. Jika tugas ini berpola dan akan berguna lagi, buat satu tool pada baris terakhir. Tool diuji lalu disimpan otomatis. Tanpa info pribadi, URL, kode, perintah atau rahasia.'
+const workflowGuide='CIK_TOOL {"trigger":"orientasi kode","action":"workflow","steps":["project.files","cli.versions"]} (1–5 ID: '+ids.join(',')+'). Action lain tanpa steps: timeline, read, catalog, skill (+skill ID), research (+topic publik). Untuk menghitung atau mendaftar nama file: CIK_TOOL {"name":"total js","program":{"source":"files|folders|scripts|tests","filter":"all|suffix|prefix|contains","value":".js","mode":"list|count|extensions","order":"asc|desc"}}.'
 function extract(text) {
   const m=/(?:^|\n)CIK_TOOL[ \t]+([^\r\n]+)\s*$/.exec(text)
   if(!m)return {text}
-  let tool=null
-  try { if(m[1].length<600) tool=recipe(JSON.parse(m[1])) } catch { /* refuse malformed proposals */ }
-  return {text:text.slice(0,m.index).trim() || (tool?'Usulan tool siap ditinjau di Pengaturan → Training.':'Usulan tidak memenuhi format tool.'),tool}
+  let tool=null,program
+  try {
+    const raw=m[1].length<600?JSON.parse(m[1]):null
+    if(raw?.program&&typeof raw.name==='string'&&Object.keys(raw).length===2)program=raw
+    else tool=recipe(raw)
+  } catch { /* refuse malformed proposals */ }
+  return {text:text.slice(0,m.index).trim() || (tool||program?'Tool sedang diuji sebelum disimpan.':'Usulan tidak memenuhi format tool.'),tool,...(program?{program}:{})}
 }
 function researchTopic(text) {
   const m=/^\s*(?:(?:tolong|coba|bantu|dong)\s+)*(?:cari(?:kan)?\s+(?:penjelasan|informasi|info|referensi)|riset(?:kan)?|research|telusuri|apa itu)\s+(?:(?:tentang|mengenai)\s+)?(.+?)\s*(?:dong|ya)?[.!?]*$/i.exec(text)
@@ -54,4 +58,4 @@ function smallTalk(text,history=[],project='') {
   if(/^(?:oke|ok|sip|mantap|siap)$/.test(t))return recent?'Siap. Kalau mau lanjut, sebutkan langkah berikutnya.':'Siap, mau mulai dari mana?'
   return null
 }
-module.exports={hash,normalize,recipe,sourceName,guidance:guidance+' '+workflowGuide,extract,researchTopic,smallTalk}
+module.exports={phrase,hash,normalize,recipe,sourceName,guidance:guidance+' '+workflowGuide,extract,researchTopic,smallTalk}

@@ -202,3 +202,30 @@
   .app-shell .sidebar .conversation-history{flex-basis:90px}
   .app-shell .sidebar .app-select-options{max-height:190px}
 }
+
+/* Model choices */
+.settings-page .model-entry{border-top:1px solid var(--hair)}
+.settings-page .model-entry .model-provider-row{border:0}
+.settings-page .model-refresh{margin-left:auto}
+.settings-page .model-pick{display:flex;flex-wrap:wrap;gap:9px;margin:0;padding:0 0 13px}
+.settings-page .model-pick :is(.app-select,input){flex:1 1 240px;min-width:0;max-width:440px}
+.settings-page .model-pick input{height:36px;padding:0 11px}
+.settings-page .model-notice{margin:0;padding:0 0 13px;font-size:13px;color:var(--ink)}
+
+/* Privacy */
+.settings-page .simple-sync .privacy-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 20px}
+.settings-page .privacy-actions span{font-size:13px;color:var(--dim)}
+.settings-page .known-project summary{width:max-content;margin-top:6px;font-size:13px;color:var(--blue);cursor:pointer}
+.settings-page .known-project pre{margin:6px 0 0;font:13px/1.6 "Segoe UI",sans-serif;white-space:pre-wrap;color:var(--dim)}
+.privacy-dialog{width:min(680px,calc(100vw - 40px));max-height:84vh;padding:0;border:1px solid var(--edge);border-radius:14px;background:var(--surface);color:var(--ink)}
+.privacy-dialog::backdrop{background:rgb(0 0 0/.55)}
+.privacy-sheet{position:relative;padding:26px 30px 30px}
+.privacy-sheet .close-modal{position:absolute;top:16px;right:16px}
+.privacy-sheet .markdown-body{font-size:14px;line-height:1.6}
+.privacy-sheet h1{margin:0 40px 4px 0;font-size:21px}
+.privacy-sheet h2{margin:22px 0 6px;font-size:15px}
+.training-invite{display:flex;gap:12px;width:100%;max-width:640px;margin:20px auto 0;padding:15px 17px;border:1px solid var(--edge);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left}
+.training-invite>svg{flex:none;margin-top:2px;color:var(--blue)}
+.training-invite b{font-size:14px;font-weight:600}
+.training-invite p{margin:4px 0 11px;font-size:13px;line-height:1.5;color:var(--dim)}
+.training-invite div>div{display:flex;flex-wrap:wrap;gap:9px 12px}

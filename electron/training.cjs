@@ -12,6 +12,10 @@ const syncMemory=require('./memory-sync.cjs')
 const jobs=require('./jobs.cjs')
 const planner=require('./planner.cjs')
 const {recipe,hash,normalize,sourceName} = require('./recipes.cjs')
+const knowledge=require('./knowledge.cjs')
+const terms=require('./knowledge-terms.json')
+const {requestText}=require('./privacy.cjs')
+const {createConsent,version:policyVersion}=require('./consent.cjs')
 
 // A small local observation window keeps one old success from dominating newer outcomes.
 function performanceOf(row){
@@ -20,8 +24,13 @@ function performanceOf(row){
   return {attempts:history.length,passed,score:(passed+1)/(history.length+2)}
 }
 
-function createTraining({root,read,write,serialize,request=fetch,now=Date.now,library,validateBuild=lab.testBuild,compareRepair=lab.compareRepair}) {
+function comboName(steps){
+  const long='gabung '+steps.map(id=>tasks[id][0].toLowerCase()).join(' dan ')
+  return long.length<=80?long:'gabung '+steps.map(id=>tasks[id][0].split(' ')[0].toLowerCase()).join(' + ')
+}
+function createTraining({root,read,write,serialize,request=fetch,now=Date.now,library,validateBuild=lab.testBuild,compareRepair=lab.compareRepair,collectProfile=require('./project-profile.cjs').collect}) {
   const sessions=new Map()
+  const consentOf=createConsent({root,read,write,serialize,now})
   function session(folder,owner='') {
     const scope=hash(JSON.stringify([owner,path.resolve(folder).toLowerCase()]))
     if(sessions.has(scope)) return sessions.get(scope)
@@ -30,7 +39,8 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
     const defaultKey=hash(path.resolve(folder).toLowerCase()).slice(0,24)
     let status=owner?'pending':'local', backup='unknown',pendingSync=null, previousStep=null,archiveStatus='local'
     const load=()=>read(file,{enabled:true,cloud:true,key:defaultKey,rows:[],events:[],cache:[],lastSync:0})
-    let indexed
+    const consent=consentOf(owner)
+    let indexed,profiling=null
     function index(s){
       if(!library)return
       const key=s.rows.map(r=>r.id+r.decision).join(',')+'|'+(s.programs||[]).map(r=>r.id+r.versions.at(-1).key+r.uses).join(',')
@@ -73,21 +83,25 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
           if(stat.isFile() && stat.size<2048) return recipe(JSON.parse(await fs.readFile(file,'utf8')))
         }catch{/* skip unreadable entries */}
       }))
-      await change(s=>{
-        for(const tool of proposals) if(tool && put(s,tool,'MCP') && s.cloud && owner){
+      for(const tool of proposals){
+        if(!tool||!await api.testProposal(tool,'MCP').catch(()=>false))continue
+        await change(s=>{
+          if(!s.cloud||!owner)return
           s.events.push({eventId:randomUUID(),provider:'MCP',estimatedTokens:0,toolCalls:1,success:true})
           s.events=s.events.slice(-500)
-        }
-      })
+        })
+      }
       await Promise.all(files.map(name=>fs.unlink(path.join(inbox,name)).catch(()=>{})))
     }
     async function snapshot(){
       await ingest()
       const s=await load()
+      const prefs=await consent.get()
+      if(prefs.paused)s.cloud=false
       let tools
       if(s.enabled)index(s)
       try{tools=library?.stats(scope)}catch{ /* optional local cache */ }
-      return {scope,key:s.key,shareMemory:s.shareMemory!==false,memorySynced:!!s.stamp&&!s.stamp.dirty,enabled:s.enabled,cloud:s.cloud,archiveStatus:owner&&s.cloud&&s.enabled?archiveStatus:'local',archiveAt:s.archiveAt,archiveTrials:s.archiveTrials||0,status:!s.cloud||!owner?'local':status,backup,cloudCount:s.cloudCount||0,
+      return {scope,key:s.key,consent:{granted:prefs.granted,asked:prefs.asked,version:policyVersion,pending:prefs.dirty,signedIn:!!owner,examples:prefs.granted?(s.examples||[]).length:0},knowledge:knowledge.overviewOf(s),shareMemory:s.shareMemory!==false,memorySynced:!!s.stamp&&!s.stamp.dirty,enabled:s.enabled,cloud:s.cloud,archiveStatus:owner&&s.cloud&&s.enabled?archiveStatus:'local',archiveAt:s.archiveAt,archiveTrials:s.archiveTrials||0,status:!s.cloud||!owner?'local':status,backup,cloudCount:s.cloudCount||0,
         metrics:{reused:s.reused||0,saved:s.saved||0,repairs:s.repairs||0,rollbacks:s.rollbacks||0,routes:s.routes||[]},tools,job:jobs.describe(s.job),autoRead:s.autoRead!==false,useMemory:s.useMemory!==false,memory:lab.memoryOf(s),
         builds:{passed:s.rows.filter(r=>r.checked===true).length,failed:s.buildFailures||0},
         queue:owner?Number(syncMemory.enabled(s)&&!!s.stamp?.dirty)+s.events.length+s.rows.filter(r=>r.dirty).length:0,lastSync:s.lastSync,
@@ -102,11 +116,19 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         })}
     }
     async function action(op,value) {
+      if(op==='contribute'){
+        if(!owner)throw Error('Masuk terlebih dahulu.')
+        if(typeof value!=='boolean')throw Error('Pilihan tidak valid.')
+        await consent.choose(value)
+        if(!value)await change(s=>{delete s.examples})
+        return
+      }
+      if(op==='cloud'&&value===true)await consent.resume()
       return change(s=>{
         if(op==='forgetJob'&&value===scope){delete s.job;return}
-        if(op==='resetAdaptive'&&value===scope){s.adaptive=[];s.plans=[];s.trials=[];s.agentLab=[];s.reused=0;s.saved=0;s.repairs=0;s.rollbacks=0;s.routes=[];return}
+        if(op==='resetAdaptive'&&value===scope){s.adaptive=[];s.plans=[];s.trials=[];s.agentLab=[];s.reused=0;s.saved=0;s.repairs=0;s.rollbacks=0;s.routes=[];if(s.knowledge){s.knowledge.outcomes={};s.knowledge.routes={}}s.wipe=true;return}
         if(op==='resetTools'&&value===scope){library?.clear(scope);return}
-        if(op==='forgetMemory'&&value===scope){s.memory={};s.notes=[];syncMemory.changed(s,now());return}
+        if(op==='forgetMemory'&&value===scope){s.memory={};s.notes=[];delete s.knowledge;delete s.examples;s.wipe=true;syncMemory.changed(s,now());return}
         if(['enabled','cloud','autoRead','useMemory','shareMemory'].includes(op) && typeof value==='boolean'){
           s[op]=value
           if(op==='shareMemory'&&value&&!s.stamp&&(s.memory?.recent?.length||s.memory?.traits?.length))syncMemory.changed(s,now())
@@ -115,7 +137,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
           return
         }
         if(op==='link' && typeof value==='string' && /^[a-f0-9]{24}$/.test(value) && !s.rows.length && !s.events.length) {
-          s.key=value;s.lastSync=0;delete s.stamp;delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;archiveStatus='local';status='pending';return
+          s.key=value;s.lastSync=0;delete s.stamp;delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;delete s.knowledge;archiveStatus='local';status='pending';return
         }
         const row=s.rows.find(r=>r.id===value)
         if(op==='rollback'&&row?.strategy===2){
@@ -132,8 +154,8 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         row.decision=op;touch(row)
       })
     }
-    async function syncArchive(call,workspacePath,key){
-      const state=await load()
+    async function syncArchive(call,workspacePath,key,version){
+      const state=version>=2?await change(s=>{if(syncMemory.enabled(s))s.outgoing=knowledge.encode(s,now())||null;else delete s.outgoing;return s}):await load()
       if(!state.cloud||!state.enabled||state.key!==key){archiveStatus='local';return}
       const readMemory=syncMemory.enabled(state)
       const lesson=readMemory&&state.stamp?syncMemory.encode({...state,stamp:{...state.stamp,dirty:true}},workspacePath):null
@@ -146,7 +168,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       }
       const body={project:key,readMemory,trials:(state.trials||[]).slice(-12).map(({at,passed,total})=>({at,passed,total})),
         ...(Object.values(stats).some(Boolean)||state.archiveStats?{stats}:{}),
-        ...(lesson?{memory:JSON.parse(lesson.instruction)}:{})}
+        ...(lesson?{memory:JSON.parse(lesson.instruction)}:{}),...(version>=2&&readMemory&&state.outgoing?{knowledge:state.outgoing}:{})}
       const fingerprint=hash(JSON.stringify(body))
       const changed=state.archiveHash!==fingerprint
       if(!changed&&!readMemory&&state.archiveAt){archiveStatus='ready';return}
@@ -157,6 +179,8 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       await change(current=>{
         if(!current.enabled||!current.cloud||current.key!==key)return
         if(readMemory&&data.memory)syncMemory.merge(current,{workspacePath,pattern:syncMemory.pattern,instruction:JSON.stringify(data.memory)},workspacePath,now())
+        if(readMemory&&data.knowledge&&syncMemory.enabled(current))knowledge.merge(current,data.knowledge,now())
+        delete current.outgoing
         current.archiveHash=fingerprint
         current.archiveAt=now()
         current.archiveTrials=data.trials.length
@@ -164,14 +188,48 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         archiveStatus='ready'
       })
     }
+    async function learnProfile(signal){
+      const s=await load()
+      if(!s.enabled||s.useMemory===false||now()-(s.knowledge?.seen||0)<3600000)return
+      return profiling??=(async()=>{
+        const profile=await collectProfile({folder,signal}).catch(()=>null)
+        await change(state=>{
+          if(!state.enabled||state.useMemory===false)return
+          const k=knowledge.stateOf(state),seen=profile&&hash(JSON.stringify(profile))
+          k.seen=now()
+          // Compare with the previous look at this folder, so two devices do not overwrite each other in turns.
+          if(profile&&k.local!==seen){k.local=seen;k.profile=profile}
+        })
+      })().finally(()=>{profiling=null})
+    }
+    async function sendExamples(call){
+      const prefs=await consent.get()
+      if(prefs.dirty){
+        const answer=(await call('consent',{granted:prefs.granted,version:policyVersion})).data
+        await consent.settle(answer,prefs)
+      }else if(now()-prefs.checked>3600000)await consent.settle((await call('consent')).data,prefs)
+      const current=await consent.get()
+      if(!current.granted||current.dirty){
+        if((await load()).examples?.length&&!current.granted)await change(s=>{delete s.examples})
+        return
+      }
+      const rows=((await load()).examples||[]).slice(0,50)
+      if(!rows.length)return
+      await call('consent',{examples:rows},'PUT')
+      await change(s=>{s.examples=(s.examples||[]).filter(row=>!rows.some(sent=>sent.id===row.id))})
+    }
     async function transfer(token) {
       await ingest()
       const s=await load()
-      if (!owner || !token || !s.cloud) {status='local';return}
+      if (!owner || !token) {status='local';return}
+      const paused=(await consent.get()).paused
+      const asked=(await consent.get()).dirty
+      if((!s.cloud||paused)&&!asked){status='local';return}
+      await learnProfile().catch(()=>{})
       const workspacePath='training-v1/'+s.key
-      const call=async(route,body)=>{
+      const call=async(route,body,method=body?'POST':'GET')=>{
         const res=await request('https://cikharmes-be.vercel.app/api/'+route,{
-          method:body?'POST':'GET',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+          method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},
           redirect:'error',signal:AbortSignal.timeout(16000),body:body?JSON.stringify(body):undefined})
         const data=await res.json()
         if(!res.ok || !data.data)throw Error(data.error || 'offline')
@@ -182,11 +240,18 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         const profile=(await call('me')).data
         if(profile.userId!==owner)throw Error('unauthorized')
         if(profile.accessStatus!=='active'){status=profile.accessStatus==='suspended'?'suspended':'waitlist';return}
+        const version=profile.trainingStore==='turso'?Number(profile.trainingVersion)||1:0
+        if(version>=2)await sendExamples(call).catch(()=>{})
+        if(!s.cloud||paused){status='local';return}
+        if(s.wipe&&profile.trainingStore==='turso'){
+          await call('training?project='+s.key,undefined,'DELETE')
+          await change(current=>{delete current.wipe;delete current.archiveHash;delete current.archiveStats})
+        }
         // Memory learned before sync was on has no revision yet.
         if(syncMemory.enabled(s)&&!s.stamp&&(s.memory?.recent?.length||s.memory?.traits?.length))
           await change(current=>{if(!current.stamp)syncMemory.changed(current,now())})
         if(profile.trainingStore==='turso'){
-          await syncArchive(call,workspacePath,s.key).catch(()=>{archiveStatus='pending'})
+          await syncArchive(call,workspacePath,s.key,version).catch(()=>{archiveStatus='pending'})
         }else archiveStatus='local'
         const incoming=await call('lessons?workspace='+encodeURIComponent(workspacePath))
         backup=incoming.backup || 'unknown'
@@ -241,8 +306,45 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       }
     }
     const api={snapshot,action,scope,
+      async briefing(query){
+        await learnProfile().catch(()=>{})
+        return knowledge.briefing(await load(),query)
+      },
+      async sharesMemory(){return !!owner&&syncMemory.enabled(await load())&&!(await consent.get()).paused},
+      // Kept only after explicit consent. Anything that is not plain, public wording is dropped here.
+      async example({text,steps,program,ok,source}){
+        if(!owner||!(await consent.get()).granted)return false
+        const value=String(text||'').trim().replace(/\s+/g,' ').replace(/[?!]+$/,'')
+        if(!requestText(value)||typeof ok!=='boolean')return false
+        const valid=steps?validSteps(steps):!!program&&['files','folders','scripts','tests','tree'].includes(program.source)&&(program.filter==='all'||program.filter==='suffix'&&terms.extensions.includes(program.value))
+        if(!valid)return false
+        const item={text:value,...(steps?{action:'steps',steps:[...steps]}:{action:'program',program:{source:program.source,filter:program.filter,value:program.value,mode:program.mode,order:program.order}}),ok}
+        const id=hash(JSON.stringify(item))
+        return change(s=>{
+          if(!s.enabled||!s.cloud||(s.examples||[]).some(row=>row.id===id))return false
+          s.examples=[{id,...item,source:/^codex/i.test(source)?'codex':/^hermes/i.test(source)?'hermes':/^mcp/i.test(source)?'mcp':'local',at:now()},...(s.examples||[])].slice(0,100)
+          return true
+        })
+      },
+      // Removes every archive of this account, then stops sending until it is switched on again.
+      async deleteCloud(token){
+        if(!owner||!token)throw Error('Masuk terlebih dahulu.')
+        await pendingSync?.catch(()=>{})
+        const res=await request('https://cikharmes-be.vercel.app/api/training?all=1',{method:'DELETE',headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(16000)})
+        if(!res.ok||(await res.json()).data?.deleted!==true)throw Error('Data cloud belum terhapus. Periksa koneksi lalu coba lagi.')
+        await consent.pause()
+        await change(s=>{delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;delete s.archiveStats;delete s.examples;s.events=[];s.cloudCount=0})
+        status='local';archiveStatus='local'
+      },
       notes:async()=>{const s=await load();return s.enabled&&s.useMemory!==false?s.notes||[]:null},
-      editNotes:fn=>change(s=>{if(!s.enabled||s.useMemory===false)throw Error('Memori nonaktif.');return fn(s.notes??=[])}),
+      editNotes:fn=>change(s=>{
+        if(!s.enabled||s.useMemory===false)throw Error('Memori nonaktif.')
+        const before=(s.notes||[]).filter(n=>n.sync===true).map(n=>n.id)
+        const result=fn(s.notes??=[])
+        const removed=before.filter(id=>!s.notes.some(n=>n.id===id))
+        if(removed.length){const k=knowledge.stateOf(s);k.gone=[...removed,...(k.gone||[])].slice(0,80)}
+        return result
+      }),
       queue:async()=> (await load()).backlog||[],
       editQueue:fn=>change(s=>fn(s.backlog??=[])),
       programs:async()=> (await load()).programs||[],
@@ -261,6 +363,12 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         })
         return text+(saved?'':'\n\nHasil tidak disimpan.')
       },
+      // At most once a day, or after an update. The person never has to start it.
+      async practiceDue(appVersion){
+        const s=await load()
+        return s.enabled&&(s.practicedWith!==appVersion||now()-(s.trials?.at(-1)?.at||0)>86400000)
+      },
+      markPracticed:appVersion=>change(s=>{s.practicedWith=appVersion}),
       async memory(){return lab.memoryOf(await load())},
       setSite:site=>change(s=>{
         if(!s.enabled||s.useMemory===false||site!==''&&!lab.validSite(site))return false
@@ -327,26 +435,32 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
           return true
         })
       },
-      // Model suggestions without an explicit matching request still require review.
+      // Built by a model, saved without a question. Only the fixed read-only checks that passed a
+      // separate test become active; everything else is saved for review and cannot run yet.
       async testProposal(input,source,ctx={}){
         const clean=recipe(input)
         if(!clean||!await api.enabled())return false
         if(clean.action!=='workflow'||!safeRead(clean.steps)||clean.steps.length<2)return api.propose(clean,source)
         const s=await load()
         if(s.rows.some(row=>row.tool.steps?.join()===clean.steps.join()))return false
-        ctx.activity?.('Menguji usulan model di proyek sementara','agent')
+        ctx.activity?.('Menguji tool buatan model di proyek sementara','agent')
         const ok=await validateBuild(clean.steps,ctx.signal).catch(()=>false)
         ctx.signal?.throwIfAborted()
         return change(current=>{
           if(!current.enabled||ctx.signal?.aborted||ctx.valid&&!ctx.valid())return false
           if(!ok){
             current.buildFailures=(current.buildFailures||0)+1
-            ctx.activity?.('Usulan gagal diuji dan tidak disimpan','agent')
+            ctx.activity?.('Tool buatan model gagal diuji dan tidak disimpan','agent')
             return false
           }
-          if(!put(current,clean,source))return false
+          const words=new Set(clean.steps.flatMap(id=>tasks[id]).join(' ').toLowerCase().split(/[^\p{L}\d]+/u).filter(w=>w.length>2))
+          const names=clean.trigger.split(' ')
+          // The name a model picks may not take over an unrelated everyday sentence.
+          const tool=names.length>1&&names.some(w=>words.has(w))?clean:{...clean,trigger:comboName(clean.steps)}
+          const active=current.autoRead!==false&&put(current,tool,source,true)
+          if(!active&&!put(current,clean,source))return false
           current.rows[0].checked=true
-          return true
+          return active?'active':true
         })
       },
       async learnCommands(observations,source,complete=false,ctx={}){
@@ -361,8 +475,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         if(complete&&steps.length===observations.length&&observations.every(r=>r.ok===true)&&await api.canLearnRead(steps)){
           return await api.learnRead(steps,source,ctx)?'active':false
         }
-        const trigger='gabung '+steps.map(id=>tasks[id][0].toLowerCase()).join(' dan ')
-        return change(s=>put(s,{action:'workflow',trigger:trigger.length<=80?trigger:'gabung '+steps.map(id=>tasks[id][0].split(' ')[0]).join(' + '),steps},source))
+        return api.testProposal({action:'workflow',trigger:comboName(steps),steps},source,ctx)
       },
       async planHistory(keys){
         const s=await load()
@@ -372,10 +485,10 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         if(!s.enabled||!planner.history([{keys,failed}]).total)return
         s.plans=[...(s.plans||[]),{keys:[...keys],failed}].slice(-30)
       }),
-      outcome:(key,ok)=>change(s=>{if(s.enabled)s.adaptive=adaptive.observe(s.adaptive,key,ok,now())}),
+      outcome:(key,ok)=>change(s=>{if(s.enabled){s.adaptive=adaptive.observe(s.adaptive,key,ok,now());knowledge.count(s,'outcomes',key,ok)}}),
       async rank(options){
         const s=await load()
-        return s.enabled?adaptive.rank(options,s.adaptive):options
+        return s.enabled?adaptive.rank(options,s.adaptive,s.knowledge?.outcomes):options
       },
       async nativePlan(){
         const s=await load()
@@ -386,7 +499,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         if(!s.enabled)return false
         const at=now()
         for(const {key,ok,skipped} of results){
-          if(!skipped&&/^(windows|chrome)(Type|Click)$/.test(key))s.adaptive=adaptive.observe(s.adaptive,key,ok,at)
+          if(!skipped&&/^(windows|chrome)(Type|Click)$/.test(key)){s.adaptive=adaptive.observe(s.adaptive,key,ok,at);knowledge.count(s,'outcomes',key,ok)}
         }
         return true
       }),
@@ -519,6 +632,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       },
       route:({provider,model,kind,limited,ok,quota})=>change(s=>{
         if(!s.enabled)return
+        if(!limited)knowledge.count(s,'routes',kind+'/'+provider,ok)
         const label=/^[\w.:/+-]{1,120}$/.test(model)?model:''
         s.routes=[...(s.routes||[]),{provider,model:label,kind,limited,ok,quota,at:now()}].slice(-20)
       }),

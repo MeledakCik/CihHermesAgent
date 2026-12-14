@@ -121,7 +121,7 @@ contextBridge.exposeInMainWorld('hermes', {
   matchAgentLesson: (workspacePath, prompt) => ipcRenderer.invoke('agent:lesson-match', workspacePath, prompt),
   saveAgentLesson: (workspacePath, lesson) => ipcRenderer.invoke('agent:lesson-save', workspacePath, lesson),
   loadAgentMemory: (workspacePath) => ipcRenderer.invoke('agent:memory-load', workspacePath),
-  syncTursoMemory: () => ipcRenderer.invoke('agent:turso-sync'),
+  listModels: (provider) => ipcRenderer.invoke('models:list', safeString(provider, 20)),
   clearToolCache: (workspacePath) => ipcRenderer.invoke('agent:tool-cache-clear', workspacePath || ''),
   rejectAgentLesson: (workspacePath, pattern) => ipcRenderer.invoke('agent:lesson-reject', workspacePath, pattern),
   getCachedTool: (name, input) => ipcRenderer.invoke('agent:cached-tool', name, input),

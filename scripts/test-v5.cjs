@@ -62,13 +62,14 @@ test('queue pauses without replay, survives recreation and stays bound to the se
   assert.equal((await learning.queue())[0].state,'done')
   assert.equal((await first.action(learning,'remove',job.id)).length,0)
 }))
-test('programs require review, never store code and reuse fresh data under a stable project identity',()=>fixture(signal,async({folder})=>{
+test('programs are tested before saving, never store code and reuse fresh data under a stable project identity',()=>fixture(signal,async({folder})=>{
   const db=storage(),learning=db(folder,'a')
   const cmd=programs.command('buat tool periksa js untuk hitung file .js')
-  const ctx={learning,folder,signal,valid:()=>true,agent:true,activity(){},ask:async()=>false}
+  const ctx={learning,folder,signal,valid:()=>true,agent:true,activity(){},ask:()=>assert.fail('no question for a read-only rule')}
+  ctx.agent=false
   await programs.handle(cmd,ctx,assert.fail)
   assert.deepEqual(await learning.programs(),[])
-  ctx.ask=async()=>true
+  ctx.agent=true
   await programs.handle(cmd,ctx,assert.fail)
   const [row]=await learning.programs()
   const use=()=>programs.handle(programs.command('pakai tool periksa js'),ctx,assert.fail)
@@ -107,8 +108,8 @@ test('bitmap localization accepts a single contrast-rich target and rejects dupl
   assert.equal(search(empty,16,16,icon,16,16).length,0)
   assert.throws(()=>search(empty,16,16,Buffer.alloc(icon.length,255),16,16))
 })
-test('practice exercises sixteen local scenarios without credentials or online access',async()=>{
+test('practice exercises every local scenario without credentials or online access',async()=>{
   const {results}=await practice(signal,[],()=>{})
-  assert.equal(results.length,16)
+  assert.equal(results.length,31)
   assert.deepEqual(results.filter(r=>!r.ok),[])
 })

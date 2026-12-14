@@ -41,7 +41,7 @@ module.exports=async({first,js,send,win,until,click,delay,item,turns,newChat,cal
   const before=calls.length
   const program={source:'tests',filter:'prefix',value:'test',order:'desc',mode:'list'}
   turns.push({events:[item('agent_message','program',{text:JSON.stringify(program)})]})
-  assert.match(await send('buat tool audit lokal untuk daftar skrip pengujian berawalan test secara terbalik',approve),/tersimpan/)
+  assert.match(await send('buat tool audit lokal untuk daftar skrip pengujian berawalan test secara terbalik'),/tersimpan/)
   assert.equal(calls.length,before+1)
   const [row]=(await view()).tools
   assert.equal(row.version,1)
@@ -49,7 +49,7 @@ module.exports=async({first,js,send,win,until,click,delay,item,turns,newChat,cal
   assert.match(await send('pakai tool audit lokal'),/test:repaired/)
   assert.equal((await view()).tools[0].id,row.id)
   assert.equal((await view()).tools[0].uses,1)
-  assert.match(await send('perbarui tool audit lokal untuk hitung file .js',approve),/v2/)
+  assert.match(await send('perbarui tool audit lokal untuk hitung file .js'),/v2/)
   assert.equal(calls.length,before+1)
   await js('window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true}))')
   await until(()=>js('!!document.querySelector(".studio input")'),'Ctrl+K')

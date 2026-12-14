@@ -303,8 +303,8 @@ async function testActivity({js,send,win,until,first,delay}){
   assert.equal((await rows()).rows.length,3)
   assert.equal(calls.length,5)
   await newChat()
-  assert.match(await send('Latihan agent'),/16\/16 lulus/)
-  assert.equal(await js('window.hermes.trainingPanel().then(s=>s.agentLab.passed)'),16)
+  assert.match(await send('Latihan agent'),/31\/31 lulus/)
+  assert.equal(await js('window.hermes.trainingPanel().then(s=>s.agentLab.passed)'),31)
   assert.match(await send('Lihat memori proyek'),/Skrip pengujian/)
   assert.match(await send('Ingat situs tugas belajar.example'),/tersimpan di perangkat/)
   assert.match(await send('Lihat memori proyek'),/belajar\.example/)
@@ -349,7 +349,7 @@ async function testActivity({js,send,win,until,first,delay}){
   await js('Array.from(document.querySelectorAll(".settings-tabs button")).find(b=>b.innerText==="Training").click()')
   await until(()=>js('document.querySelector(".project-recall")?.innerText.includes("Skrip pengujian")'),'recent routine')
   await click('.practice-agent button')
-  await until(()=>js('document.querySelector(".native-result")?.innerText.includes("16/16 lulus")'),'agent practice from UI')
+  await until(()=>js('document.querySelector(".native-result")?.innerText.includes("31/31 lulus")'),'agent practice from UI')
   for(const size of [1240,890]){
     win.setSize(size,880)
     if(process.argv.includes('--preview')&&size===1240){

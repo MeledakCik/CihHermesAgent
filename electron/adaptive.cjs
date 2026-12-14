@@ -20,11 +20,14 @@ function overview(rows=[]){
   return {items,limit,total:valid.length,passed:valid.filter(x=>x.ok).length}
 }
 // Reorder equivalent choices only. Explicit user selections always take priority.
-function rank(options,rows){
+// Long-term counters, also from the account's other devices, fill in when there is no recent result here.
+function rank(options,rows,known={}){
   const {items}=overview(rows)
   const rate=key=>{
     const item=items.find(x=>x.key===key)
-    return item?(item.passed+1)/(item.count+2):0.5
+    if(item)return (item.passed+1)/(item.count+2)
+    const [passed,total]=known?.[key]||[0,0]
+    return (passed+1)/(total+2)
   }
   return [...options].sort((a,b)=>rate(b)-rate(a))
 }

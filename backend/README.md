@@ -4,6 +4,19 @@ Backend untuk profil pengguna, penggunaan model, dan latihan proyek. Supabase me
 
 Deployment produksi berada di tim Vercel `meledakciks-projects` dengan nama proyek `cikharmes-be`. Desktop Windows mulai versi 0.1.12 memakai URL ini secara default. [Status API produksi](https://cikharmes-be.vercel.app/api/health)
 
+## Peran Supabase dan Turso mulai 1.3.0
+
+**Supabase** memegang akun, sesi masuk, status akses beta dan statistik penggunaan. **Turso** memegang semua data training dan memori: skor, statistik tool, ingatan proyek, catatan yang disetujui, daftar tool, persetujuan dan contoh latihan. Isi Turso terenkripsi AES-256-GCM dan ID pemilik serta proyek disamarkan dengan HMAC. Baris lesson lama di Supabase tetap dibaca lalu disalin ke Turso, tanpa dihapus.
+
+| Tabel Turso | Isi |
+|---|---|
+| project_knowledge | Bahasa, teknologi, jenis skrip dan folder dari daftar istilah tetap, hitungan hasil pemeriksaan, catatan yang disetujui |
+| training_lessons | Tool dan urutan baca per proyek |
+| training_consent | Pilihan **Bantu latih model** beserta versi kebijakan |
+| training_examples | Contoh permintaan singkat dari akun yang mengizinkan. Dihapus saat izin dicabut |
+
+`/api/consent` membaca (GET), mengubah (POST) dan menerima contoh (PUT). `DELETE /api/training?all=1` menghapus seluruh data Turso milik akun. Statistik penggunaan di Supabase tidak ikut terhapus. `node --env-file=.env.local scripts/export-examples.mjs hasil.jsonl` menulis contoh dari akun yang izinnya masih berlaku tanpa identitas pemilik. Kebijakan privasi berada di `docs/kebijakan-privasi.md`. Setelah mengubahnya jalankan `npm run build:policy` di akar repositori, dan naikkan versi di `backend/lib/training.ts` serta `electron/consent.cjs` bila kegunaan data berubah.
+
 ## Arsip Turso 1.2.0
 
 Desktop 0.6.1 mengirim hasil lewat `POST /api/training`. API memeriksa sesi Supabase, akses beta dan kunci proyek. Pemilik selalu berasal dari sesi terverifikasi. Gunakan `DELETE /api/training?project=<kunci-proyek>` untuk menghapus arsip akun pada proyek itu. Hentikan sinkronisasi pada perangkat jika tidak ingin arsip dikirim ulang. Penghapusan arsip terpisah dari penghapusan lesson dan data lokal.

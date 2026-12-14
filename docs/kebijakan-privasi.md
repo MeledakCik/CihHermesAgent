@@ -1,0 +1,49 @@
+# Kebijakan privasi CikHarmes
+
+Versi 2026-12-14
+
+CikHarmes Agent berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan.
+
+## Yang tidak pernah kami simpan di server
+
+- API key, sandi, token, kode verifikasi, dan cookie
+- Isi chat dan jawaban model
+- Isi file, kode sumber, nama file, dan lokasi folder
+- Tangkapan layar dan isi halaman dari Browser kerja atau Chrome
+
+## Yang tersimpan ke akunmu
+
+Bagian ini aktif otomatis setelah kamu masuk, supaya laptop lain dengan akun yang sama ikut mengenal proyekmu. Kamu bisa mematikannya di Pengaturan, bagian Data proyek.
+
+- **Akun.** Alamat email dan nama dari Google, disimpan di Supabase untuk proses masuk.
+- **Statistik penggunaan.** Nama model, perkiraan jumlah token, jumlah pemakaian alat, dan status berhasil atau gagal, disimpan di Supabase.
+- **Ingatan proyek.** Bahasa pemrograman dan jumlah filenya, teknologi umum yang dipakai, jenis skrip dan folder umum, jumlah file tes, serta hitungan pemeriksaan yang berhasil. Semuanya dipilih dari daftar istilah tetap, jadi nama paket pribadi tidak ikut.
+- **Catatan proyek.** Hanya catatan yang kamu setujui di jendela Simpan catatan. Catatan yang terlihat memuat sandi, tautan, email, atau nomor panjang ditolak.
+- **Tool dan latihan.** Nama pintasan, langkahnya, topik riset singkat, dan skor latihan.
+
+Ingatan, catatan, tool, dan latihan disimpan di Turso dalam bentuk terenkripsi. Server memegang kunci enkripsinya, jadi ini bukan enkripsi ujung ke ujung.
+
+## Yang hanya dipakai dengan izinmu
+
+Pilihan **Bantu latih model CikHarmes** mati sejak awal. Kalau kamu menyalakannya, aplikasi menyimpan contoh permintaan singkat yang berhasil dikerjakan oleh alat baca bawaan. Contohnya “cek file dan skrip” beserta nama langkah yang cocok.
+
+- Contoh yang memuat sandi, tautan, email, nomor panjang, atau lokasi folder dibuang sebelum dikirim.
+- Email, nama, dan nama proyek tidak ikut dalam kumpulan data latihan.
+- Contoh dari banyak pengguna dapat digabung untuk melatih model CikHarmes.
+- Penyaring otomatis bisa saja keliru. Jangan menulis informasi pribadi di permintaan singkat kalau pilihan ini menyala.
+
+Saat kamu mematikannya, contoh milikmu dihapus dari server pada sinkronisasi berikutnya. Contoh yang sudah terlanjur dipakai melatih sebuah model tidak bisa ditarik dari model itu, tetapi tidak dipakai lagi untuk latihan berikutnya.
+
+## Model AI yang kamu pilih
+
+Permintaan, potongan percakapan yang terkait, ingatan proyek, dan catatan yang cocok dikirim ke penyedia model yang kamu pilih, misalnya ChatGPT, Claude, Gemini, Groq, atau OpenRouter. Penyedia itu punya kebijakannya sendiri. Model lokal lewat Ollama berjalan di laptopmu.
+
+## Menghapus data
+
+- **Hapus data cloud** di Pengaturan menghapus ingatan proyek, catatan, tool, skor, dan contoh latihan milik akunmu di semua proyek. Penyimpanan ke akun lalu berhenti sampai kamu menyalakannya lagi.
+- Data di laptop tetap ada. Hapus lewat Lupakan memori di bagian Training atau dengan mencopot aplikasi.
+- Akun dan statistik penggunaan belum bisa dihapus dari aplikasi. Minta kepada pengelola yang memberi kamu akses beta.
+
+## Perubahan
+
+Kalau kegunaan data berubah, versi kebijakan ikut berubah dan izin untuk melatih model ditanyakan lagi.

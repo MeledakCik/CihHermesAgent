@@ -24,6 +24,7 @@ async function handler(request: Request) {
         displayName: data.display_name,
         accessStatus: data.access_status,
         trainingStore: archive() ? 'turso' : undefined,
+        trainingVersion: archive() ? 2 : undefined,
       },
     })
   } catch {

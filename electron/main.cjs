@@ -47,7 +47,7 @@ let trainingAuth = {owner:'',token:''}
 const { sessionIntent, suggestedSite } = require('./session-intent.cjs')
 const { createToolRegistry } = require('./tool-registry.cjs')
 const { ensureDefaultSkills } = require('./skills-init.cjs')
-const { createTursoAdapter } = require('./turso-adapter.cjs')
+const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
 const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
@@ -55,7 +55,6 @@ const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = 
 let checkpointStoreFile
 
 let toolRegistry
-let tursoAdapter
 let agentMemoryFile
 let toolRegistryFile
 
@@ -74,16 +73,6 @@ async function initializeAgentMemory() {
 function toolRegistryReady() {
   if (!toolRegistry) throw new Error('Tool registry belum siap.')
   return toolRegistry
-}
-
-async function initializeTurso(settings) {
-  tursoAdapter = await createTursoAdapter({ url:settings.tursoUrl, authToken:settings.tursoAuthToken })
-}
-
-async function syncTursoMemory() {
-  if (!tursoAdapter?.available) return { synced:false, reason:'Turso belum dikonfigurasi.' }
-  const registry = await toolRegistryReady().load()
-  return tursoAdapter.sync(registry)
 }
 
 async function recordLearnedOutcome(workspace, lesson) {
@@ -153,7 +142,6 @@ let isQuitting = false
 let settingsCache
 let providerStatusCache
 let hermesCodexLoginProcess
-let codexModelCache = { time: 0, models: [] }
 
 if (!hasSingleInstanceLock) app.quit()
 if (process.defaultApp && process.argv.length >= 2) {
@@ -186,8 +174,6 @@ const defaultSettings = () => ({
   maxToolCalls: 40,
   budgetTokens: 120000,
   budgetMinutes: 90,
-  tursoUrl: '',
-  tursoAuthToken: '',
 })
 
 function settingsFile() {
@@ -567,8 +553,6 @@ async function loadSettings() {
     settingsCache.modelId = typeof settingsCache.modelId === 'string' ? settingsCache.modelId.slice(0,159) : ''
     settingsCache.localModel = typeof settingsCache.localModel === 'string' ? settingsCache.localModel.slice(0,159) : ''
     settingsCache.apiKeys = settingsCache.apiKeys && typeof settingsCache.apiKeys === 'object' ? settingsCache.apiKeys : {}
-    settingsCache.tursoUrl = typeof settingsCache.tursoUrl === 'string' ? settingsCache.tursoUrl.slice(0,2048) : ''
-    settingsCache.tursoAuthToken = typeof settingsCache.tursoAuthToken === 'string' ? settingsCache.tursoAuthToken.slice(0,4096) : ''
     if (!['docker', 'local'].includes(settingsCache.sandbox)) settingsCache.sandbox = 'docker'
     settingsCache.startAtLogin = Boolean(settingsCache.startAtLogin)
     settingsCache.closeToTray = Boolean(settingsCache.closeToTray)
@@ -630,12 +614,11 @@ async function saveSettings(next) {
     } else if (value.trim()) apiKeys[key] = value.trim().slice(0,4096)
   }
   candidate.apiKeys = apiKeys
-  if (candidate.tursoAuthToken === '••••••' && typeof current.tursoAuthToken === 'string') candidate.tursoAuthToken = current.tursoAuthToken
-  candidate.tursoUrl = typeof candidate.tursoUrl === 'string' ? candidate.tursoUrl.trim().slice(0,2048) : ''
-  candidate.tursoAuthToken = typeof candidate.tursoAuthToken === 'string' ? candidate.tursoAuthToken.trim().slice(0,4096) : ''
-  if (candidate.tursoUrl && !/^libsql:/i.test(candidate.tursoUrl)) throw new Error('URL Turso harus memakai format libsql://...')
+  // Older versions could export to a personal Turso database. Training data now goes through the account only.
+  delete candidate.tursoUrl
+  delete candidate.tursoAuthToken
   const json = JSON.stringify(candidate, null, 2)
-  const hasSecret = Boolean(candidate.tursoAuthToken) || Object.values(apiKeys).some(Boolean) || mcpServers.some((server) => Object.values(server.env || {}).concat(Object.values(server.headers || {})).some((value) => value && !String(value).startsWith('${')))
+  const hasSecret = Object.values(apiKeys).some(Boolean) || mcpServers.some((server) => Object.values(server.env || {}).concat(Object.values(server.headers || {})).some((value) => value && !String(value).startsWith('${')))
   if (hasSecret && !(await safeStorage.isAsyncEncryptionAvailable())) throw new Error('Penyimpanan rahasia OS tidak tersedia; nilai rahasia MCP tidak disimpan.')
   const content = (await safeStorage.isAsyncEncryptionAvailable()) ? await safeStorage.encryptStringAsync(json) : Buffer.from(json, 'utf8')
   await fs.mkdir(path.dirname(settingsFile()), { recursive: true })
@@ -665,7 +648,6 @@ function publicSettings(settings) {
   return {
     ...settings,
     apiKeys: Object.fromEntries(Object.entries(settings.apiKeys || {}).map(([key, value]) => [key, value ? '••••••' : ''])),
-    tursoAuthToken: settings.tursoAuthToken ? '••••••' : '',
     mcpServers: settings.mcpServers.map((server) => ({
       ...server,
       ...(server.env ? { env: mask(server.env) } : {}),
@@ -682,40 +664,36 @@ function findExecutable(name) {
   return result.stdout.split(/\r?\n/).map((entry) => entry.trim()).find(Boolean) || null
 }
 
-function codexModelCatalog(force = false) {
-  if (!force && Date.now() - codexModelCache.time < 10 * 60_000) return codexModelCache.models
+const codexModelCatalog = modelSources.createCatalog(() => {
   const command = findExecutable('codex')
-  if (!command) {
-    codexModelCache = { time: Date.now(), models: [] }
-    return []
-  }
+  if (!command) return undefined
   const result = spawnSync(command, ['debug', 'models'], {
     encoding: 'utf8', windowsHide: true, timeout: 6_000, maxBuffer: 12 * 1024 * 1024,
   })
-  try {
-    if (result.status !== 0 || !result.stdout) throw new Error('catalog unavailable')
-    const parsed = JSON.parse(result.stdout)
-    const models = (Array.isArray(parsed.models) ? parsed.models : [])
-      .filter((model) => typeof model.slug === 'string' && !/auto-review|review/i.test(model.slug) && /^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(model.slug))
-      .map((model) => ({
-        slug: model.slug,
-        image:Array.isArray(model.input_modalities)&&model.input_modalities.includes('image'),
-        efforts: (model.supported_reasoning_levels || []).map(row => row.effort).filter(v => ['none','minimal','low','medium','high','xhigh','max','ultra'].includes(v)),
-        displayName: String(model.display_name || model.slug).slice(0, 96),
-        description: String(model.description || '').replace(/\s+/g, ' ').slice(0, 180),
-      }))
-      .slice(0, 120)
-    codexModelCache = { time: Date.now(), models }
-  } catch {
-    codexModelCache = { time: Date.now(), models: [] }
-  }
-  return codexModelCache.models
-}
+  if (result.status !== 0 || !result.stdout) throw new Error('catalog unavailable')
+  const parsed = JSON.parse(result.stdout)
+  const models = (Array.isArray(parsed.models) ? parsed.models : [])
+    .filter((model) => typeof model.slug === 'string' && !/auto-review|review/i.test(model.slug) && /^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(model.slug))
+    .map((model) => ({
+      slug: model.slug,
+      image:Array.isArray(model.input_modalities)&&model.input_modalities.includes('image'),
+      efforts: (model.supported_reasoning_levels || []).map(row => row.effort).filter(v => ['none','minimal','low','medium','high','xhigh','max','ultra'].includes(v)),
+      displayName: String(model.display_name || model.slug).slice(0, 96),
+      description: String(model.description || '').replace(/\s+/g, ' ').slice(0, 180),
+    }))
+    .slice(0, 120)
+  return models
+})
 
 async function appBootstrap(refresh = false) {
   const settings = await loadSettings()
   const providers = providerStatus(refresh)
   const ollama = findExecutable('ollama')
+  const installed = ollama || fsSync.existsSync(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Ollama', 'ollama.exe'))
+    ? await modelSources.list('local').catch(() => null) : undefined
+  const localModels = installed?.length
+    ? installed.slice(0,60).map(id => ({ id, name:id, runtime:'Ollama', available:true }))
+    : [{ id:'local-auto', name:installed === undefined ? 'Ollama belum terpasang' : installed ? 'Belum ada model di Ollama' : 'Ollama belum berjalan', runtime:'Ollama', available:false }]
   const modelCatalog = [
     { id:'default', name:'CikHarmes Default', description:'Model ringan bawaan untuk ringkasan dan tugas umum.', kind:'default', provider:'cikharmes', authenticated:true, apiKeyRequired:false, recommended:true },
     { id:'copilot', name:'GitHub Copilot', description:'Login akun dan sesi Copilot yang tersedia di perangkat.', kind:'account', provider:'copilot', authenticated:null, apiKeyRequired:false },
@@ -726,11 +704,8 @@ async function appBootstrap(refresh = false) {
     { id:'openai', name:'OpenAI', description:'Model GPT menggunakan API key OpenAI.', kind:'api-key', provider:'openai', authenticated:Boolean(settings.apiKeys?.openai), apiKeyRequired:true },
     { id:'openrouter', name:'OpenRouter', description:'Satu API key untuk banyak model dan provider.', kind:'api-key', provider:'openrouter', authenticated:Boolean(settings.apiKeys?.openrouter), apiKeyRequired:true },
     { id:'nous', name:'Nous Portal', description:'Katalog multi-model melalui satu akun atau langganan.', kind:'account', provider:'nous', authenticated:providers.hermes.authenticated, apiKeyRequired:false },
-    { id:'local', name:'Model lokal', description:'Ollama untuk inferensi ringan di perangkat.', kind:'local', provider:'ollama', authenticated:ollama ? true : false, apiKeyRequired:false },
+    { id:'local', name:'Model lokal', description:'Ollama untuk inferensi ringan di perangkat.', kind:'local', provider:'ollama', authenticated:localModels.some(row => row.available), apiKeyRequired:false },
   ]
-  const localModels = ollama
-    ? [{ id:'local-auto', name:'Model lokal otomatis', runtime:'Ollama', available:true }]
-    : [{ id:'local-auto', name:'Ollama belum terpasang', runtime:'Ollama', available:false }]
   const usageStore = await readUsage()
   return {
     settings: publicSettings(settings),
@@ -1099,6 +1074,18 @@ function validateMcpServer(server) {
 }
 
 let practiceRun=null
+// Quiet daily self-check. It only uses sample projects and stops when the person starts a task.
+let quietPractice=null
+async function practiceQuietly(session){
+  if(!session||quietPractice||practiceRun||privateSessions.busy||activeRuns.size||require('electron').powerMonitor.getSystemIdleTime()<60)return
+  if(!await session.practiceDue(app.getVersion())||practiceRun||activeRuns.size)return
+  quietPractice=new AbortController()
+  try{
+    await session.practiceAgent(quietPractice.signal,()=>{})
+    await session.markPracticed(app.getVersion())
+  }catch{/* stopped, try again later */}finally{quietPractice=null}
+}
+
 async function runPractice(session,id,mode,activity){
   if(practiceRun||privateSessions.busy||[...activeRuns].some(other=>other!==id))throw Error('Tunggu tugas atau sesi privat selesai.')
   const controller=new AbortController()
@@ -1128,6 +1115,7 @@ async function runPractice(session,id,mode,activity){
 function startChat(event, request) {
   assertTrustedAuthRenderer(event)
   if(practiceRun)throw Error('Tunggu latihan komputer selesai atau hentikan latihan.')
+  quietPractice?.abort()
   const fullHistory=Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-96):[]
   request={...request,conversationHistory:fullHistory.slice(-12)}
   if (privateSessions.busy || sessionIntent(request.prompt, request.conversationHistory)) throw new Error('Gunakan Sesi privat untuk login, logout, atau memeriksa akun.')
@@ -1294,13 +1282,15 @@ function startChat(event, request) {
     const goal=!attachment&&jobs.planningRequest(request.prompt)
     const program=!attachment&&programs.command(request.prompt)
     if(program){
-      const result=await programs.handle(program,controls,async()=>{
+      let ran
+      const result=await programs.handle(program,{...controls,ran:rule=>{ran=rule}},async()=>{
         compose=true
         statuses=providerStatus()
         controls.activity('Menyusun aturan dari deskripsi','agent')
         try{return await executeProvider(initial,0)}
         finally{compose=false;clearTimeout(budgetTimerForTask)}
       })
+      if(ran)await learning.example({text:request.prompt,program:ran,ok:true,source:'local'}).catch(()=>false)
       if(result)return respondLocal('Tool proyek',result)
     }
     if(goal){
@@ -1542,6 +1532,7 @@ function startChat(event, request) {
       controller.signal.throwIfAborted()
       if(readResults&&valid())await learning.rememberRead(readResults).catch(()=>{})
       await learning.usage('Tool lokal',0,steps.length,true).catch(()=>{})
+      await learning.example({text:request.prompt,steps,ok:true,source:author||'local'}).catch(()=>false)
       send('chunk',result);send('done');return
     }
     if (lesson) {
@@ -1677,15 +1668,17 @@ function startChat(event, request) {
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n'+request.prompt:
       makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace))
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
+    const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
     const index=choices.map((row,i)=>i+' '+row.tool.trigger+' ['+row.tool.steps.join(',')+']').join('\n')
     const prompt = (needsLocalInteraction ? `${basePrompt}\n\n${localInteractionGuidance(mode)}` : basePrompt)
+      + (briefing ? '\n\n'+briefing : '')
       + (!isolated&&await learning.enabled() ? '\n\n'+guidance : '')
       + (index?'\nJika cocok, balas hanya CIK_CALL diikuti nomor tool. Hasil langsung ditampilkan ke pengguna. Data katalog:\n'+index:'')
     const tokenBudget = await checkEstimatedBudget(providerBudgetName, prompt)
     send('status', `Sisa estimasi ${tokenBudget.remaining.toLocaleString('id-ID')} token setelah konteks`)
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
-      model:chosen==='codex'?settings.codexModel:settings.modelId||settings.localModel||settings.hermesModel,
+      model:chosen==='codex'?settings.codexModel:settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel,
       thinking:settings.thinking,text:request.prompt,quota,remaining:tokenBudget.remaining,budget:settings.budgetTokens,
       enabled:autoRoute&&chosen==='codex',blocked:limits.filter(r=>r.provider===chosen&&r.model).map(r=>r.model)})
     if(autoRoute)send('activity','Model · '+(selection.model||providerBudgetName)+' · '+selection.reason,'agent')
@@ -1704,8 +1697,7 @@ function startChat(event, request) {
     let args
     let childEnv = { ...process.env }
     if (chosen==='hermes' && settings.modelProvider !== 'default') {
-      const apiEnv = { groq:'GROQ_API_KEY', openai:'OPENAI_API_KEY', openrouter:'OPENROUTER_API_KEY', claude:'ANTHROPIC_API_KEY', gemini:'GOOGLE_API_KEY' }
-      const keyName = apiEnv[settings.modelProvider]
+      const keyName = modelSources.sources[settings.modelProvider]?.key
       if (keyName && settings.apiKeys?.[settings.modelProvider]) childEnv[keyName] = settings.apiKeys[settings.modelProvider]
       if (['groq','openai','openrouter'].includes(settings.modelProvider) && !childEnv[keyName]) throw new Error('API key untuk model ini belum disimpan. Buka Pengaturan → Akun & model.')
     }
@@ -1733,17 +1725,18 @@ function startChat(event, request) {
       const hermesInvocation = findHermesInvocation()
       command = hermesInvocation?.command
       const remoteOnly = needsLocalInteraction && !(mode === 'agent' && promptNeedsWorkspaceEdits(request.prompt))
-      const toolsets = isolated?'none':remoteOnly
+      // Current Hermes rejects an empty toolset. "clarify" has no file, shell or web access.
+      const toolsets = isolated?'clarify':remoteOnly
         ? 'web,skills,browser,vision,computer_use'
         : mode === 'agent'
           ? 'web,skills,file,terminal,browser,vision,computer_use,memory'
           : 'web,skills'
       args = [...(hermesInvocation?.prefixArgs || []), 'chat', '--oneshot', '--query-file', '-', '--format', 'stream-json', '--source', 'tool', '--max-turns', String(settings.maxTurns), '--toolsets', toolsets]
-      const unifiedProviderMap = { codex:'openai-codex', claude:'anthropic', gemini:'gemini', groq:'groq', openai:'openai', openrouter:'openrouter', nous:'nous', local:'ollama' }
-      const selectedProvider = ['default','codex'].includes(settings.modelProvider) ? settings.hermesProvider : (unifiedProviderMap[settings.modelProvider] || settings.hermesProvider)
-      if (selectedProvider !== 'default') args.push('--provider', selectedProvider)
-      const selectedModel = settings.modelId || settings.localModel || settings.hermesModel
-      if (selectedModel && selectedModel!=='local-auto') args.push('--model', selectedModel)
+      args.push(...modelSources.route(settings.modelProvider,settings.hermesProvider))
+      let selectedModel = [settings.modelId,settings.localModel,settings.hermesModel].find(id => id && id !== 'local-auto')
+      if (!selectedModel && settings.modelProvider === 'local') selectedModel = (await modelSources.list('local'))[0]
+      if (!selectedModel && modelSources.sources[settings.modelProvider]?.needsModel) throw new Error('Pilih model ' + modelSources.sources[settings.modelProvider].name + ' di Pengaturan → Akun & model terlebih dahulu.')
+      if (selectedModel) args.push('--model', selectedModel)
       if (settings.thinking) args.push('--reasoning', settings.thinking)
       if (mode === 'agent') childEnv = { ...childEnv, TERMINAL_ENV: sandbox }
       if (!isolated&&request.mcpServerIds?.length) send('status', 'Runtime Hermes memakai konfigurasi MCP milik Hermes. Koneksi MCP yang hanya disimpan di CikHarmes belum diteruskan.')
@@ -1949,6 +1942,7 @@ function startChat(event, request) {
         parsed.text=await direct(row.tool.steps,'model',row.strategy)
         toolCallCount+=row.tool.steps.length
         await learning.used(row.id)
+        await learning.example({text:request.prompt,steps:row.tool.steps,ok:true,source}).catch(()=>false)
       }catch(error){
         if(!cancelledRuns.has(requestId))await learning.used(row.id,false)
         throw error
@@ -1957,8 +1951,11 @@ function startChat(event, request) {
       const proposal=parsed.tool
       const learned=await learning.learnCommands(trace.observations,source,valid()&&controls.agent&&!editing&&trace.completeReads(),controls).catch(()=>false)
       const proposed=proposal && await learning.testProposal(proposal,source,controls).catch(()=>false)
-      if(learned==='active')trainingEvent('Alur baca tersimpan · '+providerLabel+' · siap dipakai di chat baru')
-      if(proposed||learned===true)trainingEvent((learned===true||proposal?.action==='workflow'?'Usulan alur':'Usulan pintasan')+' · tinjau di Pengaturan → Training')
+      const built=parsed.program&&await programs.learn(parsed.program,controls,source).catch(()=>false)
+      if(built)trainingEvent('Tool tersimpan · ketik “pakai tool '+built+'”')
+      else if(learned==='active'||proposed==='active')trainingEvent('Tool tersimpan · '+providerLabel+' · lulus uji dan siap dipakai')
+      else if(proposed||learned)trainingEvent('Tool tersimpan · aktifkan di Pengaturan → Training sebelum dipakai')
+      if(!parsed.text.trim()||parsed.text==='Tool sedang diuji sebelum disimpan.')parsed.text=built?'Tool **'+built+'** lulus uji dan tersimpan.':proposed||learned?'Tool lulus uji dan tersimpan.':'Tool belum disimpan karena sudah ada atau tidak lulus uji.'
     }
     if(!succeeded && onToolFailure)await onToolFailure().catch(()=>{})
     if(succeeded&&parsed.text)send('chunk',parsed.text)
@@ -2393,7 +2390,9 @@ app.whenReady().then(async () => {
   })
   const queueTimer=setInterval(()=>backlog.tick().catch(()=>{}),4000)
   queueTimer.unref()
-  app.once('will-quit',()=>{clearInterval(queueTimer);backlog.stop()})
+  const practiceTimer=setInterval(()=>practiceQuietly(currentStudio()?.learning).catch(()=>{}),300000)
+  practiceTimer.unref()
+  app.once('will-quit',()=>{clearInterval(queueTimer);clearInterval(practiceTimer);quietPractice?.abort();backlog.stop()})
   trustedLocalHandler('studio:view',async(op,id,scope,delay=0)=>{
     const ctx=currentStudio()
     if(!ctx||op!=='view'&&ctx.learning.scope!==scope)throw Error('Proyek berubah.')
@@ -2458,6 +2457,7 @@ app.whenReady().then(async () => {
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
     }else if(op==='sync')await session.sync(token)
+    else if(op==='deleteCloud')await session.deleteCloud(token)
     else if(op!=='view'){
       await session.action(op,value)
       void session.sync(token).catch(()=>{})
@@ -2466,8 +2466,11 @@ app.whenReady().then(async () => {
     const config=workspace.serverConfig(session)
     return {...data,feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
   })
-  const initialSettings = await loadSettings()
-  await initializeTurso(initialSettings)
+  trustedLocalHandler('models:list',async provider=>{
+    if(!Object.hasOwn(modelSources.sources,String(provider)))throw Error('Provider tidak dikenal.')
+    return modelSources.list(provider,{key:(await loadSettings()).apiKeys?.[provider]})
+  })
+  await loadSettings()
   if (initialAuthCallback) handleAuthCallback(initialAuthCallback)
   const settings = await loadSettings()
   applyStartupSettings(settings)
@@ -2479,7 +2482,7 @@ app.whenReady().then(async () => {
   })
   trustedLocalHandler('app:save-settings', async (settings) => {
     if(settings.workspacePath!==(await loadSettings()).workspacePath)workBrowser.panels.detach()
-    await initializeTurso(await saveSettings(settings))
+    await saveSettings(settings)
     void workspace.refresh().catch(()=>{})
     return appBootstrap()
   })
@@ -2522,7 +2525,6 @@ app.whenReady().then(async () => {
     return true
   })
   trustedLocalHandler('agent:memory-load', (workspacePath) => agentMemoryFile ? loadAgentMemory(agentMemoryFile, workspacePath) : null)
-  trustedLocalHandler('agent:turso-sync', () => syncTursoMemory())
   trustedLocalHandler('agent:tool-cache-clear', (workspacePath = '') => serializeLocalStateWrite(async () => {
     if (workspacePath) {
       await toolRegistryReady().invalidate('', workspacePath)

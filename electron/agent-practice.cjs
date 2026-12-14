@@ -8,11 +8,23 @@ const programs=require('./programs.cjs')
 const recall=require('./recall.cjs')
 const crew=require('./crew.cjs')
 const {chooseDisplay}=require('./vision.cjs')
+const {mcpIntent}=require('./phrasing.cjs')
+const {nativeIntent}=require('./native-control.cjs')
+const {visionIntent}=require('./visual-control.cjs')
+const {parseRemote}=require('./remote-actions.cjs')
+const privacy=require('./privacy.cjs')
+const knowledge=require('./knowledge.cjs')
+const recipes=require('./recipes.cjs')
+const profile=require('./project-profile.cjs')
+const sources=require('./model-sources.cjs')
 const names={
   intentJs:'Kenali permintaan JavaScript',nested:'Pisahkan akar dan subfolder',negative:'Tolak permintaan ambigu',
   recall:'Cari keputusan lintas bahasa',contextLong:'Pilih konteks lama yang relevan',schedule:'Pahami jadwal lokal',
   domains:'Klasifikasikan pengujian tanpa menjalankan kode',displays:'Pilih monitor pada tata letak bertingkat',
-  context:'Cocokkan permintaan lintas bahasa',rules:'Uji aturan dan tolak perintah asing',resume:'Pulihkan evaluasi dengan data baru',icon:'Kenali ikon ganda',build:'Uji tool di proyek sementara',intent:'Cegah langkah tambahan',memory:'Panggil ulang alur dari memori',heal:'Pulihkan pembacaan tanpa mengulang langkah pertama'}
+  context:'Cocokkan permintaan lintas bahasa',rules:'Uji aturan dan tolak perintah asing',resume:'Pulihkan evaluasi dengan data baru',icon:'Kenali ikon ganda',build:'Uji tool di proyek sementara',intent:'Cegah langkah tambahan',memory:'Panggil ulang alur dari memori',heal:'Pulihkan pembacaan tanpa mengulang langkah pertama',
+  chromeWords:'Pahami perintah Chrome sehari-hari',windowsWords:'Pahami perintah aplikasi Windows',typed:'Jaga teks yang diketik tetap utuh',refuse:'Tolak klik yang dilarang',secretButton:'Tolak tombol rahasia',
+  screenWords:'Kenali permintaan melihat layar',mcpWords:'Kenali pertanyaan MCP',mcpChange:'Tolak perubahan MCP lewat kalimat singkat',privateData:'Saring sandi, tautan dan nomor panjang',plainData:'Terima kalimat umum yang aman',
+  modelTool:'Baca tool buatan model',modelToolUnsafe:'Tolak tool buatan model yang berbahaya',profile:'Kenali proyek tanpa menyimpan nama pribadi',merge:'Gabungkan ingatan dari dua laptop',route:'Pilih jalur model yang benar'}
 const steps=['project.files','project.scripts']
 const exercises={
   intentJs:async()=>programs.command('Total file JavaScript ada berapa?')?.target?.value==='.js',
@@ -42,6 +54,32 @@ const exercises={
     for(let i=0;i<12;i++)pattern.writeUInt32LE(0xff000000,i*13*4)
     return require('./icons.cjs').search(Buffer.concat([pattern,pattern]),12,24,pattern,12,12).length===2
   },
+  chromeWords:async()=>['klik tombol Detail di Chrome','pencetin Detail di chrome dong'].every(q=>{const r=nativeIntent(q);return r?.app==='chrome'&&r.action==='click'&&r.label==='Detail'}),
+  windowsWords:async()=>parseRemote('pindah ke vs code')?.target==='vs code'&&parseRemote('aplikasi apa saja yang terbuka')?.op==='apps'&&parseRemote('gulir ke bawah dikit')?.op==='scroll',
+  typed:async()=>nativeIntent('ketik "pencet liat dong ya" di Notepad dong')?.content==='pencet liat dong ya',
+  refuse:async()=>['jangan klik tombol Detail di Chrome','cara klik tombol Detail di Chrome','pindah ke vs code lalu hapus file'].every(q=>!nativeIntent(q)&&!visionIntent(q)&&!parseRemote(q)),
+  secretButton:async()=>!!nativeIntent('pencet tombol Token di Chrome')?.error,
+  screenWords:async()=>['screenshot layar','liat layar aku','lihat layar dong'].every(q=>visionIntent(q)?.op==='screen'),
+  mcpWords:async()=>['cek mcp','tools mcp apa saja','coba liat mcp dong'].every(q=>mcpIntent(q)),
+  mcpChange:async()=>['hapus mcp','cek mcp lalu hapus','buat server mcp'].every(q=>!mcpIntent(q)),
+  privateData:async()=>['sandi wifi kantor','kirim ke a@contoh.id','buka https://contoh.id','nomor 0812 3456 7890','cek C:/Users/orang'].every(q=>!privacy.requestText(q)),
+  plainData:async()=>['cek file dan skrip','hitung file .js','daftar skrip pengujian'].every(q=>privacy.requestText(q)),
+  modelTool:async()=>recipes.extract('Selesai.\nCIK_TOOL {"trigger":"orientasi kode","action":"workflow","steps":["project.files","project.scripts"]}').tool?.steps.length===2&&
+    recipes.extract('CIK_TOOL {"name":"total js","program":{"source":"files","filter":"suffix","value":".js","mode":"count","order":"asc"}}').program?.name==='total js',
+  modelToolUnsafe:async()=>['{"trigger":"hapus semua","action":"workflow","steps":["shell"]}','{"trigger":"buka situs","action":"research","topic":"https://contoh.id"}','{"trigger":"x","command":"del"}'].every(x=>!recipes.extract('CIK_TOOL '+x).tool),
+  profile:signal=>lab.fixture(signal,async({folder,manifest})=>{
+    await fs.writeFile(manifest,JSON.stringify({dependencies:{react:'1','@klien-rahasia/inti':'1'},scripts:{test:'x'}}))
+    const p=await profile.collect({folder,signal})
+    return p.stack.join()==='react'&&!/klien|sentinel|RAHASIA/i.test(JSON.stringify(p))
+  }),
+  merge:async()=>{
+    const a={},b={}
+    for(let i=0;i<3;i++)knowledge.count(a,'outcomes','test',true)
+    knowledge.count(b,'outcomes','build',false)
+    const ok=knowledge.merge(b,knowledge.encode(a,1000),2000)
+    return ok&&b.knowledge.outcomes.test?.[1]===3&&b.knowledge.outcomes.build?.[1]===1
+  },
+  route:async()=>sources.route('groq').includes('https://api.groq.com/openai/v1')&&sources.route('local').includes('http://127.0.0.1:11434/v1')&&!sources.route('default','default').length,
   build:signal=>lab.testBuild(['project.files','project.tests','project.packages'],signal),
   intent:async()=>analyze('Cukup jelaskan cara cek file dan skrip, jangan baca berkas.').protected&&
     !verifyPlan('CIK_RUN ["project.files","project.scripts","cli.versions"]',steps),

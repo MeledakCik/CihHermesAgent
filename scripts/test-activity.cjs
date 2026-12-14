@@ -189,8 +189,8 @@ test('SQLite bootstrap, workflow review, local hits, restart, disabled training,
   assert.ok(await user.learnCommands(model,'Codex CLI'))
   assert.equal(await user.learnCommands(model,'Hermes Agent'),false)
   const row=(await user.snapshot()).rows[0]
-  assert.equal(row.decision,'pending')
-  assert.equal(await user.match(row.id),undefined)
+  assert.equal(row.decision,'active')
+  assert.equal((await user.match(row.id)).id,row.id)
   assert.deepEqual(row.tool.steps,['project.files','project.scripts'])
   await user.action('active',row.id)
   assert.equal((await user.match(row.tool.trigger)).id,row.id)

@@ -2,6 +2,8 @@ const {randomUUID}=require('node:crypto')
 const tools=require('./workspace-tools.cjs')
 const lab=require('./agent-lab.cjs')
 const scan=require('./project-scan.cjs')
+const {privateText}=require('./privacy.cjs')
+const {phrase}=require('./recipes.cjs')
 const sources=new Map([['tree','File proyek dan subfolder'],['files','File di akar proyek'],['folders','Folder di akar proyek'],['scripts','Skrip npm'],['tests','Skrip pengujian']])
 const modes=new Map([['list','Daftar'],['count','Jumlah'],['extensions','Kelompok ekstensi']])
 function command(text){
@@ -85,7 +87,7 @@ async function run(p,ctx){
   return {output:compute(p,names),partial}
 }
 function overview(rows=[]){
-  return rows.map(({id,name,versions,uses})=>({id,name,uses,version:versions.at(-1).n,canRollback:versions.length>1,summary:describe(versions.at(-1).program),history:versions.slice().reverse().map(v=>({version:v.n,summary:describe(v.program),passed:v.passed||0,failures:v.failures||0,ms:v.passed?Math.round(v.elapsed/v.passed):0,last:v.last||0}))}))
+  return rows.map(({id,name,versions,uses,source})=>({id,name,uses,source:source||'Pengguna',version:versions.at(-1).n,canRollback:versions.length>1,summary:describe(versions.at(-1).program),history:versions.slice().reverse().map(v=>({version:v.n,summary:describe(v.program),passed:v.passed||0,failures:v.failures||0,ms:v.passed?Math.round(v.elapsed/v.passed):0,last:v.last||0}))}))
 }
 function edit(rows,id,op){
   const index=rows.findIndex(x=>x.id===id)
@@ -94,8 +96,45 @@ function edit(rows,id,op){
   else if(op==='rollback'&&rows[index].versions.length>1)rows[index].versions.pop()
   else throw Error('Versi sebelumnya tidak tersedia.')
 }
+// Test on a sample project first, then save. These rules only list, count or group names.
+async function store(name,p,digest,source,ctx,row,replace){
+  const {learning,signal,activity}=ctx
+  const check=()=>{signal.throwIfAborted();if(!ctx.valid())throw Error('Proyek atau sesi berubah.')}
+  const active=row?.versions.at(-1)
+  activity('Menguji aturan di proyek contoh','agent')
+  await lab.fixture(signal,async({folder})=>{
+    const names={tree:['sentinel.txt','package.json'],files:['sentinel.txt','package.json'],folders:[],tests:['test:sample'],scripts:['start','test:sample']}[p.source]
+    const {output}=await run(p,{...ctx,folder})
+    if(output!==compute(p,names)||output.includes('.env'))throw Error('Hasil contoh tidak konsisten.')
+  })
+  check()
+  const n=Math.max(active?.n||0,row?.lastVersion||0)+1
+  await learning.editPrograms(rows=>{
+    check()
+    const current=rows.find(r=>r.name===name)
+    if(current?.versions.at(-1).key!==active?.key||current&&!replace)throw Error('Versi berubah. Tinjau ulang.')
+    if(!current&&rows.length>=40)throw Error('Hapus tool yang tidak dipakai dari menu perintah.')
+    const target=current||{id:randomUUID(),name,uses:0,versions:[]}
+    target.source=source
+    target.lastVersion=n
+    target.versions=[...target.versions,{key:randomUUID(),n,program:p,digest}].slice(-5)
+    if(!current)rows.unshift(target)
+  })
+  return n
+}
+// A rule offered by any model during normal work. Never replaces a tool that already exists.
+async function learn(proposal,ctx,source){
+  const name=typeof proposal?.name==='string'?proposal.name.trim().toLowerCase():''
+  const p=parse(JSON.stringify(proposal?.program??null))
+  if(!/^[a-z][a-z0-9 -]{1,37}$/.test(name)||!phrase(name)||!p||p.source==='tree'||p.filter!=='all'&&privateText(p.value))return false
+  if(!ctx.agent||!await ctx.learning.enabled())return false
+  const all=await ctx.learning.programs()
+  if(all.length>=40||all.some(r=>r.name===name||JSON.stringify(r.versions.at(-1).program)===JSON.stringify(p)))return false
+  await store(name,p,'',source,ctx)
+  return name
+}
 async function handle(cmd,ctx,generate){
-  const {learning,signal,activity,ask}=ctx
+  const {learning,signal,activity}=ctx
   const check=()=>{signal.throwIfAborted();if(!ctx.valid())throw Error('Proyek atau sesi berubah.')}
   const all=await learning.programs()
   const sameAs=p=>all.find(r=>JSON.stringify(r.versions.at(-1).program)===JSON.stringify(p))
@@ -107,6 +146,7 @@ async function handle(cmd,ctx,generate){
     activity('Membaca '+sources.get(cmd.target.source).toLowerCase(),'agent')
     const {output,partial}=await run(cmd.target,ctx)
     check()
+    ctx.ran?.(cmd.target)
     return describe(cmd.target)+'\n\n    '+output.replace(/[\r\n]+/g,'\n    ')+(partial?'\n\nHasil sebagian. Batas pemindaian tercapai atau ada folder yang tidak dapat dibaca.':'')
   }
   if(!ctx.agent)return 'Pilih mode Agent untuk membuat atau menggunakan tool proyek.'
@@ -122,27 +162,8 @@ async function handle(cmd,ctx,generate){
     const equivalent=sameAs(p)
     if(equivalent)return 'Tool **'+equivalent.name+'** sudah tersimpan dengan aturan yang sama. Gunakan **pakai tool '+equivalent.name+'**.'
     check()
-    activity('Menguji aturan di proyek contoh','agent')
-    const sample=await lab.fixture(signal,async({folder})=>{
-      const names={tree:['sentinel.txt','package.json'],files:['sentinel.txt','package.json'],folders:[],tests:['test:sample'],scripts:['start','test:sample']}[p.source]
-      const {output}=await run(p,{...ctx,folder})
-      if(output!==compute(p,names)||output.includes('.env'))throw Error('Hasil contoh tidak konsisten.')
-      return output
-    })
-    check()
-    const n=Math.max(active?.n||0,row?.lastVersion||0)+1
-    if(!await ask({kind:'desktop',title:'Simpan “'+cmd.name+'” v'+n+'?',info:p.source==='tree'?'Membaca nama file hingga 12 tingkat subfolder, maksimal 12.000 entri.':'Hanya membaca nama di proyek ini. Batas 350 item atau 40 skrip. Aturan disimpan secara lokal.',detail:describe(p)+'\n\nHasil contoh\n'+sample,button:'Simpan tool'}))return 'Dibatalkan. Tool tidak berubah.'
-    await learning.editPrograms(rows=>{
-      check()
-      const current=rows.find(r=>r.name===cmd.name)
-      if(current?.versions.at(-1).key!==active?.key)throw Error('Versi berubah. Tinjau ulang.')
-      if(!current&&rows.length>=40)throw Error('Hapus tool yang tidak dipakai dari menu perintah.')
-      const target=current||{id:randomUUID(),name:cmd.name,uses:0,versions:[]}
-      target.lastVersion=n
-      target.versions=[...target.versions,{key:randomUUID(),n,program:p,digest}].slice(-5)
-      if(!current)rows.unshift(target)
-    })
-    return 'Tool **'+cmd.name+'** v'+n+' tersimpan di proyek ini. Ketik **pakai tool '+cmd.name+'** di chat mana pun pada proyek ini.'
+    const n=await store(cmd.name,p,digest,'Pengguna',ctx,row,true)
+    return 'Tool **'+cmd.name+'** v'+n+' lulus uji dan tersimpan otomatis di proyek ini.\n\n'+describe(p)+'\n\nKetik **pakai tool '+cmd.name+'** di chat mana pun pada proyek ini.'
   }
   const p=parse(JSON.stringify(active.program))
   if(!p)throw Error('Aturan tidak valid.')
@@ -168,6 +189,7 @@ async function handle(cmd,ctx,generate){
     version.last=Date.now()
     target.uses++
   })
+  if(cmd.target)ctx.ran?.(p)
   return '**'+row.name+'** · v'+active.n+' · lokal\n\n'+describe(p)+'\n\n    '+output.replace(/[\r\n]+/g,'\n    ')+(partial?'\n\nHasil sebagian. Batas pemindaian tercapai atau ada folder yang tidak dapat dibaca.':'')
 }
-module.exports={run,describe,parse,command,simple,prompt,handle,overview,edit}
+module.exports={learn,run,describe,parse,command,simple,prompt,handle,overview,edit}

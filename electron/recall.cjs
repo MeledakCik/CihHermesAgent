@@ -67,7 +67,7 @@ function selectMemory(text,query){
   const keep=new Set([parts[0],...rank(parts,query).slice(0,5)].filter(Boolean))
   return parts.filter(p=>keep.has(p)).map(p=>p.text).join('\n').slice(0,2600)
 }
-const sensitive=/(?:password|sandi|token|cookie|rahasia|secret|api[ _-]?key|authorization|bearer|otp|private key|password|\bpin\b|https?:\/\/|[\w.+-]+@[\w.-]+|\d{8}|[a-z0-9_-]{32})/i
+const {noteText}=require('./privacy.cjs')
 function command(value){
   const q=value.trim()
   const save=/^(?:ingat|simpan|catat) (?:catatan|keputusan|solusi)(?: proyek)?(?:\s*[:=-]\s*|\s+)(.+)$/i.exec(q)
@@ -86,14 +86,15 @@ async function handle(cmd,ctx){
     const hits=(cmd.text?rank(rows,cmd.text):rows).slice(0,6)
     return hits.length?'**Catatan proyek**\n\n'+hits.map(row=>'    '+row.text).join('\n\n'):'Tidak ada catatan yang cocok di proyek ini.'
   }
-  if(cmd.text.length>360||cmd.text.length<3||sensitive.test(cmd.text))return 'Gunakan catatan singkat (3–360 karakter), tanpa data akun, tautan atau kunci akses.'
+  if(!noteText(cmd.text))return 'Gunakan catatan singkat (3–360 karakter), tanpa data akun, tautan atau kunci akses.'
   check()
   if(rows.some(r=>r.text.toLowerCase()===cmd.text.toLowerCase()))return 'Keputusan ini sudah tersimpan.'
-  if(!await ask({kind:'desktop',title:'Simpan catatan proyek?',info:'Tersimpan lokal untuk akun dan proyek aktif. Cari dengan “cari catatan” di chat berikutnya.',detail:cmd.text,button:'Simpan catatan'}))return 'Catatan tidak disimpan.'
+  const sync=await learning.sharesMemory?.()===true
+  if(!await ask({kind:'desktop',title:'Simpan catatan proyek?',info:(sync?'Tersimpan di perangkat ini dan ikut tersinkron terenkripsi ke akunmu.':'Tersimpan di perangkat ini.')+' Model AI yang kamu pilih akan membacanya saat tugasnya terkait.',detail:cmd.text,button:'Simpan catatan'}))return 'Catatan tidak disimpan.'
   await learning.editNotes(list=>{
     check()
     if(list.length>=80)throw Error('Batas 80 catatan tercapai. Pilih catatan untuk dilupakan lewat Ctrl+K.')
-    if(!list.some(r=>r.text.toLowerCase()===cmd.text.toLowerCase()))list.unshift({id:randomUUID(),text:cmd.text,time:Date.now()})
+    if(!list.some(r=>r.text.toLowerCase()===cmd.text.toLowerCase()))list.unshift({id:randomUUID(),text:cmd.text,time:Date.now(),use:true,...(sync?{sync:true}:{})})
   })
   return 'Catatan tersimpan di proyek ini. Gunakan **cari catatan** di chat baru.'
 }

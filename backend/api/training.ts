@@ -1,4 +1,5 @@
 import { betaUser, json } from '../lib/cloud.js'
+import { overflow } from '../lib/overflow.js'
 import { archive, projectKey, validate } from '../lib/training.js'
 
 async function handler(request:Request){
@@ -10,13 +11,21 @@ async function handler(request:Request){
     const db=archive()
     if(!db)return json({error:'training_not_configured'},503)
     if(request.method==='DELETE'){
-      const project=new URL(request.url).searchParams.get('project')
+      const params=new URL(request.url).searchParams
+      const project=params.get('project')
+      if(params.get('all')==='1'){
+        const {error}=await auth.supabase.from('cloud_lessons').delete().eq('user_id',auth.user.id)
+        if(error)return json({error:'training_unavailable'},503)
+        await overflow()?.clear(auth.user.id)
+        await db.clearAll(auth.user.id)
+        return json({data:{deleted:true}})
+      }
       if(!projectKey(project))return json({error:'project_required'},400)
       await db.clear(auth.user.id,project)
       return json({data:{deleted:true}})
     }
     const raw=await request.text()
-    if(raw.length>12000)return json({error:'too_large'},413)
+    if(raw.length>60000)return json({error:'too_large'},413)
     let data:unknown
     try{data=JSON.parse(raw)}catch{return json({error:'invalid_json'},400)}
     if(!validate(data))return json({error:'invalid_training'},400)

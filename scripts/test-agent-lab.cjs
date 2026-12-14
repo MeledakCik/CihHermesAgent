@@ -46,11 +46,11 @@ test('failed checks and changed scopes cannot activate or save tools',async()=>{
   assert.deepEqual((await user.snapshot()).rows,[])
   const isolated=fixture().user
   assert.equal(await isolated.learnRead(steps,'Codex CLI',{valid:()=>false}),false)
-  assert.equal(await isolated.testProposal({action:'workflow',trigger:'cek paket',steps},'Codex CLI'),true)
+  assert.equal(await isolated.testProposal({action:'workflow',trigger:'cek paket',steps},'Codex CLI'),'active')
   const [row]=(await isolated.snapshot()).rows
   assert.equal(row.checked,true)
-  assert.equal(row.decision,'pending')
-  assert.equal(await isolated.match(row.id),undefined)
+  assert.equal(row.decision,'active')
+  assert.equal((await isolated.match(row.id)).id,row.id)
   assert.equal(await isolated.learnRead(steps),false)
 })
 test('concurrent builds deduplicate, recall survives re-open but is private to the owner and folder',async()=>{
@@ -150,9 +150,9 @@ test('highlighting an ambiguous or protected target does not type, click or pass
 test('practice uses synthetic data, remembers outcomes only and prioritizes the failure',async()=>{
   const {user,saved}=fixture()
   const signal=new AbortController().signal
-  assert.match(await user.practiceAgent(signal,()=>{}),/16\/16 lulus/)
+  assert.match(await user.practiceAgent(signal,()=>{}),/31\/31 lulus/)
   const snapshot=await user.snapshot()
-  assert.equal(snapshot.agentLab.passed,16)
+  assert.equal(snapshot.agentLab.passed,31)
   assert.equal(snapshot.memory.attempts,0)
   assert.deepEqual(snapshot.rows,[])
   assert.doesNotMatch(JSON.stringify([...saved.values()]),/sample-module|sentinel|package\.json/)

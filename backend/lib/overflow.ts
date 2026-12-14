@@ -41,6 +41,10 @@ export function createOverflow(db: Client) {
         sql:'DELETE FROM training_overflow WHERE owner=? AND project=?'+(pattern===null?'':' AND trigger_key=?'),
         args:pattern===null?[owner,project]:[owner,project,pattern]
       })
+    },
+    async clear(owner:string) {
+      await ready()
+      await db.execute({sql:'DELETE FROM training_overflow WHERE owner=?',args:[owner]})
     }
   }
 }

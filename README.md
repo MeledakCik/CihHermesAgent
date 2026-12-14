@@ -4,6 +4,16 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.7.0
+
+- **Ingatan proyek lebih kaya.** Model mengenal bahasa, teknologi, struktur umum, riwayat pemeriksaan dan catatan yang disetujui sebelum mulai bekerja. Data ini memakai daftar istilah tetap, jadi nama paket pribadi, isi file dan chat tidak ikut tersimpan.
+- **Izin dan privasi.** **Bantu latih model CikHarmes** mati sejak awal dan bisa dicabut. [Kebijakan privasi](docs/kebijakan-privasi.md) dapat dibaca di aplikasi, dan **Hapus data cloud** membersihkan arsip akun.
+- **Tool buatan model tersimpan otomatis.** Tool dari Codex atau Hermes diuji di proyek sementara lalu siap dipakai. Hanya pemeriksaan baca bawaan yang aktif sendiri. Jenis lain menunggu persetujuan.
+- **Latihan agent** berisi 31 skenario dan berjalan sendiri saat komputer tidak dipakai, paling sering sekali sehari.
+- **Pengaturan model** menjelaskan apa yang masih kurang, memuat daftar model Groq, OpenAI, OpenRouter dan Ollama, serta bisa menghapus API key. Jalur Groq dan model lokal diperbaiki.
+- **Installer bertanda tangan** dibuat lewat `npm run dist:signed` setelah thumbprint sertifikat diisi di `CIK_CERT_SHA1`.
+- Ekspor lama ke Turso pribadi dihapus karena tidak terenkripsi.
+
 ### CikHarmes 0.6.5
 
 Menu proyek tidak lagi terpotong di sidebar. Daftar chat lebih lega, dan sidebar menyesuaikan jendela yang pendek.

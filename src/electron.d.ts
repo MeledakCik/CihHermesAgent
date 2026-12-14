@@ -12,6 +12,8 @@ type TrainingData = {
   trials:{at:number;passed:number;total:number}[]
   ruleStats:{name:string;uses:number;version:number;failures:number}[]
   shareMemory:boolean; memorySynced:boolean
+  consent:{granted:boolean;asked:boolean;version:string;pending:boolean;signedIn:boolean;examples:number}
+  knowledge:{profile:string;notes:number;checks:number}
   job:null|{next:number;labels:string[];uncertain:boolean}
   metrics:{reused:number;saved:number;repairs:number;rollbacks:number;routes:{at:number;kind:'light'|'normal'|'deep'|'visual';model:string;provider:string;limited:boolean;ok:boolean;quota?:number}[]}
   useMemory:boolean
@@ -67,8 +69,6 @@ type HermesSettings = {
   sandbox: 'docker' | 'local'
   startAtLogin: boolean
   closeToTray: boolean
-  tursoUrl: string
-  tursoAuthToken: string
   smartMode: boolean
   maxTurns: number
   maxToolCalls: number
@@ -154,7 +154,7 @@ interface Window {
     matchAgentLesson: (workspacePath:string, prompt:string) => Promise<{pattern:string;instruction:string} | null>
     saveAgentLesson: (workspacePath:string, lesson:{pattern:string;instruction:string;success?:boolean}) => Promise<boolean>
     loadAgentMemory: (workspacePath:string) => Promise<{tools:string[];lessons:unknown[];failures:unknown[];preferences:unknown[]}|null>
-    syncTursoMemory: () => Promise<{synced:boolean;reason?:string;records?:number}>
+    listModels: (provider: string) => Promise<string[]>
     clearToolCache: (workspacePath?:string) => Promise<boolean>
     rejectAgentLesson: (workspacePath:string, pattern:string) => Promise<unknown>
     getCachedTool: (name:string, input:unknown) => Promise<unknown|null>

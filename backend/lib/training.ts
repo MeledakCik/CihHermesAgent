@@ -1,12 +1,16 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { createClient, type Client, type InStatement } from '@libsql/client/web'
+import { mergeKnowledge, validExample, validKnowledge, type Example, type Knowledge } from './knowledge.js'
+import type { Lesson } from './overflow.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
 type Table=typeof tables[number]
 type Trial={at:number,passed:number,total:number}
 type Stats={workflows:number,programs:number,uses:number,failures:number,reused:number,repairs:number}
 type Memory={version:1,at:number,revision:string,traits:string[],sequences:string[]}
-type RecordSet={project:string,trials:Trial[],stats?:Stats,memory?:Memory,readMemory:boolean}
+type RecordSet={project:string,trials:Trial[],stats?:Stats,memory?:Memory,knowledge?:Knowledge,readMemory:boolean}
+const scoped=['project_knowledge','training_lessons'] as const
+export const consentVersion='2026-12-14'
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -14,10 +18,11 @@ const keys=(v:object,fields:string[])=>!!v&&typeof v==='object'&&!Array.isArray(
 export const projectKey=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{24}$/.test(v)
 export function validate(data:unknown):data is RecordSet{
   const d=data as RecordSet
-  if(!keys(d,['project','trials','stats','memory','readMemory'])||!projectKey(d.project)||typeof d.readMemory!=='boolean')return false
+  if(!keys(d,['project','trials','stats','memory','knowledge','readMemory'])||!projectKey(d.project)||typeof d.readMemory!=='boolean')return false
   if(!Array.isArray(d.trials)||d.trials.length>12||!d.trials.every(t=>keys(t,['at','passed','total'])&&time(t.at)&&validNumber(t.total,512)&&t.total>0&&validNumber(t.passed,t.total)))return false
   const metrics=['workflows','programs','uses','failures','reused','repairs'] as const
   if(d.stats!==undefined&&(!keys(d.stats,[...metrics])||!metrics.every(k=>validNumber(d.stats![k]))))return false
+  if(d.knowledge!==undefined&&!(d.readMemory&&validKnowledge(d.knowledge)))return false
   const m=d.memory
   return m===undefined||!!(d.readMemory&&keys(m,['version','at','revision','traits','sequences'])&&m.version===1&&time(m.at)&&typeof m.revision==='string'&&
     /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(m.revision)&&
@@ -41,8 +46,36 @@ export function createArchive(db:Client,key:Buffer){
     return JSON.parse(Buffer.concat([cipher.update(input.subarray(12,-16)),cipher.final()]).toString())
   }
   let migration:Promise<unknown>|undefined
-  const ready=()=>migration??=db.batch(tables.map(table=>'CREATE TABLE IF NOT EXISTS '+table+' (owner TEXT NOT NULL, project TEXT NOT NULL, revision TEXT NOT NULL, payload TEXT NOT NULL, synced_at INTEGER NOT NULL, PRIMARY KEY(owner,project))'),'write').catch(err=>{migration=undefined;throw err})
+  const ready=()=>migration??=db.batch([
+    ...[...tables,'project_knowledge'].map(table=>'CREATE TABLE IF NOT EXISTS '+table+' (owner TEXT NOT NULL, project TEXT NOT NULL, revision TEXT NOT NULL, payload TEXT NOT NULL, synced_at INTEGER NOT NULL, PRIMARY KEY(owner,project))'),
+    'CREATE TABLE IF NOT EXISTS training_lessons (owner TEXT NOT NULL, project TEXT NOT NULL, pattern TEXT NOT NULL, payload TEXT NOT NULL, changed TEXT NOT NULL, PRIMARY KEY(owner,project,pattern))',
+    'CREATE TABLE IF NOT EXISTS training_consent (owner TEXT PRIMARY KEY, version TEXT NOT NULL, granted INTEGER NOT NULL, changed INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS training_examples (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(owner,id))'
+  ],'write').catch(err=>{migration=undefined;throw err})
   const scope=(user:string,project:string)=>[id('user',user),id('project',user,project)]
+  // Compare-and-swap so two devices syncing at once never drop each other's notes.
+  async function knowledge(owner:string,project:string,incoming?:Knowledge):Promise<Knowledge|undefined>{
+    const context=(revision:unknown)=>['project_knowledge',owner,project,revision].join('/')
+    for(let attempt=0;attempt<4;attempt++){
+      const row=(await db.execute({sql:'SELECT revision,payload FROM project_knowledge WHERE owner=? AND project=?',args:[owner,project]})).rows[0]
+      const saved=row?open(context(row.revision),String(row.payload)) as Knowledge:undefined
+      if(!incoming)return saved
+      const clean=mergeKnowledge(incoming,incoming)
+      let next=saved?mergeKnowledge(saved,clean):clean
+      const body=(k:Knowledge)=>JSON.stringify({...k,at:0,revision:''})
+      if(saved&&body(next)===body(saved))return saved
+      // A merge that matches neither side is a new revision for both.
+      if(body(next)!==body(clean)||next.revision!==clean.revision)next={...next,at:next.at+1,revision:randomUUID()}
+      const revision=String(next.at).padStart(16,'0')+'-'+next.revision
+      const payload=seal(context(revision),next)
+      const result=await db.execute(row?
+        {sql:'UPDATE project_knowledge SET revision=?,payload=?,synced_at=? WHERE owner=? AND project=? AND revision=?',args:[revision,payload,Date.now(),owner,project,row.revision]}:
+        {sql:'INSERT INTO project_knowledge(owner,project,revision,payload,synced_at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',args:[owner,project,revision,payload,Date.now()]})
+      if(result.rowsAffected)return next
+    }
+    throw Error('Knowledge is busy')
+  }
+  const lessonKeys=(user:string,project:string,pattern:string)=>[id('user',user),id('project',user,project),id('pattern',user,project,pattern)]
   return {
     ready,
     async sync(user:string,record:RecordSet){
@@ -66,12 +99,77 @@ export function createArchive(db:Client,key:Buffer){
         const row=results[results.length-read.length+i].rows[0]
         if(row)restored[table]=open([table,owner,project,row.revision].join('/'),String(row.payload))
       }
-      return {storage:'turso',trials:restored.training_results||[],stats:restored.tool_stats,memory:restored.codebase_memory}
+      const known=record.readMemory?await knowledge(owner,project,record.knowledge):undefined
+      return {storage:'turso',knowledge:known,trials:restored.training_results||[],stats:restored.tool_stats,memory:restored.codebase_memory}
     },
     async clear(user:string,project:string){
       if(!projectKey(project)||!user)throw Error('Invalid project')
       await ready()
-      await db.batch(tables.map(t=>({sql:'DELETE FROM '+t+' WHERE owner=? AND project=?',args:scope(user,project)})),'write')
+      await db.batch([...tables,'project_knowledge'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=? AND project=?',args:scope(user,project)})),'write')
+    },
+    // Everything stored for one account, in every project. The consent choice itself goes too.
+    async clearAll(user:string){
+      if(!user)throw Error('Invalid user')
+      await ready()
+      await db.batch([...tables,...scoped,'training_examples','training_consent'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
+    },
+    async saveLessons(rows:Lesson[]){
+      await ready()
+      if(!rows.length)return
+      await db.batch(rows.map(row=>{
+        const keys=lessonKeys(row.user_id,row.workspace_path,row.pattern)
+        return {sql:'INSERT INTO training_lessons(owner,project,pattern,payload,changed) VALUES(?,?,?,?,?) ON CONFLICT(owner,project,pattern) DO UPDATE SET payload=excluded.payload,changed=excluded.changed WHERE excluded.changed>=training_lessons.changed',
+          args:[...keys,seal(['training_lessons',...keys].join('/'),row),row.updated_at]}
+      }),'write')
+    },
+    async listLessons(user:string,workspace:string|null){
+      await ready()
+      const rows=(await db.execute({sql:'SELECT owner,project,pattern,payload FROM training_lessons WHERE owner=?'+(workspace===null?'':' AND project=?')+' ORDER BY changed DESC LIMIT 500',
+        args:workspace===null?[id('user',user)]:[id('user',user),id('project',user,workspace)]})).rows
+      return rows.map(r=>open(['training_lessons',r.owner,r.project,r.pattern].join('/'),String(r.payload)) as Lesson)
+    },
+    async removeLessons(user:string,workspace:string,pattern:string|null){
+      await ready()
+      const [owner,project,key]=lessonKeys(user,workspace,pattern||'')
+      await db.execute({sql:'DELETE FROM training_lessons WHERE owner=? AND project=?'+(pattern===null?'':' AND pattern=?'),args:pattern===null?[owner,project]:[owner,project,key]})
+    },
+    async consent(user:string){
+      await ready()
+      const row=(await db.execute({sql:'SELECT version,granted,changed FROM training_consent WHERE owner=?',args:[id('user',user)]})).rows[0]
+      return row?{granted:row.granted===1&&row.version===consentVersion,version:String(row.version),at:Number(row.changed)}:{granted:false,version:'',at:0}
+    },
+    // Withdrawing consent removes the examples in the same transaction.
+    async setConsent(user:string,granted:boolean){
+      await ready()
+      const owner=id('user',user)
+      await db.batch([
+        {sql:'INSERT INTO training_consent(owner,version,granted,changed) VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET version=excluded.version,granted=excluded.granted,changed=excluded.changed',args:[owner,consentVersion,granted?1:0,Date.now()]},
+        ...(granted?[]:[{sql:'DELETE FROM training_examples WHERE owner=?',args:[owner]}])
+      ],'write')
+    },
+    async addExamples(user:string,rows:Example[]){
+      if(!rows.every(validExample))throw Error('Invalid examples')
+      await ready()
+      const owner=id('user',user)
+      if(!rows.length)return 0
+      // The consent check is part of each insert, so a withdrawal cannot race with it.
+      const results=await db.batch([...rows.map(row=>({
+        sql:'INSERT INTO training_examples(owner,id,payload,created) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM training_consent WHERE owner=? AND granted=1 AND version=?) ON CONFLICT(owner,id) DO NOTHING',
+        args:[owner,row.id,seal(['training_examples',owner,row.id].join('/'),row),row.at,owner,consentVersion]
+      })),{sql:'DELETE FROM training_examples WHERE owner=? AND id NOT IN (SELECT id FROM training_examples WHERE owner=? ORDER BY created DESC LIMIT 500)',args:[owner,owner]}],'write')
+      return results.slice(0,-1).reduce((n,r)=>n+r.rowsAffected,0)
+    },
+    // Dataset for an own model. Carries no account, project or time.
+    async exportExamples(){
+      await ready()
+      const rows=(await db.execute({sql:'SELECT e.owner,e.id,e.payload FROM training_examples e JOIN training_consent c ON c.owner=e.owner WHERE c.granted=1 AND c.version=? ORDER BY e.id',args:[consentVersion]})).rows
+      const unique=new Map<string,object>()
+      for(const r of rows){
+        const {text,action,steps,program,ok}=open(['training_examples',r.owner,r.id].join('/'),String(r.payload)) as Example
+        const item={text,action,...(steps?{steps}:{program}),ok}
+        unique.set(JSON.stringify(item),item)
+      }
+      return [...unique.values()]
     }
   }
 }

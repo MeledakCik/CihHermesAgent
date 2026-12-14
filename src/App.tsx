@@ -5,13 +5,16 @@ import {
   Activity, ArrowDown, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown,
   CircleAlert, CircleCheck, FolderOpen, Globe2, LogIn, LogOut, Mic, Monitor,
   MessageSquare, MoreHorizontal, MousePointer2, Network, Plus, Search, Settings2, ShieldCheck, UserRound,
-  Trash2, Volume2, X, BrainCircuit, Database, Terminal, Sparkles, Square, Power,
+  Trash2, Volume2, X, BrainCircuit, Terminal, Sparkles, Square, Power,
 } from 'lucide-react'
 import { supabase, supabaseConfigured } from './supabase'
 import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
 import './App.css'
 import { Training } from './Training'
 import { ProjectSync } from './ProjectSync'
+import { AppSelect, type SelectOption } from './AppSelect'
+import { ModelSettings } from './ModelSettings'
+import { TrainingInvite } from './Privacy'
 import {OperationView,type LocalOperation} from './OperationView'
 import {ActivityTrail} from './ActivityTrail'
 import { useTrainingSync } from './hooks/useTrainingSync'
@@ -54,6 +57,18 @@ const hermesModelLabels: Record<HermesSettings['hermesProvider'], string> = {
   anthropic: 'Claude', gemini: 'Gemini', deepseek: 'DeepSeek', custom: 'Endpoint khusus',
 }
 
+type SpeechResult = ArrayLike<{ transcript: string }> & { isFinal: boolean }
+type SpeechRecognizer = {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: ((event: { resultIndex: number; results: ArrayLike<SpeechResult> }) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
 function AppMark(){
   return <svg aria-hidden="true" className="app-mark" width="26" height="26" viewBox="0 0 32 32" fill="none">
     <path d="M25 8 16 3 4.5 9.5v13L16 29l9-5" stroke="currentColor" strokeWidth="3.1" strokeLinejoin="round" strokeLinecap="round"/>
@@ -89,107 +104,7 @@ function IconButton({ label, onClick, children, className = '' }: { label: strin
   return <button className={`icon-button ${className}`} aria-label={label} title={label} onClick={onClick}>{children}</button>
 }
 
-type SelectOption = { value: string; label: string; description?: string; disabled?: boolean }
-type SpeechResult = ArrayLike<{ transcript: string }> & { isFinal: boolean }
-type SpeechRecognizer = {
-  lang: string
-  continuous: boolean
-  interimResults: boolean
-  onresult: ((event: { resultIndex: number; results: ArrayLike<SpeechResult> }) => void) | null
-  onerror: ((event: { error: string }) => void) | null
-  onend: (() => void) | null
-  start: () => void
-  stop: () => void
-}
 
-function AppSelect({ value, options, onChange, ariaLabel, className = '', icon: Icon, searchable = false, allowCustomValue = false, searchPlaceholder = 'Cari…' }: {
-  value: string
-  options: SelectOption[]
-  onChange: (value: string) => void
-  ariaLabel: string
-  className?: string
-  icon?: React.ComponentType<{ size?: number }>
-  searchable?: boolean
-  allowCustomValue?: boolean
-  searchPlaceholder?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const selected = options.find((option) => option.value === value)
-  const filtered = options.filter((option) => `${option.label} ${option.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()))
-  const customQuery = query.trim()
-  const validCustom = allowCustomValue && /^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(customQuery) && !options.some((option) => option.value === customQuery)
-
-  useEffect(() => {
-    if (!open) return
-    const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus() }
-    }
-    document.addEventListener('pointerdown', closeOutside)
-    document.addEventListener('keydown', closeOnEscape)
-    const list=rootRef.current?.querySelector<HTMLElement>('.app-select-options')
-    const keepVisible=new ResizeObserver(()=>{
-      const row=list?.querySelector<HTMLButtonElement>('[role="option"]:focus')
-      if(row)row.scrollIntoView({block:'nearest',behavior:'instant'})
-    })
-    if(list)keepVisible.observe(list)
-    const focusFrame = requestAnimationFrame(() => {
-      const target = searchable
-        ? rootRef.current?.querySelector<HTMLInputElement>('.app-select-search input')
-        : rootRef.current?.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]:not(:disabled)')
-          ?? rootRef.current?.querySelector<HTMLButtonElement>('[role="option"]:not(:disabled)')
-      target?.focus({preventScroll:true})
-      if(!searchable)target?.scrollIntoView({block:'nearest',behavior:'instant'})
-    })
-    return () => {
-      keepVisible.disconnect()
-      cancelAnimationFrame(focusFrame)
-      document.removeEventListener('pointerdown', closeOutside)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open, searchable])
-
-  const choose = (next: string) => {
-    onChange(next)
-    setOpen(false)
-    setQuery('')
-    triggerRef.current?.focus()
-  }
-
-  const moveFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-    const rows = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') || [])
-    if (!rows.length) return
-    event.preventDefault()
-    const current = rows.indexOf(document.activeElement as HTMLButtonElement)
-    const next = event.key === 'ArrowDown' ? (current + 1) % rows.length : (current <= 0 ? rows.length - 1 : current - 1)
-    rows[next]?.focus()
-  }
-
-  return <div className={`app-select ${className}`} ref={rootRef} onKeyDown={moveFocus}>
-    <button ref={triggerRef} type="button" className="app-select-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} title={selected?.label || ariaLabel} onClick={() => { setQuery(''); setOpen((current) => !current) }} onKeyDown={(event) => { if (event.key === 'ArrowDown' && !open) { event.preventDefault(); setOpen(true) } }}>
-      {Icon && <Icon size={14} />}
-      <span className="app-select-value">{selected?.label || value || 'Pilih…'}</span>
-      <ChevronDown size={12} />
-    </button>
-    {open && <div className="app-select-menu" role="listbox" aria-label={ariaLabel}>
-      {searchable && <label className="app-select-search"><Search size={13} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} aria-label={`Cari ${ariaLabel.toLowerCase()}`} /></label>}
-      <div className="app-select-options">
-        {filtered.map((option) => <button key={option.value} type="button" role="option" aria-selected={option.value === value} className="app-select-option" disabled={option.disabled} onClick={() => choose(option.value)}>
-          <span><b>{option.label}</b>{option.description && <small>{option.description}</small>}</span>
-          {option.value === value && <Check size={14} />}
-        </button>)}
-        {validCustom && <button type="button" role="option" aria-selected={false} className="app-select-option custom-option" onClick={() => choose(customQuery)}><span><b>Gunakan model “{customQuery}”</b><small>ID model harus didukung provider yang dipilih.</small></span><ArrowRight size={14} /></button>}
-        {!filtered.length && !validCustom && <div className="app-select-empty">Tidak ada pilihan yang cocok.</div>}
-      </div>
-    </div>}
-  </div>
-}
 
 function toSpeechText(value: string) {
   return value
@@ -835,7 +750,7 @@ function App() {
           onAdd={() => setShowAddServer(true)}
           onRemove={(server) => persist({ mcpServers: settings.mcpServers.filter((entry) => entry.id !== server.id) })}
         />}
-        {page === 'settings' && <SettingsPage advanced={ui.advanced} changeMode={ui.changeMode} initialTraining={trainingShortcut} settings={settings} providers={boot.providers} docker={boot.docker} usage={boot.usage} modelCatalog={boot.modelCatalog} localModels={boot.localModels} onPersist={persist} onChooseFolder={window.hermes.chooseFolder} onRefreshProviders={refreshProviders} refreshingProviders={refreshingProviders} providerRefreshError={providerRefreshError} onConnectCodex={window.hermes.connectCodex} onConnectHermes={window.hermes.connectHermes} onConnectHermesCodex={window.hermes.connectHermesCodex} onConnectPortal={window.hermes.connectPortal} onOpenDocker={window.hermes.openDockerDesktop} onInstallComputerUse={window.hermes.installComputerUse} onInstallBrowser={window.hermes.installBrowser} onOpenClaude={window.hermes.openClaudeWeb} onOpenGoogleInfo={window.hermes.openGoogleInfo} workspaceMemory={workspaceMemory} onMemoryChange={setWorkspaceMemory} onSaveMemory={saveWorkspaceMemory} memorySaving={memorySaving} memoryNotice={memoryNotice} />}
+        {page === 'settings' && <SettingsPage advanced={ui.advanced} changeMode={ui.changeMode} initialTraining={trainingShortcut} settings={settings} providers={boot.providers} docker={boot.docker} usage={boot.usage} codexModels={boot.codexModels} modelCatalog={boot.modelCatalog} localModels={boot.localModels} onPersist={persist} onChooseFolder={window.hermes.chooseFolder} onRefreshProviders={refreshProviders} refreshingProviders={refreshingProviders} providerRefreshError={providerRefreshError} onConnectCodex={window.hermes.connectCodex} onConnectHermes={window.hermes.connectHermes} onConnectHermesCodex={window.hermes.connectHermesCodex} onConnectPortal={window.hermes.connectPortal} onOpenDocker={window.hermes.openDockerDesktop} onInstallComputerUse={window.hermes.installComputerUse} onInstallBrowser={window.hermes.installBrowser} onOpenClaude={window.hermes.openClaudeWeb} onOpenGoogleInfo={window.hermes.openGoogleInfo} workspaceMemory={workspaceMemory} onMemoryChange={setWorkspaceMemory} onSaveMemory={saveWorkspaceMemory} memorySaving={memorySaving} memoryNotice={memoryNotice} />}
       </main>
 
       {privateDraft && <PrivateSession draft={privateDraft}
@@ -1081,6 +996,7 @@ function ChatPage(props: {
             </div>
           </div>
         {!messages.length && <Launchpad disabled={!!draft} onPick={text=>{props.onDraft(text);inputRef.current?.focus()}}/>}
+        {!messages.length && <TrainingInvite/>}
           {settings.mcpServers.some((server) => server.enabled) && <div className="mcp-scope-note"><CircleAlert size={12} /> MCP yang Anda aktifkan dapat melakukan perubahan pada layanan terhubung, termasuk saat mode Rencana.</div>}
         </div>
       </div>
@@ -1252,7 +1168,7 @@ function CloudAccountCard() {
   </section>
 }
 
-function SettingsPage({ advanced, changeMode, initialTraining, settings, providers, docker, usage, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
+function SettingsPage({ advanced, changeMode, initialTraining, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
   advanced:boolean
   changeMode:(next:boolean)=>void
   initialTraining: boolean
@@ -1260,6 +1176,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
   providers: HermesBootstrap['providers']
   docker: HermesBootstrap['docker']
   usage: HermesBootstrap['usage']
+  codexModels: HermesBootstrap['codexModels']
   modelCatalog: HermesBootstrap['modelCatalog']
   localModels: HermesBootstrap['localModels']
   onPersist: (patch: Partial<HermesSettings>) => Promise<boolean>
@@ -1285,9 +1202,6 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
   const [connectionMessage, setConnectionMessage] = useState('')
   const [deviceSetupMessage, setDeviceSetupMessage] = useState('')
   const [browserSetupMessage, setBrowserSetupMessage] = useState('')
-  const [apiKeyDraft, setApiKeyDraft] = useState<Record<string,string>>({})
-  const [tursoUrlDraft, setTursoUrlDraft] = useState(settings.tursoUrl || '')
-  const [tursoTokenDraft, setTursoTokenDraft] = useState('')
   const [toolActionMessage, setToolActionMessage] = useState('')
   const [toolStats, setToolStats] = useState({tools:0,lessons:0,cached:0})
   const [securitySnapshot, setSecuritySnapshot] = useState<{hwid:string;integrity:string;contextIsolation:boolean;nodeIntegration:boolean;sandbox:boolean}|null>(null)
@@ -1323,20 +1237,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
       </section>
 
       </>}
-      <section className="settings-card model-catalog-card">
-        <div className="settings-card-heading"><div className="settings-icon blue"><Sparkles size={17} /></div><div><b>Katalog model CikHarmes</b><p>{advanced?'Pilih model bawaan, akun, API key atau model lokal.':'Pilih akun yang ingin digunakan atau biarkan CikHarmes memilih otomatis.'}</p></div></div>
-        <div className="model-default-row"><div><b>Otomatis</b><span>Pilih otomatis berdasarkan tugas dan koneksi yang tersedia.</span></div><button className={settings.provider === 'auto' ? 'primary-button' : 'secondary-button'} onClick={() => void onPersist({modelProvider:'default',modelId:''})}>{settings.provider === 'auto' ? 'Sedang dipakai' : 'Gunakan'}</button></div>
-        <div className="model-catalog-group"><div className="model-group-title"><UserRound size={13}/> Login akun</div>
-          {modelCatalog.filter(model => model.kind === 'account' && model.id !== 'copilot').map(model => <div className="model-provider-row" key={model.id}><div className="provider-logo hermes-logo">{model.name.slice(0,1)}</div><div><b>{model.name}</b><span>{model.authenticated === true ? 'Login aktif' : model.authenticated === false ? 'Perlu login' : 'Status login tersedia saat CLI terpasang'}</span></div><button className={settings.modelProvider === model.id ? 'primary-button' : 'secondary-button'} onClick={() => void onPersist({modelProvider:model.id as HermesSettings['modelProvider'],modelId:''})}>{settings.modelProvider === model.id ? 'Dipakai' : 'Pilih'}</button></div>)}
-        </div>
-        {advanced&&<><div className="model-catalog-group"><div className="model-group-title"><ShieldCheck size={13}/> API key</div>
-          {(['groq','openai','openrouter'] as const).map(key => <div className="api-key-row" key={key}><div><b>{key === 'groq' ? 'Groq' : key === 'openai' ? 'OpenAI' : 'OpenRouter'}</b><span>{settings.apiKeys?.[key] ? 'API key tersimpan aman' : 'Belum ada API key'}</span></div><input type="password" value={apiKeyDraft[key] || ''} onChange={event => setApiKeyDraft(current => ({...current,[key]:event.target.value}))} placeholder="Masukkan API key" /><button className="secondary-button" disabled={!apiKeyDraft[key]?.trim()} onClick={() => void onPersist({apiKeys:{...settings.apiKeys,[key]:apiKeyDraft[key].trim()},modelProvider:key})}>Simpan</button></div>)}
-        </div>
-        <div className="model-catalog-group"><div className="model-group-title"><Terminal size={13}/> Model lokal</div>
-          {localModels.map(model => <div className="model-provider-row" key={model.id}><div className="provider-logo hermes-logo">O</div><div><b>{model.name}</b><span>{model.available ? 'Tersedia melalui runtime Ollama' : 'Pasang Ollama untuk memakai model ringan secara lokal'}</span></div><button className="secondary-button" disabled={!model.available} onClick={() => void onPersist({modelProvider:'local',modelId:'',localModel:model.id==='local-auto'?'':model.id})}>{settings.modelProvider === 'local' ? 'Dipakai' : 'Pakai lokal'}</button></div>)}
-        </div>
-        </>}
-      </section>
+      <ModelSettings advanced={advanced} settings={settings} providers={providers} codexModels={codexModels} modelCatalog={modelCatalog} localModels={localModels} onPersist={onPersist} onRefresh={onRefreshProviders} refreshing={refreshingProviders}/>
       {advanced&&<>{securitySnapshot && <section className="settings-card security-card">
         <div className="settings-card-heading"><div className="settings-icon blue"><ShieldCheck size={17} /></div><div><b>Keamanan aplikasi</b><p>Status integritas runtime lokal dan binding perangkat.</p></div></div>
         <div className="security-grid"><div><b>HWID binding</b><span>{securitySnapshot.hwid.slice(0,12)}••••</span></div><div><b>Integritas</b><span>{securitySnapshot.integrity}</span></div><div><b>Context isolation</b><span>{securitySnapshot.contextIsolation ? 'Aktif' : 'Tidak aktif'}</span></div><div><b>Sandbox</b><span>{securitySnapshot.sandbox ? 'Aktif' : 'Tidak aktif'}</span></div></div>
@@ -1361,13 +1262,8 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
           <button className="secondary-button" onClick={() => void window.hermes.exportTrainingData(settings.workspacePath).then(result => setToolActionMessage(result.canceled ? 'Ekspor dibatalkan' : `Dataset training disimpan · ${result.count} lesson`)).catch(error => setToolActionMessage(error instanceof Error ? error.message : 'Ekspor gagal'))}>Ekspor lesson</button>
           <button className="secondary-button" onClick={() => void window.hermes.clearAgentLessons(settings.workspacePath).then(() => { setToolStats(current => ({...current,lessons:0})); setToolActionMessage('Lesson proyek telah dibersihkan') }).catch(error => setToolActionMessage(error instanceof Error ? error.message : 'Lesson gagal dibersihkan'))}>Bersihkan lesson</button>
           <button className="secondary-button" onClick={() => void window.hermes.clearToolCache(settings.workspacePath).then(() => setToolActionMessage('Cache tool proyek telah dibersihkan'))}>Bersihkan cache</button>
-          <button className="secondary-button" onClick={() => void window.hermes.syncTursoMemory().then(result => setToolActionMessage(result.synced ? `Turso sinkron · ${result.records || 0} catatan` : result.reason || 'Turso belum sinkron')).catch(error => setToolActionMessage(error instanceof Error ? error.message : 'Sinkronisasi gagal'))}>Sinkron Turso</button>
         </div>
         {toolActionMessage && <div className="connection-message">{toolActionMessage}</div>}
-      </section>
-      <section className="settings-card turso-card">
-        <div className="settings-card-heading"><div className="settings-icon blue"><Database size={17} /></div><div><b>Ekspor ke Turso pribadi</b><p>Hanya untuk arsip lama. Cadangan cloud CikHarmes sudah dikelola backend.</p></div></div>
-        <div className="turso-fields"><input value={tursoUrlDraft} onChange={event => setTursoUrlDraft(event.target.value)} placeholder="libsql://database.turso.io" /><input type="password" value={tursoTokenDraft} onChange={event => setTursoTokenDraft(event.target.value)} placeholder={settings.tursoAuthToken ? 'Token tersimpan ••••••' : 'Turso auth token'} /><button className="primary-button" disabled={!tursoUrlDraft.trim()} onClick={() => void onPersist({tursoUrl:tursoUrlDraft.trim(),tursoAuthToken:tursoTokenDraft.trim() || settings.tursoAuthToken}).then(ok => { if (ok) setToolActionMessage('Konfigurasi Turso disimpan') })}>Simpan Turso</button></div>
       </section>
       </details>
     </>}

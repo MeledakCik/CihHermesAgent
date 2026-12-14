@@ -43,7 +43,7 @@ test('desktop and server share the same vocabulary and consent version',async()=
   const ts=await fs.readFile(path.join(__dirname,'../backend/lib/terms.ts'),'utf8')
   for(const word of Object.values(terms).flat())assert.ok(ts.includes(JSON.stringify(word))||ts.includes("'"+word+"'"),word)
   assert.ok((await fs.readFile(path.join(__dirname,'../backend/lib/training.ts'),'utf8')).includes(version))
-  assert.ok((await fs.readFile(path.join(__dirname,'../docs/kebijakan-privasi.md'),'utf8')).includes('Versi '+version))
+  assert.ok((await fs.readFile(path.join(__dirname,'../docs/kebijakan-privasi.md'),'utf8')).includes('Versi izin latihan model: '+version))
 })
 test('both privacy filters agree on the same samples',async()=>{
   const source=await fs.readFile(path.join(__dirname,'../backend/lib/privacy.ts'),'utf8')

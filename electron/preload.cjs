@@ -50,6 +50,16 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('studio:notice',notify)
     return ()=>ipcRenderer.removeListener('studio:notice',notify)
   },
+  recordProblem:(kind,error)=>ipcRenderer.invoke('problems:record',safeString(kind,12),{name:safeString(error?.name,40),stack:safeString(error?.stack,20000)}),
+  problemSettings:enabled=>ipcRenderer.invoke('problems:settings',enabled),
+  updateState:()=>ipcRenderer.invoke('updates:state'),
+  checkUpdate:()=>ipcRenderer.invoke('updates:check'),
+  installUpdate:()=>ipcRenderer.invoke('updates:install'),
+  onUpdate:fn=>{
+    const notify=(_,state)=>fn(state)
+    ipcRenderer.on('updates:state',notify)
+    return ()=>ipcRenderer.removeListener('updates:state',notify)
+  },
   exportAnswer:(format,text)=>ipcRenderer.invoke('studio:export',format,text),
   trainingPanel:(op='view',value)=>ipcRenderer.invoke('training:panel',safeString(op,20),typeof value==='boolean'?value:safeString(value,80)),
   privateIntent: (text, history) => ipcRenderer.invoke('private:intent', text, history),

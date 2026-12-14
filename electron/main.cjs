@@ -139,6 +139,13 @@ let localStateWriteQueue = Promise.resolve()
 let mainWindow
 let tray
 let isQuitting = false
+let reporter
+let updates
+// Crash details are reduced to a fixed shape in error-reports.cjs before anything is stored.
+const recordProblem = (kind, error) => { void reporter?.record(kind, error).catch(() => {}) }
+process.on('uncaughtExceptionMonitor', error => recordProblem('main', error))
+process.on('unhandledRejection', error => { console.error(error); recordProblem('promise', error) })
+app.on('child-process-gone', (_event, details) => { if (details.reason !== 'clean-exit' && details.reason !== 'killed') recordProblem('child-gone', { code: details.reason }) })
 let settingsCache
 let providerStatusCache
 let hermesCodexLoginProcess
@@ -265,9 +272,11 @@ const allowedExternalHosts = [
   'google.com', 'googleusercontent.com', 'accounts.google.com', 'aistudio.google.com', 'ai.google.dev',
   'github.com', 'nousresearch.com', 'hermes-agent.nousresearch.com', 'hermesagent.com',
   'docker.com', 'nodejs.org', 'supabase.com', 'turso.tech', 'stripe.com', 'vercel.com',
+  'depupstudio.com',
 ]
 
 function isAllowedExternalUrl(value) {
+  if (value === 'mailto:depupdev@gmail.com') return true
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:' || url.username || url.password) return false
@@ -2295,7 +2304,16 @@ async function createWindow() {
   mainWindow = window
   let closePending = false
   let flushed = false
-  window.webContents.on('render-process-gone', () => {terminals.reset();privateSessions.reset()})
+  let revived = 0
+  window.webContents.on('render-process-gone', (_event, details) => {
+    terminals.reset();privateSessions.reset()
+    if (isQuitting || details.reason === 'clean-exit' || details.reason === 'killed') return
+    recordProblem('renderer-gone', { code: details.reason })
+    // Bring the window back once. A second crash within a minute stays visible instead of looping.
+    if (Date.now() - revived < 60000) return
+    revived = Date.now()
+    setTimeout(() => { if (!window.isDestroyed()) window.webContents.reload() }, 400)
+  })
   window.webContents.on('did-navigate', () => privateSessions.reset())
   window.on('closed', () => privateSessions.reset())
   window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
@@ -2366,6 +2384,15 @@ app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
   app.setName(APP_NAME)
   workBrowser = createWorkBrowser(require('./recent-pages.cjs').createRecentPages({root:app.getPath('userData'),read:readLocalJson,write:writeLocalJson,serialize:serializeLocalStateWrite}))
+  reporter = require('./error-reports.cjs').createReporter({file:path.join(app.getPath('userData'),'problems.secure'),root:path.join(__dirname,'..'),version:app.getVersion(),
+    read:readLocalJson,write:writeLocalJson,serialize:serializeLocalStateWrite})
+  trustedLocalHandler('problems:record',(kind,problem)=>{
+    if(!['renderer','view'].includes(kind)||!problem||typeof problem!=='object')return false
+    return reporter.record(kind,{name:String(problem.name||''),stack:String(problem.stack||'')})
+  })
+  trustedLocalHandler('problems:settings',async enabled=>{if(typeof enabled==='boolean')await reporter.choose(enabled);return reporter.settings()})
+  const problemTimer=setInterval(()=>void reporter.flush(trainingAuth.token),600000)
+  problemTimer.unref()
   await initializeAgentMemory()
   const library=require('./tool-library.cjs').createLibrary(app.getPath('userData'))
   app.once('will-quit',()=>library?.close())
@@ -2435,6 +2462,7 @@ app.whenReady().then(async () => {
     const session=trainingSession((await loadSettings()).workspacePath,trainingAuth.owner)
     void workspace.refresh().catch(()=>{})
     void session.sync(trainingAuth.token).catch(()=>{})
+    void reporter.flush(trainingAuth.token)
   })
   trustedLocalHandler('training:panel',async(op,value)=>{
     const {owner,token}=trainingAuth
@@ -2678,6 +2706,20 @@ app.whenReady().then(async () => {
     return persistImportedMcp(await discoverExistingMcp())
   })
 
+  const canUpdate=app.isPackaged&&process.platform==='win32'&&fsSync.existsSync(path.join(process.resourcesPath||'','app-update.yml'))
+  updates=require('./updater.cjs').createUpdater({updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
+    busy:()=>activeRuns.size>0||privateSessions.busy?'Tunggu tugas yang sedang berjalan selesai, lalu coba lagi.':terminals.count()?'Tutup tab terminal dulu, lalu coba lagi.':'',
+    save:async()=>{
+      if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.webContents.isCrashed())await mainWindow.webContents.executeJavaScript('window.flushChatOnClose?.()')
+      await localStateWriteQueue
+    },
+    notify:state=>{if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.webContents.isCrashed())mainWindow.webContents.send('updates:state',state)},
+    report:error=>recordProblem('update',error)})
+  trustedLocalHandler('updates:state',()=>updates.state())
+  trustedLocalHandler('updates:check',()=>updates.check())
+  trustedLocalHandler('updates:install',()=>updates.install())
+  updates.start()
+  app.once('will-quit',()=>{clearInterval(problemTimer);updates.stop()})
   await createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })

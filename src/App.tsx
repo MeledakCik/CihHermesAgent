@@ -12,6 +12,7 @@ import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
 import './App.css'
 import { Training } from './Training'
 import { ProjectSync } from './ProjectSync'
+import { AppHealth, UpdateNotice } from './AppHealth'
 import { AppSelect, type SelectOption } from './AppSelect'
 import { ModelSettings } from './ModelSettings'
 import { TrainingInvite } from './Privacy'
@@ -686,6 +687,7 @@ function App() {
         </>}
 
         <div className="sidebar-spacer" />
+        <UpdateNotice/>
         <div className="sidebar-provider">
           <div className="provider-mini-icon"><Terminal size={15} /></div>
           <div className="provider-mini-copy"><b>{providerName}</b><span>{effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}</span></div>
@@ -1350,6 +1352,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
         <button className={settings.mode === 'agent' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'agent' })}><Bot size={16} /><span><b>Agent</b><small>Tools lokal dan browser</small></span>{settings.mode === 'agent' && <Check size={15} />}</button>
       </div>
     </section>
+    <AppHealth/>
     </>}
     <div className="settings-version">CikHarmes Agent <span>v{__APP_VERSION__}</span></div>
   </div>

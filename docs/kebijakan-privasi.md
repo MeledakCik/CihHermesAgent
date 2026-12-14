@@ -1,6 +1,6 @@
 # Kebijakan privasi CikHarmes
 
-Versi 2026-12-14
+Diperbarui 15 Desember 2026. Versi izin latihan model: 2026-12-14
 
 CikHarmes Agent berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan.
 
@@ -34,6 +34,18 @@ Pilihan **Bantu latih model CikHarmes** mati sejak awal. Kalau kamu menyalakanny
 
 Saat kamu mematikannya, contoh milikmu dihapus dari server pada sinkronisasi berikutnya. Contoh yang sudah terlanjur dipakai melatih sebuah model tidak bisa ditarik dari model itu, tetapi tidak dipakai lagi untuk latihan berikutnya.
 
+## Laporan masalah aplikasi
+
+Kalau aplikasi mengalami error atau berhenti mendadak, laporan singkat dikirim otomatis saat kamu sedang masuk. Kamu bisa mematikannya di Pengaturan, bagian Pembaruan dan laporan masalah.
+
+- Isinya hanya versi aplikasi, versi Windows, jenis dan kode error, nomor baris di kode aplikasi CikHarmes, dan jumlah kejadian.
+- Pesan error, isi chat, nama file, lokasi folder, dan nama proyek tidak ikut.
+- Server memeriksa akunmu supaya laporan tidak bisa dikirim sembarang orang, tetapi akunmu tidak disimpan bersama laporan. Karena itu laporan tidak bisa dicari atau dihapus per akun.
+
+Untuk mencegah penyalahgunaan, server juga menghitung jumlah permintaan tiap akun dalam bentuk kode acak.
+
+Untuk pembaruan, aplikasi memeriksa versi baru di GitHub. GitHub menerima alamat IP kamu seperti saat membuka situs lain.
+
 ## Model AI yang kamu pilih
 
 Permintaan, potongan percakapan yang terkait, ingatan proyek, dan catatan yang cocok dikirim ke penyedia model yang kamu pilih, misalnya ChatGPT, Claude, Gemini, Groq, atau OpenRouter. Penyedia itu punya kebijakannya sendiri. Model lokal lewat Ollama berjalan di laptopmu.
@@ -42,8 +54,14 @@ Permintaan, potongan percakapan yang terkait, ingatan proyek, dan catatan yang c
 
 - **Hapus data cloud** di Pengaturan menghapus ingatan proyek, catatan, tool, skor, dan contoh latihan milik akunmu di semua proyek. Penyimpanan ke akun lalu berhenti sampai kamu menyalakannya lagi.
 - Data di laptop tetap ada. Hapus lewat Lupakan memori di bagian Training atau dengan mencopot aplikasi.
-- Akun dan statistik penggunaan belum bisa dihapus dari aplikasi. Minta kepada pengelola yang memberi kamu akses beta.
+- Akun dan statistik penggunaan belum bisa dihapus dari aplikasi. Minta penghapusannya lewat email ke [depupdev@gmail.com](mailto:depupdev@gmail.com) dari alamat email akunmu.
 
 ## Perubahan
 
-Kalau kegunaan data berubah, versi kebijakan ikut berubah dan izin untuk melatih model ditanyakan lagi.
+Tanggal di atas berubah setiap kali kebijakan ini diperbarui. Kalau kegunaan contoh latihan berubah, izin untuk melatih model ditanyakan lagi.
+
+## Kontak
+
+Pertanyaan soal privasi: [depupdev@gmail.com](mailto:depupdev@gmail.com). Pengembang: Depup Studio, Bandung, Indonesia.
+
+Kebijakan ini juga tersedia di [depupstudio.com/cikharmes/privacy-policy](https://depupstudio.com/cikharmes/privacy-policy).

@@ -13,10 +13,10 @@ const found=ps("$c=Get-Item ('Cert:\\CurrentUser\\My\\'+$env:CIK_CERT) -ErrorAct
 if(found.stdout?.trim()!=='ok')stop('Sertifikat code signing yang masih berlaku tidak ditemukan. Buka aplikasi sertifikatnya dan sambungkan terlebih dahulu.')
 const run=(file,args)=>{const r=spawnSync(process.execPath,[file,...args],{cwd:root,stdio:'inherit'});if(r.status!==0)stop('Build berhenti.')}
 if(spawnSync('npm run build',{cwd:root,stdio:'inherit',shell:true}).status!==0)stop('Build berhenti.')
-run(require.resolve('electron-builder/cli.js'),['--win','nsis','-c.forceCodeSigning=true','-c.win.signtoolOptions.certificateSha1='+thumbprint,
+run(require.resolve('electron-builder/cli.js'),['--win','nsis','--publish','never','-c.forceCodeSigning=true','-c.win.signtoolOptions.certificateSha1='+thumbprint,
   '-c.win.signtoolOptions.signingHashAlgorithms=sha256','-c.win.signtoolOptions.rfc3161TimeStampServer='+(process.env.CIK_TIMESTAMP_URL||'http://time.certum.pl')])
 const {version,build}=require('../package.json')
-const installer=path.join(root,build.directories.output,build.productName+' Setup '+version+'.exe')
+const installer=path.join(root,build.directories.output,'CikHarmes-Agent-Setup-'+version+'.exe')
 if(!fs.existsSync(installer))stop('Installer tidak ditemukan.')
 const status=ps("$s=Get-AuthenticodeSignature -LiteralPath $env:CIK_FILE; if($s.Status -eq 'Valid' -and $s.TimeStamperCertificate -and $s.SignerCertificate.Thumbprint -eq $env:CIK_CERT){'ok'}else{$s.Status}",{CIK_FILE:installer,CIK_CERT:thumbprint}).stdout?.trim()
 if(status!=='ok')stop('Tanda tangan installer belum valid: '+status)

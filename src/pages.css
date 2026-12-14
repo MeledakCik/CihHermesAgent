@@ -234,3 +234,19 @@
 .app-shell .training-invite .secondary-button{min-height:32px;padding:0 13px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:var(--ink);font-size:13px}
 .app-shell .training-invite .secondary-button:hover{background:var(--hover)}
 .app-shell .training-invite .text-button{padding:0;border:0;background:none;color:var(--blue);font-size:13px}
+
+/* Updates and problem reports */
+.app-shell .update-notice{display:grid;gap:3px;margin:0 0 9px;padding:11px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);color:var(--ink)}
+.app-shell .update-notice b{font-size:13px;font-weight:600}
+.app-shell .update-notice span{font-size:12px;line-height:1.45;color:var(--dim)}
+.app-shell .update-notice div{display:flex;align-items:center;gap:12px;margin-top:6px}
+.app-shell .update-notice .secondary-button{min-height:30px;padding:0 11px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:var(--ink);font-size:12px}
+.app-shell .update-notice .secondary-button:hover{background:var(--hover)}
+.app-shell .update-notice .text-button{font-size:12px}
+.app-shell.folded .update-notice{display:none}
+.settings-page .app-health .secondary-button{flex:none}
+.privacy-sheet a{color:var(--blue)}
+.screen-failed{display:grid;place-content:center;justify-items:center;gap:10px;min-height:100vh;padding:24px;background:var(--paper,Canvas);color:var(--ink,CanvasText);font:14px/1.6 "Segoe UI",sans-serif;text-align:center}
+.screen-failed h1{margin:0;font-size:20px}
+.screen-failed p{margin:0;max-width:46ch}
+.screen-failed button{min-height:36px;padding:0 16px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}

@@ -6,7 +6,7 @@ async function handler(request:Request){
   if(request.method==='OPTIONS')return json({},204)
   if(!['POST','DELETE'].includes(request.method))return json({error:'method_not_allowed'},405)
   try{
-    const auth=await betaUser(request)
+    const auth=await betaUser(request,request.method==='DELETE'?'remove':'api')
     if(auth instanceof Response)return auth
     const db=archive()
     if(!db)return json({error:'training_not_configured'},503)
@@ -30,6 +30,8 @@ async function handler(request:Request){
     try{data=JSON.parse(raw)}catch{return json({error:'invalid_json'},400)}
     if(!validate(data))return json({error:'invalid_training'},400)
     return json({data:await db.sync(auth.user.id,data)})
-  }catch{return json({error:'training_unavailable'},503)}
+  }catch(error){
+    if((error as Error)?.message==='quota_exceeded')return json({error:'quota_exceeded'},409)
+    return json({error:'training_unavailable'},503)}
 }
 export default {fetch:handler}

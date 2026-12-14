@@ -7,7 +7,7 @@ async function handler(request: Request) {
   if (!['GET','POST','DELETE'].includes(request.method)) return json({error:'method_not_allowed'},405)
 
   try {
-    const auth = await betaUser(request)
+    const auth = await betaUser(request, request.method === 'DELETE' ? 'remove' : 'api')
     if (auth instanceof Response) return auth
     const params = new URL(request.url).searchParams
     // Turso keeps training and memory. Supabase rows from older versions are still read and copied over.
@@ -44,7 +44,10 @@ async function handler(request: Request) {
     }
 
     if (request.method === 'POST') {
-      const body = await request.json().catch(() => null) as { lessons?: unknown[] } | null
+      const raw = await request.text()
+      if (raw.length > 1_500_000) return json({error:'too_large'},413)
+      let body: { lessons?: unknown[] } | null = null
+      try { body = JSON.parse(raw) } catch { /* answered below */ }
       if (!Array.isArray(body?.lessons) || body.lessons.length > 500) return json({error:'invalid_lessons'},400)
       const lessons = body.lessons
       const rows = lessons.map((raw) => {
@@ -92,7 +95,8 @@ async function handler(request: Request) {
     }
 
     return json({ error: 'method_not_allowed' }, 405)
-  } catch {
+  } catch (error) {
+    if ((error as Error)?.message === 'quota_exceeded') return json({error:'quota_exceeded'},409)
     return json({ error: 'cloud_unavailable' }, 503)
   }
 }

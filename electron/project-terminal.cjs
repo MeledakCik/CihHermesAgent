@@ -79,6 +79,6 @@ function createTerminals({workspace,sessionBusy,send}){
     if(op==='resize')row.child.send({op,...dimensions(params.cols,params.rows)})
     if(op==='input'&&!sessionBusy()&&typeof params==='string'&&params.length<=65536)row.child.send({op,text:params})
   }
-  return {control,reset}
+  return {control,reset,count:()=>sessions.size}
 }
 module.exports={createTerminals,shellSpec,terminalEnv,dimensions}

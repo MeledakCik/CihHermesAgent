@@ -1,13 +1,13 @@
 import { archive } from '../lib/training.js'
-import { authenticatedUser, json } from '../lib/cloud.js'
+import { json, limitedUser } from '../lib/cloud.js'
 
 async function handler(request: Request) {
   if (request.method === 'OPTIONS') return json({}, 204)
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
 
   try {
-    const auth = await authenticatedUser(request)
-    if (!auth) return json({ error: 'unauthorized' }, 401)
+    const auth = await limitedUser(request)
+    if (auth instanceof Response) return auth
 
     const { data, error } = await auth.supabase
       .from('portal_profiles')
@@ -25,6 +25,7 @@ async function handler(request: Request) {
         accessStatus: data.access_status,
         trainingStore: archive() ? 'turso' : undefined,
         trainingVersion: archive() ? 2 : undefined,
+        errorReports: archive() ? 1 : undefined,
       },
     })
   } catch {

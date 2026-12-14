@@ -4,9 +4,14 @@ import './index.css'
 import App from './App.tsx'
 import './studio.css'
 import './pages.css'
+import {ScreenGuard} from './AppHealth.tsx'
+import {report} from './problems.ts'
+
+window.addEventListener('error',event=>report('renderer',event.error))
+window.addEventListener('unhandledrejection',event=>report('renderer',event.reason))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ScreenGuard><App /></ScreenGuard>
   </StrictMode>,
 )

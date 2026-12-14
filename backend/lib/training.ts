@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID }
 import { createClient, type Client, type InStatement } from '@libsql/client/web'
 import { mergeKnowledge, validExample, validKnowledge, type Example, type Knowledge } from './knowledge.js'
 import type { Lesson } from './overflow.js'
+import { validReport, type Report } from './reports.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
 type Table=typeof tables[number]
@@ -11,6 +12,8 @@ type Memory={version:1,at:number,revision:string,traits:string[],sequences:strin
 type RecordSet={project:string,trials:Trial[],stats?:Stats,memory?:Memory,knowledge?:Knowledge,readMemory:boolean}
 const scoped=['project_knowledge','training_lessons'] as const
 export const consentVersion='2026-12-14'
+// Far above normal use. Keeps one account from filling the shared database.
+export const quota={projects:200,lessons:5000,reports:5000}
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -50,7 +53,9 @@ export function createArchive(db:Client,key:Buffer){
     ...[...tables,'project_knowledge'].map(table=>'CREATE TABLE IF NOT EXISTS '+table+' (owner TEXT NOT NULL, project TEXT NOT NULL, revision TEXT NOT NULL, payload TEXT NOT NULL, synced_at INTEGER NOT NULL, PRIMARY KEY(owner,project))'),
     'CREATE TABLE IF NOT EXISTS training_lessons (owner TEXT NOT NULL, project TEXT NOT NULL, pattern TEXT NOT NULL, payload TEXT NOT NULL, changed TEXT NOT NULL, PRIMARY KEY(owner,project,pattern))',
     'CREATE TABLE IF NOT EXISTS training_consent (owner TEXT PRIMARY KEY, version TEXT NOT NULL, granted INTEGER NOT NULL, changed INTEGER NOT NULL)',
-    'CREATE TABLE IF NOT EXISTS training_examples (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(owner,id))'
+    'CREATE TABLE IF NOT EXISTS training_examples (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(owner,id))',
+    'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
+    'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
   ],'write').catch(err=>{migration=undefined;throw err})
   const scope=(user:string,project:string)=>[id('user',user),id('project',user,project)]
   // Compare-and-swap so two devices syncing at once never drop each other's notes.
@@ -82,6 +87,9 @@ export function createArchive(db:Client,key:Buffer){
       if(!user||!validate(record))throw Error('Invalid training record')
       await ready()
       const [owner,project]=scope(user,record.project)
+      const all=[...tables,'project_knowledge'].map(t=>'SELECT project FROM '+t+' WHERE owner=?').join(' UNION ')
+      const others=await db.execute({sql:'SELECT count(*) AS n FROM ('+all+') WHERE project<>?',args:[owner,owner,owner,owner,project]})
+      if(Number(others.rows[0].n)>=quota.projects)throw Error('quota_exceeded')
       const statements:InStatement[]=[]
       const put=(table:Table,revision:string,value:object)=>{
         const payload=seal([table,owner,project,revision].join('/'),value)
@@ -116,6 +124,8 @@ export function createArchive(db:Client,key:Buffer){
     async saveLessons(rows:Lesson[]){
       await ready()
       if(!rows.length)return
+      const used=await db.execute({sql:'SELECT count(*) AS n FROM training_lessons WHERE owner=?',args:[id('user',rows[0].user_id)]})
+      if(Number(used.rows[0].n)+rows.length>quota.lessons)throw Error('quota_exceeded')
       await db.batch(rows.map(row=>{
         const keys=lessonKeys(row.user_id,row.workspace_path,row.pattern)
         return {sql:'INSERT INTO training_lessons(owner,project,pattern,payload,changed) VALUES(?,?,?,?,?) ON CONFLICT(owner,project,pattern) DO UPDATE SET payload=excluded.payload,changed=excluded.changed WHERE excluded.changed>=training_lessons.changed',
@@ -158,6 +168,32 @@ export function createArchive(db:Client,key:Buffer){
         args:[owner,row.id,seal(['training_examples',owner,row.id].join('/'),row),row.at,owner,consentVersion]
       })),{sql:'DELETE FROM training_examples WHERE owner=? AND id NOT IN (SELECT id FROM training_examples WHERE owner=? ORDER BY created DESC LIMIT 500)',args:[owner,owner]}],'write')
       return results.slice(0,-1).reduce((n,r)=>n+r.rowsAffected,0)
+    },
+    // One atomic statement, so parallel requests cannot slip past the limit.
+    async hit(user:string,bucket:string,max:number,window:number,now=Date.now()){
+      await ready()
+      const row=(await db.execute({sql:'INSERT INTO request_limits(owner,bucket,started,hits) VALUES(?,?,?,1) ON CONFLICT(owner,bucket) DO UPDATE SET hits=CASE WHEN started<=? THEN 1 ELSE hits+1 END, started=CASE WHEN started<=? THEN excluded.started ELSE started END RETURNING started,hits',
+        args:[id('user',user),bucket,now,now-window,now-window]})).rows[0]
+      return Number(row.hits)>max?Math.max(1,Math.ceil((Number(row.started)+window-now)/1000)):0
+    },
+    async forgetLimits(user:string){
+      await ready()
+      await db.execute({sql:'DELETE FROM request_limits WHERE owner=?',args:[id('user',user)]})
+    },
+    // Equal crashes are counted together. Nothing here points to an account.
+    async saveReports(reports:Report[],now=Date.now()){
+      if(!reports.every(validReport))throw Error('Invalid reports')
+      await ready()
+      await db.batch(reports.map(({count,...r})=>{
+        const body=JSON.stringify({version:r.version,os:r.os,kind:r.kind,name:r.name,code:r.code,frames:r.frames})
+        return {sql:'INSERT INTO error_reports(fingerprint,payload,hits,first,last) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM error_reports)<? OR EXISTS(SELECT 1 FROM error_reports WHERE fingerprint=?) ON CONFLICT(fingerprint) DO UPDATE SET hits=hits+excluded.hits,last=excluded.last',
+          args:[id('report',body),body,count,now,now,quota.reports,id('report',body)]}
+      }),'write')
+    },
+    async listReports(limit=50){
+      await ready()
+      return (await db.execute({sql:'SELECT payload,hits,first,last FROM error_reports ORDER BY hits DESC,last DESC LIMIT ?',args:[limit]})).rows
+        .map(r=>({...JSON.parse(String(r.payload)) as Omit<Report,'count'>,hits:Number(r.hits),first:Number(r.first),last:Number(r.last)}))
     },
     // Dataset for an own model. Carries no account, project or time.
     async exportExamples(){

@@ -96,6 +96,8 @@ type HermesBootstrap = {
 type Operation={kind:'terminal'|'browser'|'desktop'|'model';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
 type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}
 
+type UpdateState={status:'unsupported'|'idle'|'checking'|'current'|'downloading'|'ready'|'failed';version:string;percent:number}
+
 interface Window {
   flushChatOnClose?: () => Promise<void>
   hermes: {
@@ -176,6 +178,12 @@ interface Window {
     onTerminal:(callback:(event:{id:string;type:'data';text:string}|{id:string;type:'ready';pid:number}|{id:string;type:'exit';code:number;error?:string})=>void)=>()=>void
     studio:(op?:string,id?:string,scope?:string,delay?:number)=>Promise<StudioData>
     onStudioNotice:(fn:(text:string)=>void)=>()=>void
+    recordProblem:(kind:'renderer'|'view',error:{name:string;stack:string})=>Promise<boolean>
+    problemSettings:(enabled?:boolean)=>Promise<{enabled:boolean;waiting:number}>
+    updateState:()=>Promise<UpdateState>
+    checkUpdate:()=>Promise<UpdateState>
+    installUpdate:()=>Promise<void>
+    onUpdate:(fn:(state:UpdateState)=>void)=>()=>void
     exportAnswer:(format:string,text:string)=>Promise<boolean>
     trainingPanel: (op?:string,value?:string|boolean)=>Promise<TrainingData>
     trainingAuth: (owner:string,token:string)=>Promise<void>

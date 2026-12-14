@@ -4,6 +4,15 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.8.0
+
+- **Pembaruan otomatis.** Aplikasi memeriksa rilis GitHub di latar belakang, mengunduh versi baru, lalu memasangnya saat kamu keluar atau menekan **Pasang**. Tugas yang sedang berjalan tidak diganggu. File yang tidak cocok dengan sidik jari SHA-512 ditolak.
+- **Laporan masalah tanpa data pribadi.** Crash dan error dikirim sebagai versi, jenis error, dan baris kode aplikasi saja. Bisa dimatikan di Pengaturan, Komputer.
+- **Batas server.** Tiap akun dibatasi 600 permintaan per 10 menit, dengan batas lebih ketat untuk penghapusan dan laporan masalah. Jumlah proyek dan pelajaran per akun juga dibatasi.
+- **Kontak privasi** sekarang tercantum di kebijakan: depupdev@gmail.com.
+
+Menerbitkan versi baru: naikkan versi, jalankan `npm run dist`, lalu unggah `CikHarmes-Agent-Setup-x.y.z.exe`, file `.blockmap` miliknya, dan `latest.yml` dari folder `release` ke satu rilis GitHub bertag `vx.y.z`. Aplikasi melihatnya setelah rilis itu diterbitkan (bukan draf). Laporan masalah yang paling sering muncul dilihat dengan `node --env-file=.env.local scripts/list-errors.mjs` di folder backend setelah `npm run build`.
+
 ### CikHarmes 0.7.0
 
 - **Ingatan proyek lebih kaya.** Model mengenal bahasa, teknologi, struktur umum, riwayat pemeriksaan dan catatan yang disetujui sebelum mulai bekerja. Data ini memakai daftar istilah tetap, jadi nama paket pribadi, isi file dan chat tidak ikut tersimpan.

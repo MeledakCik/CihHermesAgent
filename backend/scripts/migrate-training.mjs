@@ -26,7 +26,10 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
     assert.equal(await db.addExamples(user,[example]),1)
     await db.setConsent(user,false)
     assert.equal((await db.consent(user)).granted,false)
-  }finally{await db.clearAll(user);await db.clearAll('other-'+user)}
+    assert.equal(await db.hit(user,'smoke',1,60000),0)
+    assert.ok(await db.hit(user,'smoke',1,60000)>0)
+    await db.listReports(1)
+  }finally{await db.forgetLimits(user);await db.clearAll(user);await db.clearAll('other-'+user)}
   assert.equal((await db.sync(user,empty)).trials.length,0)
-  console.log('PASS: Turso encrypted results, tool stats and project memory, consent, isolated users and cleanup')
+  console.log('PASS: Turso encrypted results, tool stats and project memory, consent, request limits, isolated users and cleanup')
 }

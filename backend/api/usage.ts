@@ -8,7 +8,10 @@ async function handler(request: Request) {
     const auth = await betaUser(request)
     if (auth instanceof Response) return auth
 
-    const body = await request.json().catch(() => null) as Record<string, unknown> | null
+    const raw = await request.text()
+    if (raw.length > 4000) return json({ error: 'too_large' }, 413)
+    let body: Record<string, unknown> | null = null
+    try { body = JSON.parse(raw) } catch { /* answered below */ }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'invalid_json' }, 400)
 
     const usage = {

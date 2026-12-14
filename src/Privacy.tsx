@@ -12,7 +12,7 @@ export function PrivacyPolicy({onClose}:{onClose:()=>void}){
   return <dialog className="privacy-dialog" ref={dialog} aria-label="Kebijakan privasi" onClose={onClose} onMouseDown={e=>{if(e.target===e.currentTarget)dialog.current?.close()}}>
     <div className="privacy-sheet">
       <button type="button" className="close-modal" aria-label="Tutup kebijakan privasi" onClick={()=>dialog.current?.close()}><X size={17}/></button>
-      <div className="markdown-body"><ReactMarkdown>{policy}</ReactMarkdown></div>
+      <div className="markdown-body"><ReactMarkdown components={{a:({href,children})=><a href={href} target="_blank" rel="noreferrer">{children}</a>}}>{policy}</ReactMarkdown></div>
     </div>
   </dialog>
 }

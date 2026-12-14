@@ -40,7 +40,7 @@ export function TrainingInvite(){
   return <section className="training-invite" aria-label="Izin melatih model">
     <ShieldCheck size={18}/>
     <div><b>Boleh pakai contoh permintaanmu untuk melatih model CikHarmes?</b>
-      <p>Hanya permintaan singkat yang berhasil, misalnya “cek file dan skrip”. Isi chat, file, dan kunci akses tidak ikut. Bisa dimatikan kapan saja di Pengaturan.</p>
+      <p>Hanya permintaan singkat yang berhasil, misalnya “cek file dan skrip”. Jawaban model, isi file, dan kunci akses tidak ikut. Bisa dimatikan kapan saja di Pengaturan.</p>
       {error&&<p role="alert">{error}</p>}
       <div><button type="button" className="secondary-button" disabled={busy} onClick={()=>void answer(true)}>Ya, boleh</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>void answer(false)}>Tidak</button>

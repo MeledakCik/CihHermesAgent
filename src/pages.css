@@ -229,3 +229,8 @@
 .training-invite b{font-size:14px;font-weight:600}
 .training-invite p{margin:4px 0 11px;font-size:13px;line-height:1.5;color:var(--dim)}
 .training-invite div>div{display:flex;flex-wrap:wrap;gap:9px 12px}
+.settings-page .model-pick .app-select-trigger{width:100%;height:36px;padding:0 11px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;justify-content:space-between}
+.app-shell .privacy-sheet .markdown-body p{max-width:none;margin:0 0 10px;font-size:14px;line-height:1.6;color:var(--ink)}
+.app-shell .training-invite .secondary-button{min-height:32px;padding:0 13px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:var(--ink);font-size:13px}
+.app-shell .training-invite .secondary-button:hover{background:var(--hover)}
+.app-shell .training-invite .text-button{padding:0;border:0;background:none;color:var(--blue);font-size:13px}

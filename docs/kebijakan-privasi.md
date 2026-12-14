@@ -7,7 +7,7 @@ CikHarmes Agent berjalan di laptop kamu. Halaman ini menjelaskan data apa yang t
 ## Yang tidak pernah kami simpan di server
 
 - API key, sandi, token, kode verifikasi, dan cookie
-- Isi chat dan jawaban model
+- Isi chat dan jawaban model, kecuali contoh permintaan singkat kalau kamu mengizinkannya (lihat bagian izin di bawah)
 - Isi file, kode sumber, nama file, dan lokasi folder
 - Tangkapan layar dan isi halaman dari Browser kerja atau Chrome
 

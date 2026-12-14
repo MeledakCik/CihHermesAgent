@@ -117,6 +117,7 @@ test('memory sync is opt-in, restores across devices, preserves local approval a
     await a.rememberRead(results)
     await a.rememberRead(results)
   })
+  await a.action('shareMemory',false)
   await a.sync('fixture')
   assert.equal(cloud.has(memory.pattern),false)
   await a.action('shareMemory',true)
@@ -137,6 +138,11 @@ test('memory sync is opt-in, restores across devices, preserves local approval a
   await b.sync('fixture')
   assert.deepEqual((await b.memory()).traits,[])
   assert.equal((await b.memory()).last,null)
+})
+test('project memory syncs by default and respects an explicit opt-out',()=>{
+  assert.equal(memory.enabled({enabled:true,cloud:true}),true)
+  for(const off of [{shareMemory:false},{useMemory:false},{cloud:false},{enabled:false}])
+    assert.ok(!memory.enabled({enabled:true,cloud:true,...off}))
 })
 test('reject arbitrary cloud sequences, mismatched scopes and stale snapshots',()=>{
   const s={enabled:true,cloud:true,shareMemory:true,rows:[],memory:{recent:[steps]}}

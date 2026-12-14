@@ -30,9 +30,9 @@ export function ProjectSync(){
     <div className="sync-heading"><Cloud size={18}/><b>Data proyek</b><span role="status">{failed?'Belum bisa menyimpan pengaturan':state}</span>
       {data?.cloud&&data.status!=='local'&&<button className="icon-button" disabled={busy||data.status==='syncing'} aria-label="Sinkronkan sekarang" onClick={()=>void update('sync')}><RefreshCw size={15}/></button>}</div>
     {data&&<>
-      <div><div><b>Simpan ke akun</b><p>Pintasan, topik riset, statistik alat dan skor latihan. Chat, catatan pribadi dan isi file tetap di perangkat.</p></div>
+      <div><div><b>Simpan ke akun</b><p>Otomatis aktif setelah masuk. Pintasan, topik riset, statistik alat dan skor latihan ikut tersimpan. API key, sandi, chat, catatan pribadi dan isi file tidak dikirim.</p></div>
         <label className="toggle"><input type="checkbox" aria-label="Simpan ke akun" checked={data.cloud} disabled={busy} onChange={()=>void update('cloud',!data.cloud)}/><span/></label></div>
-      <div><div><b>Ingat proyek di perangkat lain</b><p>Bagikan jenis proyek dan 30 urutan pemeriksaan terakhir ke akun yang sama.</p></div>
+      <div><div><b>Ingat proyek di perangkat lain</b><p>Otomatis aktif. Hanya jenis proyek dan 30 urutan pemeriksaan terakhir, untuk akun yang sama. Bisa dimatikan kapan saja.</p></div>
         <label className="toggle"><input type="checkbox" aria-label="Ingat proyek di perangkat lain" checked={data.shareMemory} disabled={busy||(!data.shareMemory&&(!data.cloud||!data.useMemory||!data.enabled))} onChange={()=>void update('shareMemory',!data.shareMemory)}/><span/></label></div>
     </>}
   </section>

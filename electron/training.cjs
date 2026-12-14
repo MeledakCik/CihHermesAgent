@@ -87,7 +87,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       let tools
       if(s.enabled)index(s)
       try{tools=library?.stats(scope)}catch{ /* optional local cache */ }
-      return {scope,key:s.key,shareMemory:s.shareMemory===true,memorySynced:!!s.stamp&&!s.stamp.dirty,enabled:s.enabled,cloud:s.cloud,archiveStatus:owner&&s.cloud&&s.enabled?archiveStatus:'local',archiveAt:s.archiveAt,archiveTrials:s.archiveTrials||0,status:!s.cloud||!owner?'local':status,backup,cloudCount:s.cloudCount||0,
+      return {scope,key:s.key,shareMemory:s.shareMemory!==false,memorySynced:!!s.stamp&&!s.stamp.dirty,enabled:s.enabled,cloud:s.cloud,archiveStatus:owner&&s.cloud&&s.enabled?archiveStatus:'local',archiveAt:s.archiveAt,archiveTrials:s.archiveTrials||0,status:!s.cloud||!owner?'local':status,backup,cloudCount:s.cloudCount||0,
         metrics:{reused:s.reused||0,saved:s.saved||0,repairs:s.repairs||0,rollbacks:s.rollbacks||0,routes:s.routes||[]},tools,job:jobs.describe(s.job),autoRead:s.autoRead!==false,useMemory:s.useMemory!==false,memory:lab.memoryOf(s),
         builds:{passed:s.rows.filter(r=>r.checked===true).length,failed:s.buildFailures||0},
         queue:owner?Number(syncMemory.enabled(s)&&!!s.stamp?.dirty)+s.events.length+s.rows.filter(r=>r.dirty).length:0,lastSync:s.lastSync,
@@ -182,6 +182,9 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         const profile=(await call('me')).data
         if(profile.userId!==owner)throw Error('unauthorized')
         if(profile.accessStatus!=='active'){status=profile.accessStatus==='suspended'?'suspended':'waitlist';return}
+        // Memory learned before sync was on has no revision yet.
+        if(syncMemory.enabled(s)&&!s.stamp&&(s.memory?.recent?.length||s.memory?.traits?.length))
+          await change(current=>{if(!current.stamp)syncMemory.changed(current,now())})
         if(profile.trainingStore==='turso'){
           await syncArchive(call,workspacePath,s.key).catch(()=>{archiveStatus='pending'})
         }else archiveStatus='local'

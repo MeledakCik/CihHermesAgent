@@ -2,7 +2,8 @@ const {randomUUID}=require('node:crypto')
 const {memoryOf}=require('./agent-lab.cjs')
 const pattern='cikharmes-memory-v1'
 const ids=['project.files','project.scripts','project.tests','project.structure','project.packages','cli.versions']
-const enabled=s=>s.cloud&&s.enabled&&s.useMemory!==false&&s.shareMemory===true
+// On by default for signed-in accounts; an explicit opt-out is always kept.
+const enabled=s=>s.cloud&&s.enabled&&s.useMemory!==false&&s.shareMemory!==false
 function changed(s,now){
   s.stamp={at:Math.max(now,(s.stamp?.at||0)+1),revision:randomUUID(),dirty:true}
 }

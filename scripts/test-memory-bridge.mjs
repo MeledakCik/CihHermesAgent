@@ -46,8 +46,7 @@ test('two devices use the backend handlers, overflow to real libSQL, and restore
   const a=device('one'),b=device('two')
   const steps=['project.files','project.tests']
   await b.action('link',(await a.snapshot()).key)
-  await a.action('shareMemory',true)
-  await b.action('shareMemory',true)
+  assert.equal((await a.snapshot()).shareMemory,true)
   assert.ok(await a.learnRead(steps))
   await lab.fixture(null,async({folder})=>{
     const data=await tools.workflow(steps,{folder})

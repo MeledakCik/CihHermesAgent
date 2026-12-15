@@ -10,6 +10,7 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
   const data={...empty,trials:[{at:Date.now(),passed:1,total:1}],memory:{version:1,revision:randomUUID(),at:Date.now(),traits:['Node.js'],sequences:['01']},stats:{workflows:1,programs:1,uses:1,failures:0,reused:0,repairs:0}}
   const knowledge={version:1,at:Date.now()-1000,revision:randomUUID(),outcomes:{build:[1,1]},routes:{},notes:[],gone:[]}
   await db.ready()
+  await db.seedCatalog()
   try{
     await db.sync(user,{...data,knowledge})
     const got=await db.sync(user,empty)
@@ -20,6 +21,13 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
     const other=await db.sync('other-'+user,empty)
     assert.equal(other.trials.length,0)
     assert.equal(other.knowledge,undefined)
+    const saved={id:randomUUID(),kind:'program',name:'uji',source:'Pengguna',version:1,uses:1,passed:1,failed:0,last:Date.now(),active:true,definition:{program:{source:'files',filter:'all',value:'',mode:'count',order:'asc'}}}
+    await db.saveTools(user,{project,tools:[saved],results:[{tool:'file.read',runs:1,passed:1,last:Date.now()}],runs:[{kind:'tools',at:Date.now(),passed:1,total:1}],removed:[]})
+    const kept=await db.listTools(user,project)
+    assert.deepEqual(kept.tools[0].definition,saved.definition)
+    assert.equal(kept.results.length+kept.runs.length,2)
+    assert.equal((await db.listTools('other-'+user,project)).tools.length,0)
+    assert.ok((await db.listCatalog()).length>=20)
     const example={id:createHash('sha256').update(user).digest('hex'),text:'cek file',action:'steps',steps:['project.files'],ok:true,source:'local',at:Date.now()}
     assert.equal(await db.addExamples(user,[example]),0)
     await db.setConsent(user,true)
@@ -31,5 +39,5 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
     await db.listReports(1)
   }finally{await db.forgetLimits(user);await db.clearAll(user);await db.clearAll('other-'+user)}
   assert.equal((await db.sync(user,empty)).trials.length,0)
-  console.log('PASS: Turso encrypted results, tool stats and project memory, consent, request limits, isolated users and cleanup')
+  console.log('PASS: Turso encrypted results, tool stats and project memory, saved tools, tool catalog, consent, request limits, isolated users and cleanup')
 }

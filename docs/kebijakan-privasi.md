@@ -20,9 +20,9 @@ Bagian ini aktif otomatis setelah kamu masuk, supaya laptop lain dengan akun yan
 - **Statistik penggunaan.** Nama model, perkiraan jumlah token, jumlah pemakaian alat, dan status berhasil atau gagal, disimpan di Supabase.
 - **Ingatan proyek.** Bahasa pemrograman dan jumlah filenya, teknologi umum yang dipakai, jenis skrip dan folder umum, jumlah file tes, serta hitungan pemeriksaan yang berhasil. Semuanya dipilih dari daftar istilah tetap, jadi nama paket pribadi tidak ikut.
 - **Catatan proyek.** Hanya catatan yang kamu setujui di jendela Simpan catatan. Catatan yang terlihat memuat sandi, tautan, email, atau nomor panjang ditolak.
-- **Tool dan latihan.** Nama pintasan, langkahnya, topik riset singkat, dan skor latihan.
+- **Tool dan latihan.** Nama pintasan, langkahnya, topik riset singkat, skor latihan, dan berapa kali tiap tool dipakai dan berhasil. Argumen dan keluaran tool, misalnya isi file atau perintah terminal, tidak ikut. Tool yang menyaring kata dari nama file tetap di laptop.
 
-Ingatan, catatan, tool, dan latihan disimpan di Turso dalam bentuk terenkripsi. Server memegang kunci enkripsinya, jadi ini bukan enkripsi ujung ke ujung.
+Ingatan, catatan, dan tool disimpan di Turso dalam bentuk terenkripsi. Skor latihan serta hitungan pemakaian tool disimpan sebagai angka biasa, dengan identitas akun dan proyek yang disamarkan. Server memegang kunci enkripsinya, jadi ini bukan enkripsi ujung ke ujung.
 
 ## Yang hanya dipakai dengan izinmu
 
@@ -58,6 +58,12 @@ Login ChatGPT dan GitHub Copilot ditangani aplikasi resmi mereka (Codex CLI dan 
 Aksi cepat Windows (volume, kecerahan, Wi-Fi, musik, buka aplikasi, kunci, tidur dan screenshot) berjalan di laptopmu dan tidak dikirim ke model atau server. Screenshot hanya disimpan di folder Pictures\Screenshots. Pertanyaan biasa dari bar tanya cepat diperlakukan sama seperti chat di jendela utama.
 
 Suara yang kamu ucapkan ke CikHarmes dikenali di laptopmu dengan model Whisper dan tidak dikirim ke server. Teks hasilnya diperlakukan sama seperti chat yang kamu ketik. Fitur “Hai Cik” memakai pengenal suara offline Windows yang hanya mencari kata itu, tanpa menyimpan rekaman. Model suara diunduh sekali dari Hugging Face, yang menerima alamat IP seperti unduhan biasa.
+
+## Pencarian web
+
+Kalau kamu bertanya soal hal yang berubah, misalnya harga, berita, jadwal, atau versi terbaru, aplikasi mencari jawabannya di web dari laptopmu. Teks pertanyaan itu dikirim ke Bing dan Google News, dan beberapa halaman hasilnya dibuka tanpa cookie atau login. Mereka menerima alamat IP kamu seperti saat membuka situs lain. Ringkasan hasilnya disimpan di proyek di laptop dan diteruskan ke model yang menjawab.
+
+Pertanyaan yang menyebut proyek, file, akun, atau data pribadi, atau yang memuat sandi, tautan, email, atau nomor panjang, tidak dicari di web secara otomatis. Penyaring ini bisa keliru. Sesi privat tidak memakai pencarian ini. Kamu bisa mematikan pencarian otomatis dengan mematikan Mode pintar di Pengaturan.
 
 ## Menghapus data
 

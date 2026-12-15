@@ -1,0 +1,78 @@
+// Short questions go straight to a connected provider and the answer appears as it is written. This skips the
+// start of a full agent runtime, which takes several seconds. Tasks that need tools still use the runtime.
+const {sources,list}=require('./model-sources.cjs')
+const lanes=['groq','gemini','openai','deepseek','mistral','xai','openrouter','local']
+const needsTools=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|terminal|perintah|jalankan|buka|klik|ketik|install|pasang|edit|ubah|perbaiki|hapus|simpan|buat(?:kan)? (?:app|aplikasi|web|halaman)|commit|deploy|build|tes|uji|screenshot|layar|browser|tab|mcp)\b/i
+const fits=({provider,kind,text,isolated,servers=0,interaction=false})=>
+  lanes.includes(provider)&&!interaction&&!servers&&(isolated||(['light','normal'].includes(kind)&&!needsTools.test(text)))
+const version=id=>Number(/(\d+(?:\.\d+)?)/.exec(id)?.[1]||0)
+// A sensible fast model when the user has not picked one. Other providers need the user's own choice.
+function pick(provider,ids){
+  if(provider==='gemini'){
+    const flash=ids.filter(id=>/^gemini-\d+(?:\.\d+)?-flash(?:-preview)?$/.test(id))
+    return flash.sort((a,b)=>/preview/.test(a)-/preview/.test(b)||version(b)-version(a))[0]||''
+  }
+  if(provider==='groq')return ['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b'].find(id=>ids.includes(id))||''
+  if(provider==='local')return ids[0]||''
+  return ''
+}
+const picked=new Map()
+async function modelFor(provider,key,{load=list,now=Date.now}={}){
+  const old=picked.get(provider)
+  if(old&&now()-old.at<3600000)return old.id
+  const id=pick(provider,await load(provider,{key}))
+  if(id)picked.set(provider,{id,at:now()})
+  return id
+}
+async function* events(body){
+  const decoder=new TextDecoder()
+  let buffer=''
+  for await(const part of body){
+    buffer+=decoder.decode(part,{stream:true})
+    const lines=buffer.split(/\r?\n/)
+    buffer=lines.pop()
+    for(const line of lines){
+      if(!line.startsWith('data:'))continue
+      const data=line.slice(5).trim()
+      if(data==='[DONE]')return
+      let row
+      try{row=JSON.parse(data)}catch{continue}
+      yield row
+    }
+  }
+}
+// Streams one answer. When the provider stops at its length limit, the same answer is continued.
+async function ask({provider,key,model,prompt,signal,onText=()=>{},request=fetch,idle=45000}){
+  const source=sources[provider]
+  let text=''
+  for(let round=0;round<3;round++){
+    const stop=new AbortController()
+    let timer
+    const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(Error('timed out')),idle)}
+    const messages=[{role:'user',content:prompt}]
+    if(round)messages.push({role:'assistant',content:text},{role:'user',content:'Lanjutkan tepat dari kata terakhir. Jangan mengulang dan jangan memberi pengantar.'})
+    let finish
+    const before=text.length
+    alive()
+    try{
+      const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
+        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true})})
+      if(!response.ok)throw Error('HTTP '+response.status+' '+(await response.text().catch(()=>'')).slice(0,600))
+      for await(const row of events(response.body)){
+        alive()
+        if(row.error)throw Error('error '+(row.error.code||'')+' '+String(row.error.message||'').slice(0,600))
+        const choice=row.choices?.[0]
+        const part=choice?.delta?.content
+        if(typeof part==='string'&&part){text+=part;onText(part)}
+        if(choice?.finish_reason)finish=choice.finish_reason
+      }
+    }catch(error){
+      signal.throwIfAborted()
+      throw Object.assign(Error(stop.signal.aborted?'timed out':/^(?:HTTP|error) /.test(error.message)?error.message:'network error '+error.message),{text})
+    }finally{clearTimeout(timer)}
+    if(!finish)throw Object.assign(Error('stream disconnected'),{text})
+    if(finish!=='length'||text.length===before)return {text,finish}
+  }
+  return {text,finish:'length'}
+}
+module.exports={ask,fits,pick,modelFor,lanes}

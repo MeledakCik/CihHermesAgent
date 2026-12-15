@@ -14,7 +14,7 @@ const order={
   visual:['codex','claude','gemini','copilot','openai','xai','openrouter','nous'],
 }
 // Hermes providers that need a model id chosen by the user before they can answer.
-const needsModel=['groq','openai','local']
+const needsModel=['openai','local']
 
 // ready: {codex,copilot,hermes} runtime states, keys: providers with a saved key, model: {provider,id} the user picked.
 function targets({ready={},keys=[],local=false,nous=false,model={}}){
@@ -45,4 +45,4 @@ function plan({text='',interaction=false,skip=[],...state}){
   return rows
 }
 const label=row=>'Cik Hermes · '+(row?.label||'model')
-module.exports={plan,targets,label,names,order}
+module.exports={plan,targets,label,names,order,ids:Object.keys(names)}

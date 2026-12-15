@@ -17,6 +17,12 @@ Deployment produksi berada di tim Vercel `meledakciks-projects` dengan nama proy
 
 `/api/consent` membaca (GET), mengubah (POST) dan menerima contoh (PUT). `DELETE /api/training?all=1` menghapus seluruh data Turso milik akun. Statistik penggunaan di Supabase tidak ikut terhapus. `node --env-file=.env.local scripts/export-examples.mjs hasil.jsonl` menulis contoh dari akun yang izinnya masih berlaku tanpa identitas pemilik. Kebijakan privasi berada di `docs/kebijakan-privasi.md`. Setelah mengubahnya jalankan `npm run build:policy` di akar repositori, dan naikkan versi di `backend/lib/training.ts` serta `electron/consent.cjs` bila kegunaan data berubah.
 
+## Tool dan hasil training 1.5.0
+
+`POST /api/tools` menyimpan definisi tool, hasil tool, dan skor latihan satu proyek. `GET /api/tools?project=<kunci-proyek>` membacanya kembali untuk tombol **Cek isi cloud**. Tabel Turso **saved_tools**, **tool_results**, **training_runs**, dan **tool_catalog** dibuat pada permintaan pertama. Nama dan definisi tool dienkripsi, sedangkan skor dan jumlah pemakaian terbaca.
+
+Katalog 23 tool berasal dari `electron/toolkit.json`. Jalankan `npm run build:catalog` di akar repositori setelah mengubahnya. Migrasi `202612150002_tool_catalog.sql` mengisi tabel yang sama di Supabase. Kolom `enabled` di salah satu database dapat mematikan tool, tetapi tidak dapat menambah tool baru ke aplikasi.
+
 ## Arsip Turso 1.2.0
 
 Desktop 0.6.1 mengirim hasil lewat `POST /api/training`. API memeriksa sesi Supabase, akses beta dan kunci proyek. Pemilik selalu berasal dari sesi terverifikasi. Gunakan `DELETE /api/training?project=<kunci-proyek>` untuk menghapus arsip akun pada proyek itu. Hentikan sinkronisasi pada perangkat jika tidak ingin arsip dikirim ulang. Penghapusan arsip terpisah dari penghapusan lesson dan data lokal.
@@ -53,6 +59,7 @@ Server lokal melayani http://127.0.0.1:3000/api/health. Tes menggunakan akun dan
 | GET | /api/me | Membaca profil pengguna yang masuk |
 | POST | /api/usage | Mencatat penggunaan yang dilaporkan klien |
 | GET, POST | /api/lessons | Membaca atau menyimpan latihan pengguna |
+| GET, POST | /api/tools | Membaca atau menyimpan tool dan hasil training |
 | DELETE | /api/lessons?workspace=… | Menghapus latihan pengguna di satu proyek |
 
 Semua endpoint data menggunakan header Authorization dengan skema Bearer. Pemeriksaan kesehatan bersifat publik.

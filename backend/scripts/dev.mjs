@@ -5,8 +5,9 @@ import me from '../.build/api/me.js'
 import usage from '../.build/api/usage.js'
 import training from '../.build/api/training.js'
 import lessons from '../.build/api/lessons.js'
+import tools from '../.build/api/tools.js'
 
-const routes = new Map([['/',health],['/api/health',health],['/api/me',me],['/api/usage',usage],['/api/lessons',lessons],['/api/training',training]])
+const routes = new Map([['/',health],['/api/health',health],['/api/me',me],['/api/usage',usage],['/api/lessons',lessons],['/api/training',training],['/api/tools',tools]])
 const port = Number(process.env.PORT || 3000)
 const server = createServer(async (input, output) => {
   try {

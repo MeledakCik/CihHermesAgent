@@ -31,7 +31,7 @@ function windowsCodex({lookup=spawnSync,exists=fs.existsSync,env=process.env}={}
     }
   }
   if(desktop.length)return desktop[0]
-  if(cache&&Date.now()-cache.at<(cache.command?60000:10000)&&(!cache.command||exists(cache.command)))return cache.command
+  if(cache&&Date.now()-cache.at<(cache.command?3600000:10000)&&(!cache.command||exists(cache.command)))return cache.command
   const powershell=path.win32.join(env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const result=lookup(powershell,['-NoLogo','-NoProfile','-NonInteractive','-Command',
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-AppxPackage -Name OpenAI.Codex | Where-Object { $_.PublisherId -eq '2p2nqsd0c76g0' } | Select-Object -First 1 -ExpandProperty InstallLocation"

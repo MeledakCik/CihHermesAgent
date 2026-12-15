@@ -4,6 +4,18 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.12.0
+
+- **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.
+- **Training tersimpan sendiri.** Skor latihan, hasil tool, dan tool buatanmu dikirim ke akun beberapa detik setelah berubah. Cara memeriksanya ada di [docs/cek-training.md](docs/cek-training.md).
+- **Jawaban muncul sambil ditulis.** Pertanyaan singkat ke Gemini, Groq, dan penyedia API lain langsung ke penyedianya tanpa menunggu runtime agent menyala. Kalau koneksi putus atau batas tercapai, teks yang sudah muncul tetap ada.
+- **Ingat kuota.** Kalau jatah ChatGPT habis, aplikasi langsung memberi tahu sampai kapan dan memakai model lain yang tersambung.
+- **Riset otomatis.** Pertanyaan soal harga, berita, jadwal, atau versi terbaru dicari dulu lewat Bing dan Google News, lalu disimpan di proyek dan dijawab dengan sumbernya.
+
+### CikHarmes 0.11.0
+
+- **Cik Hermes** jadi model bawaan dan memilih penyedia yang tersambung sesuai tugas. GitHub Copilot dan beberapa penyedia API ditambahkan, begitu juga daftar sesi perangkat di akun.
+
 ### CikHarmes 0.10.0
 
 - **Bicara ke CikHarmes.** Tekan tombol mikrofon di bar tanya cepat atau di chat, lalu bicara. Rekaman berhenti sendiri setelah jeda. Suara dikenali di PC ini dengan Whisper (model diunduh sekali dari Pengaturan, bagian Suara, sekitar 137 MB) dan tidak dikirim ke mana pun.

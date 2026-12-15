@@ -25,6 +25,7 @@ async function handler(request: Request) {
         accessStatus: data.access_status,
         trainingStore: archive() ? 'turso' : undefined,
         trainingVersion: archive() ? 2 : undefined,
+        toolStore: archive() ? 1 : undefined,
         errorReports: archive() ? 1 : undefined,
       },
     })

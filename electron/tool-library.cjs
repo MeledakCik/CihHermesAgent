@@ -1,6 +1,8 @@
 const path=require('node:path')
 const fs=require('node:fs')
 const {tasks,ids,validSteps}=require('./workspace-tools.cjs')
+// Results are kept for the fixed checks and for the built-in toolkit.
+const measured=new Map([...ids.map(id=>[id,[tasks[id][0],tasks[id][1]]]),...require('./toolkit.json').map(tool=>[tool.id,[tool.title,tool.example]])])
 
 // Each entry calls read-only workspace primitives. No dynamic command strings.
 const presets=[
@@ -66,11 +68,11 @@ function createLibrary(root){
         }catch(e){db.exec('ROLLBACK');throw e}
       },
       record(scope,step,ok,ms,source){
-        if(!ids.includes(step)||typeof ok!=='boolean')return
+        if(!measured.has(step)||typeof ok!=='boolean')return
         upsert.run(scope,step,Number(ok),Number(source!=='model'&&source!=='mcp'&&ok),Number.isSafeInteger(ms)?Math.max(0,ms):0,Date.now())
       },
       stats(scope){
-        const items=list.all(scope).filter(r=>ids.includes(r.step)).map(r=>({...r,label:tasks[r.step][0],prompt:tasks[r.step][1]}))
+        const items=list.all(scope).filter(r=>measured.has(r.step)).map(r=>({...r,label:measured.get(r.step)[0],prompt:measured.get(r.step)[1]}))
         const shortcuts=presets.map(([prompt,steps])=>({prompt,labels:steps.map(id=>tasks[id][0])}))
         return {count:allowed.size,items,shortcuts}
       },

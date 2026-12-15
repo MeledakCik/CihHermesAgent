@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { BookOpen, BrainCircuit, Check, ChevronRight, Cloud, Copy, FolderOpen, Globe2, Network, RefreshCw, X, Monitor, Play, Square, CircleCheck, CircleAlert, Circle } from 'lucide-react'
 
+import {TrainingCheck} from './TrainingCheck'
+
 const routeTitles={light:'Ringan',normal:'Umum',visual:'Visual',deep:'Analisis'}
 const statuses:Record<string,string>={
   supabase:'Tersinkron di Supabase',turso:'Tersimpan di Turso',local:'Di perangkat ini',syncing:'Menyinkronkan…',pending:'Menunggu koneksi',
@@ -68,6 +70,7 @@ export function Training({folder}:{folder:string}){
   const delta=trial&&prior&&trial.total===prior.total?trial.passed-prior.passed:undefined
   const latest=metrics.routes.slice(-5).reverse()
   return <div className="learning">
+    <TrainingCheck data={data} busy={busy||practicing} onData={next=>{version.current++;setData(next)}}/>
     <section className="settings-card training-overview" aria-label="Pusat training">
       <div className="learn-heading"><b>Performa proyek</b><span>{data.rows.filter(r=>r.decision==='active').length} tool aktif</span></div>
       <dl className="training-numbers">
@@ -247,6 +250,10 @@ export function Training({folder}:{folder:string}){
     <section className="settings-card learn-details">
       <details><summary><Network size={16}/>Latih lewat MCP<ChevronRight size={14}/></summary>
         <p>Salin hanya ke klien MCP tepercaya di komputer ini. Salinan menyertakan kunci akses proyek yang disembunyikan di pratinjau. Saat CikHarmes terbuka, <code>find_tools</code> dan <code>run_tool</code> mencari dan menjalankan rangkaian aktif. <code>propose_tool</code> mengirim usulan untuk ditinjau.</p>
+        <div className="learn-line">
+          <div><b>Izinkan tool bawaan lewat MCP</b><p>Klien MCP bisa membaca file proyek ini, mencari, dan membuka web. Menulis file dan menjalankan perintah selalu ditanya lewat jendela Windows.</p></div>
+          <label className="toggle"><input aria-label="Izinkan tool bawaan lewat MCP" type="checkbox" checked={data.mcpTools} disabled={busy} onChange={()=>void update('mcpTools',!data.mcpTools)}/><span/></label>
+        </div>
         <pre>{data.mcp}</pre><button className="secondary-button" onClick={()=>void window.hermes.workspaceTools('copy').then(()=>setNotice('Konfigurasi beserta kunci proyek disalin. Jangan bagikan.')).catch(()=>setNotice('Belum dapat menyalin konfigurasi.'))}><Copy size={13}/>Salin konfigurasi</button>
         <button className="text-button" onClick={()=>{
           if(!confirmRotate){setConfirmRotate(true);return}

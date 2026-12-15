@@ -39,7 +39,11 @@ test('real stdio MCP accepts proposals, rejects scripts and requires activation 
   const code='require("./electron/training-mcp.cjs").startTrainingServer(process.argv[1],process.argv[2])'
   await client.connect(new StdioClientTransport({command:process.execPath,args:['-e',code,root,session.scope]}))
   t.after(async()=>{await client.close();await fs.rm(root,{recursive:true,force:true})})
-  assert.equal((await client.listTools()).tools.length,4)
+  const names=(await client.listTools()).tools.map(row=>row.name)
+  assert.equal(names.length,15)
+  assert.ok(names.includes('file_read'))
+  // The laptop owner must switch these on first.
+  assert.ok((await client.callTool({name:'file_read',arguments:{path:'package.json'}})).isError)
   assert.ok((await client.callTool({name:'propose_tool',arguments:{...tool,action:'cli'}})).isError)
   for(let i=0;i<2;i++)assert.ok(!(await client.callTool({name:'propose_tool',arguments:tool})).isError)
   const {rows}=await session.snapshot()

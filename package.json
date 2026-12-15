@@ -1,7 +1,7 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
@@ -15,7 +15,7 @@
     "test:cloud": "node scripts/smoke-cloud.cjs",
     "test:security": "node scripts/smoke-security.cjs",
     "test:desktop": "node scripts/smoke-workbench.cjs",
-    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs",
+    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs",
     "test:activity": "node scripts/smoke-workbench.cjs --activity-only",
     "test:learning:live": "node scripts/smoke-workbench.cjs --live-learning",
     "test:planner": "node scripts/smoke-workbench.cjs --planner-only",
@@ -28,6 +28,7 @@
     "test:all": "npm run test:training && npm run test:cloud && npm run test:security && npm run test:desktop",
     "lint": "oxlint",
     "preview": "vite preview",
+    "build:catalog": "node scripts/build-catalog.mjs",
     "build:policy": "node scripts/build-policy.mjs",
     "dist": "npm run build && electron-builder --win nsis --publish never",
     "dist:signed": "node scripts/dist-signed.cjs"

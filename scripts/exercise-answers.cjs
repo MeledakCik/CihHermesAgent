@@ -1,0 +1,61 @@
+// A spent quota is reported once and remembered, the answer appears while it is written, and a dropped
+// connection keeps the text. The model is a small local server, so nothing leaves the laptop.
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const http=require('node:http')
+const os=require('node:os')
+const path=require('node:path')
+const {calls,turns}=require('./exercise-operator.cjs')
+module.exports=async function exerciseAnswers({js,until,send,win,delay}){
+  const shot=async name=>{
+    if(!process.argv.includes('--preview'))return
+    win.show();win.setSize(1280,900);win.webContents.invalidate()
+    await delay(600)
+    fs.writeFileSync(path.join(os.tmpdir(),'cikharmes-'+name+'-preview.png'),(await win.webContents.capturePage()).toPNG())
+  }
+  const date=new Date(Date.now()+4*86400000)
+  const month=date.toLocaleString('en-US',{month:'short'})
+  turns.push({err:'x',events:[{type:'turn.started'},{type:'turn.failed',error:{message:'You’ve hit your usage limit. Try again at '+month+' '+date.getDate()+'th, '+date.getFullYear()+' 11:54 AM.'}}]})
+  await js('window.hermes.saveSettings({provider:"auto",hermesProvider:"openai-codex"})')
+  const first=await send('jelaskan dns dalam satu kalimat')
+  assert.match(first,/Jatah pemakaian ChatGPT[\s\S]+habis sampai[\s\S]+11[.:]54/)
+  const spawned=calls.length,at=Date.now()
+  const second=await send('jelaskan http dalam satu kalimat')
+  const waited=Date.now()-at
+  assert.equal(calls.length,spawned,'a spent quota is not tried again')
+  assert.match(second,/Jatah pemakaian ChatGPT/)
+  let mode='ok',finish
+  const server=http.createServer((request,response)=>{
+    if(request.url.endsWith('/models'))return response.end(JSON.stringify({data:[{id:'uji:1b'}]}))
+    request.resume()
+    response.writeHead(200,{'content-type':'text/event-stream'})
+    const part=(content,end=null)=>response.write('data: '+JSON.stringify({choices:[{delta:{content},finish_reason:end}]})+'\n\n')
+    part('DNS mengubah nama')
+    finish=()=>{if(mode==='drop')return response.destroy();part(' menjadi alamat IP.\nCIK_TO');part('OL salah','stop');response.end('data: [DONE]\n\n')}
+  })
+  await new Promise((done,fail)=>server.once('error',fail).listen(11434,'127.0.0.1',done))
+  try{
+    await js('window.hermes.saveSettings({provider:"auto",modelProvider:"local",modelId:"uji:1b",localModel:"uji:1b"})')
+    const partial=()=>js('document.querySelector(".message.assistant:last-child .draft")?.innerText||""')
+    const answer=await send('jelaskan dns dalam satu kalimat',async()=>{
+      assert.equal(await until(partial,'text while it is written'),'DNS mengubah nama')
+      finish()
+    })
+    assert.equal(answer.trim().startsWith('DNS mengubah nama menjadi alamat IP.'),true)
+    assert.doesNotMatch(answer,/CIK_/)
+    mode='drop'
+    const kept=await send('jelaskan lagi soal dns',async()=>{await until(partial,'text before the drop');finish()})
+    assert.match(kept,/^DNS mengubah nama[\s\S]+Jawaban berhenti di sini[\s\S]+lanjutkan/)
+    assert.equal(calls.length,spawned)
+    await shot('jawaban')
+  }finally{server.closeAllConnections();server.close()}
+  const click=text=>js('(()=>{const el=[...document.querySelectorAll("button,summary,[role=tab]")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
+  if(process.argv.includes('--preview')){
+    await click('Pengaturan');await delay(500)
+    await click('Mode lanjutan');await delay(400);await click('Training');await delay(900);await js('document.querySelector(".training-check")?.scrollIntoView()');await shot('training')
+    await click('Uji tool bawaan');await delay(6000);await shot('training-uji')
+    console.log(await js('[...document.querySelectorAll("button,summary")].map(b=>b.innerText.trim().slice(0,30)).join(" | ")'))
+    console.log(await js('document.querySelector(".training-check")?.innerText||""'))
+  }
+  console.log('PASS: spent quota remembered (second answer after '+waited+' ms), live answer, dropped answer kept')
+}

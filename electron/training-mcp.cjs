@@ -4,6 +4,8 @@ const {ListToolsRequestSchema,CallToolRequestSchema}=require('@modelcontextproto
 const {recipe,hash}=require('./recipes.cjs')
 const {ids}=require('./workspace-tools.cjs')
 const channel=require('./tool-channel.cjs')
+const toolkit=require('./toolkit.json')
+const mcpName=id=>id.replace('.','_')
 const path=require('node:path')
 const fs=require('node:fs/promises')
 async function startTrainingServer(root,scope) {
@@ -15,10 +17,16 @@ async function startTrainingServer(root,scope) {
     {name:'find_tools',description:'Cari workflow aktif sebelum membuat tool baru. Hasil berisi ID, pemicu, dan langkah.',inputSchema:{type:'object',properties:{query:{type:'string',maxLength:120}},additionalProperties:false}},
     {name:'run_tool',description:'Jalankan workflow baca-saja yang sudah diaktifkan di proyek saat ini. Gunakan ID dari find_tools.',inputSchema:{type:'object',properties:{id:{type:'string',pattern:'^[a-f0-9]{64}$'}},required:['id'],additionalProperties:false}},
     {name:'propose_tool',description:'Usulkan pintasan proyek. research memerlukan topic publik, skill memerlukan ID skill lokal. Tanpa kode atau data pribadi. Perlu persetujuan di desktop.',inputSchema:{type:'object',properties,required:['trigger','action'],additionalProperties:false}},
-    {name:'training_status',description:'Jumlah usulan yang masih menunggu impor ke desktop.',inputSchema:{type:'object',properties:{},additionalProperties:false}}
+    {name:'training_status',description:'Jumlah usulan yang masih menunggu impor ke desktop.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
+    ...toolkit.map(tool=>({name:mcpName(tool.id),title:tool.title,description:tool.description,inputSchema:tool.schema,annotations:{readOnlyHint:tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id),destructiveHint:['write','run'].includes(tool.risk),openWorldHint:['web','run'].includes(tool.risk)}}))
   ]}))
   const response=(text,isError=false)=>({content:[{type:'text',text}],isError})
   server.setRequestHandler(CallToolRequestSchema,async({params})=>{
+    const builtin=toolkit.find(tool=>mcpName(tool.id)===params.name)
+    if(builtin){
+      try{return response(await channel.request(scope,process.env.CIKHARMES_TRAINING_KEY,{op:'use_tool',value:{id:builtin.id,args:params.arguments||{}}}))}
+      catch(error){return response(error.message,true)}
+    }
     if(['find_tools','run_tool'].includes(params.name)){
       const value=params.name==='find_tools'?params.arguments?.query||'':params.arguments?.id
       if(typeof value!=='string'||value.length>120)return response('Argumen tidak valid.',true)

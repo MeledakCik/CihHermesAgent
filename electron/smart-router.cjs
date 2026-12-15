@@ -6,6 +6,8 @@ function classify(text){
   return 'normal'
 }
 const labels={deep:'Analisis',light:'Ringan',normal:'Umum',visual:'Visual'}
+// How hard the model should think when the user left that choice to the app.
+const effort=text=>({light:'low',deep:'high'})[classify(text)]||'medium'
 function choose({models=[],model='',thinking='',text='',remaining,budget,quota,blocked=[],enabled=true}){
   const kind=classify(text)
   if(!enabled||model)return {model,thinking,kind,reason:model?'Pilihan pengguna':'Bawaan'}
@@ -40,4 +42,4 @@ function quotaLeft(event){
     .filter(x=>Number.isFinite(x)&&x>=0&&x<=100)
   if(used.length)return Math.floor(100-Math.max(...used))
 }
-module.exports={quotaLeft,choose,available,classify,limited:text=>limits.test(text),labels}
+module.exports={effort,quotaLeft,choose,available,classify,limited:text=>limits.test(text),labels}

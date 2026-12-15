@@ -58,13 +58,17 @@ function resolveNpm(){
   }
   throw Error('Instalasi Node.js dengan npm belum ditemukan di Windows.')
 }
-function execute({folder,key,signal,emit,timeout}){
+// Runs one npm script, or one command the person approved. The environment is an allowlist, so no key is inherited.
+function execute({folder,key,command,args,signal,emit,timeout}){
   signal.throwIfAborted()
-  const {node,cli}=resolveNpm()
+  if(!command){
+    const {node,cli}=resolveNpm()
+    command=node;args=[cli,'run',key]
+  }
   return new Promise((resolve,reject)=>{
     const base=Object.fromEntries(Object.entries(terminalEnv(process.env)).filter(([key])=>
       /^(?:Path|SystemRoot|ComSpec|TEMP|TMP|USERPROFILE|LOCALAPPDATA|APPDATA|HOMEDRIVE|HOMEPATH|ProgramFiles(?:\(x86\))?|ProgramData|PATHEXT|OS|windir|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|USERNAME)$/i.test(key)))
-    const child=spawn(node,[cli,'run',key],{shell:false,cwd:folder,windowsHide:true,stdio:['ignore','pipe','pipe'],
+    const child=spawn(command,args,{shell:false,cwd:folder,windowsHide:true,stdio:['ignore','pipe','pipe'],
       env:{...base,NO_COLOR:'1',CI:'true',npm_config_update_notifier:'false'}})
     let timedOut=false,log='',pending='',total=0
     const flush=()=>{
@@ -105,7 +109,7 @@ function execute({folder,key,signal,emit,timeout}){
       signal.removeEventListener('abort',kill)
       flush()
       if(signal.aborted)return reject(signal.reason)
-      if(failed)return reject(Error('Windows tidak bisa menjalankan npm di folder ini.'))
+      if(failed)return reject(Error('Windows tidak bisa menjalankan perintah di folder ini.'))
       if(timedOut)return reject(Error('Batas waktu terminal tercapai. Proses dihentikan.'))
       resolve({code,advice:code===0?'':diagnostic(log)})
     })
@@ -169,4 +173,4 @@ async function runTask(task,{folder,agent,signal,activity,ask,update,learning,ou
   verify(key,result)
   return '**'+command+'** berhasil dijalankan (kode 0).'
 }
-module.exports={runTask,terminalIntent,cleanLine,diagnostic,plan}
+module.exports={execute,runTask,terminalIntent,cleanLine,diagnostic,plan}

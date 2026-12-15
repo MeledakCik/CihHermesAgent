@@ -25,6 +25,7 @@ const reads=require('./work-intent.cjs')
 const lab=require('./agent-lab.cjs')
 const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
+const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
 const {quickIntent,runQuick}=require('./quick-actions.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
@@ -36,6 +37,10 @@ const {nativeIntent,runNative}=require('./native-control.cjs')
 const {practiceNative,describeNative}=require('./native-practice.cjs')
 const router=require('./smart-router.cjs')
 const cikHermes=require('./cik-hermes.cjs')
+const quotas=require('./quota.cjs')
+const fastLane=require('./fast-lane.cjs')
+const fresh=require('./fresh.cjs')
+const {createDraft,unfinished}=require('./draft.cjs')
 const copilotCli=require('./copilot-cli.cjs')
 const brain=require('./brain.cjs')
 const crew=require('./crew.cjs')
@@ -155,6 +160,21 @@ process.on('unhandledRejection', error => { console.error(error); recordProblem(
 app.on('child-process-gone', (_event, details) => { if (details.reason !== 'clean-exit' && details.reason !== 'killed') recordProblem('child-gone', { code: details.reason }) })
 let settingsCache
 let providerStatusCache
+const executables=new Map()
+const quotaStore=require('./quota.cjs').createQuota({
+  read:()=>readLocalJson(path.join(app.getPath('userData'),'quota.json'),{}),
+  write:rows=>serializeLocalStateWrite(()=>writeLocalJson(path.join(app.getPath('userData'),'quota.json'),rows))})
+async function quotaMessage(account){
+  const until=await quotaStore.until(account)
+  const name=account==='chatgpt'?'ChatGPT (Codex)':cikHermes.names[account]||'model ini'
+  return 'Jatah pemakaian '+name+' habis'+(until?' sampai '+quotas.when(until):'')+'. Supaya tetap bisa dijawab, sambungkan model kedua di Pengaturan → Akun & model, misalnya Gemini, Groq, atau GitHub Copilot. Cik Hermes akan pindah sendiri.'
+}
+// Which account Hermes uses when the app does not choose one for it.
+function hermesAccount(settings){
+  if(settings.hermesProvider&&settings.hermesProvider!=='default')return settings.hermesProvider
+  const local=process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local')
+  try{return require('./quota.cjs').configuredProvider(fsSync.readFileSync(path.join(local,'hermes','config.yaml'),'utf8'))}catch{return ''}
+}
 let hermesCodexLoginProcess
 
 if (!hasSingleInstanceLock) app.quit()
@@ -690,10 +710,14 @@ function publicSettings(settings) {
 
 function findExecutable(name) {
   if(name==='codex' && process.platform==='win32')return require('./codex-location.cjs').windowsCodex()
+  // Looking up a program blocks the app for a moment, so a result is reused while the file is still there.
+  const known = executables.get(name)
+  if (known && (known.file ? fsSync.existsSync(known.file) : Date.now() - known.at < 15_000)) return known.file
   const command = process.platform === 'win32' ? 'where.exe' : 'which'
   const result = spawnSync(command, [name], { encoding: 'utf8', windowsHide: true })
-  if (result.status !== 0) return null
-  return result.stdout.split(/\r?\n/).map((entry) => entry.trim()).find(Boolean) || null
+  const file = result.status === 0 ? result.stdout.split(/\r?\n/).map((entry) => entry.trim()).find(Boolean) || null : null
+  executables.set(name, { file, at: Date.now() })
+  return file
 }
 
 const codexModelCatalog = modelSources.createCatalog(() => {
@@ -815,7 +839,10 @@ function checkProviderLogin(command, args, parseOutput) {
 }
 
 function providerStatus(forceRefresh = false) {
-  if (!forceRefresh && providerStatusCache && Date.now() - providerStatusCache.time < 15_000) {
+  if (forceRefresh) executables.clear()
+  // A signed-in account stays valid for a while. A missing one is checked again soon, since the user may be signing in.
+  const fresh = providerStatusCache?.value.codex.authenticated === true ? 300_000 : 15_000
+  if (!forceRefresh && providerStatusCache && Date.now() - providerStatusCache.time < fresh) {
     return providerStatusCache.value
   }
   const codexCommand = findExecutable('codex')
@@ -1124,6 +1151,7 @@ async function practiceQuietly(session){
   quietPractice=new AbortController()
   try{
     await session.practiceAgent(quietPractice.signal,()=>{})
+    await session.practiceTools(quietPractice.signal,()=>{})
     await session.markPracticed(app.getVersion())
   }catch{/* stopped, try again later */}finally{quietPractice=null}
 }
@@ -1136,6 +1164,7 @@ async function runPractice(session,id,mode,activity){
   if(cancelledRuns.has(id))controller.abort()
   try{
     if(mode==='agent')return await session.practiceAgent(controller.signal,activity)
+    if(mode==='tools')return await session.practiceTools(controller.signal,activity)
     if(mode==='native'){
       const results=await practiceNative(controller.signal,activity,await session.nativePlan(),point=>remoteIndicator.point(id,point,true))
       controller.signal.throwIfAborted()
@@ -1201,7 +1230,9 @@ function startChat(event, request) {
     const workspace = path.resolve(request.workspacePath || settings.workspacePath || DEFAULT_WORKSPACE)
     taskWorkspace=workspace
     const promptAudit = auditText(request.prompt)
-    if (requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
+    // A built-in tool asks with its own card before it writes or runs anything.
+    const builtin = !request.attachment && toolkit.parse(request.prompt)
+    if (!builtin && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
       send('error', 'Aksi sensitif terdeteksi (pembayaran, hapus, upload, deploy, atau perintah berisiko). Konfirmasi dengan menulis “approve” pada tugas baru sebelum dijalankan.')
@@ -1245,6 +1276,14 @@ function startChat(event, request) {
       send('chunk',text);send('done');return
     }
     const respondLocal=(source,text)=>{send('provider',source);send('chunk',text);send('done')}
+    if(!request.attachment&&/^\s*(?:latihan|latih|uji) tool(?: bawaan)?[.!]?\s*$/i.test(request.prompt))
+      return respondLocal('Latihan tool',await runPractice(learning,requestId,'tools',label=>send('activity',label,'agent')))
+    if(builtin){
+      if(builtin.id==='list')return respondLocal('Tool bawaan',toolkit.describe())
+      send('provider','Tool bawaan')
+      const text=await toolkit.call(builtin.id,builtin.args,{...controls,browser:workBrowser,revealBrowser:()=>revealBrowser(true),off:await learning.toolsOff()})
+      send('chunk',toolkit.render(builtin.id,text));send('done');return
+    }
     const attachment=request.attachment
     const quick=!attachment&&quickIntent(request.prompt)
     if(quick&&!(quick.op==='screenshot'&&visionIntent(request.prompt))){
@@ -1325,7 +1364,7 @@ function startChat(event, request) {
       send('chunk',reads.advice(intent.topics));send('done');return
     }
     const initial=request.provider==='auto'?settings.provider:request.provider
-    let statuses,compose=false,proposalPlan
+    let statuses,compose=false,proposalPlan,found=null
     const goal=!attachment&&jobs.planningRequest(request.prompt)
     const program=!attachment&&programs.command(request.prompt)
     if(program){
@@ -1673,8 +1712,19 @@ function startChat(event, request) {
     if(greeting && !statuses.hermes.available && !statuses.copilot.available && (!statuses.codex.available || statuses.codex.authenticated===false)){
       send('provider','CikHarmes lokal');send('chunk',greeting);send('done');return
     }
+    // Questions about things that change are looked up first, so the model answers from current facts.
+    const query=!compose&&!textOnly&&!lesson&&!reuse&&settings.smartMode!==false&&await learning.enabled()?fresh.question(request.prompt):null
+    if(query){
+      found=await fresh.gather({query,learning,signal:controller.signal,activity:label=>send('activity',label,'browser','Pencarian web')}).catch(()=>null)
+      controller.signal.throwIfAborted()
+    }
     return executeProvider(initial,0)
 
+    // Without a model that can answer, the web findings are still shown.
+    function giveUp(message){
+      if(found&&!compose){send('provider','Riset web');send('chunk',fresh.summary(found,message));send('done')}
+      else send('error',message)
+    }
     // Retry only once, before any tool activity. Rebuild runtime-specific flags and budget.
     async function executeProvider(preferred,attempt,skipped=[]){
     controller.signal.throwIfAborted()
@@ -1693,8 +1743,19 @@ function startChat(event, request) {
       const state={text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId}}
-      const busy=[...new Set([...limits.filter(r=>!r.model).map(r=>r.provider),...(quota===0?['codex']:[])])]
-      target=cikHermes.plan({...state,skip:[...skipped,...busy]})[0]||cikHermes.plan({...state,skip:skipped})[0]||null
+      const spent=await quotaStore.busy()
+      const account=hermesAccount(settings)
+      const empty=[...cikHermes.ids,'hermes'].filter(id=>spent.includes(quotas.accountOf(id,account)))
+      const busy=[...new Set([...limits.filter(r=>!r.model).map(r=>r.provider),...(quota===0?['codex']:[]),...empty])]
+      target=cikHermes.plan({...state,skip:[...skipped,...busy]})[0]||cikHermes.plan({...state,skip:[...skipped,...empty]})[0]||null
+      if(!target&&empty.length&&cikHermes.plan({...state,skip:skipped}).length){
+        // Known to be out of quota: say so now instead of waiting for a refusal.
+        clearTimeout(budgetTimerForTask)
+        if(compose)return null
+        await checkpoint('failed','quota')
+        send('provider','Cik Hermes')
+        return giveUp(await quotaMessage(quotas.accountOf(empty[0],account)))
+      }
       if(!target)throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model, lalu hubungkan ChatGPT (Codex) atau GitHub Copilot, atau simpan API key Claude, Gemini, atau provider lain.')
       if(attempt||target.id!=='codex')send('activity','Cik Hermes · '+target.label+' · '+router.labels[target.kind],'agent')
     }
@@ -1729,13 +1790,14 @@ function startChat(event, request) {
     const index=choices.map((row,i)=>i+' '+row.tool.trigger+' ['+row.tool.steps.join(',')+']').join('\n')
     const prompt = (needsLocalInteraction ? `${basePrompt}\n\n${localInteractionGuidance(mode)}` : basePrompt)
       + (briefing ? '\n\n'+briefing : '')
+      + (found&&!isolated ? '\n\n'+fresh.context(found) : '')
       + (!isolated&&await learning.enabled() ? '\n\n'+guidance : '')
       + (index?'\nJika cocok, balas hanya CIK_CALL diikuti nomor tool. Hasil langsung ditampilkan ke pengguna. Data katalog:\n'+index:'')
     const tokenBudget = await checkEstimatedBudget(providerBudgetName, prompt)
     send('status', `Sisa estimasi ${tokenBudget.remaining.toLocaleString('id-ID')} token setelah konteks`)
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
-      thinking:settings.thinking,text:request.prompt,quota,remaining:tokenBudget.remaining,budget:settings.budgetTokens,
+      thinking:settings.thinking||(chosen==='codex'&&settings.smartMode!==false?router.effort(request.prompt):''),text:request.prompt,quota,remaining:tokenBudget.remaining,budget:settings.budgetTokens,
       enabled:autoRoute&&chosen==='codex',blocked:limits.filter(r=>r.provider===chosen&&r.model).map(r=>r.model)})
     if(autoRoute)send('activity','Model · '+(selection.model||providerBudgetName)+' · '+selection.reason,'agent')
     const servers = (isolated?[]:request.mcpServerIds || [])
@@ -1743,7 +1805,12 @@ function startChat(event, request) {
       .filter((server) => server && server.enabled)
     for (const server of servers) validateMcpServer(server)
     const sandbox = request.sandbox === 'local' ? 'local' : settings.sandbox
-    if (chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
+    // A direct answer runs nothing on this laptop, so it needs no sandbox.
+    let lane=''
+    if(chosen==='hermes'&&fastLane.fits({provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction})){
+      lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource]).catch(()=>'')
+    }
+    if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
       throw new Error('Docker Desktop belum berjalan. Jalankan Docker, atau ubah sandbox ke Perangkat di Pengaturan.')
     }
     if (chosen === 'codex' && servers.some((server) => server.transport === 'sse')) {
@@ -1791,6 +1858,7 @@ function startChat(event, request) {
       args.push(...modelSources.route(hermesSource,settings.hermesProvider))
       let selectedModel = ownModel ? [settings.modelId,settings.localModel,settings.hermesModel].find(id => id && id !== 'local-auto') : ''
       if (!selectedModel && hermesSource === 'local') selectedModel = (await modelSources.list('local'))[0]
+      if (!selectedModel) selectedModel = lane || (modelSources.sources[hermesSource]?.needsModel ? await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource]).catch(()=>'') : '')
       if (!selectedModel && modelSources.sources[hermesSource]?.needsModel) throw new Error('Pilih model ' + modelSources.sources[hermesSource].name + ' di Pengaturan → Akun & model terlebih dahulu.')
       if (selectedModel) args.push('--model', selectedModel)
       if (settings.thinking) args.push('--reasoning', settings.thinking)
@@ -1824,14 +1892,22 @@ function startChat(event, request) {
     const editing=promptNeedsWorkspaceEdits(request.prompt)||/\b(?:perbarui|tambah(?:kan)?|fix|patch|rapi(?:kan)?|update|ganti|implementasi)\b/i.test(request.prompt)
     if(mode==='agent'&&settings.mode==='agent'&&editing)await trace.prepare(controller.signal).catch(()=>{})
     controller.signal.throwIfAborted()
-    const child = spawn(command, args, {
+    const child = lane ? null : spawn(command, args, {
       cwd: isolated?runtimeDirectory:workspace,
       env: childEnv,
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
-    runningChats.set(requestId, child)
-    const childClose = new Promise((resolve) => child.once('close', resolve))
+    if(child)runningChats.set(requestId, child)
+    const childClose = child && new Promise((resolve) => child.once('close', resolve))
+    // The answer appears while it is being written, and stays when the run ends early.
+    const draft=createDraft(text=>{if(!compose&&!cancelledRuns.has(requestId))send('draft',text)})
+    const stopEarly=reason=>{
+      draft.stop()
+      if(compose||!draft.text)send('error',reason)
+      else{send('chunk',unfinished(draft.text,reason));send('done')}
+      cancelRun(requestId)
+    }
     let output = ''
     let streamBuffer = ''
     let stderr = ''
@@ -1841,8 +1917,7 @@ function startChat(event, request) {
     let started=false
     budgetTimerForTask = setTimeout(() => {
       if (!cancelledRuns.has(requestId)) {
-        send('error', `Batas waktu ${settings.budgetMinutes} menit tercapai. Tugas dihentikan aman; lanjutkan dari checkpoint.`)
-        cancelRun(requestId)
+        stopEarly(`Batas waktu ${settings.budgetMinutes} menit tercapai.`)
       }
     }, settings.budgetMinutes * 60_000)
     let resolveHermesResult
@@ -1861,15 +1936,14 @@ function startChat(event, request) {
         if (isToolRecord) {
           toolCallCount++
           if (toolCallCount > settings.maxToolCalls) {
-            send('error', `Batas ${settings.maxToolCalls} tool-call tercapai. Tugas dihentikan aman untuk menghindari biaya berulang.`)
-            cancelRun(requestId)
+            stopEarly(`Batas ${settings.maxToolCalls} langkah alat tercapai. Batas ini bisa dinaikkan di Pengaturan.`)
             return
           }
         }
         if (chosen === 'codex') {
           if(record.item?.type==='command_execution'&&record.item.exit_code===-1&&/app runtime provisioning service is unavailable/i.test(record.item.aggregated_output||''))provisioningFailed=true
           if(record.type==='error'||record.type==='turn.failed')streamError=String(record.error?.message||record.message||'').slice(-1500)
-          if (record.type === 'item.completed' && record.item?.type === 'agent_message' && typeof record.item.text === 'string') codexAnswer = record.item.text
+          if (record.type === 'item.completed' && record.item?.type === 'agent_message' && typeof record.item.text === 'string') { codexAnswer = record.item.text; draft.replace(codexAnswer) }
           const activity = codexProgress(record, workspace)
           if (activity) {
             trace.record(record,activity)
@@ -1878,6 +1952,7 @@ function startChat(event, request) {
           }
           return
         }
+        if (record.type === 'text' && typeof record.text === 'string') draft.add(record.text)
         if (record.type === 'tool_use') {
           const activity = describeHermesActivity(record.name, 'start')
           trace.record(record,activity)
@@ -1892,8 +1967,10 @@ function startChat(event, request) {
         }
       } catch { /* ignore partial or non-protocol CLI lines */ }
     }
-    child.stdout.on('data', (chunk) => {
-      const text = chunk.toString()
+    const decoder=new TextDecoder()
+    child?.stdout.on('data', (chunk) => {
+      const text = decoder.decode(chunk,{stream:true})
+      if (chosen === 'copilot') draft.add(text)
       output += text
       if (output.length > 2_000_000) output = output.slice(-2_000_000)
       {
@@ -1907,15 +1984,26 @@ function startChat(event, request) {
         }
       }
     })
-    child.stderr.on('data', (chunk) => {
+    child?.stderr.on('data', (chunk) => {
       stderr += chunk.toString()
       if (stderr.length > 32_000) stderr = stderr.slice(-32_000)
     })
-    child.on('error', (error) => { spawnError = error })
-    child.stdin.on('error', () => {})
-    child.stdin.end(chosen === 'copilot' ? '' : prompt, 'utf8')
+    child?.on('error', (error) => { spawnError = error })
+    child?.stdin.on('error', () => {})
+    child?.stdin.end(chosen === 'copilot' ? '' : prompt, 'utf8')
     let exitCode
-    if (chosen === 'hermes') {
+    let laneText=''
+    if (lane) {
+      try {
+        laneText=(await fastLane.ask({provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,signal:controller.signal,
+          onText:part=>{started=true;draft.add(part)}})).text
+        exitCode=0
+      } catch(error) {
+        laneText=error.text||''
+        streamError=String(error.message||'')
+        exitCode=1
+      }
+    } else if (chosen === 'hermes') {
       const outcome = await Promise.race([
         childClose.then((code) => ({ type: 'close', code })),
         hermesResultReady.then((record) => ({ type: 'result', record })),
@@ -1938,9 +2026,12 @@ function startChat(event, request) {
     if (streamBuffer.trim()) handleRecord(streamBuffer)
     await trace.flush()
     runningChats.delete(requestId)
+    draft.stop()
 
     let answerText = ''
-    if (chosen === 'codex') {
+    if (lane) {
+      answerText=laneText.trim()
+    } else if (chosen === 'codex') {
       try { output = await fs.readFile(lastMessageFile, 'utf8') } catch { output = codexAnswer }
       answerText=output.trim()
     } else if (chosen === 'hermes' && output.trim()) {
@@ -1951,7 +2042,8 @@ function startChat(event, request) {
         } catch { return [] }
       })
       const streamedText = records.filter((record) => record.type === 'text' && typeof record.text === 'string').map((record) => record.text).join('')
-      const finalText = streamedText || hermesResult?.text || ''
+      // When a run fails, the result text is the provider's error, not an answer.
+      const finalText = streamedText || (exitCode===0&&hermesResult?.text) || ''
       answerText=String(finalText).trim()
     } else if (chosen === 'copilot') {
       answerText=output.trim()
@@ -1964,6 +2056,12 @@ function startChat(event, request) {
     const source=modelName?(chosen==='codex'?'Codex ':chosen==='copilot'?'Copilot ':'Hermes ')+modelName:runtimeName
     const succeeded=Boolean(exitCode===0 && !spawnError && answerText&&!provisioningFailed)
     await outcome(chosen,succeeded)
+    const account=quotas.accountOf(chosen==='codex'?'codex':routeId,hermesAccount(settings))
+    const refusal=[stderr,streamError,hermesResult?.error,!succeeded&&hermesResult?.text].filter(Boolean).join('\n')
+    const spentQuota=!succeeded&&router.limited(refusal)
+    if(succeeded)await quotaStore.clear(account)
+    else if(spentQuota)await quotaStore.hit(account,refusal)
+    if(!succeeded&&/401|unauthori[sz]ed|not logged in|login required|token.expired/i.test(refusal))providerStatusCache=undefined
     if(valid())await learning.route({provider:routeId,model:modelName,kind:selection.kind,ok:succeeded,quota:quotaAfter,
       limited:!succeeded&&router.limited([stderr,streamError,hermesResult?.error].join(' '))}).catch(()=>{})
     if(compose){
@@ -1997,7 +2095,8 @@ function startChat(event, request) {
       const unusable=spawnError||/429|quota|usage.limit|rate.?limit|batas penggunaan|401|403|unauthori[sz]ed|not logged in|login required|authenticat|invalid.api.key|model.not.found|unknown model|not found: model/i.test([stderr,streamError,hermesResult?.error].join(' '))
       const next=unusable&&cikHermes.plan({text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
-        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',skip:[...skipped,target.id]})[0]
+        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',
+        skip:[...skipped,target.id,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)]})[0]
       if(next&&await ask({kind:'model',title:'Coba dengan '+next.label+'?',info:target.label+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'.',button:'Coba '+next.label})){
         clearTimeout(budgetTimerForTask)
         await learning.usage(source,Math.ceil(prompt.length/4),toolCallCount,false).catch(()=>{})
@@ -2049,13 +2148,19 @@ function startChat(event, request) {
       if(!parsed.text.trim()||parsed.text==='Tool sedang diuji sebelum disimpan.')parsed.text=built?'Tool **'+built+'** lulus uji dan tersimpan.':proposed||learned?'Tool lulus uji dan tersimpan.':'Tool belum disimpan karena sudah ada atau tidak lulus uji.'
     }
     if(!succeeded && onToolFailure)await onToolFailure().catch(()=>{})
-    if(succeeded&&parsed.text)send('chunk',parsed.text)
+    if(succeeded&&parsed.text)send('chunk',parsed.text+(found&&!/https?:\/\//.test(parsed.text)?'\n\n'+fresh.list(found):''))
     await learning.usage(source,Math.ceil((prompt.length+answerText.length)/4),toolCallCount,succeeded).catch(()=>{})
     if (exitCode !== 0 || spawnError) {
       const detail=[stderr,streamError,hermesResult?.error].filter(Boolean).join('\n')
       const provider=chosen==='codex'?'codex':chosen==='copilot'?'copilot':hermesSource==='default'?settings.hermesProvider:hermesSource
       if(!textOnly&&greeting && !answerText){send('provider','CikHarmes lokal');send('chunk',greeting);send('done')}
-      else send('error',require('./provider-failure.cjs').providerFailure({chosen,detail,code:exitCode,spawnError,provider,model:modelName}))
+      else {
+        const reason=spentQuota&&await quotaStore.until(account)?await quotaMessage(account)
+          :require('./provider-failure.cjs').providerFailure({chosen,detail,code:exitCode,spawnError,provider,model:modelName})
+        // Text that already arrived is kept.
+        if(draft.text){send('chunk',unfinished(draft.text,reason));send('done')}
+        else giveUp(reason)
+      }
     } else {
       if (answerText) {
         await appendSecurityAudit(app.getPath('userData'), {category:'agent',action:'task_completed',outcome:'success',requestId}).catch(()=>{})
@@ -2651,7 +2756,16 @@ app.whenReady().then(async () => {
   await initializeAgentMemory()
   const library=require('./tool-library.cjs').createLibrary(app.getPath('userData'))
   app.once('will-quit',()=>library?.close())
-  trainingSession=createTraining({root:app.getPath('userData'),library,read:readLocalJson,write:writeLocalJson,serialize:serializeLocalStateWrite})
+  // Every training change of a signed-in account is saved to the cloud by itself a few seconds later.
+  const autosave=require('./autosave.cjs').createAutosave({save:async({session,owner})=>{
+    if(trainingAuth.owner!==owner||!trainingAuth.token)return true
+    await session.idle()
+    await session.sync(trainingAuth.token)
+    const {status,archiveStatus,toolSync}=await session.snapshot()
+    return status!=='offline'&&archiveStatus!=='pending'&&toolSync.store!=='pending'
+  }})
+  app.once('will-quit',()=>autosave.stop())
+  trainingSession=createTraining({root:app.getPath('userData'),library,changed:(session,owner)=>autosave.touch(session.scope,{session,owner}),read:readLocalJson,write:writeLocalJson,serialize:serializeLocalStateWrite})
   trustedLocalHandler('studio:export',async(format,text)=>{
     const docs=require('./documents.cjs')
     docs.check(format,text)
@@ -2722,8 +2836,8 @@ app.whenReady().then(async () => {
   trustedLocalHandler('training:panel',async(op,value)=>{
     const {owner,token}=trainingAuth
     const session=trainingSession((await loadSettings()).workspacePath,owner)
-    let feedback=''
-    if(op==='practice'||op==='retryPractice'||op==='practiceNative'||op==='practiceAgent'||op==='stopPractice'){
+    let feedback='',cloud
+    if(op==='practice'||op==='retryPractice'||op==='practiceNative'||op==='practiceAgent'||op==='practiceTools'||op==='stopPractice'){
       if(session.scope!==value)throw Error('Proyek telah berubah.')
       if(op==='stopPractice'){
         if(practiceRun?.scope===value)cancelRun(practiceRun.id)
@@ -2732,7 +2846,7 @@ app.whenReady().then(async () => {
         const id=randomUUID()
         activeRuns.add(id)
         try{
-          feedback=op==='practiceAgent'?await runPractice(session,id,'agent',()=>{}):
+          feedback=op==='practiceAgent'||op==='practiceTools'?await runPractice(session,id,op==='practiceTools'?'tools':'agent',()=>{}):
             await runPractice(session,id,op==='practiceNative'?'native':op==='retryPractice'?'weak':'all',(label,app)=>remoteIndicator.show(id,label,'practice',app))
         }finally{
           localRuns.delete(id);activeRuns.delete(id);cancelledRuns.delete(id);remoteIndicator.hide(id)
@@ -2740,6 +2854,12 @@ app.whenReady().then(async () => {
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
     }else if(op==='sync')await session.sync(token)
+    else if(op==='cloudCheck'){
+      // Send what is still waiting first, so the answer matches what the list shows.
+      await session.idle()
+      await session.sync(token)
+      cloud=await session.cloudCheck(token)
+    }
     else if(op==='deleteCloud')await session.deleteCloud(token)
     else if(op!=='view'){
       await session.action(op,value)
@@ -2747,7 +2867,7 @@ app.whenReady().then(async () => {
     }
     const data=await session.snapshot()
     const config=workspace.serverConfig(session)
-    return {...data,feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
+    return {...data,...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
   })
   trustedLocalHandler('models:list',async provider=>{
     if(!Object.hasOwn(modelSources.sources,String(provider)))throw Error('Provider tidak dikenal.')

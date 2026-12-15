@@ -8,6 +8,11 @@ type ProjectFile = {name:string;dir:boolean}
 type ToolResult = {steps:string[];results:{id:string;label:string;text:string}[]}
 type HermesSkill = { id: string; name: string; description: string; path: string }
 type TrainingData = {
+  toolSync:{store:'unknown'|'missing'|'local'|'syncing'|'pending'|'ready';at:number;off:string[];results:number
+    runs:{kind:string;title:string;at:number;passed:number;total:number}[]
+    tools:{id:string;kind:'program'|'workflow';name:string;source:string;version:number;uses:number;passed:number;failed:number;last:number;active:boolean;local:boolean;summary:string}[]}
+  cloudCheck?:{at:number;tools:number;results:number;runs:number;names:string[];lastRun:number;catalog:{turso:number;supabase:number}}
+  mcpTools:boolean
   archiveStatus:'local'|'ready'|'syncing'|'pending';archiveAt?:number;archiveTrials:number
   trials:{at:number;passed:number;total:number}[]
   ruleStats:{name:string;uses:number;version:number;failures:number}[]
@@ -98,7 +103,7 @@ type HermesBootstrap = {
   skills: HermesSkill[]
 }
 type Operation={kind:'terminal'|'browser'|'desktop'|'model';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
-type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}
+type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'draft' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}
 
 type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed'}
 type UpdateState={status:'unsupported'|'idle'|'checking'|'current'|'downloading'|'ready'|'failed';version:string;percent:number}

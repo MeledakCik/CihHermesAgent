@@ -1,7 +1,8 @@
 const path=require('node:path')
-const {screen,clipboard}=require('electron')
+const {screen,clipboard,dialog}=require('electron')
 const tools=require('./workspace-tools.cjs')
 const channel=require('./tool-channel.cjs')
+const toolkit=require('./toolkit.cjs')
 const {randomUUID}=require('node:crypto')
 
 function workspaceBridge({register,settings,currentSession,window,browser,busy,show,hide,registerRun,endRun}){
@@ -15,7 +16,32 @@ function workspaceBridge({register,settings,currentSession,window,browser,busy,s
     live?.server.close()
     live=null
     const key=await session.capability()
+    // The built-in tools for an MCP client. Off until the person allows it, and each write or command is asked in a Windows dialog.
+    async function useTool(value,signal){
+      const current=await settings(),folder=current.workspacePath
+      if(live?.key!==key||(await currentSession()).scope!==session.scope||busy())throw Error()
+      if(!await session.allowsMcpTools())throw channel.visible('Nyalakan “Izinkan tool bawaan lewat MCP” di Pengaturan → Training.')
+      const id=randomUUID(),ctrl=new AbortController()
+      registerRun(id,ctrl)
+      const stop=AbortSignal.any([ctrl.signal,signal])
+      const still=()=>{stop.throwIfAborted();if(live?.key!==key)throw Error()}
+      const ask=async({title,info,detail,button})=>{
+        if(detail.length>3000)throw Error('Perubahan terlalu panjang untuk ditinjau. Bagi menjadi beberapa langkah.')
+        const {response}=await dialog.showMessageBox(window(),{type:'question',title:'Permintaan tool lewat MCP',message:title,detail:info+'\n\n'+detail,buttons:['Tolak',button],defaultId:0,cancelId:0,noLink:true,signal:stop})
+        still()
+        return response===1
+      }
+      try{
+        const text=await toolkit.call(value?.id,value?.args,{folder,browser,learning:session,source:'mcp',signal:stop,agent:current.mode==='agent',ask,
+          valid:()=>live?.key===key,off:await session.toolsOff(),timeout:240000,
+          revealBrowser:async()=>{if(!browser.panels.attached(folder))await browser.panels.control(window(),folder,'attach')},activity:label=>show(id,'MCP · '+label)})
+        still()
+        return text
+      }catch(error){still();throw channel.visible(error.message)}
+      finally{hide(id);endRun(id)}
+    }
     const server=await channel.listen(session.scope,key,async({op,value},signal)=>{
+      if(op==='use_tool')return useTool(value,signal)
       const folder=(await settings()).workspacePath
       if(live?.key!==key||typeof value!=='string'||value.length>120 || (await currentSession()).scope!==session.scope || busy())throw Error()
       if(op==='find_tools'){

@@ -165,6 +165,8 @@ async function testOperator({js,send,win,until,first,delay}){
   assert.equal(calls.length,3)
   await click('.mode-pill')
   await until(()=>js('document.querySelector(".mode-pill").innerText==="Rencana"'),'plan mode')
+  // Hermes is offered only when it does not share the spent ChatGPT account.
+  await js('window.hermes.saveSettings({hermesProvider:"gemini"})')
   turns.push({err:'HTTP 429'},{events:[{type:'result',text:'Plan berhasil dipulihkan.'}]})
   assert.match(await send('Jelaskan urutan prioritas pada antrean',async()=>{
     assert.match(await decision(),/Hermes/)
@@ -365,4 +367,4 @@ async function testActivity({js,send,win,until,first,delay}){
   console.log('PASS: validated model plan, clean chat reuse, no read on advice, invalid call, failed shell and missing manifest')
   console.log('PASS: Electron activity timeline, shell, actual file diff, responsive layout, private persistence, reviewed workflow and local reuse with no provider call')
 }
-module.exports={testOperator,mockProviders,testActivity}
+module.exports={testOperator,mockProviders,testActivity,calls,turns}

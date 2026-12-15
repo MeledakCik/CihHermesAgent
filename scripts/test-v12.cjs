@@ -10,12 +10,13 @@ const ready={codex:{available:true,authenticated:true},copilot:{available:true,a
 
 test('Cik Hermes picks a connected provider by kind of task and skips busy ones',()=>{
   const deep=cik.plan({text:'tolong refactor arsitektur aplikasi ini',ready,keys:['claude','groq']})
-  assert.deepEqual(deep.map(r=>r.id),['codex','claude','copilot'])
+  assert.deepEqual(deep.map(r=>r.id),['codex','claude','copilot','groq'])
   assert.equal(deep[0].runtime,'codex')
   assert.equal(deep[1].runtime,'hermes')
   assert.equal(deep[1].modelProvider,'claude')
-  // Groq needs a model id the user picked, so it waits until one is saved.
-  assert.equal(cik.plan({text:'halo apa kabar',ready,keys:['groq']})[0].id,'codex')
+  // Groq answers short questions first. OpenAI waits until the user has picked a model id.
+  assert.equal(cik.plan({text:'halo apa kabar',ready,keys:['groq']})[0].id,'groq')
+  assert.equal(cik.plan({text:'halo apa kabar',ready,keys:['openai']}).some(r=>r.id==='openai'),false)
   assert.equal(cik.plan({text:'halo apa kabar',ready,keys:['groq'],model:{provider:'groq',id:'llama-3.3-70b'}})[0].id,'groq')
   assert.deepEqual(cik.plan({text:'refactor aplikasi',ready,keys:['claude'],skip:['codex']}).map(r=>r.id),['claude','copilot'])
   assert.equal(cik.label(deep[1]),'Cik Hermes · Claude')

@@ -56,8 +56,8 @@
 .main-area .secondary-page :is(.primary-button,.secondary-button){min-height:34px;padding:0 13px;border-radius:8px;font-size:13px;font-weight:500;gap:7px;white-space:nowrap;flex:none}
 .main-area :is(.secondary-page .secondary-button,.topbar-actions .secondary-button){border:1px solid var(--edge);color:var(--ink);background:transparent}
 .main-area :is(.secondary-page .secondary-button,.topbar-actions .secondary-button):hover:not(:disabled){background:var(--hover);border-color:var(--edge);color:var(--ink)}
-.main-area .secondary-page :is(.primary-button,.practice-start){border:1px solid transparent;background:var(--blue);color:var(--paper);font-size:13px}
-.main-area .secondary-page :is(.primary-button,.practice-start):hover:not(:disabled){background:color-mix(in srgb,var(--blue) 86%,var(--ink))}
+.main-area .secondary-page :is(.primary-button,.practice-start,.check-primary){border:1px solid transparent;background:var(--blue);color:var(--paper);font-size:13px}
+.main-area .secondary-page :is(.primary-button,.practice-start,.check-primary):hover:not(:disabled){background:color-mix(in srgb,var(--blue) 86%,var(--ink))}
 .main-area .secondary-page .primary-button:disabled{opacity:1;background:var(--selected);color:var(--blue)}
 .main-area .secondary-page .text-button{font-size:13px;color:var(--blue);gap:6px}
 .main-area .secondary-page .danger-text{color:var(--dim)}

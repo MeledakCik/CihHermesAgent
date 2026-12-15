@@ -2,6 +2,8 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID }
 import { createClient, type Client, type InStatement } from '@libsql/client/web'
 import { mergeKnowledge, validExample, validKnowledge, type Example, type Knowledge } from './knowledge.js'
 import type { Lesson } from './overflow.js'
+import { catalog } from './catalog.js'
+import type { SavedTool, ToolSet } from './tools.js'
 import { validReport, type Report } from './reports.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
@@ -10,10 +12,12 @@ type Trial={at:number,passed:number,total:number}
 type Stats={workflows:number,programs:number,uses:number,failures:number,reused:number,repairs:number}
 type Memory={version:1,at:number,revision:string,traits:string[],sequences:string[]}
 type RecordSet={project:string,trials:Trial[],stats?:Stats,memory?:Memory,knowledge?:Knowledge,readMemory:boolean}
-const scoped=['project_knowledge','training_lessons'] as const
+// Counts and scores here are readable in the Turso dashboard. Names and definitions stay encrypted.
+const toolTables=['saved_tools','tool_results','training_runs'] as const
+const scoped=['project_knowledge','training_lessons',...toolTables] as const
 export const consentVersion='2026-12-14'
 // Far above normal use. Keeps one account from filling the shared database.
-export const quota={projects:200,lessons:5000,reports:5000}
+export const quota={projects:200,lessons:5000,reports:5000,tools:5000}
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -54,6 +58,10 @@ export function createArchive(db:Client,key:Buffer){
     'CREATE TABLE IF NOT EXISTS training_lessons (owner TEXT NOT NULL, project TEXT NOT NULL, pattern TEXT NOT NULL, payload TEXT NOT NULL, changed TEXT NOT NULL, PRIMARY KEY(owner,project,pattern))',
     'CREATE TABLE IF NOT EXISTS training_consent (owner TEXT PRIMARY KEY, version TEXT NOT NULL, granted INTEGER NOT NULL, changed INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS training_examples (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(owner,id))',
+    "CREATE TABLE IF NOT EXISTS saved_tools (owner TEXT NOT NULL, project TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, version INTEGER NOT NULL, uses INTEGER NOT NULL, passed INTEGER NOT NULL, failed INTEGER NOT NULL, active INTEGER NOT NULL, last INTEGER NOT NULL, synced_at TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(owner,project,id))",
+    'CREATE TABLE IF NOT EXISTS tool_results (owner TEXT NOT NULL, project TEXT NOT NULL, tool TEXT NOT NULL, runs INTEGER NOT NULL, passed INTEGER NOT NULL, last INTEGER NOT NULL, synced_at TEXT NOT NULL, PRIMARY KEY(owner,project,tool))',
+    'CREATE TABLE IF NOT EXISTS training_runs (owner TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, passed INTEGER NOT NULL, total INTEGER NOT NULL, finished_at TEXT NOT NULL, PRIMARY KEY(owner,project,kind,at))',
+    'CREATE TABLE IF NOT EXISTS tool_catalog (id TEXT PRIMARY KEY, title TEXT NOT NULL, risk TEXT NOT NULL, description TEXT NOT NULL, example TEXT NOT NULL, input_schema TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
     'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
   ],'write').catch(err=>{migration=undefined;throw err})
@@ -113,13 +121,56 @@ export function createArchive(db:Client,key:Buffer){
     async clear(user:string,project:string){
       if(!projectKey(project)||!user)throw Error('Invalid project')
       await ready()
-      await db.batch([...tables,'project_knowledge'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=? AND project=?',args:scope(user,project)})),'write')
+      await db.batch([...tables,'project_knowledge',...toolTables].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=? AND project=?',args:scope(user,project)})),'write')
     },
     // Everything stored for one account, in every project. The consent choice itself goes too.
     async clearAll(user:string){
       if(!user)throw Error('Invalid user')
       await ready()
       await db.batch([...tables,...scoped,'training_examples','training_consent'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
+    },
+    async saveTools(user:string,set:ToolSet){
+      await ready()
+      const [owner,project]=scope(user,set.project),stamp=new Date().toISOString()
+      const used=await db.execute({sql:'SELECT count(*) AS n, count(DISTINCT project) AS p FROM saved_tools WHERE owner=? AND project<>?',args:[owner,project]})
+      const scored=await db.execute({sql:'SELECT count(DISTINCT project) AS p FROM (SELECT project FROM tool_results WHERE owner=? AND project<>? UNION SELECT project FROM training_runs WHERE owner=? AND project<>?)',args:[owner,project,owner,project]})
+      if(Number(used.rows[0].n)+set.tools.length>quota.tools||Math.max(Number(used.rows[0].p),Number(scored.rows[0].p))>=quota.projects)throw Error('quota_exceeded')
+      const statements:InStatement[]=set.tools.map(({id:tool,kind,name,source,definition,...n})=>({
+        // A rule belongs to one device. A workflow can exist on several, so the newest use wins.
+        sql:'INSERT INTO saved_tools(owner,project,id,kind,version,uses,passed,failed,active,last,synced_at,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner,project,id) DO UPDATE SET version=excluded.version,uses=excluded.uses,passed=excluded.passed,failed=excluded.failed,active=excluded.active,last=excluded.last,synced_at=excluded.synced_at,payload=excluded.payload WHERE excluded.kind=\'program\' OR excluded.last>=saved_tools.last',
+        args:[owner,project,tool,kind,n.version,n.uses,n.passed,n.failed,n.active?1:0,n.last,stamp,seal(['saved_tools',owner,project,tool].join('/'),{name,source,definition})]
+      }))
+      for(const tool of set.removed)statements.push({sql:'DELETE FROM saved_tools WHERE owner=? AND project=? AND id=?',args:[owner,project,tool]})
+      for(const r of set.results)statements.push({sql:'INSERT INTO tool_results(owner,project,tool,runs,passed,last,synced_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner,project,tool) DO UPDATE SET runs=excluded.runs,passed=excluded.passed,last=excluded.last,synced_at=excluded.synced_at WHERE excluded.last>tool_results.last',args:[owner,project,r.tool,r.runs,r.passed,r.last,stamp]})
+      for(const r of set.runs)statements.push({sql:'INSERT INTO training_runs(owner,project,kind,at,passed,total,finished_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',args:[owner,project,r.kind,r.at,r.passed,r.total,new Date(r.at).toISOString()]})
+      statements.push({sql:'DELETE FROM training_runs WHERE owner=? AND project=? AND at<(SELECT min(at) FROM (SELECT at FROM training_runs WHERE owner=? AND project=? ORDER BY at DESC LIMIT 200))',args:[owner,project,owner,project]})
+      await db.batch(statements,'write')
+    },
+    async listTools(user:string,key:string){
+      await ready()
+      const args=scope(user,key),[owner,project]=args
+      const [tools,results,runs]=await db.batch([
+        {sql:'SELECT id,kind,version,uses,passed,failed,active,last,payload FROM saved_tools WHERE owner=? AND project=? ORDER BY synced_at DESC LIMIT 400',args},
+        {sql:'SELECT tool,runs,passed,last FROM tool_results WHERE owner=? AND project=? ORDER BY last DESC',args},
+        {sql:'SELECT kind,at,passed,total FROM training_runs WHERE owner=? AND project=? ORDER BY at DESC LIMIT 200',args}
+      ],'read')
+      return {
+        tools:tools.rows.map(r=>({id:r.id,kind:r.kind,version:r.version,uses:r.uses,passed:r.passed,failed:r.failed,active:r.active===1,last:r.last,
+          ...open(['saved_tools',owner,project,r.id].join('/'),String(r.payload)) as Pick<SavedTool,'name'|'source'|'definition'>})),
+        results:results.rows.map(r=>({tool:r.tool,runs:r.runs,passed:r.passed,last:r.last})),
+        runs:runs.rows.map(r=>({kind:r.kind,at:r.at,passed:r.passed,total:r.total}))
+      }
+    },
+    // Public definitions, written at deploy. The enabled switch set by hand in the dashboard is kept.
+    async seedCatalog(){
+      await ready()
+      const stamp=new Date().toISOString()
+      await db.batch(catalog.map(t=>({sql:'INSERT INTO tool_catalog(id,title,risk,description,example,input_schema,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,risk=excluded.risk,description=excluded.description,example=excluded.example,input_schema=excluded.input_schema,updated_at=excluded.updated_at',
+        args:[t.id,t.title,t.risk,t.description,t.example,JSON.stringify(t.schema),stamp]})),'write')
+    },
+    async listCatalog(){
+      await ready()
+      return (await db.execute('SELECT id,enabled FROM tool_catalog ORDER BY id')).rows.map(r=>({id:String(r.id),enabled:r.enabled!==0}))
     },
     async saveLessons(rows:Lesson[]){
       await ready()

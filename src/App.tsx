@@ -37,7 +37,7 @@ import { PrivateSession, type SessionDraft } from './PrivateSession'
 type Page = 'chat' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
-type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string }
+type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
 // Keep space for a full user/assistant pair and a partial plan without trimming earlier turns.
 function needsContinuation(messages:Message[]){
   return messages.length>238||messages.reduce((sum,m)=>sum+m.text.length+(m.partial?.length||0),0)>1_250_000
@@ -51,6 +51,13 @@ function interrupted(message:Message,reason:string):Message{
   return {...message,status:'',activityKind:undefined,paused:false,error:true,text:message.text.trim()||reason,
     trace:settleTrace(message.trace),
     plan:message.plan?.map((row,i)=>i===index?{...row,state:'stopped'}:row)}
+}
+
+// Text that was already on screen stays there when a run ends early.
+function stopped(message:Message,reason:string):Message{
+  const kept=(message.draft||'').trim()
+  const base=interrupted({...message,draft:undefined,text:''},reason)
+  return kept?{...base,error:false,text:kept+'\n\n---\n_Jawaban berhenti di sini. '+reason+' Ketik **lanjutkan** untuk meneruskan._'}:base
 }
 
 const providerOrder: ProviderKey[] = ['codex', 'copilot', 'hermes']
@@ -384,18 +391,20 @@ function App() {
         const steps = message.steps || []
         return { ...message, status: event.text, activityKind: event.activityKind, steps: steps.at(-1) === event.text ? steps : [...steps, event.text].slice(-10) }
       }))
+    } else if (event.type === 'draft') {
+      setMessages(current => current.map(message => message.id === event.id ? {...message, draft:event.text} : message))
     } else if (event.type === 'chunk') {
       if(event.text)keepFile(undefined)
-      setMessages((current) => current.map((message) => message.id === event.id ? { ...message, status: '', activityKind: undefined, partial:undefined, text: message.text + event.text } : message))
+      setMessages((current) => current.map((message) => message.id === event.id ? { ...message, status: '', activityKind: undefined, partial:undefined, draft:undefined, text: message.text + event.text } : message))
     } else if (event.type === 'done') {
       activeChatRef.current = null
       setActiveChat(null)
-      setMessages((current) => current.map((message) => message.id === event.id ? { ...message, trace:settleTrace(message.trace),status: '', activityKind: undefined } : message))
+      setMessages((current) => current.map((message) => message.id === event.id ? { ...message, trace:settleTrace(message.trace),status: '', activityKind: undefined, draft:undefined } : message))
     } else if (event.type === 'error') {
       setOperation(old=>old?.token?undefined:old?.kind==='terminal'&&old.info.startsWith('Menjalankan')?{...old,info:'Terputus'}:old)
       activeChatRef.current = null
       setActiveChat(null)
-      setMessages((current) => current.map((message) => message.id === event.id ? interrupted({...message,text:''},formatProviderError(event.text)) : message))
+      setMessages((current) => current.map((message) => message.id === event.id ? stopped(message,formatProviderError(event.text)) : message))
     }
   }), [])
 
@@ -978,6 +987,7 @@ function ChatPage(props: {
                   pendingPick.current=command
                   props.onDraft(command)
                 }}/>}
+              {!message.text && message.draft && <div className="markdown-body draft"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.draft}</ReactMarkdown></div>}
               {message.text && (message.error ? <div className="error-box"><CircleAlert size={16} /><span>{formatProviderError(message.text)}</span></div> : message.role === 'assistant' ? <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown></div> : <p className="user-text">{message.text}</p>)}
               {message.error&&message===messages.at(-1)&&previousPrompt&&previousPrompt!=='Kontrol Windows · isi disamarkan'&&!activeChat&&<div className="retry-row">
                 {remaining&&<button type="button" aria-label="Siapkan sisa langkah" disabled={!!draft} title={draft?'Simpan draf Anda terlebih dahulu':remaining} onClick={()=>{props.onDraft(remaining);inputRef.current?.focus()}}><RotateCw size={13}/>Siapkan sisa langkah</button>}

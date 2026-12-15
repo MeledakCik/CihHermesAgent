@@ -21,9 +21,9 @@
 .practice-title,.practice-actions,.practice-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .practice-title .settings-icon{width:32px;height:32px;flex:none}
 .practice-title>div:nth-child(2){flex:1 1 210px}
-.practice-start{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:9px;padding:9px 13px;background:#a9cafa;color:#121e30;cursor:pointer;white-space:nowrap}
-.settings-card .practice-start{font-size:12px;font-weight:600;font-family:inherit}
-.practice-start:hover{background:#c4dcff}
+.practice-start,.check-primary{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:9px;padding:9px 13px;background:#a9cafa;color:#121e30;cursor:pointer;white-space:nowrap}
+.settings-card .practice-start,.settings-card .check-primary{font-size:12px;font-weight:600;font-family:inherit}
+.practice-start:hover,.check-primary:hover{background:#c4dcff}
 .practice-summary{justify-content:space-between;margin:20px 0 8px;font-size:12px;color:#97a8bd}
 .practice-summary strong{color:#c4d8f3;font-weight:500}
 .practice-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#2a333f;border:1px solid #2a333f;border-radius:11px;overflow:hidden}
@@ -125,3 +125,17 @@
 .tool-library strong {font-weight:500}
 .tool-library small {display:block; color:#a5b2c4}
 .tool-library p {font-size:12px; margin:6px 0 0; line-height:1.5}
+.training-check h3{margin:18px 0 6px;font-size:13px;font-weight:600;color:#d4ddec}
+.training-check h3 span{margin-left:4px;font-weight:400;color:#8798ae}
+.check-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.check-actions button:disabled{opacity:.55;cursor:default}
+.check-list{list-style:none;margin:0;padding:0;font-size:12px;font-variant-numeric:tabular-nums}
+.check-list li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 116px;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid #8997ad30}
+.check-list li>:last-child{text-align:right}
+.check-list b{overflow-wrap:anywhere}
+.check-list .passed{color:#84cfb6}
+.check-list .failed{color:#f0b980}
+.check-cloud{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0 0;padding:12px 0;border-block:1px solid #8997ad30}
+.check-cloud dt{font-size:12px;color:#a0adbe}
+.check-cloud dd{margin:3px 0 0;font-size:18px;font-weight:600;color:#e3e9f2;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.check-list li{grid-template-columns:minmax(0,1fr) auto}.check-list li>:nth-child(2){grid-column:1/-1;grid-row:2}}

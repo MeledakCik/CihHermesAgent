@@ -3,8 +3,11 @@
 const {sources,list}=require('./model-sources.cjs')
 const lanes=['groq','gemini','openai','deepseek','mistral','xai','openrouter','local']
 const needsTools=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|terminal|perintah|jalankan|buka|klik|ketik|install|pasang|edit|ubah|perbaiki|hapus|simpan|buat(?:kan)? (?:app|aplikasi|web|halaman)|commit|deploy|build|tes|uji|screenshot|layar|browser|tab|mcp)\b/i
+// An analysis that only needs a written answer also goes straight to the provider. The agent runtime adds about
+// 10,000 tokens to every request, more than free plans such as Groq's accept.
+const work=/\b(?:migrasi|arsitektur|implementasi|refactor|debug|aplikasi|riset|audit|bangun)\b/i
 const fits=({provider,kind,text,isolated,servers=0,interaction=false})=>
-  lanes.includes(provider)&&!interaction&&!servers&&(isolated||(['light','normal'].includes(kind)&&!needsTools.test(text)))
+  lanes.includes(provider)&&!interaction&&!servers&&(isolated||((['light','normal'].includes(kind)||kind==='deep'&&text.length<=900&&!work.test(text))&&!needsTools.test(text)))
 const version=id=>Number(/(\d+(?:\.\d+)?)/.exec(id)?.[1]||0)
 // A sensible fast model when the user has not picked one. Other providers need the user's own choice.
 function pick(provider,ids){

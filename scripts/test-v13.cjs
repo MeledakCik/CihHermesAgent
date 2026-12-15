@@ -142,6 +142,11 @@ test('only questions without project work take the direct lane',()=>{
   assert.equal(lane.fits({provider:'gemini',kind:'light',text:'apa itu dns'}),true)
   assert.equal(lane.fits({provider:'gemini',kind:'light',text:'apa isi folder ini'}),false)
   assert.equal(lane.fits({provider:'claude',kind:'light',text:'apa itu dns'}),false)
+  const deep=text=>lane.fits({provider:'groq',kind:require('../electron/smart-router.cjs').classify(text),text})
+  assert.equal(deep('analisis kelebihan dan kekurangan belajar malam hari'),true,'the agent runtime is too large for a free Groq plan')
+  assert.equal(deep('analisis proyek ini'),false)
+  assert.equal(deep('riset harga laptop terbaru'),false)
+  assert.equal(deep('bangun aplikasi kasir'),false)
   assert.equal(lane.pick('gemini',['gemini-2.5-flash','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-4-flash-preview']),'gemini-3.5-flash')
 })
 test('questions about changing facts are looked up, private or project ones are not',()=>{

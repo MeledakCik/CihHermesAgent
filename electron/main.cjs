@@ -30,7 +30,7 @@ const {parseRemote,runRemote}=require('./remote-actions.cjs')
 const {quickIntent,runQuick}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
-const {baseIntent,answerBase,still}=require('./base-brain.cjs')
+const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor}=require('./base-brain.cjs')
 const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
@@ -203,10 +203,27 @@ const routines=createRoutines({
 // Kept here because a notification that is garbage collected stops answering clicks.
 const briefNotes=[]
 let localBrain
+// Answers about the app itself. A newer copy is fetched at most once a day, after sign-in.
+let knowledge
+async function baseKnowledge(){
+  knowledge??=readLocalJson(localFile('base-knowledge.json'),null).catch(()=>null).then(saved=>({at:Number(saved?.at)||0,entries:mergeKnowledge(saved?.rows)}))
+  const state=await knowledge
+  if(trainingAuth.token&&Date.now()-state.at>86400000){
+    state.at=Date.now()
+    void fetch('https://cikharmes-be.vercel.app/api/base',{headers:{authorization:'Bearer '+trainingAuth.token},redirect:'error',signal:AbortSignal.timeout(10000)}).then(async res=>{
+      if(!res.ok)return
+      const text=await res.text(),rows=text.length<200000&&JSON.parse(text).data
+      if(!Array.isArray(rows))return
+      state.entries=mergeKnowledge(rows)
+      await serializeLocalStateWrite(()=>writeLocalJson(localFile('base-knowledge.json'),{at:state.at,rows}))
+    }).catch(()=>{})
+  }
+  return state.entries
+}
 // Answers that need no model at all. They come before any model, so they also save tokens.
 async function baseAnswer(text,workspace=''){
   const intent=baseIntent(text)
-  if(!intent)return null
+  if(!intent)return knowledgeFor(text,await baseKnowledge())?.answer||null
   return answerBase(intent,{current:workspace&&path.basename(workspace),
     windows:async()=>{
       const out=await new Promise((resolve,reject)=>execFile(require('./native-control.cjs').bin('CikQuick'),['editors'],{windowsHide:true,timeout:8000},(error,stdout)=>error?reject(Error('Jendela yang terbuka tidak dapat dibaca.')):resolve(stdout)))

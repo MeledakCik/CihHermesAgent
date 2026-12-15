@@ -8,6 +8,22 @@ const editors={code:'VS Code','code - insiders':'VS Code Insiders',cursor:'Curso
 const opened=/\b(?:aktif|(?:di)?buka|terbuka|kebuka|jalan|berjalan|dikerja(?:kan|in)|kerjakan)\b/
 const asks=/\b(?:apa|mana|cek|lihat|liat|info|kasih tau|kasih tahu|sebutkan)\b/
 const acts=/\b(?:buat(?:kan|in)?|bikin(?:in)?|hapus|ubah|ganti|perbaiki|jalankan|jalanin|jelaskan|jelasin|ringkas|tutup|install|pasang|deploy|commit|push|cara|kenapa|mengapa|kode|file|server|port|situs|website)\b/
+// What the app knows about itself. The server may send newer words for these answers, never a new kind of action.
+const bundled=require('./base-knowledge.json')
+const validEntry=e=>e&&typeof e.id==='string'&&/^[a-z-]{3,40}$/.test(e.id)&&typeof e.title==='string'&&e.title.length<=80&&typeof e.answer==='string'&&e.answer.length>0&&e.answer.length<=900&&!/https?:|www\.|\]\(|[<>]/i.test(e.answer)&&
+  Array.isArray(e.keys)&&e.keys.length>=2&&e.keys.length<=5&&e.keys.every(k=>typeof k==='string'&&k.length<=200&&/^[a-z0-9 |-]+$/.test(k)&&k.split('|').every(Boolean))
+// Entries from the server replace the ones with the same id. An entry that is switched off there disappears here.
+function mergeKnowledge(rows){
+  const list=Array.isArray(rows)?rows.slice(0,200):[],off=new Set(list.filter(r=>r?.enabled===false).map(r=>r.id)),found=new Map([...bundled,...list.filter(r=>r?.enabled!==false&&validEntry(r))].map(e=>[e.id,e]))
+  return [...found.values()].filter(e=>!off.has(e.id))
+}
+function knowledgeFor(text,entries=bundled){
+  if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
+  const q=clean(text).replace(/[?+]+/g,' ').replace(/\s+/g,' ').trim()
+  if(/\b(?:kode|python|javascript|react|php|java|laravel|node|script|skrip|fungsi|aplikasiku|website|proyek|project)\b/.test(q))return null
+  const has=word=>new RegExp('(?:^|[^a-z0-9])(?:me|di|ter|ny)?'+word.trim()+'(?:kan|in|nya|ku)?(?=$|[^a-z0-9])').test(q)
+  return entries.find(e=>e.keys.every(group=>group.split('|').some(has)))||null
+}
 function baseIntent(text){
   if(typeof text!=='string'||text.length>160||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/\?+/g,'').trim()
@@ -72,4 +88,4 @@ async function answerBase(intent,{windows,current='',now=new Date(),battery=asyn
   }
 }
 const still='Tanpa model pun aku tetap bisa pasang pengingat, atur volume dan aplikasi, cek proyek yang terbuka, berhitung, dan menjalankan tool bawaan (ketik **daftar tool**).'
-module.exports={baseIntent,answerBase,calculate,projectOf,still}
+module.exports={mergeKnowledge,knowledgeFor,baseIntent,answerBase,calculate,projectOf,still}

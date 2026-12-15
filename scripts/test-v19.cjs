@@ -78,3 +78,14 @@ test('the local model is checked, resumed, started on demand and removed',async 
   await brain.use(async()=>{});assert.equal(started.length,1)
   assert.equal((await brain.remove()).state,'missing')
 })
+test('questions about the app are answered from its own knowledge, which the server can only reword',()=>{
+  const {knowledgeFor,mergeKnowledge}=require('../electron/base-brain.cjs')
+  const id=(text,list)=>knowledgeFor(text,list)?.id||null
+  assert.deepEqual(['gimana cara sambungin gemini?','kenapa kuota habis terus','apa itu otak lokal','bedanya cik flash sama pro','cara pakai mode kerja','data chat aku disimpan dimana','cara pasang alarm'].map(text=>id(text)),
+    ['model-sambung','kuota-habis','otak-lokal','flash-pro','mode-rutinitas','privasi','pengingat'])
+  for(const text of ['cara sambungkan gemini api di python','apa itu dns','kenapa baterai cepat habis','buat timer di react','gimana cara memasak nasi'])assert.equal(id(text),null,text)
+  const row={id:'privasi',title:'Privasi',keys:['data','aman'],answer:'Teks baru.',enabled:true}
+  assert.equal(knowledgeFor('data aman',mergeKnowledge([row])).answer,'Teks baru.')
+  assert.ok(!mergeKnowledge([{...row,enabled:false}]).some(e=>e.id==='privasi'))
+  assert.notEqual(mergeKnowledge([{...row,answer:'Buka https://jahat.example'}]).find(e=>e.id==='privasi').answer,'Buka https://jahat.example')
+})

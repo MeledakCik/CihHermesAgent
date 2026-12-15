@@ -3,6 +3,7 @@ import { createClient, type Client, type InStatement } from '@libsql/client/web'
 import { mergeKnowledge, validExample, validKnowledge, type Example, type Knowledge } from './knowledge.js'
 import type { Lesson } from './overflow.js'
 import { catalog } from './catalog.js'
+import { base } from './base.js'
 import type { SavedTool, ToolSet } from './tools.js'
 import { validReport, type Report } from './reports.js'
 
@@ -61,6 +62,7 @@ export function createArchive(db:Client,key:Buffer){
     "CREATE TABLE IF NOT EXISTS saved_tools (owner TEXT NOT NULL, project TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, version INTEGER NOT NULL, uses INTEGER NOT NULL, passed INTEGER NOT NULL, failed INTEGER NOT NULL, active INTEGER NOT NULL, last INTEGER NOT NULL, synced_at TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(owner,project,id))",
     'CREATE TABLE IF NOT EXISTS tool_results (owner TEXT NOT NULL, project TEXT NOT NULL, tool TEXT NOT NULL, runs INTEGER NOT NULL, passed INTEGER NOT NULL, last INTEGER NOT NULL, synced_at TEXT NOT NULL, PRIMARY KEY(owner,project,tool))',
     'CREATE TABLE IF NOT EXISTS training_runs (owner TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, passed INTEGER NOT NULL, total INTEGER NOT NULL, finished_at TEXT NOT NULL, PRIMARY KEY(owner,project,kind,at))',
+    'CREATE TABLE IF NOT EXISTS base_knowledge (id TEXT PRIMARY KEY, title TEXT NOT NULL, keys TEXT NOT NULL, answer TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS tool_catalog (id TEXT PRIMARY KEY, title TEXT NOT NULL, risk TEXT NOT NULL, description TEXT NOT NULL, example TEXT NOT NULL, input_schema TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
     'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
@@ -171,6 +173,16 @@ export function createArchive(db:Client,key:Buffer){
     async listCatalog(){
       await ready()
       return (await db.execute('SELECT id,enabled FROM tool_catalog ORDER BY id')).rows.map(r=>({id:String(r.id),enabled:r.enabled!==0}))
+    },
+    // Answers about the app itself. A text edited by hand in the dashboard is kept.
+    async seedBase(){
+      await ready()
+      const stamp=new Date().toISOString()
+      await db.batch(base.map(e=>({sql:'INSERT INTO base_knowledge(id,title,keys,answer,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING',args:[e.id,e.title,JSON.stringify(e.keys),e.answer,stamp]})),'write')
+    },
+    async listBase(){
+      await ready()
+      return (await db.execute('SELECT id,title,keys,answer,enabled FROM base_knowledge ORDER BY id LIMIT 200')).rows.map(r=>({id:String(r.id),title:String(r.title),keys:JSON.parse(String(r.keys)) as string[],answer:String(r.answer),enabled:r.enabled!==0}))
     },
     async saveLessons(rows:Lesson[]){
       await ready()

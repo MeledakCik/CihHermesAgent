@@ -6,6 +6,9 @@ import {createArchive} from '../.build/lib/training.js'
 import {validToolSet} from '../.build/lib/tools.js'
 import {catalog} from '../.build/lib/catalog.js'
 import handler from '../.build/api/tools.js'
+import baseHandler from '../.build/api/base.js'
+import {base} from '../.build/lib/base.js'
+import {merge} from '../.build/api/base.js'
 const project='a'.repeat(24),now=Date.now()
 const rule={id:'b'.repeat(64),kind:'program',name:'total js',source:'Pengguna',version:1,uses:2,passed:2,failed:0,last:now,active:true,
   definition:{program:{source:'files',filter:'suffix',value:'.js',mode:'count',order:'asc'}}}
@@ -39,6 +42,21 @@ test('saved tools are encrypted, kept per owner and cleared with the rest',async
   await db.execute("UPDATE tool_catalog SET enabled=0 WHERE id='shell.run'")
   await store.seedCatalog()
   assert.deepEqual((await store.listCatalog()).filter(r=>!r.enabled).map(r=>r.id),['shell.run'])
+})
+test('the base knowledge is filled once, keeps edits and works when one database is away',async t=>{
+  const db=createClient({url:'file::memory:'})
+  t.after(()=>db.close())
+  const store=createArchive(db,randomBytes(32))
+  await store.seedBase()
+  assert.equal((await store.listBase()).length,base.length)
+  await db.execute("UPDATE base_knowledge SET answer='Baru.',enabled=0 WHERE id='privasi'")
+  await store.seedBase()
+  const there=await store.listBase(),row=there.find(r=>r.id==='privasi')
+  assert.deepEqual([row.answer,row.enabled],['Baru.',false])
+  const here=[{...row,answer:'Supabase.',enabled:true}]
+  assert.deepEqual(merge(here,there).filter(r=>r.id==='privasi').map(r=>[r.answer,r.enabled]),[['Supabase.',false]])
+  assert.equal(merge([],there).length,base.length)
+  assert.equal((await baseHandler.fetch(new Request('https://unit.example/'))).status,401)
 })
 test('tool saves need a signed-in account',async()=>{
   for(const method of ['GET','POST'])assert.equal((await handler.fetch(new Request('https://unit.example/',{method}))).status,401)

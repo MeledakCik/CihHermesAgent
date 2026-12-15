@@ -37,6 +37,8 @@ test('migrations restore existing accounts and isolate data between signed-in us
   // Everyone signed in can read the tool list. Only the project owner can change it.
   assert.equal((await database.query('select id from public.tool_catalog where enabled')).rows.length, 65)
   await assert.rejects(database.exec('update public.tool_catalog set enabled=false'), { code: '42501' })
+  assert.equal((await database.query('select id from public.base_knowledge where enabled')).rows.length, 13)
+  await assert.rejects(database.exec('update public.base_knowledge set enabled=false'), { code: '42501' })
   await assert.rejects(insertLesson(alice), { code: '42501' })
   await assert.rejects(database.exec("update public.portal_profiles set access_status='active'"), { code: '42501' })
   await database.exec("reset role; update public.portal_profiles set access_status='active'; set role authenticated")

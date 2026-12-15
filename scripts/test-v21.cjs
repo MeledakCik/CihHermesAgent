@@ -65,3 +65,14 @@ test('sums in words and mail from one person',async()=>{
   assert.match(await work.run({op:'mail',all:true,from:'paul'}),/Tidak ada email dari paul/)
   assert.deepEqual(asked,['in:inbox newer_than:60d from:(paul)'])
 })
+test('the laptop model never shows raw tool calls and stops repeating a step',async()=>{
+  const bodies=[]
+  const sse=rows=>new Response(rows.map(r=>'data: '+JSON.stringify(r)+'\n\n').join('')+'data: [DONE]\n\n')
+  const call={choices:[{delta:{tool_calls:[{index:0,id:'a',function:{name:'todo_list',arguments:'{}'}}]},finish_reason:'tool_calls'}]}
+  const request=async(_,o)=>{const body=JSON.parse(o.body);bodies.push(body);return body.tools?sse([call]):sse([{choices:[{delta:{content:'Ada satu tugas.'}}]},{choices:[{delta:{content:'<tool_call>'}}]},{choices:[{delta:{content:'<function=x>'},finish_reason:'stop'}]}])}
+  let runs=0
+  const r=await toolLane.run({provider:'local',base:'http://127.0.0.1:1/v1',model:'cik-lokal',prompt:'todo apa',asked:'todo apa yang belum selesai',agent:true,signal:new AbortController().signal,request,use:async()=>{runs++;return '1. Perbaiki menu'}})
+  assert.equal(r.text,'Ada satu tugas.')
+  assert.equal(runs,1)
+  assert.equal(bodies.length,3)
+})

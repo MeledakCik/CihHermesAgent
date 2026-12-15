@@ -137,7 +137,7 @@ function trim(messages,max){
 
 async function round({source,provider,key,body,signal,request,idle,onText,meter}){
   const stop=new AbortController()
-  let timer,text='',finish,usage
+  let timer,text='',finish,usage,raw=false
   const calls=[]
   const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(Error('timed out')),idle)}
   alive()
@@ -151,7 +151,13 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
       usage=usageOf(row)||usage
       const choice=row.choices?.[0]
       const part=choice?.delta?.content
-      if(typeof part==='string'&&part){text+=part;onText(part)}
+      if(typeof part==='string'&&part&&!raw){
+        // A small model sometimes writes a tool call as plain text. That part is dropped, never shown.
+        const at=provider==='local'?part.search(/<\/?(?:tool_call|function)\b/):-1
+        raw=at>=0
+        const shown=raw?part.slice(0,at):part
+        if(shown){text+=shown;onText(shown)}
+      }
       for(const [i,delta] of (choice?.delta?.tool_calls||[]).entries()){
         const at=delta.index??i
         // Some providers send extra fields, such as Gemini's thought signature, that must come back unchanged.
@@ -168,7 +174,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
     throw Object.assign(Error(stop.signal.aborted?'timed out':error.status?error.message:'network error '+error.message),{text,status:error.status,wait:error.wait})
   }finally{
     clearTimeout(timer)
-    if(meter&&!meter.exact(usage)&&(text||calls.length))meter.guess(size(body.messages)+JSON.stringify(body.tools).length+text.length+JSON.stringify(calls).length)
+    if(meter&&!meter.exact(usage)&&(text||calls.length))meter.guess(size(body.messages)+JSON.stringify(body.tools||'').length+text.length+JSON.stringify(calls).length)
   }
   if(!finish)throw Object.assign(Error('stream disconnected'),{text})
   return {text,finish,calls:calls.filter(Boolean).map((call,i)=>({...call,id:call.id||'call_'+i}))}
@@ -181,7 +187,9 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
   const messages=[{role:'system',content:rules(agent)+hint(asked,offered)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
-  let count=0,all='',told=false
+  let count=0,all='',told=false,closing=false
+  const local=provider==='local'
+  if(local)steps=Math.min(steps,8)
   const answer=part=>{all+=part;onText(part)}
   for(let turn=0,retries=0;;){
     trim(messages,max)
@@ -190,9 +198,10 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     const full=!!meter&&turn>0&&next>=meter.left
     if(full&&!told){told=true;messages.push({role:'user',content:'Batas token permintaan ini hampir habis. Jawab sekarang dengan hasil yang sudah ada, dan sebutkan bagian yang belum selesai.'})}
     const last=count>=steps||turn>=25||told
+    if(local&&last&&!told&&!closing){closing=true;messages.push({role:'user',content:'Jawab sekarang hanya dengan hasil tool di atas. Kalau hasilnya kosong atau kurang, katakan apa adanya.'})}
     let reply
     try{
-      reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:last?'none':'auto',stream:true}})
+      reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,...(local&&last?{}:{tools,tool_choice:last?'none':'auto'}),stream:true}})
     }catch(error){
       const detail=error.message
       // A per-minute limit passes by itself. A spent daily quota is reported to the person.
@@ -227,7 +236,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
         if(!tool)throw Error('Tool tidak tersedia.')
         if(count>=steps)throw Error('Batas langkah tercapai. Jawab dengan hasil yang sudah ada.')
         if(refused.has(same))throw Error('Pengguna sudah menolak langkah ini.')
-        if((seen.get(same)||0)>=2)throw Error('Langkah yang sama sudah dijalankan dua kali. Pakai hasil sebelumnya.')
+        if((seen.get(same)||0)>=(local?1:2)){if(local)count=steps;throw Error('Langkah yang sama sudah dijalankan. Pakai hasil sebelumnya.')}
         let args
         try{args=JSON.parse(call.function.arguments||'{}')}catch{throw Error('Argumen harus berupa JSON.')}
         // Models often send null for an optional value.

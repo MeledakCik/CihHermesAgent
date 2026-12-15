@@ -75,4 +75,4 @@ async function ask({provider,key,model,prompt,signal,onText=()=>{},request=fetch
   }
   return {text,finish:'length'}
 }
-module.exports={ask,fits,pick,modelFor,lanes}
+module.exports={ask,events,fits,pick,modelFor,lanes}

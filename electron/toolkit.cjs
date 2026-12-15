@@ -19,7 +19,7 @@ function validArgs(id,args){
   return Object.entries(args).every(([key,value])=>{
     const rule=schema.properties[key]
     if(rule.type==='integer')return Number.isSafeInteger(value)&&value>=(rule.minimum??-Infinity)&&value<=(rule.maximum??Infinity)
-    return typeof value==='string'&&value.length>=(rule.minLength||0)&&value.length<=rule.maxLength&&!value.includes('\0')
+    return typeof value==='string'&&value.length>=(rule.minLength||0)&&value.length<=rule.maxLength&&!value.includes('\0')&&(!rule.pattern||new RegExp(rule.pattern).test(value))
   })
 }
 // Only files inside the project, never through a link, and never secret or generated files.
@@ -255,6 +255,7 @@ const run={
     }))
   }
 }
+Object.assign(run,require('./dev-tools.cjs')({locate,readText,denied,masked,publicUrl}))
 const todoText=rows=>rows.length?rows.map((row,i)=>(i+1)+'. '+(row.done?'[selesai] ':'[ ] ')+row.text).join('\n'):'Belum ada todo di proyek ini.'
 
 // One entry point for chat, practice and MCP. The result of each run is recorded, never its arguments or output.
@@ -295,13 +296,24 @@ function parse(value){
   if((m=/^(?:tulis|buat) file ("[^"\n]+"|[^\s:]+)(?::| dengan isi:?| isi:?)\s?([\s\S]+)$/i.exec(text)))return {id:'file.write',args:{path:unquote(m[1]),content:m[2].endsWith('\n')?m[2]:m[2]+'\n'}}
   if((m=/^ganti (["“])([\s\S]+?)["”] (?:jadi|menjadi|dengan) ["“]([\s\S]*?)["”] di (?:file )?("[^"\n]+"|\S+)$/i.exec(text)))return {id:'file.edit',args:{path:unquote(m[4]),old:m[2],new:m[3]}}
   if((m=/^(?:jalankan|run) (?:perintah|command):? ([^\r\n]+)$/i.exec(text)))return {id:'shell.run',args:{command:m[1].replace(/^`(.*)`$/,'$1')}}
+  if((m=/^(?:(?:daftar |lihat )?isi folder|lihat folder) ("[^"\n]+"|[\w./\\-]+)$/i.exec(line))&&!/^ini$/i.test(m[1]))return {id:'file.list',args:{folder:unquote(m[1])}}
+  if((m=/^(?:pindah(?:kan)?|ganti nama) file ("[^"\n]+"|\S+) (?:ke|jadi|menjadi) ("[^"\n]+"|\S+)$/i.exec(text)))return {id:'file.move',args:{from:unquote(m[1]),to:unquote(m[2])}}
+  if((m=/^(?:lihat )?kerangka (?:file|kode) ("[^"\n]+"|\S+)$/i.exec(text)))return {id:'code.outline',args:{path:unquote(m[1])}}
+  if(/^(?:cek|cari|scan|pindai) (?:rahasia|api key|kunci akses)(?: yang bocor)?(?: di (?:proyek|project|kode|repo)(?: ini)?)?$/i.test(line))return {id:'code.secrets',args:{}}
+  if((m=/^(?:lihat|tampilkan|cek) (?:git )?diff(?: (?:file )?("[^"\n]+"|\S+))?$/i.exec(text)))return {id:'git.changes',args:m[1]?{path:unquote(m[1])}:{}}
+  if((m=/^(?:lihat|tampilkan) commit ([0-9a-f]{4,40})$/i.exec(line)))return {id:'git.show',args:{commit:m[1]}}
+  if((m=/^commit(?: semua)? perubahan(?: dengan pesan)?:? (\S[\s\S]{2,1999})$/i.exec(text)))return {id:'git.commit',args:{message:unquote(m[1])}}
+  if(/^(?:git push|push (?:branch(?: ini)?|ke (?:github|origin)))$/i.test(line))return {id:'git.push',args:{}}
+  if((m=/^(?:jalankan|run) (?:skrip|script) ([\w:.-]{1,80})$/i.exec(text)))return {id:'script.run',args:{name:m[1]}}
+  if((m=/^cek (?:situs|website|web) (https:\/\/\S+)$/i.exec(text)))return {id:'site.check',args:{url:m[1]}}
+  if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang dipakai)?|port apa (?:saja )?yang dipakai)$/i.test(line))return {id:'port.list',args:{}}
   if((m=/^(?:cari|search) (?:di|lewat) (?:web|internet|google):? ([^\r\n]{2,200})$/i.exec(text)))return {id:'web.search',args:{query:m[1]}}
   if((m=/^(?:ambil|fetch) (?:halaman|teks|isi)?(?: dari)? ?(https:\/\/\S+)$/i.exec(text)))return {id:'web.fetch',args:{url:m[1]}}
 }
 const describe=()=>'Tool bawaan. Ketik contohnya di chat.\n\n'+catalog.map(tool=>'- **'+tool.title+'** · `'+tool.example+'`'+(['write','run'].includes(tool.risk)?' · minta izin dulu':'')).join('\n')
 function render(id,text){
   const tool=tools.get(id)
-  if(/^(?:File \*\*|Isi \*\*|Dibatalkan)/.test(text))return text
+  if(/^(?:File \*\*|Isi \*\*|Commit \*\*|Branch |Catatan |Keputusan |Dibatalkan)/.test(text))return text
   const fence='`'.repeat(Math.max(3,...[...text.matchAll(/`+/g)].map(m=>m[0].length+1)))
   return '**'+tool.title+'**\n\n'+fence+'\n'+text+'\n'+fence
 }
@@ -319,6 +331,11 @@ async function practice(signal,activity=()=>{},learning){
       ['file.edit',{path:'catatan/uji.md',old:'dua',new:'tiga'},async()=>await fs.readFile(path.join(folder,'catatan','uji.md'),'utf8')==='satu\ntiga\n'],
       ['file.read',{path:'catatan/uji.md'},text=>/ 2 {2}tiga/.test(text)],
       ['file.find',{pattern:'*.md'},text=>text==='1 file cocok\ncatatan/uji.md'],
+      ['file.move',{from:'catatan/uji.md',to:'catatan/pindah.md'},async()=>await fs.readFile(path.join(folder,'catatan','pindah.md'),'utf8')==='satu\ntiga\n'],
+      ['file.list',{folder:'catatan'},text=>text==='catatan · 0 folder, 1 file\npindah.md'],
+      ['file.write',{path:'catatan/kode.js',content:'function satu() {\n}\nconst kunci = "AKIA'+'ABCDEFGHIJKLMNOP"\n'}],
+      ['code.outline',{path:'catatan/kode.js'},text=>text.includes('    1  function satu')],
+      ['code.secrets',{},text=>text.includes('catatan/kode.js:3')&&!text.includes('AKIA')],
       ['text.search',{text:'RAHASIA_CONTOH'},text=>text.startsWith('0 baris')],
       ['todo.add',{text:'periksa hasil'},text=>text==='1. [ ] periksa hasil'],
       ['todo.done',{number:1},text=>text.includes('[selesai]')],
@@ -330,7 +347,7 @@ async function practice(signal,activity=()=>{},learning){
       activity(tools.get(id).title)
       const started=Date.now()
       let ok=false
-      try{ok=await check(await call(id,args,ctx))===true}catch{signal.throwIfAborted()}
+      try{const text=await call(id,args,ctx);if(!check)continue;ok=await check(text)===true}catch{signal.throwIfAborted()}
       results.push({id,ok,ms:Date.now()-started})
     }
   })

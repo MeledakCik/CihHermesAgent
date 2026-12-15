@@ -6,7 +6,8 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ### CikHarmes 0.12.0
 
-- **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.
+- **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ditambah tool kerja harian: isi folder, kerangka kode, cek rahasia, diff, commit dan push Git, skrip npm, cek situs, cek port, pindah file, dan catatan. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.
+- **Model API memakai tool sendiri.** Tugas proyek yang kecil lewat Groq, Gemini, OpenAI, DeepSeek, Mistral, atau Grok memakai tool bawaan langsung, tanpa menyalakan runtime agent. Tiap perubahan tetap muncul sebagai kartu izin. Tugas besar, kontrol layar, dan model yang tidak mendukung tool tetap lewat runtime Hermes.
 - **Training tersimpan sendiri.** Skor latihan, hasil tool, dan tool buatanmu dikirim ke akun beberapa detik setelah berubah. Cara memeriksanya ada di [docs/cek-training.md](docs/cek-training.md).
 - **Jawaban muncul sambil ditulis.** Pertanyaan singkat ke Gemini, Groq, dan penyedia API lain langsung ke penyedianya tanpa menunggu runtime agent menyala. Kalau koneksi putus atau batas tercapai, teks yang sudah muncul tetap ada.
 - **Ingat kuota.** Kalau jatah ChatGPT habis, aplikasi langsung memberi tahu sampai kapan dan memakai model lain yang tersambung.

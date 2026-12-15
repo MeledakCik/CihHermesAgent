@@ -39,6 +39,7 @@ const router=require('./smart-router.cjs')
 const cikHermes=require('./cik-hermes.cjs')
 const quotas=require('./quota.cjs')
 const fastLane=require('./fast-lane.cjs')
+const toolLane=require('./tool-lane.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
 const copilotCli=require('./copilot-cli.cjs')
@@ -1806,9 +1807,16 @@ function startChat(event, request) {
     for (const server of servers) validateMcpServer(server)
     const sandbox = request.sandbox === 'local' ? 'local' : settings.sandbox
     // A direct answer runs nothing on this laptop, so it needs no sandbox.
-    let lane=''
-    if(chosen==='hermes'&&fastLane.fits({provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction})){
-      lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource]).catch(()=>'')
+    let lane='',laneWorks=false
+    if(chosen==='hermes'){
+      const task={provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction}
+      const direct=fastLane.fits(task)
+      if(direct||toolLane.fits(task)){
+        lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource]).catch(()=>'')
+        // Small project tasks use the built-in tools, with the same approval cards as in chat.
+        laneWorks=!!lane&&!direct
+        if(laneWorks&&!toolLane.fits({...task,model:lane})){lane='';laneWorks=false}
+      }
     }
     if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
       throw new Error('Docker Desktop belum berjalan. Jalankan Docker, atau ubah sandbox ke Perangkat di Pengaturan.')
@@ -1995,10 +2003,32 @@ function startChat(event, request) {
     let laneText=''
     if (lane) {
       try {
-        laneText=(await fastLane.ask({provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,signal:controller.signal,
-          onText:part=>{started=true;draft.add(part)}})).text
+        const asking={provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,signal:controller.signal,onText:part=>{started=true;draft.add(part)}}
+        if(laneWorks){
+          const off=await learning.toolsOff()
+          const use=async(id,args)=>{
+            if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
+            started=true
+            toolCallCount++
+            if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
+            const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
+            try{
+              const text=await toolkit.call(id,args,{...controls,source:'model',off})
+              finish?.('ok')
+              return text
+            }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
+          }
+          laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
+        } else laneText=(await fastLane.ask(asking)).text
         exitCode=0
       } catch(error) {
+        // This model cannot use tools, so the agent runtime takes the task. Nothing has run yet.
+        if(error.unsupported&&!cancelledRuns.has(requestId)){
+          draft.stop()
+          clearTimeout(budgetTimerForTask)
+          await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
+          return executeProvider(preferred,attempt,skipped)
+        }
         laneText=error.text||''
         streamError=String(error.message||'')
         exitCode=1

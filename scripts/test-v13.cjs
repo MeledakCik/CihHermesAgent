@@ -51,10 +51,10 @@ test('only exact sentences become a tool call',()=>{
 })
 test('the catalog for both databases matches the app',async()=>{
   const root=path.join(__dirname,'..')
-  const sql=await fs.readFile(path.join(root,'backend/supabase/migrations/202612150002_tool_catalog.sql'),'utf8')
+  const sql=await fs.readFile(path.join(root,'backend/supabase/migrations/202612150003_more_tools.sql'),'utf8')
   const ts=await fs.readFile(path.join(root,'backend/lib/catalog.ts'),'utf8')
   for(const tool of toolkit.catalog){assert.ok(sql.includes("'"+tool.id+"'"),tool.id);assert.ok(ts.includes(tool.id),tool.id)}
-  assert.match(sql,/enable row level security/i)
+  assert.match(await fs.readFile(path.join(root,'backend/supabase/migrations/202612150002_tool_catalog.sql'),'utf8'),/enable row level security/i)
 })
 test('a rule filtering on a private word never leaves the laptop',()=>{
   const row=(name,program)=>({id:'a'.repeat(64),name,uses:1,versions:[{n:1,program,passed:1,failures:0}]})

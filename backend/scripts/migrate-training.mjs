@@ -1,4 +1,5 @@
 import {archive} from '../.build/lib/training.js'
+import {catalog} from '../.build/lib/catalog.js'
 import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -27,7 +28,9 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
     assert.deepEqual(kept.tools[0].definition,saved.definition)
     assert.equal(kept.results.length+kept.runs.length,2)
     assert.equal((await db.listTools('other-'+user,project)).tools.length,0)
-    assert.ok((await db.listCatalog()).length>=20)
+    const listed=new Set((await db.listCatalog()).map(t=>t.id))
+    assert.ok(catalog.every(t=>listed.has(t.id)))
+    console.log('Katalog Turso: '+listed.size+' tool')
     const example={id:createHash('sha256').update(user).digest('hex'),text:'cek file',action:'steps',steps:['project.files'],ok:true,source:'local',at:Date.now()}
     assert.equal(await db.addExamples(user,[example]),0)
     await db.setConsent(user,true)

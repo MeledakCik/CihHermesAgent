@@ -49,6 +49,7 @@ module.exports=async function exerciseAnswers({js,until,send,win,delay}){
     assert.equal(calls.length,spawned)
     await shot('jawaban')
   }finally{server.closeAllConnections();server.close()}
+  if(!process.env.CIKHARMES_PACKAGED_TEST)await toolTask()
   const click=text=>js('(()=>{const el=[...document.querySelectorAll("button,summary,[role=tab]")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
   if(process.argv.includes('--preview')){
     await click('Pengaturan');await delay(500)
@@ -56,6 +57,41 @@ module.exports=async function exerciseAnswers({js,until,send,win,delay}){
     await click('Uji tool bawaan');await delay(6000);await shot('training-uji')
     console.log(await js('[...document.querySelectorAll("button,summary")].map(b=>b.innerText.trim().slice(0,30)).join(" | ")'))
     console.log(await js('document.querySelector(".training-check")?.innerText||""'))
+  }
+  // A model behind an API key reads and edits the project with the built-in tools. The provider is a local server.
+  async function toolTask(){
+    const {sources}=require('../electron/model-sources.cjs')
+    const folder=await js('window.hermes.bootstrap().then(b=>b.settings.workspacePath)'),file=path.join(folder,'uji-tool.md')
+    fs.writeFileSync(file,'judul lama\n')
+    const bodies=[]
+    const fake=http.createServer((request,response)=>{
+      let body=''
+      request.on('data',part=>{body+=part}).on('end',()=>{
+        if(request.url.endsWith('/models'))return response.end(JSON.stringify({data:[{id:'uji-model'}]}))
+        bodies.push(JSON.parse(body))
+        const call=[['file_read',{path:'uji-tool.md'}],['file_edit',{path:'uji-tool.md',old:'judul lama',new:'judul baru'}]][bodies.length-1]
+        response.writeHead(200,{'content-type':'text/event-stream'})
+        response.end('data: '+JSON.stringify({choices:[call?{delta:{tool_calls:[{index:0,id:'c'+bodies.length,function:{name:call[0],arguments:JSON.stringify(call[1])}}]},finish_reason:'tool_calls'}:{delta:{content:'Judul sudah diganti.'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')
+      })
+    })
+    await new Promise(done=>fake.listen(0,'127.0.0.1',done))
+    const real=sources.groq.base
+    sources.groq.base='http://127.0.0.1:'+fake.address().port
+    const ran=calls.length
+    try{
+      await js('window.hermes.saveSettings({provider:"hermes",modelProvider:"groq",modelId:"uji-model",mode:"agent",apiKeys:{groq:"uji"}})')
+      const answer=await send('ganti judul di file uji-tool.md jadi judul baru',async()=>{
+        await until(()=>js('!!document.querySelector(".accept-operation")'),'approval before the file changes')
+        assert.equal(fs.readFileSync(file,'utf8'),'judul lama\n')
+        await shot('tool-model')
+        await js('document.querySelector(".accept-operation").click()')
+      })
+      assert.match(answer,/Judul sudah diganti/)
+      assert.equal(fs.readFileSync(file,'utf8'),'judul baru\n')
+      assert.match(bodies[1].messages.at(-1).content,/judul lama/)
+      assert.equal(calls.length,ran,'no agent runtime was started')
+      console.log('PASS: API model read and edited a file with built-in tools after one approval')
+    }finally{sources.groq.base=real;fake.closeAllConnections();fake.close();fs.rmSync(file,{force:true})}
   }
   console.log('PASS: spent quota remembered (second answer after '+waited+' ms), live answer, dropped answer kept')
 }

@@ -247,6 +247,252 @@ export const catalog:CatalogTool[]=[
   }
  },
  {
+  "id": "file.list",
+  "title": "Isi folder",
+  "risk": "read",
+  "description": "Daftar folder dan file di satu folder proyek, dengan jumlah file tiap folder.",
+  "example": "isi folder src",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "folder": {
+     "type": "string",
+     "maxLength": 400
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "file.move",
+  "title": "Pindah file",
+  "risk": "write",
+  "description": "Pindahkan atau ganti nama satu file di proyek. Tidak menimpa file lain.",
+  "example": "pindahkan file catatan.md ke docs/catatan.md",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    },
+    "to": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    }
+   },
+   "required": [
+    "from",
+    "to"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "code.outline",
+  "title": "Kerangka kode",
+  "risk": "read",
+  "description": "Daftar fungsi, kelas, atau judul di satu file beserta nomor barisnya. Pakai sebelum membaca file panjang.",
+  "example": "kerangka file src/App.tsx",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "code.secrets",
+  "title": "Cek rahasia",
+  "risk": "read",
+  "description": "Cari kunci akses dan sandi yang tertulis di kode. Hasilnya hanya nama file dan nomor baris, bukan nilainya.",
+  "example": "cek rahasia di proyek",
+  "schema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "git.changes",
+  "title": "Isi perubahan Git",
+  "risk": "read",
+  "description": "Tampilkan isi perubahan yang belum di-commit, untuk semua file atau satu file.",
+  "example": "lihat diff src/App.tsx",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "maxLength": 400
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "git.show",
+  "title": "Lihat commit",
+  "risk": "read",
+  "description": "Tampilkan pesan dan isi satu commit dari kodenya.",
+  "example": "lihat commit a1b2c3d",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "commit": {
+     "type": "string",
+     "minLength": 4,
+     "maxLength": 40,
+     "pattern": "^[0-9a-fA-F]+$"
+    }
+   },
+   "required": [
+    "commit"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "git.commit",
+  "title": "Commit",
+  "risk": "write",
+  "description": "Simpan perubahan ke commit di branch saat ini. files berisi nama file dipisah koma; kosongkan untuk semua perubahan.",
+  "example": "commit perubahan: rapikan halaman login",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "message": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 2000
+    },
+    "files": {
+     "type": "string",
+     "maxLength": 6000
+    }
+   },
+   "required": [
+    "message"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "git.push",
+  "title": "Push branch",
+  "risk": "run",
+  "description": "Kirim commit di branch saat ini ke origin, tanpa force.",
+  "example": "push branch ini",
+  "schema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "script.run",
+  "title": "Jalankan skrip npm",
+  "risk": "run",
+  "description": "Jalankan satu skrip dari package.json, misalnya test, lint, typecheck, atau build.",
+  "example": "jalankan skrip build",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80,
+     "pattern": "^[\\w:.-]+$"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "site.check",
+  "title": "Cek situs",
+  "risk": "web",
+  "description": "Periksa apakah situs HTTPS publik menjawab, beserta kode dan waktunya.",
+  "example": "cek situs https://example.com",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "minLength": 9,
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "port.list",
+  "title": "Port lokal",
+  "risk": "read",
+  "description": "Daftar port lokal yang sedang dipakai dan nama programnya.",
+  "example": "cek port lokal",
+  "schema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "note.find",
+  "title": "Cari catatan",
+  "risk": "read",
+  "description": "Cari keputusan dan catatan proyek yang pernah disimpan.",
+  "example": "cari catatan tentang warna",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "maxLength": 200
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "note.save",
+  "title": "Simpan catatan",
+  "risk": "write",
+  "description": "Simpan satu keputusan atau pelajaran singkat supaya diingat di chat berikutnya.",
+  "example": "simpan catatan: warna utama hijau",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 360
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "id": "git.status",
   "title": "Status Git",
   "risk": "read",

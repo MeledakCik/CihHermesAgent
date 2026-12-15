@@ -21,7 +21,7 @@ Deployment produksi berada di tim Vercel `meledakciks-projects` dengan nama proy
 
 `POST /api/tools` menyimpan definisi tool, hasil tool, dan skor latihan satu proyek. `GET /api/tools?project=<kunci-proyek>` membacanya kembali untuk tombol **Cek isi cloud**. Tabel Turso **saved_tools**, **tool_results**, **training_runs**, dan **tool_catalog** dibuat pada permintaan pertama. Nama dan definisi tool dienkripsi, sedangkan skor dan jumlah pemakaian terbaca.
 
-Katalog 23 tool berasal dari `electron/toolkit.json`. Jalankan `npm run build:catalog` di akar repositori setelah mengubahnya. Migrasi `202612150002_tool_catalog.sql` mengisi tabel yang sama di Supabase. Kolom `enabled` di salah satu database dapat mematikan tool, tetapi tidak dapat menambah tool baru ke aplikasi.
+Katalog 36 tool berasal dari `electron/toolkit.json`. Jalankan `npm run build:catalog` di akar repositori setelah mengubahnya. Migrasi `202612150002_tool_catalog.sql` membuat tabel yang sama di Supabase dan `202612150003_more_tools.sql` melengkapi isinya. Deploy server lebih dulu daripada aplikasi, karena server lama menolak hasil dari tool yang belum dikenalnya. Kolom `enabled` di salah satu database dapat mematikan tool, tetapi tidak dapat menambah tool baru ke aplikasi.
 
 ## Arsip Turso 1.2.0
 

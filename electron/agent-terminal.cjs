@@ -173,4 +173,4 @@ async function runTask(task,{folder,agent,signal,activity,ask,update,learning,ou
   verify(key,result)
   return '**'+command+'** berhasil dijalankan (kode 0).'
 }
-module.exports={execute,runTask,terminalIntent,cleanLine,diagnostic,plan}
+module.exports={execute,describeScript,runTask,terminalIntent,cleanLine,diagnostic,plan}

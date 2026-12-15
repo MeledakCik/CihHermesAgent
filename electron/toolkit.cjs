@@ -271,6 +271,8 @@ const todoText=rows=>rows.length?rows.map((row,i)=>(i+1)+'. '+(row.done?'[selesa
 // One entry point for chat, practice and MCP. The result of each run is recorded, never its arguments or output.
 async function call(id,args,ctx){
   const tool=tools.get(id)
+  // “Meter persegi” is longer than the schema allows, its short name is not.
+  if(id==='ukur.ubah'&&args&&typeof args.dari==='string'&&typeof args.ke==='string'&&!validArgs(id,args))args={...args,dari:workTools.unitName(args.dari),ke:workTools.unitName(args.ke)}
   if(!tool||!validArgs(id,args))throw Error('Argumen tool tidak valid.')
   ctx.signal.throwIfAborted()
   if(ctx.off?.includes(id))throw Error('Tool '+tool.title+' sedang dinonaktifkan dari katalog.')

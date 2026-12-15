@@ -28,6 +28,8 @@ const localTools = require('./workspace-tools.cjs')
 const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
 const {quickIntent,runQuick}=require('./quick-actions.cjs')
+const {createReminders,tools:reminderTools}=require('./reminders.cjs')
+const {createPersonalMemory}=require('./personal-memory.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
@@ -152,6 +154,24 @@ let localStateWriteQueue = Promise.resolve()
 let mainWindow
 let tray
 let miniBar
+const localFile=name=>path.join(app.getPath('userData'),name)
+// Reminders and what the person told about themselves stay encrypted on this laptop.
+let toasts
+const reminders=createReminders({
+  read:()=>readLocalJson(localFile('reminders.secure'),{rows:[]}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('reminders.secure'),value)),
+  notify:(row,{late})=>toasts?.show({id:row.id,kind:row.kind,title:reminders.title(row),late,at:row.at}),
+  startsWithWindows:()=>!app.isPackaged||settingsCache?.startAtLogin===true,
+  report:error=>recordProblem('main',error)})
+const personal=createPersonalMemory({
+  read:()=>readLocalJson(localFile('personal-memory.secure'),{rows:[]}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('personal-memory.secure'),value))})
+// “Buka aplikasi musik” becomes the app the person uses for music.
+async function quickFor(text,options){
+  const action=quickIntent(text,options)
+  const own=action?.op==='open'&&await personal.appFor(action.name)
+  return own?{...action,name:own}:action
+}
 let trayHint = false
 let isQuitting = false
 let reporter
@@ -1036,11 +1056,13 @@ async function createSkillContext(settings, runtimeDirectory) {
   return { directory: target, file: path.join(target, 'SKILL.md') }
 }
 
-function makePrompt(userText, skillContents, skillName, conversationHistory = [], workspaceMemory = '') {
+function makePrompt(userText, skillContents, skillName, conversationHistory = [], workspaceMemory = '', about = '') {
   const parts = [
     'Anda adalah asisten desktop Cik Hermes. Gunakan sesi login CLI lokal yang sedang aktif. Jangan meminta atau mencetak API key, token, atau rahasia dari lingkungan kerja. Hemat konteks: pilih satu skill yang benar-benar relevan, fokus pada file dan bukti yang dibutuhkan, lalu ringkas hasil tanpa mengulang konteks.',
     'Jika tujuan, hasil yang diharapkan, atau ruang kerja terlalu umum dan pilihannya dapat mengubah hasil secara berarti, tanyakan maksimal dua hal penting. Jika tugas sudah jelas, sampaikan rencana singkat lalu lanjutkan tanpa meminta izin ulang untuk langkah lokal yang sudah diminta. Untuk mengirim pesan, mengisi atau mengirim formulir, mengunggah, menghapus, atau melakukan transaksi, gunakan hanya akun dan tujuan yang jelas dari permintaan atau konteks layar; jika ada beberapa pilihan yang masuk akal, tanyakan satu hal yang paling penting. Jangan mengarang isi atau tujuan tindakan eksternal.',
   ]
+  parts.push('Waktu di laptop pengguna sekarang: ' + new Date().toLocaleString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }) + '.')
+  if (about) parts.push(about)
   if (workspaceMemory.trim()) {
     parts.push('Memori workspace yang ditulis atau dikonfirmasi pengguna (maksimal 12.000 karakter):')
     parts.push(recall.selectMemory(workspaceMemory,userText))
@@ -1239,6 +1261,18 @@ function startChat(event, request) {
     const promptAudit = auditText(request.prompt)
     // A built-in tool asks with its own card before it writes or runs anything.
     const builtin = !request.attachment && toolkit.parse(request.prompt)
+    // Answered here before the checks for models, so “ingetin bayar listrik” is a reminder and not a payment.
+    if (!request.attachment && !builtin) {
+      const answer = async (source, text) => {
+        await checkpoint('started','task_received')
+        send('provider',source);send('chunk',text);send('done')
+      }
+      const reminder = await reminders.handle(request.prompt)
+      if (reminder) return answer('Pengingat',reminder)
+      const own = await personal.handle(request.prompt)
+      if (own?.text) return answer('Ingatan',own.text)
+      if (own?.saved) send('activity','Diingat · ' + own.saved,'agent')
+    }
     if (!builtin && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1292,7 +1326,7 @@ function startChat(event, request) {
       send('chunk',toolkit.render(builtin.id,text));send('done');return
     }
     const attachment=request.attachment
-    const quick=!attachment&&quickIntent(request.prompt)
+    const quick=!attachment&&await quickFor(request.prompt)
     if(quick&&!(quick.op==='screenshot'&&visionIntent(request.prompt))){
       const text=await runQuick(quick)
       if(text)return respondLocal('Aksi cepat',text)
@@ -1647,7 +1681,7 @@ function startChat(event, request) {
       }
       else if(prompts[reuse.tool.action])request={...request,prompt:prompts[reuse.tool.action]}
     }
-    const greeting=!lesson && !reuse && smallTalk(request.prompt,request.conversationHistory,path.basename(workspace))
+    const greeting=!lesson && !reuse && smallTalk(request.prompt,request.conversationHistory,path.basename(workspace),await personal.name())
     if(greeting && settings.smartMode!==false){
       send('provider','Cik Hermes lokal');send('chunk',greeting);send('done');return
     }
@@ -1720,7 +1754,7 @@ function startChat(event, request) {
       send('provider','Cik Hermes lokal');send('chunk',greeting);send('done');return
     }
     // Questions about things that change are looked up first, so the model answers from current facts.
-    const query=!compose&&!textOnly&&!lesson&&!reuse&&settings.smartMode!==false&&await learning.enabled()?fresh.question(request.prompt):null
+    const query=!compose&&!textOnly&&!lesson&&!reuse&&settings.smartMode!==false&&!toolLane.sum(request.prompt)&&await learning.enabled()?fresh.question(request.prompt):null
     if(query){
       found=await fresh.gather({query,learning,signal:controller.signal,activity:label=>send('activity',label,'browser','Pencarian web')}).catch(()=>null)
       controller.signal.throwIfAborted()
@@ -1793,7 +1827,7 @@ function startChat(event, request) {
     const skillContents = skill ? await fs.readFile(skill.file, 'utf8') : ''
     const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId)
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n'+request.prompt:
-      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace))
+      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),await personal.context(request.prompt))
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
@@ -1819,13 +1853,13 @@ function startChat(event, request) {
     let lane='',laneWorks=false
     if(chosen==='hermes'){
       const task={provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction}
-      const direct=fastLane.fits(task)
+      const direct=fastLane.fits(task)&&!(toolLane.wants(task.text)&&toolLane.fits(task))
       if(direct||toolLane.fits(task)){
         // Work with tools needs the stronger model in both modes.
         lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource],{mode:direct?cikMode:cikMode&&'pro'}).catch(()=>'')
         // Small project tasks use the built-in tools, with the same approval cards as in chat.
         laneWorks=!!lane&&!direct
-        if(laneWorks&&!toolLane.fits({...task,model:lane})){lane='';laneWorks=false}
+        if(laneWorks&&!toolLane.fits({...task,model:lane})){if(!fastLane.fits(task))lane='';laneWorks=false}
       }
     }
     if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
@@ -2014,24 +2048,33 @@ function startChat(event, request) {
     if (lane) {
       try {
         const asking={provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,signal:controller.signal,onText:part=>{started=true;draft.add(part)}}
-        if(laneWorks){
-          const off=await learning.toolsOff()
-          const use=async(id,args)=>{
-            if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
-            started=true
-            toolCallCount++
-            if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
-            const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
-            try{
-              const text=await toolkit.call(id,args,{...controls,source:'model',off})
-              finish?.('ok')
-              return text
-            }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
+        for(let switched=false;;)try{
+          if(laneWorks){
+            const off=await learning.toolsOff()
+            const use=async(id,args)=>{
+              if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
+              started=true
+              toolCallCount++
+              if(reminderTools.some(tool=>tool.id===id))return reminders.tool(id,args)
+              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
+              const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
+              try{
+                const text=await toolkit.call(id,args,{...controls,source:'model',off})
+                finish?.('ok')
+                return text
+              }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
+            }
+            laneText=(await toolLane.run({...asking,model:lane,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
+          } else {
+            // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
+            laneText=(await fastLane.ask({...asking,model:lane,effort:fastLane.effortFor(hermesSource,lane,cikMode),prompt:prompt.replace('\n\n'+guidance,'')})).text
           }
-          laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
-        } else {
-          // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
-          laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode),prompt:prompt.replace('\n\n'+guidance,'')})).text
+          break
+        }catch(error){
+          const other=switched||ownModel&&settings.modelId||controller.signal.aborted?'':fastLane.spare(hermesSource,lane,error)
+          if(!other)throw error
+          switched=true;lane=other
+          send('activity','Jatah harian satu model habis, dilanjutkan dengan '+(/20b/.test(other)?'cik-flash-v1':'cik-pro-v1'),'agent')
         }
         exitCode=0
       } catch(error) {
@@ -2648,7 +2691,9 @@ function setupQuickAsk(shortcut) {
     icon: path.join(__dirname, 'tray.png'),
     openMain: showMain,
     submit: async (text, spoken) => {
-      const action = quickIntent(text, { loose: true })
+      const reminder = await reminders.handle(text)
+      if (reminder) { if (spoken) speakAnswer(reminder); return { state: 'answer', text: reminder } }
+      const action = await quickFor(text, { loose: true })
       if (action) {
         const answer = await runQuick(action, {
           beforeCapture: async () => { miniBar.hide(); await new Promise(resolve => setTimeout(resolve, 250)) },
@@ -3143,6 +3188,21 @@ app.whenReady().then(async () => {
   updates.start()
   app.once('will-quit',()=>{clearInterval(problemTimer);updates.stop()})
   setupQuickAsk((await loadSettings()).quickShortcut)
+  toasts = require('./reminder-toast.cjs').createToasts({
+    onSnooze: id => void reminders.snooze(id).catch(error => recordProblem('main', error)),
+    onOpen: showMain,
+  })
+  trustedLocalHandler('reminders:view', async (op, id) => { if (op === 'remove') await reminders.remove([id]); return reminders.view() })
+  trustedLocalHandler('personal:view', async (op, value) => {
+    if (op === 'remove') await personal.remove([value])
+    else if (op === 'clear') await personal.remove((await personal.view()).rows.map(row => row.id))
+    else if (op === 'enable') await personal.enable(value)
+    return personal.view()
+  })
+  void reminders.start()
+  // Timers stand still during sleep, so look at the clock as soon as the laptop wakes.
+  require('electron').powerMonitor.on('resume', () => void reminders.tick())
+  app.once('will-quit', () => { reminders.stop(); toasts.dispose() })
   app.once('will-quit',()=>miniBar?.dispose())
   await createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

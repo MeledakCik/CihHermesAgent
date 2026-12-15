@@ -27,6 +27,9 @@ function pick(provider,ids,mode=''){
   if(provider==='local')return ids[0]||''
   return ''
 }
+// Groq counts its daily limit per model, so the other model can still answer when one is used up.
+const spare=(provider,model,error)=>provider==='groq'&&!error.text&&!error.count&&/\b(?:RPD|TPD)\b|per day/i.test(String(error.message))?
+  ({'openai/gpt-oss-120b':'openai/gpt-oss-20b','openai/gpt-oss-20b':'openai/gpt-oss-120b'})[model]||'':''
 const picked=new Map()
 async function modelFor(provider,key,{load=list,now=Date.now,mode=''}={}){
   const slot=provider+'|'+mode
@@ -87,4 +90,4 @@ async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},req
   }
   return {text,finish:'length'}
 }
-module.exports={ask,events,fits,pick,modelFor,effortFor,lanes}
+module.exports={ask,spare,events,fits,pick,modelFor,effortFor,lanes}

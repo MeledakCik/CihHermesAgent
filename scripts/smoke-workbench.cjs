@@ -8,7 +8,7 @@ const { createHash } = require('node:crypto')
 if (!process.versions.electron) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cikharmes-workbench-'))
   try {
-    for (const phase of process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--answers-only')?['answers']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume','answers']) {
+    for (const phase of process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--answers-only')?['answers']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--assistant-only')?['assistant']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume','answers']) {
       const run = require('node:child_process').spawnSync(require('electron'), [__filename, ...process.argv.slice(2)], {
         stdio:'inherit', timeout:process.argv.includes('--live-lms')||phase==='native'?230000:140000, env:{...process.env, CIKHARMES_TEST_PHASE:phase, CIKHARMES_TEST_ROOT:tmp, CIKHARMES_WORKSPACE:path.join(tmp,'Proyek A')},
       })
@@ -107,6 +107,9 @@ if (!process.versions.electron) {
     }
     if(process.env.CIKHARMES_TEST_PHASE==='quick'){
       return require('./exercise-quick.cjs')({BrowserWindow,js,until,send})
+    }
+    if(process.env.CIKHARMES_TEST_PHASE==='assistant'){
+      return require('./exercise-assistant.cjs')({BrowserWindow,js,until,send,win,delay})
     }
     if(process.env.CIKHARMES_TEST_PHASE==='web'){
       return require('./exercise-web.cjs')({win,js,until,send,first})

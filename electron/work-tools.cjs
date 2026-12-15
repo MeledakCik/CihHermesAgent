@@ -95,6 +95,18 @@ const units={
   data:{b:1,kb:1000,mb:1e6,gb:1e9,tb:1e12,kib:1024,mib:1048576,gib:1073741824}
 }
 const heat={c:[x=>x,x=>x],f:[x=>(x-32)/1.8,x=>x*1.8+32],k:[x=>x-273.15,x=>x+273.15]}
+// People and models write units in full: “kilometer”, “fahrenheit”, “meter persegi”.
+const spelled=[['mm','milimeter millimeter'],['cm','sentimeter senti centimeter'],['m','meter metre'],['km','kilometer'],['inch','in inci inches'],['ft','feet foot kaki'],['yard','yd yards'],['mil','mile miles mi'],
+  ['mg','miligram'],['g','gr gram'],['ons','hg'],['kg','kilogram kilo'],['kuintal','kwintal'],['oz','ounce ounces'],['lb','lbs pon pound pounds'],
+  ['cm2','sentimeter2'],['m2','meter2'],['km2','kilometer2'],['ft2','kaki2 feet2'],['are','ares'],['ha','hektar hektare hectare'],['ml','mililiter'],['l','liter litre lt'],['m3','meter3 kubik'],['cc','cm3'],['galon','gallon gallons'],
+  ['detik','dtk sekon second seconds s'],['menit','mnt minute minutes'],['jam','hour hours'],['hari','day days'],['minggu','pekan week weeks'],['km/jam','km/h kmh kph kilometer/jam'],['m/s','meter/detik m/detik'],['knot','knots kn'],
+  ['pa','pascal'],['kpa','kilopascal'],['j','joule'],['kj','kilojoule'],['kal','kalori cal'],['kkal','kilokalori kcal'],['b','byte bytes'],['kb','kilobyte'],['mb','megabyte'],['gb','gigabyte'],['tb','terabyte'],
+  ['c','celcius celsius selsius'],['f','fahrenheit'],['k','kelvin']]
+const aliases=new Map(spelled.flatMap(([unit,names])=>names.split(' ').map(name=>[name,unit])))
+function unitName(text){
+  const name=String(text).trim().toLowerCase().replace(/²/g,'2').replace(/³/g,'3').replace(/^(?:°|derajat\s+)\s*/,'').replace(/\s+persegi$/,'2').replace(/\s+kubik$/,'3').replace(/\s+per\s+/,'/')
+  return aliases.get(name)||name
+}
 const isoDate=text=>{
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(text),date=m&&new Date(Date.UTC(+m[1],+m[2]-1,+m[3]))
   if(!date||date.toISOString().slice(0,10)!==text)throw Error('Tulis tanggal seperti 2026-12-31.')
@@ -266,7 +278,7 @@ module.exports=({locate,readText})=>{
       return longDate(start)+' sampai '+longDate(end)+'\nSelisih '+fmt(total)+' hari ('+fmt(Math.floor(total/7))+' minggu '+total%7+' hari)\nHari kerja: '+fmt(count)+', termasuk tanggal awal dan akhir'+note
     },
     async 'ukur.ubah'({nilai,dari,ke}){
-      const from=dari.trim().toLowerCase().replace('²','2').replace('³','3').replace(/^°/,''),to=ke.trim().toLowerCase().replace('²','2').replace('³','3').replace(/^°/,'')
+      const from=unitName(dari),to=unitName(ke)
       let value
       if(heat[from]&&heat[to])value=heat[to][1](heat[from][0](nilai))
       else{
@@ -321,9 +333,9 @@ function parse(text,line){
   if((m=is('terbilang '+amount))&&money(m[1])>=0)return {id:'uang.terbilang',args:{angka:money(m[1])}}
   if((m=is('hitung hari kerja (\\d{4}-\\d{2}-\\d{2}) sampai (\\d{4}-\\d{2}-\\d{2})')))return {id:'kantor.tanggal',args:{dari:m[1],sampai:m[2]}}
   if((m=is('(\\d{1,4}) hari kerja setelah (\\d{4}-\\d{2}-\\d{2})'))&&+m[1])return {id:'kantor.tanggal',args:{dari:m[2],hari:+m[1]}}
-  if((m=is('(?:konversi|ubah satuan) (-?\\d+(?:[.,]\\d+)?) ?([a-z°/²³23]{1,8}) ke ([a-z°/²³23]{1,8})')))return {id:'ukur.ubah',args:{nilai:decimal(m[1]),dari:m[2],ke:m[3]}}
+  if((m=is('(?:konversi|ubah satuan) (-?\\d+(?:[.,]\\d+)?) ?([a-z°/²³23]{1,12}) ke ([a-z°/²³23]{1,12})')))return {id:'ukur.ubah',args:{nilai:decimal(m[1]),dari:m[2],ke:m[3]}}
   if((m=is('hitung sampel populasi ([\\d.]{1,12})(?: (?:galat|error) (\\d{1,2}(?:[.,]\\d+)?)%)?'))&&+m[1].replace(/\./g,''))return {id:'riset.sampel',args:{populasi:+m[1].replace(/\./g,''),...(m[2]?{galat:decimal(m[2])}:{})}}
   if((m=is('statistik tulisan ("[^"\\n]+"|\\S+\\.(?:md|txt))',text)))return {id:'tulis.statistik',args:{path:unquote(m[1])}}
   if((m=/^statistik tulisan: ?([\s\S]+)$/i.exec(text)))return {id:'tulis.statistik',args:{teks:m[1]}}
 }
-Object.assign(module.exports,{parse,numeric,parseCsv,cronNext,words})
+Object.assign(module.exports,{unitName,parse,numeric,parseCsv,cronNext,words})

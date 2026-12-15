@@ -22,6 +22,8 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ### Cik Hermes 0.10.0
 
+- **Pengingat, alarm, dan timer.** Ketik “ingetin aku jam 7 minum obat”, “timer 10 menit”, atau “ingetin tiap hari kerja jam 8 absen” di chat atau bar. Tetap berbunyi saat jendela ada di tray, dan yang terlewat muncul saat aplikasi dibuka lagi. Kalau Windows sedang dalam mode Jangan ganggu, pengingat tampil sebagai kartu kecil di pojok layar.
+- **Ingatan tentang kamu.** Nama panggilan, kebiasaan, aplikasi favorit, dan gaya jawaban yang kamu sebut di chat dipakai saat menjawab. Lihat atau hapus di **Pengaturan → Ingatan**. Tersimpan terenkripsi di laptop dan tidak disinkronkan.
 - **Bicara ke Cik Hermes.** Tekan tombol mikrofon di bar tanya cepat atau di chat, lalu bicara. Rekaman berhenti sendiri setelah jeda. Suara dikenali di PC ini dengan Whisper (model diunduh sekali dari Pengaturan, bagian Suara, sekitar 137 MB) dan tidak dikirim ke mana pun.
 - **Jawaban dibacakan.** Kalau kamu bertanya dengan suara, jawabannya dibacakan dengan suara Windows. Untuk logat Indonesia, pasang suara Bahasa Indonesia di Pengaturan Windows.
 - **Panggil dengan “Hai Cik”.** Opsional dan mati sejak awal. Pengenal suara offline milik Windows hanya mencari kata itu, tanpa merekam.

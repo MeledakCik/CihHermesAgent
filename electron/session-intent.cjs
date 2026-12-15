@@ -25,6 +25,11 @@ function sessionIntent(value, history = []) {
   const text = String(value || '')
   if (hasCredentials(text)) return 'login'
   if (lessonCommand(text)) return null
+  // “Ingetin aku masuk kerja jam 8” is a reminder, not a login.
+  // Loaded here because those files use this one too.
+  const { reminderIntent } = require('./reminders.cjs')
+  const { personalIntent } = require('./personal-memory.cjs')
+  if (reminderIntent(text) || personalIntent(text)) return null
   if (timelineIntent(text, history)) return null
   if (/\b(?:implement|debug|implementasi|desain|jelaskan|perbaiki|bikin|buatkan|buat|design|build|fix)\b.{0,50}\b(?:fitur|fungsi|halaman|dialog|komponen|kode|bug|page|component|form)\b/i.test(text)) return null
   const status = /\b(?:cek|check|periksa|status|sudah|masih|sudh|udah)\b/i.test(text)

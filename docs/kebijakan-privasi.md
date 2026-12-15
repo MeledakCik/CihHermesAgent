@@ -47,6 +47,16 @@ Untuk mencegah penyalahgunaan, server juga menghitung jumlah permintaan tiap aku
 
 Untuk pembaruan, aplikasi memeriksa versi baru di GitHub. GitHub menerima alamat IP kamu seperti saat membuka situs lain.
 
+## Ingatan tentang kamu dan pengingat
+
+Cik Hermes mengingat hal yang kamu ceritakan sendiri di chat, misalnya nama panggilan, kebiasaan, aplikasi favorit, dan gaya jawaban yang kamu suka. Ingatan ini disimpan terenkripsi di laptop dan tidak disinkronkan ke akun.
+
+- Ingatan yang cocok ikut dikirim ke penyedia model yang menjawab, bersama permintaanmu.
+- Sandi, token, tautan, email, dan nomor panjang ditolak. Soal kesehatan, agama, keuangan, dan hubungan pribadi hanya disimpan kalau kamu memintanya dengan kata “ingat”.
+- Kamu bisa melihat, menghapus, atau mematikannya di Pengaturan, bagian Ingatan.
+
+Pengingat, alarm, dan timer juga disimpan terenkripsi di laptop saja. Kalimat pengingat yang dikenali aplikasi tidak dikirim ke model. Kalimat yang tidak dikenali diperlakukan seperti chat biasa. Setelah pengingat tersimpan, isinya hanya ikut ke model kalau kamu menanyakannya lewat kalimat yang dijawab model.
+
 ## Model AI yang kamu pilih
 
 Permintaan, potongan percakapan yang terkait, ingatan proyek, dan catatan yang cocok dikirim ke penyedia model yang kamu pilih. Saat mengerjakan proyek, bagian file dan hasil tool yang dibutuhkan ikut dikirim ke penyedia itu. Penyedianya misalnya ChatGPT, GitHub Copilot, Claude, Gemini, DeepSeek, Mistral, Grok, Groq, atau OpenRouter. Penyedia itu punya kebijakannya sendiri. Model lokal lewat Ollama berjalan di laptopmu.
@@ -68,7 +78,7 @@ Pertanyaan yang menyebut proyek, file, akun, atau data pribadi, atau yang memuat
 ## Menghapus data
 
 - **Hapus data cloud** di Pengaturan menghapus ingatan proyek, catatan, tool, skor, dan contoh latihan milik akunmu di semua proyek. Penyimpanan ke akun lalu berhenti sampai kamu menyalakannya lagi.
-- Data di laptop tetap ada. Hapus lewat Lupakan memori di bagian Training atau dengan mencopot aplikasi.
+- Data di laptop tetap ada. Hapus lewat Lupakan memori di bagian Training, lewat bagian Ingatan untuk ingatan tentang kamu dan pengingat, atau dengan mencopot aplikasi.
 - Akun dan statistik penggunaan belum bisa dihapus dari aplikasi. Minta penghapusannya lewat email ke [depupdev@gmail.com](mailto:depupdev@gmail.com) dari alamat email akunmu.
 
 ## Perubahan

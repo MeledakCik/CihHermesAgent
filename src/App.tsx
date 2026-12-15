@@ -14,6 +14,7 @@ import './App.css'
 import { Training } from './Training'
 import { ProjectSync } from './ProjectSync'
 import { AppHealth, UpdateNotice } from './AppHealth'
+import { MemorySettings } from './MemorySettings'
 import { AppSelect, type SelectOption } from './AppSelect'
 import { ModelSettings } from './ModelSettings'
 import { TrainingInvite } from './Privacy'
@@ -1316,7 +1317,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
     if (folder) await onPersist({ [field]: folder })
   }
   return <div className="secondary-page settings-page">
-    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced||tab==='Training'?['Training']:[]),'Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
+    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced||tab==='Training'?['Training']:[]),'Ingatan','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
     {tab==='Akun & model' && <>
       <CloudAccountCard />
       <ProjectSync key={settings.workspacePath}/>
@@ -1362,6 +1363,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
       </section>
       </details>
     </>}
+    {tab==='Ingatan' && <MemorySettings/>}
     {tab==='Proyek' && <>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon"><FolderOpen size={17} /></div><div><b>Workspace agent</b><p>Folder utama yang dapat dibaca agent pada sesi baru.</p></div></div>

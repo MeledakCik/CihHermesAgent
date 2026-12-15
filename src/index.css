@@ -598,3 +598,9 @@ body { min-width: 820px; }
 
 .shortcut-select { margin-left: auto; min-width: 178px; flex: none; }
 .provider-settings-row .shortcut-warning { color: #f2c27b; }
+.memory-list { margin: 0; padding: 0; list-style: none; }
+.memory-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border-top: 1px solid #2a333f; }
+.memory-list li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.memory-list li b { font-weight: 500; overflow-wrap: anywhere; }
+.memory-list li span, .memory-empty { font-size: 12px; opacity: .72; }
+.memory-empty { margin: 0; padding: 12px 0; border-top: 1px solid #2a333f; }

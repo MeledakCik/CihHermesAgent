@@ -66,6 +66,8 @@ contextBridge.exposeInMainWorld('hermes', {
     return ()=>ipcRenderer.removeListener('quick:ask',ask)
   },
   quickReply:(id,state,text)=>ipcRenderer.invoke('quick:reply',safeId(id),safeString(state,10),safeString(text,20000)),
+  reminders:(op='view',id='')=>ipcRenderer.invoke('reminders:view',safeString(op,10),safeString(id,40)),
+  personal:(op='view',value='')=>ipcRenderer.invoke('personal:view',safeString(op,10),typeof value==='boolean'?value:safeString(value,40)),
   quickStatus:()=>ipcRenderer.invoke('quick:status'),
   voiceState:()=>ipcRenderer.invoke('voice:state'),
   voiceDownload:()=>ipcRenderer.invoke('voice:download'),

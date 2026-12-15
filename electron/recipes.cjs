@@ -47,11 +47,11 @@ function researchTopic(text) {
   const m=/^\s*(?:(?:tolong|coba|bantu|dong)\s+)*(?:cari(?:kan)?\s+(?:penjelasan|informasi|info|referensi)|riset(?:kan)?|research|telusuri|apa itu)\s+(?:(?:tentang|mengenai)\s+)?(.+?)\s*(?:dong|ya)?[.!?]*$/i.exec(text)
   return m && phrase(m[1],100) && !/\b(?:terbaru|terkini|hari ini|harga|cuaca|berita|sekarang|saya|aku|akun|file|proyek|proyekku)\b/i.test(m[1]) ? m[1].trim() : null
 }
-function smallTalk(text,history=[],project='') {
+function smallTalk(text,history=[],project='',name='') {
   const t=normalize(text).replace(/\s+(?:dong|ya|deh|nih)$/,'')
   const recent=history.slice(-6).some(x=>x.role==='assistant' && x.text)
   if(/^(?:(?:hai+|halo+|hei|hey|hi+|hello|pagi|siang|sore|malam|selamat (?:pagi|siang|sore|malam)|assalamualaikum)[, ]*)+(?:cik ?h[ae]rmes|kak|bro|gan)?$/.test(t))
-    return (t.startsWith('assalam')?'Waalaikumsalam!':'Halo!')+' '+(recent?'Mau lanjut dari obrolan tadi atau mulai hal baru?':'Mau dibantu apa di proyek **'+project.replace(/[^\p{L}\d -]/gu,'')+'**?')
+    return (t.startsWith('assalam')?'Waalaikumsalam':'Halo')+(name?', '+name.replace(/[*_`[\]<>]/g,''):'')+'! '+(recent?'Mau lanjut dari obrolan tadi atau mulai hal baru?':'Mau dibantu apa di proyek **'+project.replace(/[^\p{L}\d -]/gu,'')+'**?')
   if(/^(?:ok(?:e)?[, ]+)?(?:makasih|terima kasih|thanks|thx|thank you)(?: banyak)?(?: kak| bro)?$/.test(t))return 'Sama-sama! Kalau ada yang mau dilanjutkan, langsung bilang saja.'
   if(/^(?:kamu |lu |bisa bantu )?(?:bisa apa(?: aja)?|siapa kamu|siapa namamu|apa saja yang bisa kamu lakukan|bantuan|help)$/.test(t)) return 'Saya Cik Hermes. Coba **ringkas tab aktif di Chrome**, **cek tugas di tab aktif Chrome**, atau **daftar tools MCP**. Untuk situs tertentu, sebutkan nama domainnya.'
   if(/^(?:apa kabar(?:mu)?|gimana kabar(?:mu)?)$/.test(t))return 'Saya siap membantu. Kamu sendiri bagaimana hari ini?'

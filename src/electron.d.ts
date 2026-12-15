@@ -195,6 +195,8 @@ interface Window {
     problemSettings:(enabled?:boolean)=>Promise<{enabled:boolean;waiting:number}>
     onQuickAsk:(fn:(request:{id:string;text:string})=>void)=>()=>void
     quickReply:(id:string,state:'working'|'answer'|'error'|'open'|'attention',text:string)=>Promise<boolean>
+    reminders:(op?:'view'|'remove',id?:string)=>Promise<{id:string;kind:'alarm'|'timer'|'reminder';title:string;when:string;at:number}[]>
+    personal:(op?:'view'|'remove'|'clear'|'enable',value?:string|boolean)=>Promise<{enabled:boolean;rows:{id:string;label:string;text:string;time:number}[]}>
     quickStatus:()=>Promise<{shortcut:string;active:boolean}>
     voiceState:()=>Promise<VoiceState>
     voiceDownload:()=>Promise<VoiceState>

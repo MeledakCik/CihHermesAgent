@@ -23,6 +23,7 @@
     "test:native-ui": "node scripts/smoke-workbench.cjs --native-only",
     "test:web": "node scripts/smoke-workbench.cjs --web-only",
     "test:quick": "node scripts/smoke-workbench.cjs --quick-only",
+    "test:fallback": "node scripts/smoke-workbench.cjs --fallback-only",
     "test:assistant": "node scripts/smoke-workbench.cjs --assistant-only",
     "test:indicator": "electron scripts/smoke-indicator.cjs",
     "test:mini": "electron scripts/smoke-mini.cjs",

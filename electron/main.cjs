@@ -1858,7 +1858,8 @@ function startChat(event, request) {
     let lane='',laneWorks=false
     if(chosen==='hermes'){
       const task={provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction}
-      const direct=fastLane.fits(task)&&!(toolLane.wants(task.text)&&toolLane.fits(task))
+      // The laptop model has no agent runtime behind it, so text-only work also goes straight to it.
+      const direct=ownBrain&&isolated||fastLane.fits(task)&&!(toolLane.wants(task.text)&&toolLane.fits(task))
       if(direct||toolLane.fits(task)||toolLane.only(task)){
         // Work with tools needs the stronger model in both modes.
         lane=ownBrain?'cik-lokal':ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource],{mode:direct?cikMode:cikMode&&'pro'}).catch(()=>'')
@@ -1916,6 +1917,7 @@ function startChat(event, request) {
       args = [...(hermesInvocation?.prefixArgs || []), 'chat', '--oneshot', '--query-file', '-', '--format', 'stream-json', '--source', 'tool', '--max-turns', String(settings.maxTurns), '--toolsets', toolsets]
       args.push(...modelSources.route(hermesSource,settings.hermesProvider))
       let selectedModel = ownModel ? [settings.modelId,settings.localModel,settings.hermesModel].find(id => id && id !== 'local-auto') : ''
+      if (ownBrain) selectedModel = lane
       if (!selectedModel && hermesSource === 'local') selectedModel = (await modelSources.list('local'))[0]
       if (!selectedModel) selectedModel = lane || (modelSources.sources[hermesSource]?.needsModel ? await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource]).catch(()=>'') : '')
       if (!selectedModel && modelSources.sources[hermesSource]?.needsModel) throw new Error('Pilih model ' + modelSources.sources[hermesSource].name + ' di Pengaturan → Akun & model terlebih dahulu.')
@@ -2089,7 +2091,7 @@ function startChat(event, request) {
           }}
           if(ownBrain){
             send('activity','Menyiapkan otak lokal di laptop','agent')
-            await localBrain.use(local=>answer({...asking,base:local.base,key:local.key,model:local.model}),controller.signal)
+            await localBrain.use(local=>answer({...asking,base:local.base,key:local.key,model:local.model,idle:240000}),controller.signal)
           }else await answer({...asking,model:lane})
           break
         }catch(error){

@@ -172,6 +172,12 @@ contextBridge.exposeInMainWorld('hermes', {
   latestCheckpoint: (requestId) => requestId!==undefined&&!safeId(requestId)?Promise.resolve(null):ipcRenderer.invoke('agent:checkpoint-latest', safeId(requestId)),
   getSecuritySnapshot: () => ipcRenderer.invoke('security:snapshot'),
   listSecurityAudit: () => ipcRenderer.invoke('security:audit-list'),
+  localBrain:(op='view')=>ipcRenderer.invoke('brain:control',safeString(op,10)),
+  onLocalBrain:fn=>{
+    const notify=(_,state)=>fn(state)
+    ipcRenderer.on('brain:state',notify)
+    return ()=>ipcRenderer.removeListener('brain:state',notify)
+  },
   usageView: () => ipcRenderer.invoke('usage:view'),
   resetUsage: () => ipcRenderer.invoke('usage:reset'),
   auditAgentText: (text) => ipcRenderer.invoke('security:audit', text),

@@ -31,8 +31,8 @@ function pick(provider,ids,mode=''){
   if(provider==='local')return ids[0]||''
   return ''
 }
-// Groq counts its daily limit per model, so the other model can still answer when one is used up.
-const spare=(provider,model,error)=>provider==='groq'&&!error.text&&!error.count&&/\b(?:RPD|TPD)\b|per day/i.test(String(error.message))?
+// Groq counts its limits per model, so the other model can still answer when one is used up.
+const spare=(provider,model,error)=>provider==='groq'&&!error.text&&!error.count&&/\b(?:RPD|TPD|RPM|TPM)\b|per (?:day|minute)/i.test(String(error.message))&&!/too large/i.test(String(error.message))?
   ({'openai/gpt-oss-120b':'openai/gpt-oss-20b','openai/gpt-oss-20b':'openai/gpt-oss-120b'})[model]||'':''
 const picked=new Map()
 async function modelFor(provider,key,{load=list,now=Date.now,mode=''}={}){
@@ -61,8 +61,8 @@ async function* events(body){
   }
 }
 // Streams one answer. When the provider stops at its length limit, the same answer is continued.
-async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},meter,request=fetch,idle=45000}){
-  const source=sources[provider]
+async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},meter,base,request=fetch,idle=45000}){
+  const source=base?{base}:sources[provider]
   let text=''
   for(let round=0;round<3;round++){
     const stop=new AbortController()

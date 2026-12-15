@@ -200,7 +200,8 @@ test('a used-up daily limit moves to the other Groq model once nothing was answe
   const daily=Error('HTTP 429 Rate limit reached on requests per day (RPD): Limit 100, Used 100')
   assert.equal(spare('groq','openai/gpt-oss-120b',daily),'openai/gpt-oss-20b')
   assert.equal(spare('groq','openai/gpt-oss-120b',Object.assign(Error(daily.message),{count:1})),'')
-  assert.equal(spare('groq','openai/gpt-oss-120b',Error('HTTP 429 tokens per minute (TPM)')),'')
+  assert.equal(spare('groq','openai/gpt-oss-120b',Error('HTTP 429 tokens per minute (TPM)')),'openai/gpt-oss-20b','each model has its own minute limit')
+  assert.equal(spare('groq','openai/gpt-oss-120b',Error('HTTP 413 Request too large on tokens per minute (TPM): Limit 8000, Requested 9952')),'')
   assert.equal(spare('gemini','gemini-2.5-flash',daily),'')
 })
 

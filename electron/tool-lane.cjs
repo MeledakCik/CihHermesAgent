@@ -79,6 +79,12 @@ const concept=text=>explain.test(text)&&!number.test(text)&&!path.test(text)&&!/
 const sum=text=>!concept(text)&&sums.some(([rule])=>rule(text))
 // True when a direct answer would be a guess, so the tools go first.
 const wants=text=>!concept(text)&&(sum(text)||path.test(text)||needs.some(([rule])=>rule.test(text)))
+// True for a request that works on files, apps or data. Anything else is plain chat, which has no daily limit.
+const isTask=text=>wants(text)||!concept(text)&&[work,system,big,screen].some(rule=>rule.test(text))
+// Groq's free plan accepts 8,000 tokens a minute and the full agent runtime sends more than that, so every task
+// without screen control uses these tools there. The small model on this laptop has no room for the runtime either.
+const small=['groq','local']
+const only=({provider,model='',isolated,interaction=false})=>small.includes(provider)&&!isolated&&!interaction&&!unsupported.has(provider+'|'+model)
 const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=>{
   if(!lanes.includes(provider)||isolated||servers||interaction||screen.test(text)||unsupported.has(provider+'|'+model))return false
   if(sum(text)&&text.length<=900)return true
@@ -86,10 +92,11 @@ const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=
   return short&&!system.test(text)&&(wants(text)||work.test(text))
 }
 const known=new Map([...[...catalog,...reminders].map(tool=>[tool.id,tool]),...['git.status','git.log','project.scripts'].map(id=>[id,{id,title:tasks[id][0],risk:'read',description:tasks[id][0]+' di proyek ini.',schema:{type:'object',properties:{}}}])])
+const general=['project.scripts','script.run','shell.run','file.edit','file.write','git.status']
 function choose(text,{agent,off=[]}){
   const matched=[...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
-  const ids=new Set([...path.test(text)||project.test(text)||!matched.length||!sum(text)?files:[],...matched])
+  const ids=new Set([...path.test(text)||project.test(text)||!matched.length||!sum(text)?files:[],...matched,...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
   return [...ids].map(id=>known.get(id)).filter(tool=>!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id)))
 }
 const apiName=id=>id.replace('.','_')
@@ -159,7 +166,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
 }
 
 // perform(id,args) runs one tool and returns its text. steps is the most tool calls one task may make.
-async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,onText=()=>{},meter,request=fetch,idle=60000,max=20000,wait=sleep}){
+async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
   const offered=choose(asked,{agent,off})
   const tools=offered.map(tool=>({type:'function',function:{name:apiName(tool.id),description:tool.description,parameters:tool.schema}}))
   const messages=[{role:'system',content:rules(agent)+hint(asked,offered)},{role:'user',content:prompt}]
@@ -176,7 +183,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     const last=count>=steps||turn>=25||told
     let reply
     try{
-      reply=await round({source:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:last?'none':'auto',stream:true}})
+      reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:last?'none':'auto',stream:true}})
     }catch(error){
       const detail=error.message
       // A per-minute limit passes by itself. A spent daily quota is reported to the person.
@@ -195,7 +202,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
       if(!reply.text.trim())throw Object.assign(Error('Model berhenti tanpa jawaban setelah '+count+' langkah.'),{text:all,count})
       if(reply.finish==='length'&&turn<25&&!meter?.over){
         messages.push({role:'assistant',content:reply.text},{role:'user',content:'Lanjutkan tepat dari kata terakhir. Jangan mengulang dan jangan memberi pengantar.'})
-        const rest=await round({source:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:'none',stream:true}}).catch(error=>{throw Object.assign(error,{text:all,count})})
+        const rest=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:'none',stream:true}}).catch(error=>{throw Object.assign(error,{text:all,count})})
         return {text:reply.text+rest.text,count}
       }
       return {text:reply.text,count}
@@ -234,4 +241,4 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     }
   }
 }
-module.exports={run,fits,wants,sum,choose,trim,unsupported}
+module.exports={run,fits,only,isTask,wants,sum,choose,trim,unsupported}

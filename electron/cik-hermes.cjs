@@ -11,7 +11,7 @@ const order={
   deep:['codex','claude','copilot','openai','gemini','deepseek','mistral','xai','openrouter','nous','groq','local'],
   normal:['codex','claude','copilot','gemini','openai','deepseek','mistral','xai','openrouter','nous','groq','local'],
   light:['groq','gemini','codex','copilot','claude','deepseek','mistral','openai','xai','openrouter','nous','local'],
-  visual:['codex','claude','gemini','copilot','openai','xai','openrouter','nous'],
+  visual:['codex','claude','gemini','copilot','openai','xai','openrouter','nous','groq','local'],
 }
 // Two ways to use the same connected providers. Flash takes the quickest one whenever a direct answer is enough.
 // Pro always takes the strongest one and lets it think longer. Neither is a model of its own.
@@ -21,7 +21,7 @@ const modeOf=value=>Object.hasOwn(modes,value)?value:'flash'
 const needsModel=['openai','local']
 
 // ready: {codex,copilot,hermes} runtime states, keys: providers with a saved key, model: {provider,id} the user picked.
-function targets({ready={},keys=[],local=false,nous=false,model={}}){
+function targets({ready={},keys=[],local=false,brain=false,nous=false,model={}}){
   const list={}
   if(ready.codex?.available&&ready.codex.authenticated!==false)list.codex={runtime:'codex'}
   if(ready.copilot?.available&&ready.copilot.authenticated!==false)list.copilot={runtime:'copilot'}
@@ -33,6 +33,8 @@ function targets({ready={},keys=[],local=false,nous=false,model={}}){
     if(local)list.local={runtime:'hermes',modelProvider:'local'}
     if(nous)list.nous={runtime:'hermes',modelProvider:'nous'}
   }
+  // The downloaded model on this laptop runs without any runtime or account.
+  if(brain)list.local={runtime:'hermes',modelProvider:'local'}
   return list
 }
 // Returns the providers to try, best first. Tasks that control Windows apps need the Hermes runtime.
@@ -42,7 +44,7 @@ function plan({text='',interaction=false,skip=[],mode='',direct=false,...state})
   const list=targets(state)
   const rank=kind==='visual'||interaction?kind:mode==='pro'?'deep':mode==='flash'&&direct?'light':kind
   let ids=order[rank].filter(id=>list[id]&&!skip.includes(id))
-  if(interaction)ids=ids.filter(id=>list[id].runtime==='hermes')
+  if(interaction)ids=ids.filter(id=>list[id].runtime==='hermes'&&!(id==='local'&&state.brain))
   // A provider the user picked for its model id goes first among those that fit the task.
   if(state.model?.provider&&ids.includes(state.model.provider)&&rank!=='light')ids=[state.model.provider,...ids.filter(id=>id!==state.model.provider)]
   const rows=ids.map(id=>({id,...list[id],label:names[id],kind}))

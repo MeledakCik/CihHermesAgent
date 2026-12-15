@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 // One quick Windows action per process: sound, screen light, media keys, lock, sleep or a screenshot.
@@ -39,7 +43,23 @@ interface IAudioEndpointVolume {
     int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
 }
 
+// Focus Assist has no public API. This is the interface that the Windows Settings page itself uses.
+[ComImport, Guid("F53321FA-34F8-4B7F-B9A3-361877CB94CF")]
+class QuietHours {}
+
+[Guid("6BFF4732-81EC-4FFB-AE67-B6C1BC29631F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IQuietHours {
+    [PreserveSig] int GetProfile([MarshalAs(UnmanagedType.LPWStr)] out string profile);
+    [PreserveSig] int SetProfile([MarshalAs(UnmanagedType.LPWStr)] string profile);
+}
+
 static class CikQuick {
+    delegate bool WindowCallback(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback, IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] static extern bool LockWorkStation();
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -55,6 +75,8 @@ static class CikQuick {
                 case "lock": return LockWorkStation() ? Reply("{\"ok\":true}") : Fail("lock");
                 case "sleep": return SetSuspendState(false, false, false) ? Reply("{\"ok\":true}") : Fail("sleep");
                 case "screenshot": return Screenshot(args);
+                case "quiet": return Quiet(args);
+                case "editors": return Editors();
             }
             return Fail("unknown");
         } catch (Exception error) {
@@ -118,6 +140,34 @@ static class CikQuick {
             if (!changed) return Fail("unsupported");
         }
         return Reply("{\"ok\":true,\"level\":" + next + "}");
+    }
+
+    static int Quiet(string[] args) {
+        var settings = (IQuietHours)new QuietHours();
+        string mode = args.Length > 1 ? args[1] : "get", profile;
+        if (mode == "on" || mode == "off") Marshal.ThrowExceptionForHR(settings.SetProfile("Microsoft.QuietHoursProfile." + (mode == "on" ? "PriorityOnly" : "Unrestricted")));
+        Marshal.ThrowExceptionForHR(settings.GetProfile(out profile));
+        return Reply("{\"ok\":true,\"on\":" + (profile != null && !profile.EndsWith("Unrestricted") ? "true" : "false") + "}");
+    }
+
+    // Window titles of code editors only. Other programs are never read.
+    static int Editors() {
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Code", "Code - Insiders", "Cursor", "Windsurf", "VSCodium", "devenv", "idea64", "studio64", "pycharm64", "webstorm64", "phpstorm64", "rider64", "goland64", "clion64", "sublime_text" };
+        var names = new Dictionary<uint, string>();
+        foreach (var process in Process.GetProcesses()) if (known.Contains(process.ProcessName)) names[(uint)process.Id] = process.ProcessName;
+        var rows = new List<object>();
+        var front = GetForegroundWindow();
+        EnumWindows((window, data) => {
+            uint id;
+            string name;
+            GetWindowThreadProcessId(window, out id);
+            if (!names.TryGetValue(id, out name) || !IsWindowVisible(window)) return true;
+            var text = new StringBuilder(400);
+            if (GetWindowText(window, text, text.Capacity) > 0) rows.Add(new { app = name, title = text.ToString(), front = window == front });
+            return rows.Count < 20;
+        }, IntPtr.Zero);
+        Console.OutputEncoding = new UTF8Encoding(false);
+        return Reply(new JavaScriptSerializer().Serialize(new { ok = true, windows = rows }));
     }
 
     static int Media(string[] args) {

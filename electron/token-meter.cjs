@@ -42,13 +42,14 @@ function createMeter({read:load,write,now=Date.now}){
     queue=result.catch(()=>{})
     return result
   }
-  // A model on this laptop costs nothing, so it does not count towards the daily limit.
-  const sum=rows=>Object.entries(rows||{}).reduce((n,[id,row])=>n+(id==='local'?0:total(row)),0)
+  // The daily limit is for tasks. Plain chat is counted apart, and a model on this laptop costs nothing.
+  const add2=(rows,count)=>Object.entries(rows||{}).reduce((n,[id,row])=>n+(id==='local'?0:count(row)),0)
+  const sum=rows=>add2(rows,row=>total(row)-whole(row.chat)),talk=rows=>add2(rows,row=>whole(row.chat))
   return {
-    record:(provider,row)=>edit(store=>{
+    record:(provider,row,chat=false)=>edit(store=>{
       const key=day(now()),id=/^[a-z-]{2,30}$/.test(provider)?provider:'lain'
       const old=(store.days[key]??={})[id]||{requests:0,guessed:0,...empty()}
-      store.days[key][id]={requests:old.requests+1,guessed:old.guessed+(row.exact?0:1),...add(old,{input:whole(row.input),output:whole(row.output),cached:whole(row.cached)})}
+      store.days[key][id]={requests:old.requests+1,guessed:old.guessed+(row.exact?0:1),chat:whole(old.chat)+(chat?whole(row.input)+whole(row.output):0),...add(old,{input:whole(row.input),output:whole(row.output),cached:whole(row.cached)})}
       for(const stale of Object.keys(store.days).sort().slice(0,-KEEP))delete store.days[stale]
       store.extra=store.extra?.day===key?store.extra:{}
     }),
@@ -68,8 +69,8 @@ function createMeter({read:load,write,now=Date.now}){
     async view(limit,names={}){
       const state=await this.check(limit),store=await open(),key=day(now())
       const rows=Object.entries(store.days[key]||{}).map(([id,row])=>({id,name:names[id]||id,requests:row.requests,tokens:total(row),cached:row.cached,guessed:row.guessed>0})).sort((a,b)=>b.tokens-a.tokens)
-      const days=Array.from({length:7},(_,i)=>{const d=new Date(now());d.setDate(d.getDate()-6+i);return {day:day(d),tokens:sum(store.days[day(d)])}})
-      return {used:state.used,limit:state.limit,rows,days}
+      const days=Array.from({length:7},(_,i)=>{const d=new Date(now());d.setDate(d.getDate()-6+i);return {day:day(d),tokens:sum(store.days[day(d)])+talk(store.days[day(d)])}})
+      return {used:state.used,chat:talk(store.days[key]),limit:state.limit,rows,days}
     },
   }
 }

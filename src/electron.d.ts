@@ -83,11 +83,14 @@ type HermesSettings = {
   maxToolCalls: number
   budgetTokens: number
   dailyTokens: number
+  autoFallback: boolean
   budgetMinutes: number
   selectedSkill: string | null
   mcpServers: HermesMcpServer[]
 }
-type TokenUsageView = { used:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
+type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
+
+type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string }
 
 type HermesBootstrap = {
   settings: HermesSettings
@@ -181,6 +184,8 @@ interface Window {
     listCheckpoints: (requestId?:string) => Promise<unknown[]>
     latestCheckpoint: (requestId?:string) => Promise<unknown|null>
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
+    localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
+    onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
     usageView: () => Promise<TokenUsageView>
     resetUsage: () => Promise<boolean>
     workspaceTools(action:"files"):Promise<ProjectFile[]>

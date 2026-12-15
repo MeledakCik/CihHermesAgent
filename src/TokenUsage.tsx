@@ -18,13 +18,13 @@ export function TokenUsage({ initial, settings, onPersist }: { initial: TokenUsa
   }
   const share = usage.limit ? Math.min(100, usage.used / usage.limit * 100) : 0
   return <section className="settings-card usage-card">
-    <div className="settings-card-heading"><div className="settings-icon blue"><Activity size={17} /></div><div><b>Pemakaian token hari ini</b><p>{number(usage.used)} token{usage.limit ? ' dari batas ' + number(usage.limit) : ', tanpa batas harian'}. Model di laptop tidak dihitung.</p></div></div>
-    {usage.limit > 0 && <div className="usage-meter" role="progressbar" aria-label="Pemakaian token hari ini" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}><span style={{ width: share + '%' }} /></div>}
+    <div className="settings-card-heading"><div className="settings-icon blue"><Activity size={17} /></div><div><b>Pemakaian token hari ini</b><p>Tugas: {number(usage.used)} token{usage.limit ? ' dari batas ' + number(usage.limit) : ', tanpa batas harian'}. Obrolan: {number(usage.chat)} token, tanpa batas harian.</p></div></div>
+    {usage.limit > 0 && <div className="usage-meter" role="progressbar" aria-label="Pemakaian token tugas hari ini" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}><span style={{ width: share + '%' }} /></div>}
     <div className="usage-list">{usage.rows.map(row => <div key={row.id} className="usage-row"><div><b>{row.name}</b><span>{number(row.requests)} permintaan · {row.guessed ? '~' : ''}{number(row.tokens)} token</span></div></div>)}</div>
     <div className="budget-grid">
       <label>Batas per permintaan<input type="number" min="4000" max="1000000" step="1000" value={request} onChange={event => setRequest(event.target.value)} onBlur={() => void save('budgetTokens', request, 4000, 1000000, setRequest)} /></label>
-      <label>Batas per hari (0 = tanpa batas)<input type="number" min="0" max="10000000" step="10000" value={daily} onChange={event => setDaily(event.target.value)} onBlur={() => void save('dailyTokens', daily, 0, 10000000, setDaily)} /></label>
+      <label>Batas tugas per hari (0 = tanpa batas)<input type="number" min="0" max="10000000" step="10000" value={daily} onChange={event => setDaily(event.target.value)} onBlur={() => void save('dailyTokens', daily, 0, 10000000, setDaily)} /></label>
     </div>
-    <div className="provider-refresh-row usage-reset-row"><button type="button" className="secondary-button" onClick={() => void window.hermes.resetUsage().then(load)}>Reset hitungan</button><span>Kalau batas harian tercapai, aplikasi bertanya dulu sebelum lanjut.</span></div>
+    <div className="provider-refresh-row usage-reset-row"><button type="button" className="secondary-button" onClick={() => void window.hermes.resetUsage().then(load)}>Reset hitungan</button><span>Kalau batas tugas tercapai, aplikasi bertanya dulu sebelum lanjut. Kuota dari penyedia model tetap berlaku.</span></div>
   </section>
 }

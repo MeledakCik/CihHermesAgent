@@ -6,7 +6,7 @@ const fsSync = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const os = require('node:os')
-const { spawn, spawnSync } = require('node:child_process')
+const { spawn, spawnSync, execFile } = require('node:child_process')
 const { randomUUID, createHash } = require('node:crypto')
 const { parse: parseTOML } = require('smol-toml')
 const { createPrivateSessions } = require('./private-session.cjs')
@@ -30,6 +30,7 @@ const {parseRemote,runRemote}=require('./remote-actions.cjs')
 const {quickIntent,runQuick}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
+const {baseIntent,answerBase,still}=require('./base-brain.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
@@ -167,6 +168,17 @@ const personal=createPersonalMemory({
   read:()=>readLocalJson(localFile('personal-memory.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('personal-memory.secure'),value))})
 // “Buka aplikasi musik” becomes the app the person uses for music.
+let localBrain
+// Answers that need no model at all. They come before any model, so they also save tokens.
+async function baseAnswer(text,workspace=''){
+  const intent=baseIntent(text)
+  if(!intent)return null
+  return answerBase(intent,{current:workspace&&path.basename(workspace),
+    windows:async()=>{
+      const out=await new Promise((resolve,reject)=>execFile(require('./native-control.cjs').bin('CikQuick'),['editors'],{windowsHide:true,timeout:8000},(error,stdout)=>error?reject(Error('Jendela yang terbuka tidak dapat dibaca.')):resolve(stdout)))
+      return JSON.parse(out).windows
+    }})
+}
 async function quickFor(text,options){
   const action=quickIntent(text,options)
   const own=action?.op==='open'&&await personal.appFor(action.name)
@@ -232,6 +244,7 @@ const defaultSettings = () => ({
   selectedSkill: 'auto',
   mcpServers: [],
   smartMode: true,
+  autoFallback: false,
   maxTurns: 30,
   maxToolCalls: 40,
   budgetTokens: 60000,
@@ -642,6 +655,7 @@ async function saveSettings(next) {
   candidate.wakeWord = Boolean(candidate.wakeWord)
   candidate.trayHint = Boolean(candidate.trayHint)
   candidate.smartMode = candidate.smartMode !== false
+  candidate.autoFallback = candidate.autoFallback === true
   for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
     candidate[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
@@ -1297,6 +1311,8 @@ function startChat(event, request) {
       const text=await runQuick(quick)
       if(text)return respondLocal('Aksi cepat',text)
     }
+    const basic=!attachment&&await baseAnswer(request.prompt,workspace)
+    if(basic)return respondLocal('Cik Hermes lokal',basic)
     const note=!attachment&&recall.command(request.prompt)
     if(note)return respondLocal('Catatan lokal',await recall.handle(note,controls))
     if(attachment?.png){
@@ -1730,7 +1746,7 @@ function startChat(event, request) {
     // Without a model that can answer, the web findings are still shown.
     function giveUp(message){
       if(found&&!compose){send('provider','Riset web');send('chunk',fresh.summary(found,message));send('done')}
-      else send('error',message)
+      else send('error',message+'\n\n'+still)
     }
     // Retry only once, before any tool activity. Rebuild runtime-specific flags and budget.
     async function executeProvider(preferred,attempt,skipped=[]){
@@ -1739,6 +1755,7 @@ function startChat(event, request) {
     const isolated=compose||textOnly
     const mode = !isolated&&controls.agent ? 'agent' : 'plan'
     const needsLocalInteraction = !isolated&&promptNeedsLocalInteraction(request.prompt)
+    const brainReady=!!localBrain?.ready()&&!(settings.localModel&&settings.localModel!=='local-auto')
     if (needsLocalInteraction && !statuses.hermes.available) throw new Error('Untuk mengendalikan aplikasi Windows, pasang runtime Hermes di Pengaturan. Browser kerja tersedia langsung dari chat.')
     if (needsLocalInteraction && ['codex','copilot'].includes(preferred)) send('status', 'Mengalihkan kontrol desktop ke runtime Hermes.')
     const autoRoute=settings.smartMode&&preferred==='auto'&&!attempt
@@ -1751,7 +1768,7 @@ function startChat(event, request) {
     const quickFit=fastLane.fits(quick)||toolLane.fits(quick)
     if(preferred==='auto'){
       const state={mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
-        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
+        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',brain:brainReady,
         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId}}
       const spent=await quotaStore.busy()
       const account=hermesAccount(settings)
@@ -1778,7 +1795,8 @@ function startChat(event, request) {
     if (chosen === 'codex' && !statuses.codex.available) throw new Error('Codex CLI belum terpasang. Buka Pengaturan → Hubungkan akun untuk memasang dan login.')
     if (chosen === 'codex' && statuses.codex.authenticated === false) throw new Error('Akun ChatGPT belum terhubung. Buka Pengaturan → Hubungkan akun, lalu pilih Periksa status login.')
     if (chosen === 'copilot' && !statuses.copilot.available) throw new Error('GitHub Copilot CLI belum terpasang. Buka Pengaturan → Akun & model, lalu pilih Hubungkan Copilot.')
-    if (chosen === 'hermes' && !statuses.hermes.available) throw new Error('Runtime Hermes belum terpasang. Buka Pengaturan → Model tambahan untuk memasang runtime resmi dan memilih model.')
+    const ownBrain = brainReady && hermesSource === 'local' && !needsLocalInteraction
+    if (chosen === 'hermes' && !ownBrain && !statuses.hermes.available) throw new Error('Runtime Hermes belum terpasang. Buka Pengaturan → Model tambahan untuk memasang runtime resmi dan memilih model.')
     if (chosen === 'codex' && statuses.codex.authenticated === null) send('status', 'Codex terdeteksi; status login akan diperiksa saat permintaan dimulai.')
     const runtimeName = chosen === 'codex' ? 'Codex CLI' : chosen === 'copilot' ? 'Copilot CLI' : 'Hermes Agent'
     const providerBudgetName = runtimeName
@@ -1793,7 +1811,7 @@ function startChat(event, request) {
     const skillContents = skill ? await fs.readFile(skill.file, 'utf8') : ''
     const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId)
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
-    const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask))
+    const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n'+request.prompt:
       makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),await personal.context(request.prompt),slim)
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
@@ -1808,19 +1826,23 @@ function startChat(event, request) {
     const promptTokens = tokenMeter.estimate(prompt)
     const limit = routeId === 'local' ? 0 : settings.budgetTokens
     if (limit && promptTokens > limit) throw new Error(`Permintaan ini sekitar ${promptTokens.toLocaleString('id-ID')} token, di atas batas ${limit.toLocaleString('id-ID')} per permintaan. Ringkas permintaannya atau naikkan batas di Pengaturan → Akun & model.`)
-    if (routeId !== 'local') {
+    const chatOnly = !toolLane.isTask(request.prompt) && !goal && !compose && !needsLocalInteraction
+    if (routeId !== 'local' && !chatOnly) {
       const today = await meter.check(settings.dailyTokens, promptTokens)
       if (today.over) {
-        if (!await ask({kind:'model',title:'Batas token hari ini tercapai. Lanjutkan?',info:`Terpakai sekitar ${today.used.toLocaleString('id-ID')} dari ${today.limit.toLocaleString('id-ID')} token. Kalau lanjut, batas hari ini ditambah ${Math.ceil(settings.dailyTokens/2).toLocaleString('id-ID')} token. Batas harian bisa diubah di Pengaturan.`,button:'Lanjutkan hari ini'})) throw new Error('Batas token hari ini tercapai, jadi permintaan tidak dikirim. Hitungan mulai lagi besok, atau ubah batasnya di Pengaturan → Akun & model.')
+        if (!await ask({kind:'model',title:'Batas token tugas hari ini tercapai. Lanjutkan?',info:`Terpakai sekitar ${today.used.toLocaleString('id-ID')} dari ${today.limit.toLocaleString('id-ID')} token. Kalau lanjut, batas hari ini ditambah ${Math.ceil(settings.dailyTokens/2).toLocaleString('id-ID')} token. Batas harian bisa diubah di Pengaturan.`,button:'Lanjutkan hari ini'})) {
+          if (brainReady && preferred === 'auto' && !needsLocalInteraction) { clearTimeout(budgetTimerForTask); await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{}); return executeProvider('auto',attempt+1,[...cikHermes.ids.filter(id=>id!=='local'),'hermes']) }
+          throw new Error('Batas token untuk tugas hari ini tercapai, jadi permintaan tidak dikirim. Obrolan biasa tetap bisa. Hitungan mulai lagi besok, atau ubah batasnya di Pengaturan → Akun & model.')
+        }
         await meter.extend(settings.dailyTokens, promptTokens)
-      } else if (today.share >= .8) send('activity', 'Token hari ini sudah ' + Math.round(today.share * 100) + '% dari batas', 'agent')
+      } else if (today.share >= .8) send('activity', 'Token tugas hari ini sudah ' + Math.round(today.share * 100) + '% dari batas', 'agent')
     }
     const counter = tokenMeter.counter(limit)
     let counted = false
     const spend = async () => {
       if (counted || !counter.spent) return
       counted = true
-      await meter.record(routeId, counter.row()).catch(() => {})
+      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount).catch(() => {})
     }
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
@@ -1837,12 +1859,12 @@ function startChat(event, request) {
     if(chosen==='hermes'){
       const task={provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction}
       const direct=fastLane.fits(task)&&!(toolLane.wants(task.text)&&toolLane.fits(task))
-      if(direct||toolLane.fits(task)){
+      if(direct||toolLane.fits(task)||toolLane.only(task)){
         // Work with tools needs the stronger model in both modes.
-        lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource],{mode:direct?cikMode:cikMode&&'pro'}).catch(()=>'')
+        lane=ownBrain?'cik-lokal':ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource],{mode:direct?cikMode:cikMode&&'pro'}).catch(()=>'')
         // Small project tasks use the built-in tools, with the same approval cards as in chat.
         laneWorks=!!lane&&!direct
-        if(laneWorks&&!toolLane.fits({...task,model:lane})){if(!fastLane.fits(task))lane='';laneWorks=false}
+        if(laneWorks&&!toolLane.fits({...task,model:lane})&&!toolLane.only({...task,model:lane})){if(!fastLane.fits(task))lane='';laneWorks=false}
       }
     }
     if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
@@ -2045,7 +2067,7 @@ function startChat(event, request) {
       try {
         const asking={provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,meter:counter,signal:controller.signal,onText:part=>{started=true;draft.add(part)}}
         for(let switched=false;;)try{
-          if(laneWorks){
+          const answer=async asking=>{if(laneWorks){
             const off=await learning.toolsOff()
             const use=async(id,args)=>{
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
@@ -2060,11 +2082,15 @@ function startChat(event, request) {
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
-            laneText=(await toolLane.run({...asking,model:lane,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
+            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
-            laneText=(await fastLane.ask({...asking,model:lane,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text
-          }
+            laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text
+          }}
+          if(ownBrain){
+            send('activity','Menyiapkan otak lokal di laptop','agent')
+            await localBrain.use(local=>answer({...asking,base:local.base,key:local.key,model:local.model}),controller.signal)
+          }else await answer({...asking,model:lane})
           break
         }catch(error){
           const other=switched||ownModel&&settings.modelId||controller.signal.aborted?'':fastLane.spare(hermesSource,lane,error)
@@ -2129,6 +2155,8 @@ function startChat(event, request) {
       // When a run fails, the result text is the provider's error, not an answer.
       const finalText = streamedText || (exitCode===0&&hermesResult?.text) || ''
       answerText=String(finalText).trim()
+      // A run that failed before any step only wrote the provider's error, so another model may still take over.
+      if(exitCode!==0&&!toolCallCount){streamError+='\n'+answerText;answerText='';started=false;draft.replace('')}
     } else if (chosen === 'copilot') {
       answerText=output.trim()
     }
@@ -2163,9 +2191,9 @@ function startChat(event, request) {
     if(attempt)await outcome('fallback',succeeded)
     // Cik Hermes moves on to the next connected provider when one is out of quota, not signed in or missing,
     // as long as nothing has run yet. Sending the request to another provider is asked first.
-    if(target&&!succeeded&&attempt<2&&!toolCallCount&&!answerText&&!started&&valid()&&!cancelledRuns.has(requestId)){
+    if((target||['codex','hermes','copilot'].includes(preferred))&&!succeeded&&attempt<6&&!compose&&!toolCallCount&&!answerText&&!started&&valid()&&!cancelledRuns.has(requestId)){
       // A dropped connection is retried once with the same provider, as before.
-      const retrySame=!spawnError&&!attempt&&modelRecovery({preferred,chosen,mode,interaction:needsLocalInteraction,servers:servers.length,count:toolCallCount,
+      const retrySame=!!target&&!spawnError&&!attempt&&modelRecovery({preferred,chosen,mode,interaction:needsLocalInteraction,servers:servers.length,count:toolCallCount,
         answer:answerText,detail:[stderr,streamError,hermesResult?.error].filter(Boolean).join('\n'),attempt,started,available:false})===chosen
       if(retrySame){
         clearTimeout(budgetTimerForTask)
@@ -2174,18 +2202,22 @@ function startChat(event, request) {
         await require('node:timers/promises').setTimeout(700,undefined,{signal:controller.signal})
         return executeProvider('auto',1,skipped)
       }
-      // Another provider is offered only when this one is out of quota, not signed in, lacks the model or is missing.
-      const unusable=spawnError||/429|quota|usage.limit|rate.?limit|batas penggunaan|401|403|unauthori[sz]ed|not logged in|login required|authenticat|invalid.api.key|model.not.found|unknown model|not found: model/i.test([stderr,streamError,hermesResult?.error].join(' '))
+      // Another provider takes over when this one is out of quota, refuses the size, is not signed in, lacks the
+      // model, cannot be reached or stops before it did anything.
+      const failed=target?.id||routeId,failedName=target?.label||runtimeName
+      const unusable=target||spawnError||/413|too large|429|quota|usage.limit|rate.?limit|batas penggunaan|401|403|unauthori[sz]ed|not logged in|login required|authenticat|invalid.api.key|model.not.found|unknown model|not found: model/i.test([stderr,streamError,hermesResult?.error].join(' '))
       const next=unusable&&cikHermes.plan({mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
-        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
+        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',brain:brainReady,
         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',
-        skip:[...skipped,target.id,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)]})[0]
-      if(next&&await ask({kind:'model',title:'Coba dengan '+next.label+'?',info:target.label+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'.',button:'Coba '+next.label})){
+        skip:[...skipped,failed,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)]})[0]
+      // The laptop's own model sends nothing anywhere. For other providers one yes is remembered, as the card says.
+      if(next&&(next.id==='local'||settings.autoFallback||await ask({kind:'model',title:'Pindah ke '+next.label+'?',info:failedName+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'. Setelah ini Cik Hermes pindah sendiri ke model yang kamu sambungkan. Bisa dimatikan di Pengaturan → Akun & model.',button:'Pindah otomatis'}))){
+        if(next.id!=='local'&&!settings.autoFallback){settings.autoFallback=true;await saveSettings({autoFallback:true}).catch(()=>{})}
         clearTimeout(budgetTimerForTask)
         await learning.usage(source,Math.ceil(prompt.length/4),toolCallCount,false).catch(()=>{})
         await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
-        send('activity',cikHermes.modes[cikMode]+' · pindah ke '+next.label,'agent')
-        return executeProvider('auto',attempt+1,[...skipped,target.id])
+        send('activity',failedName+' tidak bisa dipakai · pindah ke '+next.label,'agent')
+        return executeProvider('auto',attempt+1,[...new Set([...skipped,failed,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)])])
       }
     }
     if(!target&&!succeeded&&!attempt&&settings.smartMode&&!spawnError&&valid()){
@@ -2688,6 +2720,8 @@ function setupQuickAsk(shortcut) {
     submit: async (text, spoken) => {
       const reminder = await reminders.handle(text)
       if (reminder) { if (spoken) speakAnswer(reminder); return { state: 'answer', text: reminder } }
+      const basic = await baseAnswer(text, settingsCache?.workspacePath)
+      if (basic) { if (spoken) speakAnswer(basic); return { state: 'answer', text: basic } }
       const action = await quickFor(text, { loose: true })
       if (action) {
         const answer = await runQuick(action, {
@@ -3056,6 +3090,18 @@ app.whenReady().then(async () => {
   }))
   trustedLocalHandler('security:snapshot', () => securitySnapshot())
   trustedLocalHandler('security:audit-list', () => listSecurityAudit(app.getPath('userData')))
+  localBrain = require('./local-brain.cjs').createLocalBrain({ root: app.getPath('userData'), notify: state => {
+    const contents = mainWindow?.webContents
+    if (contents && !contents.isDestroyed() && !contents.isCrashed()) contents.send('brain:state', state)
+  } })
+  app.once('will-quit', () => localBrain.stop())
+  // A download runs on in the background; its progress arrives through brain:state.
+  trustedLocalHandler('brain:control', async op => {
+    if (op === 'download') void localBrain.download()
+    else if (op === 'cancel') return localBrain.cancel()
+    else if (op === 'remove') return localBrain.remove()
+    return localBrain.state()
+  })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })
   trustedLocalHandler('security:audit', async (text) => {

@@ -8,6 +8,9 @@ function providerFailure({chosen,detail,code,spawnError,provider,model}){
     if(spawnError.code==='EACCES')return 'Windows tidak mengizinkan '+runtime+' dijalankan. Periksa lokasi aplikasi.'
     return runtime+' tidak dapat dijalankan. Periksa instalasi di Pengaturan.'
   }
+  if(/\b413\b|request too large|payload too large/i.test(input)){
+    return 'Permintaan ini lebih besar dari batas '+label+' per menit. Coba permintaan yang lebih pendek, mulai chat baru, atau pilih model lain.'
+  }
   if(/(?:HTTP|status|error)\D{0,4}429|rate.limit|quota.exceeded|usage.limit|out of (?:codex|credits)|insufficient.quota|too many requests|resource_exhausted/i.test(input)){
     return 'Batas pemakaian '+label+' tercapai. Pilih model lain atau tunggu kuota pulih. Tool lokal tetap tersedia.'
   }

@@ -1,3 +1,4 @@
+import { LocalBrain } from './LocalBrain'
 import {useState} from 'react'
 import {RefreshCw,Sparkles} from 'lucide-react'
 import {AppSelect} from './AppSelect'
@@ -80,7 +81,8 @@ export function ModelSettings({settings:s,providers,codexModels,modelCatalog,loc
       <tbody><tr><th scope="row">Jawaban benar</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].correct} dari {benchmark.answers}</td>)}</tr>
         <tr><th scope="row">Waktu jawab, nilai tengah</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].seconds.toLocaleString('id-ID')} detik</td>)}</tr>
         <tr><th scope="row">Model yang menjawab</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].model}</td>)}</tr></tbody></table>
-      <p>Keduanya bukan model latihan sendiri. Mode ini memilih model yang kamu sambungkan, jadi hasilnya berubah sesuai model itu, dan pindah ke model lain selalu minta izin dulu.</p></div>
+      <p>Keduanya bukan model latihan sendiri. Mode ini memilih model yang kamu sambungkan, jadi hasilnya berubah sesuai model itu, dan pindah ke model lain minta izin dulu sekali.</p></div>
+    <LocalBrain autoFallback={s.autoFallback} onPersist={onPersist}/>
     {accounts.map(row=><div className="model-entry" key={row.id}><div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>
       {row.id==='copilot'&&<button type="button" className="secondary-button" onClick={()=>void window.hermes.connectCopilot().then(r=>setCopilotNote(r.message)).catch(()=>setCopilotNote('Terminal login Copilot belum bisa dibuka.'))}>Hubungkan</button>}{button(row)}</div>
       {row.id==='copilot'&&copilotNote&&<p className="model-notice" role="status">{copilotNote}</p>}

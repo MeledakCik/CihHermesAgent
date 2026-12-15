@@ -1,0 +1,127 @@
+// A small language model on this laptop: the last resort when no cloud model can answer. It is downloaded only when
+// the person asks for it. The engine is llama.cpp from its official GitHub releases, the model comes from Hugging
+// Face, and both are pinned and checked by hash. The server listens on 127.0.0.1 only and asks for a random key.
+const path=require('node:path')
+const fs=require('node:fs/promises')
+const fsSync=require('node:fs')
+const net=require('node:net')
+const {createHash,randomBytes}=require('node:crypto')
+const {spawn}=require('node:child_process')
+const {once}=require('node:events')
+
+const ENGINE={name:'llama-b13335',file:'engine.zip',size:0,sha256:'fa8d292503cb37e6962828649550eeef45418c5ebb31a8503a1fef11199174cf',
+  url:'https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-win-vulkan-x64.zip'}
+const MODEL={name:'Qwen3.5 2B',file:'Qwen3.5-2B-Q4_K_M.gguf',size:1280835840,sha256:'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
+  url:'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf'}
+const HOSTS=/^(?:github\.com|[a-z0-9-]+\.githubusercontent\.com|huggingface\.co|[a-z0-9-]+\.huggingface\.co|[a-z0-9.-]+\.hf\.co)$/i
+const IDLE=10*60000
+const room=out=>new Promise(resolve=>{const go=()=>{out.off('drain',go);out.off('close',go);resolve()};out.once('drain',go);out.once('close',go)})
+const freePort=()=>new Promise((resolve,reject)=>{const server=net.createServer();server.once('error',reject);server.listen(0,'127.0.0.1',()=>{const {port}=server.address();server.close(()=>resolve(port))})})
+
+function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,launch=spawn,idle=IDLE,patience=90000}){
+  const folder=path.join(root,'local-brain'),engineDir=path.join(folder,engine.name)
+  const exe=path.join(engineDir,'llama-server.exe'),weights=path.join(folder,model.file)
+  let download=null,controller,progress=0,failure='',running=null,timer,users=0
+  // The finished names exist only after the hash was checked.
+  const ready=()=>{try{return fsSync.existsSync(exe)&&fsSync.statSync(weights).size===model.size}catch{return false}}
+  const state=()=>({state:download?'downloading':ready()?'ready':'missing',progress,size:model.size+30_000_000,name:model.name,error:failure})
+  async function fetchTo(item,target,onBytes){
+    const part=target+'.part'
+    for(let attempt=0;;attempt++){
+      let have=await fs.stat(part).then(s=>s.size,()=>0)
+      if(item.size&&have>item.size){await fs.rm(part,{force:true});have=0}
+      if(item.size&&have===item.size)break
+      // A connection that sends nothing for a minute is dropped and continued with a new one.
+      const stall=new AbortController(),quiet=()=>setTimeout(()=>stall.abort(),60000),before=have
+      let clock=quiet()
+      try{
+        const response=await request(item.url,{redirect:'follow',signal:AbortSignal.any([controller.signal,stall.signal]),headers:have?{range:'bytes='+have+'-'}:{}})
+        const final=new URL(response.url||item.url)
+        if(final.protocol!=='https:'||!HOSTS.test(final.hostname))throw Object.assign(Error('Unduhan dialihkan ke alamat yang tidak dikenal.'),{fatal:true})
+        if(!response.ok||!response.body)throw Error('Server unduhan menjawab '+response.status+'.')
+        if(have&&response.status!==206)have=0
+        const out=fsSync.createWriteStream(part,{flags:have?'a':'w'})
+        let broken
+        out.on('error',error=>{broken=error})
+        try{
+          for await(const chunk of response.body){
+            if(broken)throw Object.assign(broken,{fatal:true})
+            have+=chunk.length;clearTimeout(clock);clock=quiet()
+            if(item.size&&have>item.size)throw Error('Ukuran unduhan tidak sesuai.')
+            if(!out.write(chunk))await room(out)
+            onBytes(have)
+          }
+        }finally{if(!out.closed){out.end();await once(out,'close').catch(()=>{})}}
+        if(!item.size||have===item.size)break
+        throw Error('Unduhan terputus.')
+      }catch(error){
+        if(controller.signal.aborted)throw Error('Unduhan dihentikan. Nanti bisa dilanjutkan dari bagian terakhir.')
+        if(have>before)attempt=0
+        if(error.fatal||attempt>=8)throw Error(error.code==='ENOSPC'?'Ruang disk tidak cukup.':error.fatal?error.message:'Unduhan terputus. Coba lagi, nanti dilanjutkan dari bagian terakhir.')
+        await new Promise(resolve=>setTimeout(resolve,Math.min(15000,1500*(attempt+1))))
+      }finally{clearTimeout(clock)}
+    }
+    const hash=createHash('sha256')
+    for await(const chunk of fsSync.createReadStream(part))hash.update(chunk)
+    if(hash.digest('hex')!==item.sha256){await fs.rm(part,{force:true});throw Error('File yang diunduh tidak cocok dengan aslinya, jadi dibuang. Coba lagi.')}
+    await fs.rename(part,target)
+  }
+  function fetchAll(){
+    if(ready())return Promise.resolve(state())
+    if(download)return download
+    failure='';progress=0;controller=new AbortController()
+    let told=0
+    const step=bytes=>{progress=Math.min(1,bytes/model.size);if(Date.now()-told>400){told=Date.now();notify(state())}}
+    download=(async()=>{
+      await fs.mkdir(folder,{recursive:true})
+      if(!fsSync.existsSync(exe)){
+        const zip=path.join(folder,engine.file)
+        await fetchTo(engine,zip,()=>{})
+        const files=require('fflate').unzipSync(new Uint8Array(await fs.readFile(zip))),staging=engineDir+'.new'
+        await fs.rm(staging,{recursive:true,force:true});await fs.mkdir(staging,{recursive:true})
+        // Only the programs and libraries are kept, without folders from the archive.
+        for(const [name,bytes] of Object.entries(files))if(/\.(?:exe|dll)$/i.test(name)&&(/\.dll$/i.test(name)||/llama-server\.exe$/i.test(name)))await fs.writeFile(path.join(staging,path.basename(name)),bytes)
+        await fs.rm(engineDir,{recursive:true,force:true});await fs.rename(staging,engineDir);await fs.rm(zip,{force:true})
+        if(!fsSync.existsSync(exe))throw Error('Mesin model tidak lengkap.')
+      }
+      if(!ready())await fetchTo(model,weights,step)
+    })().catch(error=>{failure=error.message||'Unduhan gagal.'}).finally(()=>{download=null;notify(state())}).then(state)
+    notify(state())
+    return download
+  }
+  function stop(){clearTimeout(timer);const old=running;running=null;old?.then(r=>r.child.kill()).catch(()=>{})}
+  async function boot(gpu,signal){
+    const port=await freePort(),key=randomBytes(24).toString('hex')
+    const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--n-gpu-layers',gpu?'99':'0'],
+      {cwd:engineDir,windowsHide:true,stdio:'ignore',env:{...process.env,LLAMA_API_KEY:key}})
+    let gone=false
+    child.once('error',()=>{gone=true});child.once('exit',()=>{gone=true})
+    const end=Date.now()+patience
+    while(!gone&&Date.now()<end){
+      if(signal?.aborted)break
+      const ok=await request('http://127.0.0.1:'+port+'/health',{signal:AbortSignal.timeout(2000)}).then(r=>r.ok,()=>false)
+      if(ok){child.once('exit',()=>{running=null});return {child,base:'http://127.0.0.1:'+port+'/v1',key,model:'cik-lokal'}}
+      await new Promise(resolve=>setTimeout(resolve,300))
+    }
+    child.kill()
+    signal?.throwIfAborted()
+    throw Error('Otak lokal belum bisa dijalankan di laptop ini.')
+  }
+  // Holds the server open while an answer is written. It stops after ten quiet minutes to give the memory back.
+  async function use(task,signal){
+    if(!ready())throw Error('Otak lokal belum diunduh.')
+    users++;clearTimeout(timer)
+    try{
+      running??=boot(true,signal).catch(()=>{signal?.throwIfAborted();return boot(false,signal)}).catch(error=>{running=null;throw error})
+      return await task(await running)
+    }finally{if(!--users){timer=setTimeout(stop,idle);timer.unref?.()}}
+  }
+  return {state,ready,download:fetchAll,use,stop,
+    cancel(){controller?.abort();return state()},
+    async remove(){
+      if(download){controller.abort();await download}
+      stop();await new Promise(resolve=>setTimeout(resolve,600))
+      await fs.rm(folder,{recursive:true,force:true,maxRetries:8,retryDelay:300});progress=0;failure='';notify(state());return state()
+    }}
+}
+module.exports={createLocalBrain}

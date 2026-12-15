@@ -13,12 +13,17 @@ async function findCity(name,{request=globalThis.fetch,signal}={}){
   if(!row||!Number.isFinite(row.latitude)||!Number.isFinite(row.longitude))return null
   return {name:plain(row.name),region:plain(row.admin1||row.country),lat:row.latitude,lon:row.longitude}
 }
-async function forecast(city,{day=0,request=globalThis.fetch,signal}={}){
-  const data=await load('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:city.lat.toFixed(2),longitude:city.lon.toFixed(2),current:'temperature_2m,weather_code',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',timezone:'auto',forecast_days:'3'}),request,signal)
+async function forecast(city,{day=0,span=1,request=globalThis.fetch,signal}={}){
+  const data=await load('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:city.lat.toFixed(2),longitude:city.lon.toFixed(2),current:'temperature_2m,weather_code',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',timezone:'auto',forecast_days:'7'}),request,signal)
   const d=data.daily,n=value=>Math.round(value)
   if(!d||!Number.isFinite(d.temperature_2m_max?.[day]))throw Error('Data cuaca belum lengkap.')
+  if(span>1)return d.weather_code.slice(day,day+span).map((code,i)=>{
+    const at=new Date();at.setDate(at.getDate()+day+i)
+    const chance=d.precipitation_probability_max?.[day+i]
+    return '- '+(day+i===0?'Hari ini':at.toLocaleDateString('id-ID',{weekday:'long'}))+': '+sky(code)+', '+n(d.temperature_2m_min[day+i])+' sampai '+n(d.temperature_2m_max[day+i])+'°'+(Number.isFinite(chance)?', hujan '+chance+'%':'')
+  }).join('\n')
   const rain=d.precipitation_probability_max?.[day]
   return (day===0&&Number.isFinite(data.current?.temperature_2m)?'Sekarang '+n(data.current.temperature_2m)+'°, '+sky(data.current.weather_code)+'. ':'')+
-    (day===0?'Hari ini ':day===1?'Besok ':'Lusa ')+sky(d.weather_code[day])+', '+n(d.temperature_2m_min[day])+' sampai '+n(d.temperature_2m_max[day])+'°'+(Number.isFinite(rain)?', peluang hujan '+rain+'%':'')+'.'
+    (day===0?'Hari ini ':day===1?'Besok ':day===2?'Lusa ':new Date(Date.now()+day*86400000).toLocaleDateString('id-ID',{weekday:'long'})+' ')+sky(d.weather_code[day])+', '+n(d.temperature_2m_min[day])+' sampai '+n(d.temperature_2m_max[day])+'°'+(Number.isFinite(rain)?', peluang hujan '+rain+'%':'')+'.'
 }
 module.exports={findCity,forecast,sky}

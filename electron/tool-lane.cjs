@@ -17,7 +17,7 @@ const system=/\b(?:buka|install|pasang|deploy|hapus(?! (?:baris|kata|kalimat|bag
 const big=/\b(?:migrasi|arsitektur|refactor|bangun|riset|audit|analisis|implementasi|semua file|seluruh)\b/i
 const unsupported=new Set()
 
-const path=/(?:^|[\s"'`(])[\w./\\-]*\w\.(?:md|txt|csv|tsv|xlsx|json|ya?ml|toml|ini|env|log|html?|css|scss|[cm]?[jt]sx?|vue|py|java|kt|go|rs|rb|php|cs|cpp|c|h|sql|sh|ps1|bat)(?=$|[\s"'`),.:;?!])/i
+const path=/(?:^|[\s"'`(])[\w./\\-]*\w\.(?:md|txt|csv|tsv|xlsx|json|ya?ml|toml|ini|env|log|html?|css|scss|[cm]?[jt]sx?|vue|py|java|kt|go|rs|rb|php|cs|cpp|c|h|sql|sh|ps1|bat|properties|gradle|kts|example|patch|sln)(?=$|[\s"'`),.:;?!])/i
 const project=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|fungsi|komponen)(?:nya)?\b/i
 const units='kilometer|km|meter|sentimeter|cm|mm|mil|mile|inci|inch|kaki|feet|yard|kilogram|kg|kilo|kuintal|pound|gram|ons|pon|lbs?|ton|liter|galon|ml|celcius|celsius|fahrenheit|kelvin|hektar|hektare|acre|m2|km2|psi|bar|pascal|joule|kalori|kwh|kb|mb|gb|tb|byte|knot|mph'
 const measure=new RegExp('\\d\\s*(?:derajat\\s+)?('+units+')\\b[\\s\\S]*\\b(?!\\1\\b)(?:'+units+')\\b|\\b(?:suhu|derajat)\\b[^\\n]*\\d[^\\n]*\\b(?:'+units+')\\b','i')
@@ -47,10 +47,19 @@ const needs=[
   [/\b(?:jumlah kata|berapa kata|waktu baca)\b/i,['tulis.statistik']],
   [/\b(?:ingat|inget)(?:kan|in)\b|\b(?:pengingat|reminder|alarm)\b/i,['pengingat.buat','pengingat.daftar','pengingat.hapus']],
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
+  [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
+  [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],
+  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['text.search','code.outline','file.read']],
+  [/\btugas\b[^\n]*\b(?:terbuka|belum (?:selesai|beres|kelar)|tersisa)\b/i,['todo.list']],
+  [/\btypecheck\b|\bjalan(?:kan|in)\b[^\n]*\b(?:tes|test|lint|build|skrip|script)\b/i,['project.scripts','script.run']],
+  [/\b(?:situs|website|web|[\w-]+\.(?:com|id|net|org|io|dev|app))\b[^\n]*\b(?:hidup|mati|down|online|jalan|bisa diakses|up)\b/i,['site.check']],
+  [/\berror\b[^\n]*\blogs?\b|\blogs?\b[^\n]*\berror\b|\blogs? (?:terakhir|terbaru)\b/i,['it.log','file.find']],
+  [/\bversi\b[^\n]*\b(?:laptop|terpasang|punyaku|di sini)/i,['shell.run']],
+  [/\b(?:rilis|versi)\b[^\n]*\b(?:terbaru|terkini)\b/i,['web.search','web.fetch']],
 ]
 // Free plans count every token, so only the tools that suit the request are described to the model.
 const groups=[
-  [/\b(?:edit|ubah|ganti|hapus|perbaiki|tulis|buat(?:kan|in)?|bikin(?:in)?|tambah(?:kan|in)?|pindah(?:kan|in)?|rapi(?:kan|in)|perbarui|update|fix)\b/i,['file.edit','file.write','file.move']],
+  [/\b(?:edit(?:in)?|ubah(?:in)?|ganti(?:in|kan)?|hapus(?:in)?|perbaiki|tulis|buat(?:kan|in)?|bikin(?:in)?|tambah(?:kan|in)?|pindah(?:kan|in)?|rapi(?:kan|in)|perbarui|update|fix)\b/i,['file.edit','file.write','file.move']],
   [/\b(?:perubahan|berubah|riwayat|terakhir|siapa)\b/i,['git.status','git.log','git.changes','git.show']],
   [/\b(?:tes|test|uji|build|lint|typecheck|skrip|script|npm|jalan(?:kan|in)|perintah|terminal|perbaiki|fix|cek|periksa)\b/i,['project.scripts','script.run','shell.run']],
   [/\b(?:rahasia|api key|kunci|bocor|keamanan|aman)\b/i,['code.secrets']],

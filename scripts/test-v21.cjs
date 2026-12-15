@@ -1,0 +1,67 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {clockIntent,answerClock}=require('../electron/clock.cjs')
+const {quickIntent,pickApp,runQuick}=require('../electron/quick-actions.cjs')
+const {routineIntent}=require('../electron/routines.cjs')
+const {googleIntent,createGoogleWork}=require('../electron/google-work.cjs')
+const {reminderIntent}=require('../electron/reminders.cjs')
+const {personalIntent}=require('../electron/personal-memory.cjs')
+const toolLane=require('../electron/tool-lane.cjs')
+const now=new Date(2026,11,16,9,0) // Wednesday
+
+test('dates and clocks elsewhere are worked out on the laptop',()=>{
+  assert.match(answerClock(clockIntent('jam berapa di tokyo'),new Date('2026-12-16T02:00:00Z')),/Tokyo sekarang jam \*\*11[.:]00/)
+  assert.equal(clockIntent('jam berapa di wakanda'),null)
+  assert.match(answerClock(clockIntent('tanggal 17 agustus hari apa'),now),/Senin/)
+  assert.match(answerClock(clockIntent('tanggal tiga belas desember hari apa'),now),/13 Desember 2026.*Minggu/)
+  assert.match(answerClock(clockIntent('tanggal 31 februari hari apa'),now),/tidak ada/)
+  assert.match(answerClock(clockIntent('senin depan tanggal berapa'),now),/21 Desember/)
+  assert.match(answerClock(clockIntent('minggu depan tanggal berapa')||{op:'which',weekday:0,next:true},now),/27 Desember/)
+  assert.equal(clockIntent('5 hari apa saja yang libur'),null)
+})
+test('weather questions are understood, stories and science are not',()=>{
+  const ask=text=>routineIntent(text,now)
+  assert.deepEqual(ask('apakah besok akan hujan'),{op:'weather',day:1,span:1,city:''})
+  assert.equal(ask('bagaimana cuaca minggu ini').span,7)
+  assert.equal(ask('apakah hari jumat akan hujan').day,2)
+  assert.equal(ask('apa kondisi cuaca di jakarta').city.toLowerCase(),'jakarta')
+  for(const text of ['kenapa hujan turun','apa itu hujan asam','aku kehujanan tadi','buatkan puisi tentang hujan','suhu cpu laptopku berapa','cuaca tahun 2017 di bogor'])assert.notEqual(ask(text)?.op,'weather',text)
+})
+test('a named song opens Spotify, radio and games do not',async()=>{
+  assert.deepEqual(quickIntent('putar lagu dari tulus'),{op:'song',name:'tulus'})
+  for(const text of ['mainkan ping pong','putar stasiun prambors','putar episode selanjutnya','saya ingin mendengar lelucon','mainkan catur'])assert.notEqual(quickIntent(text)?.op,'song',text)
+  const opened=[]
+  const options={apps:async()=>[{Name:'Spotify',AppID:'x'}],link:async url=>{opened.push(url)}}
+  assert.match(await runQuick({op:'song',name:'sheila on 7'},options),/Spotify/)
+  assert.deepEqual(opened,['spotify:search:sheila%20on%207'])
+})
+test('app names people use find the right app',()=>{
+  const apps=['Bitnami for XAMPP','XAMPP Control Panel','Panel Kontrol','Notepad','Notepad++','About Java','Microsoft Store','Pengaturan','Manajer Tugas'].map(Name=>({Name,AppID:Name}))
+  for(const [say,want] of [['xampp','XAMPP Control Panel'],['control panel','Panel Kontrol'],['notepad++','Notepad++'],['notepad','Notepad'],['toko','Microsoft Store'],['setting','Pengaturan'],['task manager','Manajer Tugas']])assert.equal(pickApp(say,apps)?.Name,want,say)
+})
+test('calendar days are understood and deleting is refused plainly',async()=>{
+  assert.deepEqual(googleIntent('apakah ada rapat hari jumat',now),{op:'agenda',from:2,days:1,name:'hari jumat'})
+  assert.equal(googleIntent('tunjukkan jadwal saya senin depan',now).from,5)
+  assert.equal(googleIntent('hapus jadwal rapat besok',now).op,'remove')
+  assert.equal(googleIntent('hapus fungsi kalender di kode ini',now),null)
+  assert.match(await createGoogleWork({google:{}}).run({op:'remove'}),/belum bisa/)
+})
+test('asking for weather or music does not save a reminder or a memory',()=>{
+  assert.equal(reminderIntent('beri tahu cuaca di bogor dua hari dari sekarang',{now}),null)
+  assert.ok(!personalIntent('putar musik favorit saya sekarang')?.text)
+})
+test('questions about the project read files, plain chat stays free',()=>{
+  for(const text of ['baca readme dong','jalanin test yang quran','library apa yang dipakai project ini','ada error ga di log terakhir','cek depupstudio.com lagi down apa engga'])assert.ok(toolLane.wants(text),text)
+  for(const text of ['apa arti readme','apa itu library di python','library buku di jakarta yang bagus mana','aku capek banget'])assert.ok(!toolLane.isTask(text),text)
+})
+test('sums in words and mail from one person',async()=>{
+  const {baseIntent,calculate}=require('../electron/base-brain.cjs')
+  for(const [text,want] of [['berapa tujuh kali delapan',56],['lima puluh ditambah enam berapa',56],['15 persen dari 200 ribu',30000],['berapa 100 dibagi 4',25]])assert.equal(calculate(baseIntent(text)?.text||''),want,text)
+  for(const text of ['berapa kali aku harus minum obat','2 kali sehari itu cukup ga'])assert.notEqual(baseIntent(text)?.op,'sum',text)
+  assert.deepEqual(googleIntent('apakah ada email dari paul',now),{op:'mail',all:true,from:'paul'})
+  assert.equal(googleIntent('periksa surel baru',now).op,'mail')
+  const asked=[]
+  const work=createGoogleWork({google:{api:async(_,url)=>{asked.push(new URL(url).searchParams.get('q'));return {messages:[]}}}})
+  assert.match(await work.run({op:'mail',all:true,from:'paul'}),/Tidak ada email dari paul/)
+  assert.deepEqual(asked,['in:inbox newer_than:60d from:(paul)'])
+})

@@ -1303,7 +1303,7 @@ function startChat(event, request) {
       const routine = routineIntent(request.prompt)
       if (routine) return answer('Rutinitas',await routines.run(routine))
       const read = googleIntent(request.prompt)
-      if (read && ['agenda','mail'].includes(read.op)) return answer('Google',await googleWork.run(read))
+      if (read && ['agenda','mail','remove'].includes(read.op)) return answer('Google',await googleWork.run(read))
       const own = read ? null : await personal.handle(request.prompt)
       if (own?.text) return answer('Ingatan',own.text)
       if (own?.saved) send('activity','Diingat · ' + own.saved,'agent')
@@ -2781,7 +2781,7 @@ function setupQuickAsk(shortcut) {
       const reminder = await reminders.handle(text)
       if (reminder) { if (spoken) speakAnswer(reminder); return { state: 'answer', text: reminder } }
       const routine = routineIntent(text), read = !routine && googleIntent(text)
-      const planned = routine ? await routines.run(routine) : read && ['agenda', 'mail'].includes(read.op) ? await googleWork.run(read) : null
+      const planned = routine ? await routines.run(routine) : read && ['agenda', 'mail', 'remove'].includes(read.op) ? await googleWork.run(read) : null
       if (planned) { if (spoken) speakAnswer(planned); return { state: 'answer', text: planned } }
       const basic = await baseAnswer(text, settingsCache?.workspacePath)
       if (basic) { if (spoken) speakAnswer(basic); return { state: 'answer', text: basic } }

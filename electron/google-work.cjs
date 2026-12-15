@@ -1,14 +1,15 @@
 // Calendar and mail in plain words. Everything here goes straight from this laptop to Google and back: no model reads
 // it. Adding an event or sending a message always shows a card with the full content first.
-const {clean}=require('./quick-actions.cjs')
+const {clean,request}=require('./quick-actions.cjs')
+const {days:weekdays}=require('./clock.cjs')
 const {parseTime,clockText,whenText}=require('./reminder-time.cjs')
 const CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events',MAIL='https://gmail.googleapis.com/gmail/v1/users/me/messages'
 const plain=(text,max=200)=>String(text??'').replace(/[\r\n\t]+/g,' ').replace(/[*_`[\]<>|]/g,'').replace(/\s+/g,' ').trim().slice(0,max)
 const midnight=(date,add=0)=>new Date(date.getFullYear(),date.getMonth(),date.getDate()+add)
 const address=/[\w.+-]{1,64}@[a-z\d-]+(?:\.[a-z\d-]+)+/i
-const thing='(?:jadwal|agenda|kalender|calendar|acara|meeting|rapat|janji)(?:ku|nya)?'
+const thing='(?:jadwal|agenda|kalender|calendar|acara|meeting|rapat|pertemuan|janji temu|janji)(?:ku|nya)?'
 const other=/\b(?:kereta|bola|bioskop|film|sholat|shalat|salat|imsak|kuliah|liga|pesawat|bus|konser|tv|pertandingan|lms|krl|lomba|cpns|ujian)\b/
-const mail='(?:e-?mail|gmail|inbox|kotak masuk)(?:ku|nya)?'
+const mail='(?:e-?mails?|surel|surat elektronik|gmail|inbox|kotak masuk)(?:ku|nya)?'
 function googleIntent(text,now=new Date()){
   if(typeof text!=='string'||text.length>3000)return null
   // Send: “kirim email ke a@b.com subjek Halo isi Besok jadi ya”.
@@ -30,14 +31,21 @@ function googleIntent(text,now=new Date()){
     if(!time&&!/\b(?:kalender|calendar|agenda)\b/.test(q))return null
     return {op:'add',title:title&&title[0].toUpperCase()+title.slice(1),at:time?.at||0,repeat:!!time?.repeat,problem:time?.problem||''}
   }
+  // Deleting is not built in. Saying so is better than a model that claims it was done.
+  if(/^(?:hapus(?:kan|in)?|batal(?:kan|in)?|menghapus|membatalkan)\s+/.test(request(text))&&(/\b(?:kalender|calendar)(?:ku|nya)?\b/.test(q)||new RegExp('^\\S+\\s+(?:semua\\s+)?'+thing+'\\b').test(request(text)))&&!/\b(?:aplikasi|kode|file|folder|tabel|halaman|fitur|database|excel|csv|komponen)\b/.test(q))return {op:'remove'}
   if(!other.test(q)&&new RegExp('\\b'+thing+'\\b').test(q)){
-    const span=/\bbesok\b/.test(q)?{from:1,days:1,name:'besok'}:/\blusa\b/.test(q)?{from:2,days:1,name:'lusa'}:/\b(?:minggu ini|seminggu|pekan ini|7 hari)\b/.test(q)?{from:0,days:7,name:'7 hari ke depan'}:{from:0,days:1,name:'hari ini'}
-    const rest=q.replace(new RegExp('\\b'+thing+'\\b','g'),' ').replace(/\b(?:apa|aja|saja|ada|cek|lihat|liat|tampilkan|baca|bacakan|sebutkan|buka|google|di|aku|saya|gue|ku|hari|ini|besok|lusa|minggu|seminggu|pekan|7|ke|depan|untuk|yang|berapa|punya|nggak|ga|gak|tidak|sekarang|dan|atau|isi|daftar|sih|nih)\b/g,' ').trim()
+    const weekday=weekdays.slice(1).find(day=>new RegExp('\\b'+day+'\\b').test(q)),ahead=weekday?(weekdays.indexOf(weekday)-now.getDay()+7)%7:0,monday=7-(now.getDay()+6)%7
+    const span=weekday?/\bdepan\b/.test(q)?{from:monday+weekdays.indexOf(weekday)-1,days:1,name:weekday+' depan'}:{from:ahead,days:1,name:'hari '+weekday}:/\b(?:minggu|pekan) depan\b/.test(q)?{from:monday,days:7,name:'minggu depan'}:/\bbesok\b/.test(q)?{from:1,days:1,name:'besok'}:/\blusa\b/.test(q)?{from:2,days:1,name:'lusa'}:/\b(?:minggu ini|seminggu|pekan ini|7 hari)\b/.test(q)?{from:0,days:7,name:'7 hari ke depan'}:{from:0,days:1,name:'hari ini'}
+    const rest=request(text).replace(new RegExp('\\b'+thing+'\\b','g'),' ').replace(/\b(?:senin|selasa|rabu|kamis|jumat|sabtu|apakah|adakah|memiliki|mempunyai|tunjukkan|tunjukin|pagi|siang|sore|malam|nanti|terdapat|rencana|pada|semua|apa|aja|saja|ada|cek|lihat|liat|tampilkan|baca|bacakan|sebutkan|buka|google|di|aku|saya|gue|ku|hari|ini|besok|lusa|minggu|seminggu|pekan|7|ke|depan|untuk|yang|berapa|punya|nggak|ga|gak|tidak|sekarang|dan|atau|isi|daftar|sih|nih)\b/g,' ').trim()
     if(!rest&&!(q==='buka kalender'||q==='buka calendar'))return {op:'agenda',...span}
   }
   if(new RegExp('\\b'+mail+'\\b').test(q)){
-    const rest=q.replace(new RegExp('\\b'+mail+'\\b','g'),' ').replace(/\b(?:apa|aja|saja|ada|cek|lihat|liat|tampilkan|baca|bacakan|sebutkan|ringkas|ringkaskan|ringkasin|rangkum|rangkumkan|ringkasan|rangkuman|di|aku|saya|gue|hari|ini|yang|belum|dibaca|penting|baru|masuk|terbaru|berapa|nggak|ga|gak|tidak|sekarang|isi|daftar|sih|nih|dari)\b/g,' ').trim()
-    if(!rest&&/\b(?:ada|cek|lihat|liat|tampilkan|baca|bacakan|ringkas\w*|rangkum\w*|ringkasan|penting|belum|baru|terbaru)\b/.test(q))return {op:'mail',all:/\b(?:semua|terbaru|baru|masuk)\b/.test(q)&&!/penting/.test(q)}
+    const asked=request(text)
+    // “Email dari Budi”: only a name or an address, so the search stays a plain sender search.
+    const from=/\bdari\s+([\w.@+-]+(?:\s[\w.@+-]+)?)(?:\s+(?:hari ini|yang (?:baru|belum dibaca)|terbaru|terakhir))?$/.exec(asked)
+    const who=from&&!/^(?:saya|aku|ku|mana|siapa|pengirim|semua|yang|kemarin|tadi|pagi|hari|gmail|inbox|\d+)\b/.test(from[1])?from[1]:''
+    const rest=(who?asked.slice(0,from.index):asked).replace(new RegExp('\\b'+mail+'\\b','g'),' ').replace(/\b(?:apakah|adakah|periksa|tunjukkan|tunjukin|mendapat(?:kan)?|dapat|menerima|punya|memiliki|semua|terakhir|untuk|apapun|jika|kalau|pesan|suatu|apa|aja|saja|ada|cek|lihat|liat|tampilkan|baca|bacakan|sebutkan|ringkas|ringkaskan|ringkasin|rangkum|rangkumkan|ringkasan|rangkuman|di|aku|saya|gue|hari|ini|yang|belum|dibaca|penting|baru|masuk|terbaru|berapa|nggak|ga|gak|tidak|sekarang|isi|daftar|sih|nih|dari)\b/g,' ').trim()
+    if(!rest&&/\b(?:ada|cek|lihat|liat|tampilkan|baca|bacakan|ringkas\w*|rangkum\w*|ringkasan|penting|belum|baru|terbaru|periksa|tunjuk\w*|men\w+|dapat|punya|terakhir)\b/.test(q))return {op:'mail',all:!!who||/\b(?:semua|terbaru|baru|masuk|terakhir)\b/.test(q)&&!/penting/.test(q),...(who?{from:who}:{})}
   }
   return null
 }
@@ -63,19 +71,21 @@ function createGoogleWork({google,now=Date.now}){
     const groups=Map.groupBy(rows,e=>midnight(new Date(Math.max(e.at,midnight(new Date(now())).getTime()))).getTime())
     return '**Jadwal '+name+'**\n\n'+[...groups].map(([day,list])=>'**'+new Date(day).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})+'**\n\n'+list.map(e=>'- '+line(e)).join('\n')).join('\n\n')
   }
-  async function unread(signal,{all=false,max=6}={}){
-    const q=all?'is:unread in:inbox newer_than:7d':'is:unread in:inbox newer_than:7d {is:important is:starred} -category:promotions -category:social'
+  async function unread(signal,{all=false,from='',max=6}={}){
+    const q=from?'in:inbox newer_than:60d from:('+from.replace(/[^\w.@+ -]/g,'')+')':all?'is:unread in:inbox newer_than:7d':'is:unread in:inbox newer_than:7d {is:important is:starred} -category:promotions -category:social'
     const list=await google.api('mail',MAIL+'?'+new URLSearchParams({q,maxResults:String(max)}),{signal})
     const rows=await Promise.all((list.messages||[]).slice(0,max).map(m=>google.api('mail',MAIL+'/'+encodeURIComponent(m.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,payload/headers',{signal})))
     return rows.map(m=>({from:sender(header(m,'from')),subject:plain(header(m,'subject')||'Tanpa subjek',120),text:snippet(m.snippet),at:Number(m.internalDate)||0}))
   }
   async function mails(intent,signal){
     const rows=await unread(signal,intent)
+    if(intent.from)return rows.length?'**'+rows.length+' email terakhir dari '+plain(intent.from,60)+'**\n\n'+rows.map(m=>'- **'+m.subject+'**'+(m.at?', '+whenText(m.at,now()):'')+(m.text?': '+m.text:'')).join('\n'):'Tidak ada email dari '+plain(intent.from,60)+' dalam 60 hari terakhir.'
     if(!rows.length)return intent.all?'Tidak ada email baru yang belum dibaca dalam 7 hari terakhir.':'Tidak ada email penting yang belum dibaca dalam 7 hari terakhir. Untuk melihat semuanya, bilang **cek email terbaru**.'
     return '**'+rows.length+' email '+(intent.all?'terbaru':'penting')+' yang belum dibaca**\n\n'+rows.map(m=>'- **'+m.subject+'** dari '+m.from+(m.at?', '+whenText(m.at,now()):'')+(m.text?': '+m.text:'')).join('\n')
   }
   // ask shows the card in the chat. Without it, as in the mini bar, nothing is written.
   async function run(intent,{ask,signal}={}){
+    if(intent.op==='remove')return 'Menghapus atau membatalkan acara belum bisa dari Cik Hermes. Buka acaranya di [Google Calendar](https://calendar.google.com), lalu hapus dari sana.'
     if(intent.op==='agenda')return agenda(intent,signal)
     if(intent.op==='mail')return mails(intent,signal)
     if(!ask)return null

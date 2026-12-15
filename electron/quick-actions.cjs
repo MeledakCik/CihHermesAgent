@@ -12,6 +12,9 @@ const percent='(\\d{1,3})\\s*(?:%|persen)?'
 function clean(text){
   return String(text||'').trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ').toLowerCase().replace(polite,'').replace(tail,'').trim()
 }
+// “Hei Cik, bisakah kamu beri tahu saya …” and other ways to begin a request that do not change what is asked.
+const opening=/^(?:(?:hey|hei|hai|halo|oi|ok|oke|cik(?:\s?h[ae]rmes)?|siri|alexa|google|tolong|coba|bantu|mohon|segera|dong|eh|(?:bisakah|bisa|dapatkah|maukah)(?:\s+(?:kamu|anda|kau))?|(?:kasih|kasi|beri)\s*(?:tahu|tau)(?:kan)?(?:\s+(?:saya|aku|gue))?|(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+(?:tahu|tau))[,\s]+)+/
+const request=text=>clean(String(text||'').replace(/\?+/g,' ')).replace(opening,'').trim()
 const level=value=>Math.max(0,Math.min(100,Number(value)))
 const step=value=>value===undefined?10:Math.max(1,Math.min(100,Number(value)))
 // A single word such as “next” or “pause” only counts in the mini bar. In a chat it usually means something else.
@@ -20,12 +23,14 @@ function quickIntent(text,{loose=false}={}){
   const q=clean(text)
   if(!q||!loose&&!q.includes(' '))return null
   const test=(pattern)=>new RegExp('^(?:'+pattern+')$').exec(q)
-  const sound='(?:volume|volum|vol|suara)',light='(?:kecerahan(?: layar)?|brightness|cahaya layar)',amount='(?:\\s+'+percent+')?'
+  const sound='(?:(?:volume|volum|vol)(?:nya)?(?: (?:suara|pengeras suara(?:nya)?|speaker(?:nya)?|laptop|pc|komputer|musik))?|suara)(?: saya| ku)?',light='(?:kecerahan(?: layar)?|brightness|cahaya layar)',amount='(?:\\s+'+percent+')?'
   const wifi='(?:wi-?fi|wlan)',media='(?:musik|music|lagu|video|media|spotify)'
   let m
   if((m=test('(?:(?:atur|set|ubah|jadikan|bikin|buat)\\s+)?'+sound+'(?:\\s+(?:ke|jadi|menjadi|di|to))?\\s+'+percent)))return {op:'volume',mode:'set',value:level(m[1])}
   if((m=test('(?:naikkan|naikin|naikan|gedein|gedekan|besarkan|besarin|keraskan|kerasin|tambah|tambahkan|turn up)\\s+'+sound+amount+'|'+sound+'\\s+(?:naik|up|\\+)'+amount)))return {op:'volume',mode:'up',value:step(m[1]??m[2])}
   if((m=test('(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin|kurangi|kurangin|turn down)\\s+'+sound+amount+'|'+sound+'\\s+(?:turun|down|-)'+amount)))return {op:'volume',mode:'down',value:step(m[1]??m[2])}
+  if(test('(?:(?:matikan|matiin|bisukan|senyapkan|mute)\\s+(?:pengeras suara|speaker)(?:nya)?|(?:atur|buat|jadikan)\\s+(?:pengeras suara|speaker|suara|volume)\\s+(?:jadi|menjadi|ke)\\s+(?:bisu|senyap|mute))'))return {op:'volume',mode:'mute'}
+  if(test('(?:matikan|matiin|stop|hentikan)\\s+(?:musik|lagu)(?:nya)?'))return {op:'media',key:'stop'}
   if(test('(?:mute|bisukan|bisuin|senyapkan|diamkan|matikan suara|matiin suara)(?:\\s+(?:volume|suara|pc|komputer|laptop|windows))?'))return {op:'volume',mode:'mute'}
   if(test('unmute|(?:nyalakan|nyalain|hidupkan|aktifkan) suara|bunyikan(?: lagi)?'))return {op:'volume',mode:'unmute'}
   if(test('(?:(?:cek|check|lihat)\\s+'+sound+'|berapa\\s+'+sound+'|'+sound+'\\s+(?:sekarang\\s+)?berapa)(?:\\s+(?:sekarang|saat ini))?'))return {op:'volume',mode:'get'}
@@ -43,10 +48,14 @@ function quickIntent(text,{loose=false}={}){
   if(test('(?:(?:ambil|simpan|tangkap|bikin|buat)\\s+)?(?:screenshot|screen shot|tangkapan layar|cuplikan layar)(?:\\s+(?:layar|desktop|sekarang))*|ss(?:in)?(?:\\s+layar)?'))return {op:'screenshot'}
   if(test('(?:kunci|lock)(?:\\s+'+device+')?'))return {op:'lock'}
   if(test('(?:sleep|tidurkan|tidurin|istirahatkan)(?:\\s+'+device+')?|tidur\\s+'+device))return {op:'sleep'}
+  // A named song or artist opens that search in Spotify. “Putar musik” alone stays the play button above.
+  const song=request(text).replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+/,'').replace(/\s+(?:untuk|buat)\s*(?:saya|aku|ku)$/,'')
+  if((m=/^(?:(?:putar|mainkan|setel)(?:kan|in)?|play|dengar(?:kan|in)?|mendengar(?:kan)?|nyetel)\s+(?:(?:lagu|musik|album|playlist|daftar putar)(?:\s+(?:lagu|musik))?\s+)?(?:(?:dari|oleh|band|artis|penyanyi)\s+)*(.{2,60})$/.exec(song))&&(/^putar(?:kan|in)?\s+\S+(?:\s+\S+)?$/.test(song)||/\b(?:lagu|musik|album|playlist|daftar putar|band|penyanyi|oleh)\b/.test(song))&&
+      !/\b(?:video|film|games?|gim|stasiun|saluran|siaran|f m|fm|program|acara|konser|episode|bab|audio|biografi|novel|cerita|dongeng|lelucon|clash|ulang|balapan|catur|berikut(?:nya)?|selanjutnya|sebelumnya|mulai|yang|balik|mundur|alarm|favorit|ini|itu|apa|radio|podcast|buku|audio ?book|berita|catur|quiz|kuis|rekaman|peran|bola|permainan|file|timer|waktu|jam|menit|youtube|netflix)\b/.test(m[1])&&!/^(?:lagu|musik|acak|semua|playlist|beberapa lagu|nya)\b/.test(m[1]))return {op:'song',name:m[1].replace(/^(?:beberapa|sebuah)\s+/,'').replace(/\s+(?:di|pakai|lewat)\s+spotify$/,'')}
   if((m=test('(?:buka|bukain|open|launch)\\s+(?:(?:aplikasi|app|program)\\s+)?(.{2,60})|(?:jalankan|jalanin)\\s+(?:aplikasi|app|program)\\s+(.{2,60})'))){
     const name=(m[1]??m[2]).trim()
     if(/[\\/:*?"<>|]|\.[a-z]{2,}(?:\s|$)|\s(?:di|pada|ke|dan|lalu)\s/.test(name))return null
-    if(/^(?:terminal(?: proyek)?|powershell|cmd|browser kerja|tab\b|folder\b|file\b|berkas|proyek|project|chat|sesi|halaman|situs|web\b|link|url|google\b|youtube\b)/.test(name))return null
+    if(/^(?:terminal(?: proyek)?|powershell|cmd|browser(?: kerja)?$|tab\b|folder\b|file\b(?! (?:manager|explorer)$)|berkas|proyek|project|chat\b|sesi|halaman|situs|web\b|link|url|google\b|youtube\b)/.test(name))return null
     return {op:'open',name}
   }
   return null
@@ -59,15 +68,20 @@ const aliases=new Map([
   ['explorer',['file explorer','penjelajah file']],['file explorer',['file explorer','penjelajah file']],['penjelajah file',['penjelajah file','file explorer']],
   ['notepad',['notepad']],['catatan',['notepad']],['paint',['paint']],['kamera',['kamera','camera']],['camera',['camera','kamera']],
   ['snipping tool',['snipping tool','alat pemotong']],['alat pemotong',['alat pemotong','snipping tool']],
-  ['task manager',['task manager','pengelola tugas']],['pengelola tugas',['pengelola tugas','task manager']],
+  ['task manager',['task manager','manajer tugas','pengelola tugas']],['manajer tugas',['manajer tugas','task manager']],['pengelola tugas',['pengelola tugas','manajer tugas','task manager']],
+  ['file manager',['file explorer','penjelajah file']],['setting',['pengaturan','settings','setelan']],['setingan',['pengaturan','settings','setelan']],
+  ['control panel',['panel kontrol','control panel']],['panel kontrol',['panel kontrol','control panel']],['regedit',['registry editor','editor registri']],
+  ['toko',['microsoft store']],['store',['microsoft store']],['galeri',['foto','photos']],['foto',['foto','photos']],['photos',['photos','foto']],
+  ['clock',['clock','jam']],['jam',['jam','clock']],['power point',['powerpoint']],['one drive',['onedrive']],['one note',['onenote']],['nodejs',['node js']],['dc',['discord']],['tele',['telegram']],
+  ['xampp',['xampp control panel','xampp']],['ig',['instagram']],['yt music',['youtube music']],['teams',['microsoft teams']],
   ['wa',['whatsapp']],['whatsapp',['whatsapp']],['spotify',['spotify']],['discord',['discord']],['edge',['microsoft edge']],
 ])
-const plain=value=>String(value).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const plain=value=>String(value).toLowerCase().replace(/\+\+/g,' plus plus ').normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 function pickApp(name,apps){
   const wanted=plain(name)
   const names=aliases.get(wanted)||[wanted]
-  const usable=apps.filter(app=>app&&typeof app.Name==='string'&&typeof app.AppID==='string'&&!/\b(?:uninstall|hapus instal|copot|readme|help|bantuan|documentation)\b/i.test(app.Name))
-  for(const test of [(a,n)=>a===n,(a,n)=>a.startsWith(n+' ')||a.endsWith(' '+n),(a,n)=>a.split(' ').includes(n)||a.startsWith(n)]){
+  const usable=apps.filter(app=>app&&typeof app.Name==='string'&&typeof app.AppID==='string'&&!/\b(?:uninstall|hapus instal|copot|readme|help|bantuan|documentation|dokumentasi|manuals?|faq|about|website|web site|release notes?|license|revision history|support center|module docs|reference guide)\b/i.test(app.Name))
+  for(const test of [(a,n)=>a===n,(a,n)=>a.startsWith(n+' '),(a,n)=>a.endsWith(' '+n),(a,n)=>a.split(' ').includes(n)||a.startsWith(n)]){
     const found=usable.filter(app=>names.some(n=>test(plain(app.Name),n))).sort((a,b)=>a.Name.length-b.Name.length)
     if(found.length)return found[0]
   }
@@ -171,6 +185,12 @@ async function runQuick(action,options={}){
     const ssid=await (options.network||network)()
     return ssid?'Wi-Fi menyala dan tersambung ke **'+ssid+'**.':'Wi-Fi menyala tapi belum tersambung ke jaringan.'
   }
+  if(action.op==='song'){
+    const apps=await startApps(options.apps)
+    if(!pickApp('spotify',apps))return null
+    await (options.link||(url=>require('electron').shell.openExternal(url)))('spotify:search:'+encodeURIComponent(action.name))
+    return 'Membuka **'+action.name.replace(/[*_`[\]]/g,'')+'** di Spotify. Tinggal tekan putar di hasil teratas.'
+  }
   if(action.op==='open'){
     const app=pickApp(action.name,await startApps(options.apps))
     if(!app)return null
@@ -180,4 +200,4 @@ async function runQuick(action,options={}){
   }
   return null
 }
-module.exports={quickIntent,runQuick,pickApp,clean}
+module.exports={quickIntent,runQuick,pickApp,clean,request}

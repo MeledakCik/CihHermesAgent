@@ -26,14 +26,14 @@ function fact(text){
   if((m=new RegExp('^(?:mulai sekarang\\s+)?(?:panggil|sebut)(?:\\s+(?:aja|saja))?\\s+'+me+'\\s+(?:dengan\\s+(?:nama\\s+)?|pakai nama\\s+|aja\\s+|saja\\s+)?(.+)$','i').exec(value))&&person(trim(m[1])))return {kind:'nama',slot:'panggilan',value:trim(m[1]),text:'Panggilan: '+trim(m[1])}
   if((m=new RegExp('^(?:'+me+'\\s+(?:biasa(?:nya)?\\s+|selalu\\s+|sering\\s+|lebih suka\\s+)?(?:pakai|pake|memakai|menggunakan|gunakan)|biasanya\\s+'+me+'\\s+(?:pakai|pake))\\s+(.{2,40}?)\\s+(?:buat|untuk|kalau|kalo|utk)\\s+(.{3,60})$','i').exec(value)))
     return {kind:'aplikasi',text:cap(value),...(purpose(m[2])?{slot:'app:'+purpose(m[2]),app:m[1],use:purpose(m[2])}:{})}
-  if((m=/^(?:aplikasi\s+)?([\p{L} ]{3,40}?)\s+(?:favorit|kesukaan|andalan)(?:ku|\s+(?:aku|saya|gue|gw))\s+(?:adalah\s+|itu\s+|ya\s+)?(.{2,60})$/iu.exec(value))){
+  if((m=/^(?:aplikasi\s+)?([\p{L} ]{3,40}?)\s+(?:favorit|kesukaan|andalan)(?:ku|\s+(?:aku|saya|gue|gw))\s+(?:adalah\s+|itu\s+|ya\s+)?(.{2,60})$/iu.exec(value))&&!/^(?:tolong |coba )?(?:putar|mainkan|setel|play|buka|dengar|cari|tampilkan|lihat)/i.test(m[1])){
     const use=purpose(m[1]),app=/aplikasi|editor|browser|pemutar/i.test(value)&&use
     return {kind:app?'aplikasi':'kesukaan',slot:app?'app:'+use:'favorit:'+m[1].toLowerCase(),...(app?{app:m[2],use}:{}),text:cap(value)}
   }
   if(new RegExp('^'+me+'\\s+(?:sekarang\\s+)?(?:(?:be)?kerja\\s+(?:sebagai|jadi|di)\\s+\\S|(?:adalah\\s+|itu\\s+)?(?:seorang\\s+)?(?:'+jobs+')\\b)','i').test(value))return {kind:'pekerjaan',slot:'pekerjaan',text:cap(value)}
   // “Setiap pagi saya cek dependensi proyek” teaches a routine that the project tools learn and run themselves.
   if(!/\b(?:proyek|project|repo|git|skrip|script|dependensi|file|folder|kode)\b/i.test(value)&&new RegExp('^(?:'+me+'\\s+(?:biasanya|biasa|selalu|sering|jarang|terbiasa|(?:se)?tiap)\\s+\\S|(?:biasanya|(?:se)?tiap (?:hari|pagi|malam|sore|siang))\\s+'+me+'\\s+\\S)','i').test(value))return {kind:'kebiasaan',text:cap(value)}
-  if(new RegExp('^'+me+'\\s+(?:itu\\s+)?(?:(?:lebih|paling|sangat|suka banget|nggak|gak|ga|enggak|tidak|kurang)\\s+)*(?:suka|seneng|senang|demen|benci|prefer)\\s+\\S','i').test(value))return {kind:'kesukaan',text:cap(value)}
+  if(new RegExp('^'+me+'\\s+(?:itu\\s+)?(?:(?:lebih|paling|sangat|suka banget|nggak|gak|ga|enggak|tidak|kurang)\\s+)*(?:suka|seneng|senang|demen|benci|prefer)\\s+\\S','i').test(value)&&!/\b(?:ini|itu|tadi|barusan|kamu)[.!]?$/i.test(value))return {kind:'kesukaan',text:cap(value)}
   if(/^(?:mulai sekarang|seterusnya|lain kali|ke depannya|setiap (?:kali )?(?:jawab|menjawab)|kalau (?:jawab|menjawab)(?: aku| saya)?)[,\s]+(?:(?:selalu|kalau|jangan|tolong)\s+)*(?:jawab\w*|pakai|pake|gunakan|bahasa|balas|singkat|jelaskan|tulis)\b/i.test(value))return {kind:'cara jawab',slot:'jawab:'+(/bahasa/i.test(value)?'bahasa':/singkat|pendek|panjang|detail|lengkap/i.test(value)?'panjang':value.toLowerCase().slice(0,40)),text:cap(value)}
   return null
 }

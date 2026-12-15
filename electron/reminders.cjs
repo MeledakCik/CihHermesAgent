@@ -3,7 +3,7 @@ const {clean}=require('./quick-actions.cjs')
 const {parseTime,nextTime,whenText,clockText,lengthText,repeatText}=require('./reminder-time.cjs')
 
 // Reminders, alarms and timers. They are read, stored and fired on this PC and never reach a model or the server.
-const set='(?:(?:tolong\\s+)?(?:buat|bikin|pasang|tambah|set|setel|atur|nyala|hidup|mulai|start|jalan)(?:kan|in)?\\s+)'
+const set='(?:(?:tolong\\s+)?(?:buat|bikin|pasang|tambah|set|setel|atur|nyala|hidup|mulai|start|jalan|bunyi|aktif)(?:kan|in)?\\s+)'
 const starts={
   alarm:new RegExp('^(?:'+set+'?alarm(?:nya)?|bangun(?:in|kan))(?=\\s|$)','i'),
   timer:new RegExp('^(?:'+set+'?(?:timer(?:in|nya)?|hitung(?:an)? mundur|countdown))(?=\\s|$)','i'),
@@ -27,6 +27,9 @@ function reminderIntent(text,{now=new Date(),waiting=null}={}){
   let m
   if(new RegExp('^(?:(?:lihat|cek|daftar|tampilkan|tunjukkan|sebutkan|ada)\\s+)?(?:daftar\\s+|semua\\s+)?'+thing+'(?:\\s+(?:aku|saya|gue|yang|aktif|jalan|apa|aja|saja|ada|masih|lagi|sekarang|hari ini))*$').test(q)&&!/^(?:alarm|timer|pengingat|reminder)$/.test(q)
     ||new RegExp('^(?:(?:sisa|cek)\\s+timer(?:ku|nya)?|timer(?:ku|nya)?\\s+(?:berapa|sisa).*|(?:jam\\s+berapa|kapan)\\s+'+thing+'.*|'+thing+'(?:\\s+(?:aku|saya))?\\s+jam\\s+berapa.*)$').test(q))return {op:'list'}
+  // “Alarm apa saja yang sudah saya setel”, “apakah ada alarm untuk besok pagi”.
+  if(/\b(?:alarm|pengingat|timer)\b/.test(q)&&!/\b(?:cara|aplikasi|kode|suara|nada|rumah|mobil|kebakaran|kenapa|mengapa|untuk apa)\b/.test(q)&&
+    (/^(?:(?:beri|kasih) ?tahu (?:saya|aku) )?(?:apakah )?(?:(?:saya|aku) )?(?:ada|punya|adakah)(?:kah)? .*\b(?:alarm|pengingat|timer)\b/.test(q)||/^(?:apakah )?(?:alarm|pengingat|timer)(?: alarm)?(?: saya|ku)? (?:apa|mana|yang (?:sudah )?(?:saya|aku|di)|(?:sudah |di)(?:atur|setel|pasang))/.test(q)||/^apakah (?:alarm|pengingat|timer)\b.*\b(?:diatur|disetel|dipasang|aktif|nyala)/.test(q)||/^(?:daftar|lihat|cek) (?:alarm|pengingat|timer)\b/.test(q)))return {op:'list'}
   if((m=new RegExp('^(?:batal(?:kan|in)?|hapus(?:kan|in)?|mati(?:kan|in)|stop(?:kan)?|hentikan|cancel|buang)\\s+(semua\\s+)?('+thing+')(?:\\s+(.+))?$').exec(q))){
     const ref=(m[3]||'').replace(/^(?:yang|nomor|no\.?|untuk|buat)\s+/,'').trim()
     const kind=/^alarm/.test(m[2])?'alarm':/^timer/.test(m[2])?'timer':''
@@ -48,8 +51,10 @@ function reminderIntent(text,{now=new Date(),waiting=null}={}){
       if(time.at)return {op:'add',kind:waiting.kind,text:waiting.text,at:time.at,span:time.span,repeat:time.repeat||null,sure:time.sure,answer:true}
     }
   }
-  const raw=text.trim().replace(/^jangan lupa\s+(?=(?:tolong\s+)?ing[ae]t(?:kan|in))/i,'').replace(/^(?:(?:hey|hai|halo|oi|ok|oke|cik(?:\s?h[ae]rmes)?|tolong|coba|bisa|bantu|please|mohon|eh)[,\s]+)+/i,'')
+  const raw=text.trim().replace(/^jangan lupa\s+(?=(?:tolong\s+)?ing[ae]t(?:kan|in))/i,'').replace(/^(?:(?:hey|hai|halo|oi|ok|oke|cik(?:\s?h[ae]rmes)?|tolong|coba|bisa|bantu|please|mohon|eh)[,\s]+)+/i,'').replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+(?=(?:(?:pasang|setel|set|buat|bikin|atur)\s+)?(?:alarm|timer|pengingat)\b)/i,'')
   if(!/ing[ae]t(?:kan|in)|pengingat|reminder|remind|alarm|timer|bangun(?:in|kan)|hitung(?:an)? mundur|countdown|(?:kasih|kasi|beri)\s*(?:tahu|tau)/i.test(raw))return null
+  // “Beri tahu cuaca di Bogor besok” asks for the weather now.
+  if(/^(?:kasih|kasi|beri)\s*(?:tahu|tau)(?:kan)?\s+(?:(?:saya|aku)\s+)?(?:cuaca|suhu|ramalan|prakiraan|perkiraan|waktu|jam|tanggal)\b/i.test(raw))return null
   const time=parseTime(raw,{now,alarm:/alarm|bangun(?:in|kan)/i.test(raw)})
   let body=(time?time.rest:raw).replace(/^(?:[\s¦,]|(?:nanti|tolong|coba|bisa|bantu)(?=\s))+/iu,'')
   let kind=Object.keys(starts).find(name=>starts[name].test(body))

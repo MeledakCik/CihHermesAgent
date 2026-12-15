@@ -1,7 +1,8 @@
 // Routines the person sets up in plain words: a mode such as “mode kerja” that opens apps, plays music and turns on
 // Do Not Disturb, and a morning summary. Both run on this laptop without a model.
 const {randomUUID}=require('node:crypto')
-const {clean}=require('./quick-actions.cjs')
+const {clean,request}=require('./quick-actions.cjs')
+const {days}=require('./clock.cjs')
 const {parseTime,nextTime,clockText}=require('./reminder-time.cjs')
 const plain=(text,max=60)=>String(text||'').replace(/[*_`[\]<>|\r\n]/g,'').replace(/\s+/g,' ').trim().slice(0,max)
 const cap=text=>text&&text[0].toUpperCase()+text.slice(1)
@@ -22,6 +23,26 @@ function parseSteps(text){
   }
   return {steps:steps.slice(0,10),unknown}
 }
+// “Apakah besok hujan”, “perlu bawa payung nanti malam”, “cuaca minggu ini di Bogor”. Questions about why weather
+// happens, or about a year or a place in a story, are left to the model.
+function weatherIntent(text,now){
+  const q=request(text)
+  if(!/\b(?:cuaca(?:nya)?|hujan|gerimis|payung|jas hujan|suhu(?:nya)?|temperatur(?:nya)?|prakiraan|perkiraan|ramalan cuaca|mendung)\b/.test(q)||/\b(?:kenapa|mengapa|apa itu|penyebab|artinya|proses|terjadi|aplikasi|kode|api|tahun|asam|sejarah|global|cpu|gpu|prosesor|laptop|badan|tubuh|oven|kulkas|ac|mesin|lagu|puisi|cerita|film|harga|saham|salju|celcius ke|fahrenheit)\b/.test(q))return null
+  let day=0,span=1,rest=q
+  const take=pattern=>{const m=new RegExp('(?:^|\\s)(?:'+pattern+')(?=\\s|$)').exec(rest);if(m)rest=(rest.slice(0,m.index)+' '+rest.slice(m.index+m[0].length)).trim();return m}
+  if(take('(?:selama |untuk )?(?:seminggu(?: ini| ke depan)?|minggu ini|pekan ini|7 hari(?: ke depan)?|tujuh hari(?: ke depan)?|beberapa hari(?: ke depan)?)'))span=7
+  else if(take('(?:di )?akhir (?:pekan|minggu)(?: ini)?')){day=(6-now.getDay()+7)%7;span=day===6?1:2}
+  else if(take('besok(?: (?:pagi|siang|sore|malam))?'))day=1
+  else if(take('lusa'))day=2
+  else{const m=take('(?:hari )?('+days.join('|')+')(?: (?:ini|besok|nanti))?(?: (?:pagi|siang|sore|malam))?');if(m&&!/ (?:depan|lalu)/.test(rest))day=(days.indexOf(m[1])-now.getDay()+7)%7}
+  if(/\b(?:kemarin|depan|lalu|bulan|tanggal|\d{3,})\b/.test(rest))return null
+  const place=/\b(?:di|kota|daerah|untuk)\s+(?!(?:luar|sini|sana|rumah|malam|pagi|siang|sore|hari|saya|aku)\b)([\p{L}][\p{L}'-]*(?:\s[\p{L}'-]+){0,2}?)(?=\s+(?:hari ini|sekarang|saat ini|nanti|malam ini|pagi ini|siang ini|sore ini|gimana|bagaimana|apa|akan|hujan|ga|nggak|gak|tidak)\b|$)/u.exec(rest)
+  const bare=/^(?:(?:cek|lihat|info|bagaimana|gimana|laporkan|apa kondisi)\s+)?cuaca\s+([\p{L}]{4,20}(?:\s[\p{L}]{4,20})?)(?:\s+(?:sekarang|hari ini|saat ini))?$/u.exec(rest)
+  const loose=/^(?:hari|ini|saat|sekarang|terkini|seperti|bagus|buruk|cerah|panas|dingin|hujan|yang|akan|ringan|gimana|bagaimana|disini)\b/
+  const city=place?.[1]||bare&&!loose.test(bare[1])&&bare[1]||''
+  const left=(city?rest.replace(city,' '):rest).replace(/\b(?:cuaca(?:nya)?|hujan|gerimis|payung|jas|suhu(?:nya)?|temperatur(?:nya)?|prakiraan|perkiraan|ramalan|mendung|cek|lihat|info|apa|apakah|akan|akankah|bakal|adakah|ada|kah|haruskah|harus|perlu|perlukah|butuh|membutuhkan|saya|aku|kita|bawa|membawa|pakai|memakai|bagaimana|gimana|berapa|sebutkan|laporkan|kondisi|persentase|kemungkinan|peluang|hari|ini|malam|pagi|siang|sore|sekarang|saat|terkini|nanti|di|kota|daerah|untuk|luar|sini|disini|sana|panas|dingin|cerah|bagus|buruk|lebih|tetap|sama|atau|tidak|ga|gak|nggak|benar|turun|deras|kira|jawa|barat|timur|tengah|utara|selatan|yang|dan|keluar|itu)\b/g,' ').trim()
+  return left?null:{op:'weather',day,span,city}
+}
 function routineIntent(text,{now=new Date()}={}){
   if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/\?+$/,'').trim()
@@ -34,6 +55,8 @@ function routineIntent(text,{now=new Date()}={}){
   }
   if((m=/^(?:kota(?:ku| saya| aku)?|aku (?:tinggal )?di kota|lokasi cuaca)\s*(?:adalah|itu|:|di)?\s+([\p{L}][\p{L} .'-]{2,40})$/u.exec(q))&&!/\b(?:apa|mana|besar|terbesar|terindah|bagus|di|yang|ini|itu)\b/.test(m[1]))return {op:'city',name:m[1].trim()}
   if((m=/^(?:(?:cek|lihat|info|gimana|bagaimana|berapa)\s+)?(?:cuaca|prakiraan cuaca)(?:nya)?(?:\s+(hari ini|sekarang|besok|lusa))?(?:\s+(?:di|kota)\s+([\p{L}][\p{L} .'-]{2,40}?))?(?:\s+(hari ini|sekarang|besok|lusa))?(?:\s+(?:gimana|bagaimana|apa))?$/u.exec(q)))return {op:'weather',day:{besok:1,lusa:2}[m[1]||m[3]]||0,city:m[2]?.trim()||''}
+  const sky=weatherIntent(text,now)
+  if(sky)return sky
   if(/^(?:daftar|lihat|cek|tampilkan)\s+(?:(?:semua|daftar)\s+)?(?:mode(?:ku|nya)?|rutinitas(?:ku)?)$|^(?:rutinitas(?:ku)?|mode apa (?:aja|saja)(?: yang ada)?)$/.test(q))return {op:'list'}
   if((m=new RegExp('^(?:hapus|buang)\\s+mode\\s+'+word+'$').exec(q))&&!taken.test(m[1]))return {op:'forget',mode:m[1]}
   if((m=new RegExp('^(?:selesai|udahan|akhiri|matikan|matiin|stop|keluar(?:\\s+dari)?)\\s+(?:mode\\s+)?'+word+'$').exec(q))&&(/\bmode\b/.test(q)||/^selesai kerja$/.test(q))&&!taken.test(m[1]))return {op:'end',mode:m[1]}
@@ -130,7 +153,7 @@ function createRoutines({read,write,quick,quiet,weather,agenda=async()=>null,mai
     if(intent.op==='weather'){
       const place=intent.city?await weather.findCity(intent.city,{signal}):city
       if(!place)return intent.city?'Kota “'+plain(intent.city)+'” tidak ditemukan.':'Kamu di kota mana? Bilang **kotaku Bandung**, nanti kuingat.'
-      return '**Cuaca '+place.name+'**\n\n'+await weather.forecast(place,{day:intent.day,signal})
+      return '**Cuaca '+place.name+'**\n\n'+await weather.forecast(place,{day:intent.day,span:intent.span,signal})
     }
     if(intent.op==='list'){
       const rows=Object.entries(modes).filter(([,steps])=>steps.length)

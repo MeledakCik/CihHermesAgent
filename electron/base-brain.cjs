@@ -2,7 +2,8 @@
 // which projects are open. Nothing here leaves the laptop.
 const os=require('node:os')
 const fs=require('node:fs/promises')
-const {clean}=require('./quick-actions.cjs')
+const {clean,request}=require('./quick-actions.cjs')
+const {clockIntent,answerClock,spoken}=require('./clock.cjs')
 const editors={code:'VS Code','code - insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',devenv:'Visual Studio',idea64:'IntelliJ IDEA',studio64:'Android Studio',
   pycharm64:'PyCharm',webstorm64:'WebStorm',phpstorm64:'PhpStorm',rider64:'Rider',goland64:'GoLand',clion64:'CLion',sublime_text:'Sublime Text'}
 const opened=/\b(?:aktif|(?:di)?buka|terbuka|kebuka|jalan|berjalan|dikerja(?:kan|in)|kerjakan)\b/
@@ -27,10 +28,15 @@ function knowledgeFor(text,entries=bundled){
 function baseIntent(text){
   if(typeof text!=='string'||text.length>160||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/\?+/g,'').trim()
-  if(/^(?:(?:sekarang )?jam berapa(?: sekarang| ini)?|(?:cek )?jam sekarang)$/.test(q))return {op:'time'}
-  if(/^(?:(?:hari ini |sekarang )?(?:hari apa|tanggal berapa)(?: sekarang| ini| hari ini)?|(?:cek )?tanggal (?:sekarang|hari ini))$/.test(q))return {op:'date'}
+  const clock=clockIntent(request(text))
+  if(clock)return clock
   const sum=/^(?:(?:berapa|hitung(?:kan|in)?|hasil(?: dari)?)\s+)?([-\d\s.,+*/x×÷:()^%]+)(?:\s*(?:=|berapa))?$/.exec(q)
   if(sum&&/\d\s*[+*/x×÷:^%-]\s*[(\d-]/.test(sum[1])&&!/^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$|^\d{1,2}:\d{2}$/.test(sum[1].trim())&&calculate(sum[1])!==null)return {op:'sum',text:sum[1].trim()}
+  // “Berapa tujuh kali delapan”, “15 persen dari 200 ribu”.
+  const said=spoken(request(text)).replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
+  const part=/^([\d.,]+)\s*(?:%|persen)\s+(?:dari\s+)?([\d.,]+)$/.exec(said)
+  const worded=part?part[2]+'*'+part[1]+'/100':said.replace(/\s+(?:di)?(?:tambah(?:kan)?|plus)(?: dengan)?\s+/g,' + ').replace(/\s+(?:di)?(?:kurang(?:i|kan)?|minus)(?: dengan)?\s+/g,' - ').replace(/\s+(?:di)?kali(?:kan)?(?: dengan)?\s+/g,' * ').replace(/\s+(?:di)?(?:bagi|per)(?: dengan)?\s+/g,' / ')
+  if(worded!==q&&/^[\d.,]+(?:\s*[-+*/]\s*[\d.,]+)+$/.test(worded)&&calculate(worded)!==null)return {op:'sum',text:worded}
   if(acts.test(q))return null
   const pc=/\b(?:pc|komputer|laptop|windows)(?: ?(?:ku|saya|aku|gue|ini))?\b/
   if(/\b(?:pro[jy]ek|project|vs ?code|visual studio|cursor|editor)/.test(q)&&opened.test(q)&&asks.test(q)&&(pc.test(q)||/\b(?:vs ?code|visual studio|cursor|editor)/.test(q)||/\b(?:lagi|sedang|yang) (?:di ?)?(?:buka|aktif|terbuka|kebuka|dikerja)/.test(q)))return {op:'projects'}
@@ -71,6 +77,7 @@ function projectOf({app,title}){
 }
 const size=bytes=>(bytes/1073741824).toLocaleString('id-ID',{maximumFractionDigits:1})+' GB'
 async function answerBase(intent,{windows,current='',now=new Date(),battery=async()=>null}={}){
+  if(['zone','day','which','shift'].includes(intent.op))return answerClock(intent,now)
   if(intent.op==='time')return 'Sekarang jam **'+now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'**.'
   if(intent.op==='date')return 'Hari ini **'+now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'**.'
   if(intent.op==='sum')return intent.text.replace(/\*/g,'×')+' = **'+Number(calculate(intent.text).toPrecision(12)).toLocaleString('id-ID',{maximumFractionDigits:8})+'**'

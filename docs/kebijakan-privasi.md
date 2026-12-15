@@ -51,7 +51,7 @@ Untuk pembaruan, aplikasi memeriksa versi baru di GitHub. GitHub menerima alamat
 
 Permintaan, potongan percakapan yang terkait, ingatan proyek, dan catatan yang cocok dikirim ke penyedia model yang kamu pilih, misalnya ChatGPT, GitHub Copilot, Claude, Gemini, DeepSeek, Mistral, Grok, Groq, atau OpenRouter. Penyedia itu punya kebijakannya sendiri. Model lokal lewat Ollama berjalan di laptopmu.
 
-Model bawaan **Cik Hermes** bukan model terpisah. Untuk tiap permintaan, Cik Hermes memilih salah satu penyedia yang sudah kamu sambungkan di laptop itu sesuai jenis tugas, dan jawabannya selalu menyebut penyedia yang menjawab. Kalau penyedia itu kehabisan kuota atau belum login, aplikasi bertanya dulu sebelum mengirim permintaan yang sama ke penyedia lain. Permintaan tidak dikirim ke server CikHarmes.
+Model bawaan **Cik Hermes** bukan model terpisah. Untuk tiap permintaan, Cik Hermes memilih salah satu penyedia yang sudah kamu sambungkan di laptop itu sesuai jenis tugas, dan jawabannya selalu menyebut penyedia yang menjawab. Kalau penyedia itu kehabisan kuota atau belum login, aplikasi bertanya dulu sebelum mengirim permintaan yang sama ke penyedia lain. Selama kuota itu masih habis, permintaan berikutnya langsung memakai penyedia lain yang sudah kamu sambungkan. Permintaan tidak dikirim ke server CikHarmes.
 
 Login ChatGPT dan GitHub Copilot ditangani aplikasi resmi mereka (Codex CLI dan Copilot CLI) di laptopmu. API key yang kamu tempel disimpan terenkripsi di laptop itu saja dan hanya diteruskan ke penyedianya sendiri.
 

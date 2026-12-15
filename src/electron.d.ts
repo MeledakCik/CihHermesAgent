@@ -62,6 +62,7 @@ type HermesSettings = {
   workspacePath: string
   projectFolders: string[]
   provider: 'auto' | 'codex' | 'hermes' | 'copilot'
+  cikMode: 'flash' | 'pro'
   codexModel: string
   thinking: string
   hermesProvider: 'default' | 'nous' | 'openai-codex' | 'anthropic' | 'gemini' | 'deepseek' | 'custom'

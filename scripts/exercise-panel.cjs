@@ -75,7 +75,7 @@ async function testPanel({win,js,until,delay,send,first}){
     await until(()=>js('document.querySelector(".options-trigger").innerText') .then(label=>label===chosen),'actual model selection')
     await click('.options-trigger')
     await click('#model-choice-0')
-    await until(()=>js('document.querySelector(".options-trigger").innerText==="Cik Hermes"'),'reset selection')
+    await until(()=>js('document.querySelector(".options-trigger").innerText==="cik-flash-v1"'),'reset selection')
   }else await click('.options-trigger')
   await click('[aria-label="Tool proyek"]')
   await until(()=>js('document.querySelector(".saved-tool")?.innerText.includes("ringkas proyek")'),'tool list')

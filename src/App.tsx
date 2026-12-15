@@ -224,7 +224,7 @@ function App() {
     : undefined
   const effectiveProviderKey: ProviderKey | undefined = settings?.provider === 'auto' ? autoProviderKey : settings?.provider
   const effectiveProviderStatus = effectiveProviderKey && boot ? boot.providers[effectiveProviderKey] : undefined
-  const providerName = settings?.provider === 'auto' ? 'Cik Hermes' : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Belum terhubung'
+  const providerName = settings?.provider === 'auto' ? (settings.cikMode === 'pro' ? 'cik-pro-v1' : 'cik-flash-v1') : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Belum terhubung'
 
   useEffect(() => {
     let cancelled = false
@@ -492,7 +492,7 @@ function App() {
     finally { dispatching.current = false }
     const id = crypto.randomUUID()
     const providerAtSend = boot.settings.provider === 'auto'
-      ? 'Cik Hermes'
+      ? boot.settings.cikMode === 'pro' ? 'cik-pro-v1' : 'cik-flash-v1'
       : effectiveProviderKey === 'hermes'
         ? hermesModelLabels[boot.settings.hermesProvider]
         : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Auto provider'

@@ -1,0 +1,7 @@
+{
+  "date": "15 Desember 2026",
+  "questions": 12,
+  "answers": 24,
+  "flash": { "correct": 21, "seconds": 0.9, "model": "openai/gpt-oss-20b" },
+  "pro": { "correct": 24, "seconds": 2.1, "model": "openai/gpt-oss-120b" }
+}

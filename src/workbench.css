@@ -55,7 +55,8 @@
 .choice-scroll:has(.model-item:hover) .highlighted:not(:hover) { background:none; }
 .model-item button[aria-selected=true] svg { color:#a7c5ff; }
 .model-item button:disabled { color:#9399a3; cursor:default; }
-.model-item em { font-size:11px; font-style:normal; }
+.model-item em { margin-left:auto; padding-left:12px; color:#9399a3; font-size:11px; font-style:normal; }
+.model-item em + svg { margin-left:10px; }
 .model-popover .star { margin-right:3px; color:#afb7c4; opacity:0; }
 .model-item:hover .star,.model-item:focus-within .star,.model-item .star[aria-pressed=true] { opacity:1; }
 .model-item .star:hover,.model-item .star[aria-pressed=true] { color:#ffd284; }

@@ -9,22 +9,31 @@ const work=/\b(?:migrasi|arsitektur|implementasi|refactor|debug|aplikasi|riset|a
 const fits=({provider,kind,text,isolated,servers=0,interaction=false})=>
   lanes.includes(provider)&&!interaction&&!servers&&(isolated||((['light','normal'].includes(kind)||kind==='deep'&&text.length<=900&&!work.test(text))&&!needsTools.test(text)))
 const version=id=>Number(/(\d+(?:\.\d+)?)/.exec(id)?.[1]||0)
+const groqModels={
+  flash:['openai/gpt-oss-20b','llama-3.1-8b-instant','openai/gpt-oss-120b','llama-3.3-70b-versatile'],
+  pro:['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b'],
+}
+// Only these models are known to accept the setting. Others would refuse the whole request.
+const effortFor=(provider,model,mode)=>provider==='groq'&&/^openai\/gpt-oss-/.test(model)?({flash:'low',pro:'high'})[mode]||'':''
 // A sensible fast model when the user has not picked one. Other providers need the user's own choice.
-function pick(provider,ids){
+function pick(provider,ids,mode=''){
   if(provider==='gemini'){
+    const strong=mode==='pro'?ids.filter(id=>/^gemini-\d+(?:\.\d+)?-pro(?:-preview)?$/.test(id)):[]
+    if(strong.length)return strong.sort((a,b)=>/preview/.test(a)-/preview/.test(b)||version(b)-version(a))[0]
     const flash=ids.filter(id=>/^gemini-\d+(?:\.\d+)?-flash(?:-preview)?$/.test(id))
     return flash.sort((a,b)=>/preview/.test(a)-/preview/.test(b)||version(b)-version(a))[0]||''
   }
-  if(provider==='groq')return ['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b'].find(id=>ids.includes(id))||''
+  if(provider==='groq')return (groqModels[mode]||groqModels.pro).find(id=>ids.includes(id))||''
   if(provider==='local')return ids[0]||''
   return ''
 }
 const picked=new Map()
-async function modelFor(provider,key,{load=list,now=Date.now}={}){
-  const old=picked.get(provider)
+async function modelFor(provider,key,{load=list,now=Date.now,mode=''}={}){
+  const slot=provider+'|'+mode
+  const old=picked.get(slot)
   if(old&&now()-old.at<3600000)return old.id
-  const id=pick(provider,await load(provider,{key}))
-  if(id)picked.set(provider,{id,at:now()})
+  const id=pick(provider,await load(provider,{key}),mode)
+  if(id)picked.set(slot,{id,at:now()})
   return id
 }
 async function* events(body){
@@ -45,7 +54,7 @@ async function* events(body){
   }
 }
 // Streams one answer. When the provider stops at its length limit, the same answer is continued.
-async function ask({provider,key,model,prompt,signal,onText=()=>{},request=fetch,idle=45000}){
+async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},request=fetch,idle=45000}){
   const source=sources[provider]
   let text=''
   for(let round=0;round<3;round++){
@@ -59,7 +68,7 @@ async function ask({provider,key,model,prompt,signal,onText=()=>{},request=fetch
     alive()
     try{
       const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
-        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true})})
+        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true,...(effort?{reasoning_effort:effort}:{})})})
       if(!response.ok)throw Error('HTTP '+response.status+' '+(await response.text().catch(()=>'')).slice(0,600))
       for await(const row of events(response.body)){
         alive()
@@ -78,4 +87,4 @@ async function ask({provider,key,model,prompt,signal,onText=()=>{},request=fetch
   }
   return {text,finish:'length'}
 }
-module.exports={ask,events,fits,pick,modelFor,lanes}
+module.exports={ask,events,fits,pick,modelFor,effortFor,lanes}

@@ -20,6 +20,7 @@ test('Cik Hermes picks a connected provider by kind of task and skips busy ones'
   assert.equal(cik.plan({text:'halo apa kabar',ready,keys:['groq'],model:{provider:'groq',id:'llama-3.3-70b'}})[0].id,'groq')
   assert.deepEqual(cik.plan({text:'refactor aplikasi',ready,keys:['claude'],skip:['codex']}).map(r=>r.id),['claude','copilot'])
   assert.equal(cik.label(deep[1]),'Cik Hermes · Claude')
+  assert.equal(cik.label(deep[1],'pro'),'cik-pro-v1 · Claude')
 })
 test('Cik Hermes never routes to providers that are not connected',()=>{
   assert.deepEqual(cik.plan({text:'halo',ready:{codex:{available:true,authenticated:false},copilot:{available:false},hermes:{available:false}},keys:['claude']}),[])
@@ -73,4 +74,22 @@ test('Claude model lists use Anthropic headers, not a bearer token',async()=>{
   assert.equal(seen.headers.authorization,undefined)
   const gemini=async()=>({ok:true,status:200,json:async()=>({data:[{id:'models/gemini-2.5-flash'}]})})
   assert.deepEqual(await sources.list('gemini',{key:'k',request:gemini}),['gemini-2.5-flash'])
+})
+
+test('flash takes the quickest provider for direct answers, pro always the strongest',()=>{
+  const ready={codex:{available:true,authenticated:true},copilot:{available:false},hermes:{available:true}},keys=['claude','groq']
+  const first=(text,more)=>cik.plan({text,ready,keys,...more})[0].id
+  assert.equal(first('analisis kelebihan belajar malam',{mode:'flash',direct:true}),'groq')
+  assert.equal(first('refactor arsitektur proyek ini',{mode:'flash'}),'codex','long project work still needs a full agent')
+  assert.equal(first('halo apa kabar',{mode:'pro',direct:true}),'codex')
+  assert.equal(first('halo apa kabar',{mode:'pro',skip:['codex']}),'claude')
+  assert.equal(first('halo apa kabar',{mode:'pro',skip:['codex','claude']}),'groq')
+  assert.equal(cik.modeOf('lain'),'flash')
+  const lane=require('../electron/fast-lane.cjs'),ids=['openai/gpt-oss-120b','openai/gpt-oss-20b']
+  assert.equal(lane.pick('groq',ids,'flash'),'openai/gpt-oss-20b')
+  assert.equal(lane.pick('groq',ids,'pro'),'openai/gpt-oss-120b')
+  assert.equal(lane.pick('gemini',['gemini-3-flash','gemini-3-pro'],'pro'),'gemini-3-pro')
+  assert.equal(lane.pick('gemini',['gemini-3-flash'],'pro'),'gemini-3-flash')
+  assert.equal(lane.effortFor('groq','openai/gpt-oss-120b','pro'),'high')
+  assert.equal(lane.effortFor('groq','llama-3.3-70b-versatile','pro'),'','other models refuse the setting')
 })

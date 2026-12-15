@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Search, Settings2, Star } from 'lucide-react'
 
 type Change = Partial<HermesSettings>
-type Choice = { key:string; label:string; group:string; change:Change; reason?:string }
+type Choice = { key:string; label:string; group:string; change:Change; reason?:string; note?:string }
 type Props = Pick<HermesBootstrap,'settings'|'codexModels'|'providers'|'modelCatalog'|'localModels'> & {
   onPersist:(patch:Change)=>Promise<boolean>
   configure:()=>void
@@ -23,13 +23,14 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
   const root=useRef<HTMLDivElement>(null)
   const trigger=useRef<HTMLButtonElement>(null)
   const customId=s.modelId || (s.localModel==='local-auto'?'':s.localModel) || s.hermesModel
-  const selected=s.provider==='auto'?'auto':s.provider==='copilot'?'copilot':s.provider==='codex'?'codex/'+s.codexModel:
+  const selected=s.provider==='auto'?'auto/'+s.cikMode:s.provider==='copilot'?'copilot':s.provider==='codex'?'codex/'+s.codexModel:
     s.modelProvider==='default'?'hermes/'+s.hermesProvider:'provider/'+s.modelProvider
   const needHermes=providers.hermes.available?'':'Perlu Hermes'
   const needCopilot=providers.copilot?.available?'':'Perlu CLI'
   const needCodex=!providers.codex.available?'Perlu CLI':providers.codex.authenticated===false?'Perlu login':''
   const base:Choice[]=[
-    {key:'auto',label:'Cik Hermes',group:'Model bawaan',change:{provider:'auto'}},
+    {key:'auto/flash',label:'cik-flash-v1',note:'Cepat',group:'Model bawaan · Cik Hermes',change:{provider:'auto',cikMode:'flash'}},
+    {key:'auto/pro',label:'cik-pro-v1',note:'Lebih teliti',group:'Model bawaan · Cik Hermes',change:{provider:'auto',cikMode:'pro'}},
     ...[{slug:'',displayName:'Default Codex'},...codexModels].map(({slug,displayName}):Choice=>({
       key:'codex/'+slug,label:displayName,group:'Codex · ChatGPT',change:{provider:'codex',modelProvider:'codex',codexModel:slug},reason:needCodex,
     })),
@@ -45,7 +46,7 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
       .filter(([id])=>selected==='hermes/'+id).map(([id,label]):Choice=>({key:selected,label,group:'Hermes',change:{provider:'hermes',hermesProvider:id},reason:needHermes})),
   ]
   const active=base.find(c=>c.key===selected)
-  const label=s.provider==='auto'?'Cik Hermes':((s.provider==='hermes'||s.provider==='copilot') && customId) || active?.label || s.codexModel || 'Pilih model'
+  const label=s.provider==='auto'?active?.label||'cik-flash-v1':((s.provider==='hermes'||s.provider==='copilot') && customId) || active?.label || s.codexModel || 'Pilih model'
   const text=query.trim()
   const rows=base.map(c=>stars.includes(c.key)?{...c,group:'Favorit'}:c)
     .filter(c=>(c.label+' '+c.key+' '+c.group).toLowerCase().includes(text.toLowerCase()))
@@ -94,14 +95,14 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
           {row.group!==rows[i-1]?.group&&<small>{row.group}</small>}
           <div className={'model-item'+(cursor===i?' highlighted':'')}>
             <button id={'model-choice-'+i} type="button" role="option" aria-selected={row.key===selected} disabled={!!row.reason}
-              title={row.label} onClick={()=>choose(row)}><span>{row.label}</span>{row.reason?<em>{row.reason}</em>:row.key===selected&&<Check size={15}/>}</button>
+              title={row.label} onClick={()=>choose(row)}><span>{row.label}</span>{(row.reason||row.note)&&<em>{row.reason||row.note}</em>}{!row.reason&&row.key===selected&&<Check size={15}/>}</button>
             {row.key!=='custom'&&<button className="star" aria-pressed={stars.includes(row.key)} aria-label={'Favorit '+row.label} onClick={()=>star(row)}>
               <Star size={13} fill={stars.includes(row.key)?'currentColor':'none'}/></button>}
           </div>
         </div>)}
       </div>
       {(s.provider==='hermes'||s.provider==='copilot')&&<small>Ketik ID model untuk {active?.label || 'Hermes'}.</small>}
-      {s.provider==='auto'&&<small>Cik Hermes memilih model tersambung sesuai tugas dan menyebut model yang menjawab.</small>}
+      {s.provider==='auto'&&<small>Keduanya memakai model yang kamu sambungkan dan menyebut model yang menjawab.</small>}
       <button className="configure" onClick={()=>{close();configure()}}><Settings2 size={14}/> Kelola koneksi model</button>
     </div>}
   </div>

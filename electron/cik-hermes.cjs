@@ -13,6 +13,10 @@ const order={
   light:['groq','gemini','codex','copilot','claude','deepseek','mistral','openai','xai','openrouter','nous','local'],
   visual:['codex','claude','gemini','copilot','openai','xai','openrouter','nous'],
 }
+// Two ways to use the same connected providers. Flash takes the quickest one whenever a direct answer is enough.
+// Pro always takes the strongest one and lets it think longer. Neither is a model of its own.
+const modes={flash:'cik-flash-v1',pro:'cik-pro-v1'}
+const modeOf=value=>Object.hasOwn(modes,value)?value:'flash'
 // Hermes providers that need a model id chosen by the user before they can answer.
 const needsModel=['openai','local']
 
@@ -32,17 +36,19 @@ function targets({ready={},keys=[],local=false,nous=false,model={}}){
   return list
 }
 // Returns the providers to try, best first. Tasks that control Windows apps need the Hermes runtime.
-function plan({text='',interaction=false,skip=[],...state}){
+// direct: the request can be answered without the full agent runtime.
+function plan({text='',interaction=false,skip=[],mode='',direct=false,...state}){
   const kind=classify(text)
   const list=targets(state)
-  let ids=order[kind].filter(id=>list[id]&&!skip.includes(id))
+  const rank=kind==='visual'||interaction?kind:mode==='pro'?'deep':mode==='flash'&&direct?'light':kind
+  let ids=order[rank].filter(id=>list[id]&&!skip.includes(id))
   if(interaction)ids=ids.filter(id=>list[id].runtime==='hermes')
   // A provider the user picked for its model id goes first among those that fit the task.
-  if(state.model?.provider&&ids.includes(state.model.provider)&&kind!=='light')ids=[state.model.provider,...ids.filter(id=>id!==state.model.provider)]
+  if(state.model?.provider&&ids.includes(state.model.provider)&&rank!=='light')ids=[state.model.provider,...ids.filter(id=>id!==state.model.provider)]
   const rows=ids.map(id=>({id,...list[id],label:names[id],kind}))
   // Hermes may also have its own provider set up with `hermes model`; it is the last resort.
   if(state.ready?.hermes?.available&&!skip.includes('hermes')&&(interaction||!rows.length))rows.push({id:'hermes',runtime:'hermes',modelProvider:'default',label:'Hermes',kind})
   return rows
 }
-const label=row=>'Cik Hermes · '+(row?.label||'model')
-module.exports={plan,targets,label,names,order,ids:Object.keys(names)}
+const label=(row,mode)=>(modes[mode]||'Cik Hermes')+' · '+(row?.label||'model')
+module.exports={modes,modeOf,plan,targets,label,names,order,ids:Object.keys(names)}

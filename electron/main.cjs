@@ -192,6 +192,7 @@ const defaultSettings = () => ({
   workspacePath: DEFAULT_WORKSPACE,
   projectFolders: [],
   provider: 'auto',
+  cikMode: 'flash',
   codexModel: '',
   thinking: '',
   hermesProvider: 'default',
@@ -588,6 +589,7 @@ async function loadSettings() {
       : content.toString('utf8')
     settingsCache = { ...defaultSettings(), ...JSON.parse(decoded) }
     if (!['auto', 'codex', 'hermes', 'copilot'].includes(settingsCache.provider)) settingsCache.provider = 'auto'
+    settingsCache.cikMode = cikHermes.modeOf(settingsCache.cikMode)
     for (const key of ['codexModel', 'hermesModel']) {
       if (typeof settingsCache[key] !== 'string' || (settingsCache[key] && !/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(settingsCache[key]))) settingsCache[key] = ''
     }
@@ -635,6 +637,7 @@ async function saveSettings(next) {
   candidate.projectFolders = [...new Set([candidate.workspacePath, ...(Array.isArray(candidate.projectFolders) ? candidate.projectFolders : [])]
     .filter(folder => typeof folder === 'string' && path.isAbsolute(folder)).map(folder => path.resolve(folder)))].slice(0,50)
   if (!['auto', 'codex', 'hermes', 'copilot'].includes(candidate.provider)) candidate.provider = 'auto'
+  candidate.cikMode = cikHermes.modeOf(candidate.cikMode)
   for (const key of ['codexModel', 'hermesModel']) {
     const model = typeof candidate[key] === 'string' ? candidate[key].trim() : ''
     if (model && !/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(model)) throw new Error('ID model hanya boleh berisi huruf, angka, titik, garis bawah, titik dua, garis miring, plus, atau tanda hubung.')
@@ -1743,8 +1746,11 @@ function startChat(event, request) {
     const quota=autoRoute?await learning.quota('codex'):undefined
     // Cik Hermes: pick among the providers connected on this laptop, skipping those out of quota.
     let target=null
+    const cikMode=preferred==='auto'?cikHermes.modeOf(settings.cikMode):''
+    const quick={provider:'groq',kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
+    const quickFit=fastLane.fits(quick)||toolLane.fits(quick)
     if(preferred==='auto'){
-      const state={text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
+      const state={mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId}}
       const spent=await quotaStore.busy()
@@ -1761,7 +1767,7 @@ function startChat(event, request) {
         return giveUp(await quotaMessage(quotas.accountOf(empty[0],account)))
       }
       if(!target)throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model, lalu hubungkan ChatGPT (Codex) atau GitHub Copilot, atau simpan API key Claude, Gemini, atau provider lain.')
-      if(attempt||target.id!=='codex')send('activity','Cik Hermes · '+target.label+' · '+router.labels[target.kind],'agent')
+      if(attempt||target.id!=='codex')send('activity',cikHermes.label(target,cikMode)+' · '+router.labels[target.kind],'agent')
     }
     const chosen = target ? target.runtime : needsLocalInteraction ? 'hermes' : preferred
     // Which Hermes provider runs this request, and the model id the user picked for it, if any.
@@ -1801,7 +1807,7 @@ function startChat(event, request) {
     send('status', `Sisa estimasi ${tokenBudget.remaining.toLocaleString('id-ID')} token setelah konteks`)
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
-      thinking:settings.thinking||(chosen==='codex'&&settings.smartMode!==false?router.effort(request.prompt):''),text:request.prompt,quota,remaining:tokenBudget.remaining,budget:settings.budgetTokens,
+      thinking:settings.thinking||(chosen==='codex'&&cikMode==='pro'?'high':chosen==='codex'&&settings.smartMode!==false?router.effort(request.prompt):''),text:request.prompt,quota,remaining:tokenBudget.remaining,budget:settings.budgetTokens,
       enabled:autoRoute&&chosen==='codex',blocked:limits.filter(r=>r.provider===chosen&&r.model).map(r=>r.model)})
     if(autoRoute)send('activity','Model · '+(selection.model||providerBudgetName)+' · '+selection.reason,'agent')
     const servers = (isolated?[]:request.mcpServerIds || [])
@@ -1815,7 +1821,8 @@ function startChat(event, request) {
       const task={provider:hermesSource,kind:selection.kind,text:request.prompt,isolated,servers:servers.length,interaction:needsLocalInteraction}
       const direct=fastLane.fits(task)
       if(direct||toolLane.fits(task)){
-        lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource]).catch(()=>'')
+        // Work with tools needs the stronger model in both modes.
+        lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys?.[hermesSource],{mode:direct?cikMode:cikMode&&'pro'}).catch(()=>'')
         // Small project tasks use the built-in tools, with the same approval cards as in chat.
         laneWorks=!!lane&&!direct
         if(laneWorks&&!toolLane.fits({...task,model:lane})){lane='';laneWorks=false}
@@ -1886,7 +1893,7 @@ function startChat(event, request) {
       throw new Error('Provider yang dipilih tidak didukung di dalam aplikasi.')
     }
 
-    const providerLabel = target ? cikHermes.label(target) : runtimeName
+    const providerLabel = target ? cikHermes.label(target,cikMode) : runtimeName
     if (skillMeta) send('activity', 'Skill · ' + skillMeta.name, 'agent')
     const connectedNames = servers.filter(server => server.transport !== 'sse').map(server => server.name)
     if (chosen === 'codex' && connectedNames.length) send('activity', 'MCP dikonfigurasi · ' + connectedNames.join(', '), 'agent')
@@ -2024,7 +2031,7 @@ function startChat(event, request) {
           laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
         } else {
           // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
-          laneText=(await fastLane.ask({...asking,prompt:prompt.replace('\n\n'+guidance,'')})).text
+          laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode),prompt:prompt.replace('\n\n'+guidance,'')})).text
         }
         exitCode=0
       } catch(error) {
@@ -2129,7 +2136,7 @@ function startChat(event, request) {
       }
       // Another provider is offered only when this one is out of quota, not signed in, lacks the model or is missing.
       const unusable=spawnError||/429|quota|usage.limit|rate.?limit|batas penggunaan|401|403|unauthori[sz]ed|not logged in|login required|authenticat|invalid.api.key|model.not.found|unknown model|not found: model/i.test([stderr,streamError,hermesResult?.error].join(' '))
-      const next=unusable&&cikHermes.plan({text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
+      const next=unusable&&cikHermes.plan({mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',
         skip:[...skipped,target.id,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)]})[0]
@@ -2137,7 +2144,7 @@ function startChat(event, request) {
         clearTimeout(budgetTimerForTask)
         await learning.usage(source,Math.ceil(prompt.length/4),toolCallCount,false).catch(()=>{})
         await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
-        send('activity','Cik Hermes · pindah ke '+next.label,'agent')
+        send('activity',cikHermes.modes[cikMode]+' · pindah ke '+next.label,'agent')
         return executeProvider('auto',attempt+1,[...skipped,target.id])
       }
     }

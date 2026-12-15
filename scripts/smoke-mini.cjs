@@ -1,0 +1,43 @@
+// Opens the mini bar with a fake answer source and checks the round trip. Captures only its own page.
+const assert=require('node:assert/strict')
+const {app}=require('electron')
+const path=require('node:path')
+const fs=require('node:fs')
+const os=require('node:os')
+const {setTimeout:delay}=require('node:timers/promises')
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'cikharmes-mini-')))
+const {createMiniBar}=require('../electron/mini-bar.cjs')
+const out=process.argv.find(arg=>arg.startsWith('--out='))?.slice(6)
+app.whenReady().then(async()=>{
+  const asked=[]
+  let bar
+  bar=createMiniBar({openMain:()=>{},submit:async text=>{
+    asked.push(text)
+    if(text==='volume 50')return {state:'answer',text:'Volume sekarang 50%.'}
+    setTimeout(()=>bar.reply({state:'answer',text:'**Ibu kota** Indonesia adalah Jakarta.'}),300)
+    return {state:'working',text:'Sedang berpikir…'}
+  }})
+  await bar.show()
+  const {BrowserWindow}=require('electron')
+  const win=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='CikHarmes · Tanya cepat')
+  const js=script=>win.webContents.executeJavaScript(script)
+  await delay(300)
+  if(out)fs.writeFileSync(out+'-idle.png',(await win.webContents.capturePage()).toPNG())
+  assert.equal(await js('document.getElementById("chips").hidden'),false)
+  await js('document.querySelector("[data-text=\\"volume 50\\"]").click()')
+  await delay(300)
+  assert.equal(await js('document.getElementById("text").textContent'),'Volume sekarang 50%.')
+  await js('const i=document.getElementById("input");i.value="ibu kota indonesia?";i.dispatchEvent(new Event("input"));document.getElementById("form").requestSubmit()')
+  await delay(100)
+  assert.equal(await js('document.querySelector("main").dataset.state'),'working')
+  await delay(600)
+  assert.equal(await js('document.getElementById("text").textContent'),'Ibu kota Indonesia adalah Jakarta.')
+  assert.ok(win.getBounds().height>76,'bar grows to fit the answer')
+  if(out)fs.writeFileSync(out+'-answer.png',(await win.webContents.capturePage()).toPNG())
+  assert.deepEqual(asked,['volume 50','ibu kota indonesia?'])
+  const binding=bar.bind('Control+Shift+Space')
+  assert.equal(typeof binding.active,'boolean')
+  bar.dispose()
+  console.log('mini bar ok')
+  app.exit(0)
+}).catch(error=>{console.error(error);app.exit(1)})

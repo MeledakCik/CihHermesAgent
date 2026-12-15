@@ -315,7 +315,40 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [conversationWorkspace, currentSessionId, messages])
 
+  // A question from the mini bar runs as a normal chat here. Its answer goes back to the mini bar too.
+  const quickRef = useRef<{ask:string;chat:string;text:string}|null>(null)
+  const quickFresh = useRef('')
+  const [quickPrompt,setQuickPrompt]=useState<{id:string;text:string}|null>(null)
+  useEffect(() => window.hermes.onQuickAsk(request => setQuickPrompt(request)), [])
+  useEffect(() => {
+    if (!quickPrompt || !boot) return
+    const {id,text}=quickPrompt
+    const handOff=(message:string)=>{setQuickPrompt(null);void window.hermes.quickReply(id,'open',message)}
+    if (activeChat || privateDraft || dispatching.current) return handOff('CikHarmes masih mengerjakan tugas lain. Lihat di jendela utama.')
+    if (messages.length) {
+      if (quickFresh.current === id) return
+      quickFresh.current = id
+      void newChat().then(ok => { if (!ok) handOff('Chat yang terbuka belum bisa ditutup. Lanjutkan di jendela CikHarmes.') })
+      return
+    }
+    setQuickPrompt(null)
+    void window.hermes.quickReply(id,'working','Sedang berpikir…')
+    void send(false,undefined,text,chat=>{quickRef.current={ask:id,chat,text:''}}).then(sent=>{
+      if(!sent&&quickRef.current?.ask!==id)void window.hermes.quickReply(id,'open','Lanjutkan di jendela CikHarmes.')
+    })
+  // send and newChat change every render. The effect reruns on the state they read, so it always gets the current ones.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickPrompt,boot,messages,activeChat,privateDraft])
+
   useEffect(() => window.hermes.onChatEvent((event: HermesChatEvent) => {
+    const quick=quickRef.current
+    if(quick&&event.id===quick.chat){
+      if(event.type==='chunk')quick.text+=event.text
+      else if((event.type==='activity'||event.type==='status')&&event.text)void window.hermes.quickReply(quick.ask,'working',event.text)
+      else if(event.type==='operation'&&event.data.token)void window.hermes.quickReply(quick.ask,'attention','CikHarmes butuh persetujuanmu di jendela utama.')
+      else if(event.type==='done'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'answer',quick.text.trim()||'Selesai.')}
+      else if(event.type==='error'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'error',formatProviderError(event.text))}
+    }
     if (event.id !== activeChatRef.current) return
     if(event.type==='trace'){
       setMessages(current=>current.map(message=>{
@@ -425,14 +458,14 @@ function App() {
     } catch (e) { setAppError(e instanceof Error ? e.message : 'Sesi privat belum tersedia.'); return false }
   }
 
-  const send = async (retry=false,attachment?:StudioAttachment) => {
+  const send = async (retry=false,attachment?:StudioAttachment,text?:string,onStart?:(id:string)=>void) => {
     const previous=messages.at(-2)
     if(retry&&(!messages.at(-1)?.error||previous?.role!=='user'||messages.at(-1)?.outputs?.length||(!previous.hasAttachment&&messages.at(-1)?.steps?.length)||messages.at(-1)?.plan?.length))return
     if(retry&&previous?.hasAttachment){
       attachment=retryFile?.id===previous.id?retryFile.file:undefined
       if(!attachment){setAppError('Lampirkan kembali file untuk mencoba ulang.');return}
     }
-    const prompt = retry?previous?.text.trim():draft.trim()
+    const prompt = retry?previous?.text.trim():(text??draft).trim()
     const context=retry?messages.slice(0,-2):messages
     if (!prompt || !boot || activeChat || !currentSessionId || privateDraft || dispatching.current) return
     const splitChat=!retry&&needsContinuation(messages)
@@ -447,7 +480,7 @@ function App() {
       if(intent.nativeTyping)displayPrompt='Kontrol Windows · isi disamarkan'
       if (intent.action) {
         const kind = !intent.site && /\b(?:app|aplikasi|desktop)\b/i.test(prompt) ? 'app' : 'web'
-        if (await beginPrivate(intent.action, intent.site || '', kind) && !retry) setDraft('')
+        if (await beginPrivate(intent.action, intent.site || '', kind) && !retry && text===undefined) setDraft('')
         return
       }
     } catch { setAppError('Pemeriksaan sesi privat gagal. Coba kirim kembali.'); return }
@@ -464,13 +497,14 @@ function App() {
       .map(({ role, text, provider },i,turns) => role==='assistant' && /^(Web lokal|Tool proyek|Evaluasi lokal|Antrean|Catatan lokal)$/.test(provider||'')
         ? {role,provider,text:provider==='Web lokal'?'Halaman diperiksa secara lokal.':'Pemeriksaan lokal selesai.'}
         : { role, text: role==='assistant' && i<turns.length-2 && /^(?:Tool lokal|Tool tersimpan|Kontrol lokal)$/.test(provider||'') ? text.split('\n').filter(line=>line.startsWith('**')).join(' ').slice(0,240)||'Tugas lokal selesai.' : text })
-    if(!retry)setDraft('')
+    if(!retry&&text===undefined)setDraft('')
     const reply:Message={id,role:'assistant',text:'',status:'Menyiapkan agent…',provider:providerAtSend}
     const question:Message={id:crypto.randomUUID(),role:'user',text:displayPrompt,...(attachment?{hasAttachment:true}:{}),...(splitChat?{previousChat:currentSessionId}:{})}
     if(!retry)keepFile(attachment?{id:question.id,file:attachment}:undefined)
     if(splitChat)setCurrentSessionId(crypto.randomUUID())
     setMessages(current=>retry?[...current.slice(0,-1),reply]:splitChat?[question,reply]:[...current,question,reply])
     activeChatRef.current = id
+    onStart?.(id)
     setOperation(undefined)
     setActiveChat(id)
     try {
@@ -523,11 +557,12 @@ function App() {
   }
 
   const newChat = async () => {
-    if(!await leaveChat())return
+    if(!await leaveChat())return false
     setPage('chat')
     swapDraft()
     setCurrentSessionId(crypto.randomUUID())
     setMessages([])
+    return true
   }
 
   const openConversation = async (id: string) => {
@@ -1170,6 +1205,27 @@ function CloudAccountCard() {
   </section>
 }
 
+const shortcutOptions:SelectOption[]=[
+  {value:'Alt+Space',label:'Alt + Spasi'},
+  {value:'Control+Alt+Space',label:'Ctrl + Alt + Spasi'},
+  {value:'Control+Shift+Space',label:'Ctrl + Shift + Spasi'},
+  {value:'off',label:'Mati'},
+]
+function QuickShortcut({value,onChange}:{value:HermesSettings['quickShortcut'];onChange:(value:HermesSettings['quickShortcut'])=>Promise<unknown>|void}){
+  const [active,setActive]=useState<boolean|null>(null)
+  useEffect(()=>{
+    let live=true
+    void window.hermes.quickStatus().then(state=>{if(live)setActive(state.active)}).catch(()=>{if(live)setActive(null)})
+    return ()=>{live=false}
+  },[value])
+  const label=shortcutOptions.find(option=>option.value===value)?.label||value
+  const note=value==='off'?'Bar tanya cepat hanya bisa dibuka dari menu tray.'
+    :active===false?label+' sudah dipakai aplikasi lain. Pilih kombinasi lain.'
+    :'Tekan '+label+' di mana saja untuk bertanya atau memberi perintah seperti “volume 50” dan “buka spotify”.'
+  return <div className="provider-settings-row background-setting-row"><div><b>Tanya cepat</b><span className={active===false&&value!=='off'?'shortcut-warning':undefined}>{note}</span></div>
+    <AppSelect className="shortcut-select" ariaLabel="Shortcut tanya cepat" value={value} options={shortcutOptions} onChange={next=>void onChange(next as HermesSettings['quickShortcut'])}/></div>
+}
+
 function SettingsPage({ advanced, changeMode, initialTraining, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
   advanced:boolean
   changeMode:(next:boolean)=>void
@@ -1343,7 +1399,8 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><Power size={17} /></div><div><b>Berjalan di latar belakang</b><p>Jika jendela masuk tray, tugas yang sedang berjalan tetap aktif selama Windows dan laptop menyala.</p></div></div>
       <div className="provider-settings-row background-setting-row"><div><b>Mulai saat Windows masuk</b><span>Buka CikHarmes otomatis setelah Anda login ke Windows.</span></div><label className="toggle"><input type="checkbox" checked={settings.startAtLogin} onChange={() => onPersist({ startAtLogin: !settings.startAtLogin })} /><span /></label></div>
-      <div className="provider-settings-row background-setting-row"><div><b>Tutup ke system tray</b><span>Tombol X menyembunyikan jendela; pilih Keluar di menu tray untuk benar-benar menghentikan agent.</span></div><label className="toggle"><input type="checkbox" checked={settings.closeToTray} onChange={() => onPersist({ closeToTray: !settings.closeToTray })} /><span /></label></div>
+      <QuickShortcut value={settings.quickShortcut} onChange={quickShortcut => onPersist({ quickShortcut })}/>
+      <div className="provider-settings-row background-setting-row"><div><b>Tutup ke system tray</b><span>Tombol X menyembunyikan jendela ke tray dekat jam, jadi tanya cepat tetap siap. Pilih Keluar di menu tray untuk benar-benar menutup.</span></div><label className="toggle"><input type="checkbox" checked={settings.closeToTray} onChange={() => onPersist({ closeToTray: !settings.closeToTray })} /><span /></label></div>
     </section>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Mode agent</b><p>Rencana menjaga file workspace tetap hanya-baca. Browser dan desktop tetap tersedia untuk tugas yang Anda minta.</p></div></div>

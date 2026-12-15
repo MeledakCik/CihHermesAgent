@@ -24,6 +24,7 @@ const lab=require('./agent-lab.cjs')
 const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
+const {quickIntent,runQuick}=require('./quick-actions.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
@@ -138,6 +139,8 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock()
 let localStateWriteQueue = Promise.resolve()
 let mainWindow
 let tray
+let miniBar
+let trayHint = false
 let isQuitting = false
 let reporter
 let updates
@@ -173,7 +176,9 @@ const defaultSettings = () => ({
   mode: 'agent',
   sandbox: 'docker',
   startAtLogin: false,
-  closeToTray: false,
+  closeToTray: true,
+  quickShortcut: 'Alt+Space',
+  backgroundVersion: 1,
   selectedSkill: 'auto',
   mcpServers: [],
   smartMode: true,
@@ -564,7 +569,10 @@ async function loadSettings() {
     settingsCache.apiKeys = settingsCache.apiKeys && typeof settingsCache.apiKeys === 'object' ? settingsCache.apiKeys : {}
     if (!['docker', 'local'].includes(settingsCache.sandbox)) settingsCache.sandbox = 'docker'
     settingsCache.startAtLogin = Boolean(settingsCache.startAtLogin)
+    // 0.9.0 keeps the app in the tray by default, so the mini bar and quick actions stay ready. Switching it off is kept.
+    if (settingsCache.backgroundVersion !== 1) { settingsCache.closeToTray = true; settingsCache.backgroundVersion = 1 }
     settingsCache.closeToTray = Boolean(settingsCache.closeToTray)
+    if (!require('./mini-bar.cjs').shortcuts.includes(settingsCache.quickShortcut)) settingsCache.quickShortcut = 'Alt+Space'
     settingsCache.smartMode = settingsCache.smartMode !== false
     for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',120000,1000,1000000],['budgetMinutes',90,1,1440]]) {
       const number = Number(settingsCache[key])
@@ -608,6 +616,9 @@ async function saveSettings(next) {
   if (!['docker', 'local'].includes(candidate.sandbox)) candidate.sandbox = 'docker'
   candidate.startAtLogin = Boolean(candidate.startAtLogin)
   candidate.closeToTray = Boolean(candidate.closeToTray)
+  if (!require('./mini-bar.cjs').shortcuts.includes(candidate.quickShortcut)) candidate.quickShortcut = 'Alt+Space'
+  candidate.backgroundVersion = 1
+  candidate.trayHint = Boolean(candidate.trayHint)
   candidate.smartMode = candidate.smartMode !== false
   for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',120000,1000,1000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
@@ -634,6 +645,7 @@ async function saveSettings(next) {
   await fs.writeFile(settingsFile(), content)
   settingsCache = candidate
   applyStartupSettings(candidate)
+  if (miniBar && current.quickShortcut !== candidate.quickShortcut) { miniBar.bind(candidate.quickShortcut); refreshTrayMenu() }
   return settingsCache
 }
 
@@ -1213,6 +1225,11 @@ function startChat(event, request) {
     }
     const respondLocal=(source,text)=>{send('provider',source);send('chunk',text);send('done')}
     const attachment=request.attachment
+    const quick=!attachment&&quickIntent(request.prompt)
+    if(quick&&!(quick.op==='screenshot'&&visionIntent(request.prompt))){
+      const text=await runQuick(quick)
+      if(text)return respondLocal('Aksi cepat',text)
+    }
     const note=!attachment&&recall.command(request.prompt)
     if(note)return respondLocal('Catatan lokal',await recall.handle(note,controls))
     if(attachment?.png){
@@ -2321,11 +2338,11 @@ async function createWindow() {
     const isLocalApp = requestingUrl.startsWith('file://') || requestingUrl.startsWith('http://127.0.0.1:5173/')
     callback(contents === window.webContents && permission === 'media' && isLocalApp)
   })
-  window.on('closed', () => {terminals.reset();workBrowser.panels.dispose(); if (mainWindow === window) mainWindow = null })
+  window.on('closed', () => {terminals.reset();workBrowser.panels.dispose(); if (mainWindow === window) { mainWindow = null; miniBar?.dispose() } })
   window.webContents.on('did-start-navigation',(_event,_url,inPage,main)=>{if(main&&!inPage){terminals.reset();workBrowser.panels.detach()}})
   window.on('close', (event) => {
     if (!isQuitting && settingsCache?.closeToTray) {
-      event.preventDefault(); window.hide(); ensureTray(); return
+      event.preventDefault(); window.hide(); ensureTray(); showTrayHint(); return
     }
     if (flushed || window.webContents.isDestroyed() || window.webContents.isCrashed()) return
     event.preventDefault()
@@ -2367,17 +2384,91 @@ async function createWindow() {
   }
 }
 
+// The mini bar runs quick Windows actions here. Anything else becomes a normal chat in the main window,
+// so consent, privacy checks and history work exactly as when the question is typed there.
+let quickAsk = null
+function setupQuickAsk(shortcut) {
+  if (process.platform !== 'win32') return
+  miniBar = require('./mini-bar.cjs').createMiniBar({
+    icon: path.join(__dirname, 'tray.png'),
+    openMain: showMain,
+    submit: async text => {
+      const action = quickIntent(text, { loose: true })
+      if (action) {
+        const answer = await runQuick(action, {
+          beforeCapture: async () => { miniBar.hide(); await new Promise(resolve => setTimeout(resolve, 250)) },
+          afterCapture: () => void miniBar.show(),
+        })
+        if (answer) return { state: 'answer', text: answer }
+      }
+      const contents = mainWindow?.webContents
+      if (!contents || contents.isDestroyed() || contents.isCrashed()) return { state: 'error', text: 'Jendela CikHarmes belum siap. Buka aplikasi lalu coba lagi.' }
+      const id = randomUUID()
+      clearTimeout(quickAsk?.timer)
+      quickAsk = { id, acked: false, timer: setTimeout(() => {
+        if (quickAsk?.id !== id || quickAsk.acked) return
+        quickAsk = null
+        miniBar.reply({ state: 'error', text: 'CikHarmes belum siap menjawab. Buka aplikasi lalu coba lagi.' })
+      }, 10000) }
+      contents.send('quick:ask', { id, text })
+      return { state: 'working', text: 'Sedang berpikir…' }
+    },
+  })
+  trustedLocalHandler('quick:reply', (id, state, text) => {
+    if (!quickAsk || id !== quickAsk.id || !['working', 'attention', 'answer', 'error', 'open'].includes(state)) return false
+    const value = typeof text === 'string' ? text : ''
+    if (state === 'attention') { quickAsk.acked = true; showMain(); miniBar.reply({ state: 'working', text: value.slice(0, 200) }); return true }
+    if (state === 'working') { quickAsk.acked = true; miniBar.reply({ state, text: value.slice(0, 200) || 'Sedang berpikir…' }); return true }
+    clearTimeout(quickAsk.timer); quickAsk = null
+    if (state === 'open') { showMain(); miniBar.reply({ state: 'answer', text: value.slice(0, 400) || 'Lanjutkan di jendela CikHarmes.' }); return true }
+    miniBar.reply({ state, text: value.slice(0, 20000) })
+    return true
+  })
+  trustedLocalHandler('quick:status', () => miniBar.status())
+  miniBar.bind(shortcut)
+  ensureTray()
+  refreshTrayMenu()
+}
+
+function showMain() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show(); mainWindow.focus()
+}
+
+function shortcutLabel() {
+  const shortcut = miniBar?.status().shortcut
+  return shortcut && shortcut !== 'off' ? shortcut.replace('Control', 'Ctrl') : ''
+}
+
+function refreshTrayMenu() {
+  if (!tray) return
+  const shortcut = shortcutLabel()
+  tray.setToolTip(APP_NAME + (shortcut ? ' · ' + shortcut + ' untuk tanya cepat' : ''))
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Buka CikHarmes Agent', click: showMain },
+    { label: 'Tanya cepat', accelerator: miniBar?.status().active && shortcut ? shortcut.replace('Ctrl', 'Control') : undefined, registerAccelerator: false, click: () => void miniBar?.show() },
+    { type: 'separator' },
+    { label: 'Keluar', click: () => app.quit() },
+  ]))
+}
+
 function ensureTray() {
   if (tray || process.platform !== 'win32') return
   const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png')).resize({ width: 16, height: 16 })
   tray = new Tray(icon)
-  tray.setToolTip(APP_NAME)
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Buka CikHarmes Agent', click: () => { mainWindow?.show(); mainWindow?.focus() } },
-    { type: 'separator' },
-    { label: 'Keluar', click: () => app.quit() },
-  ]))
-  tray.on('double-click', () => { mainWindow?.show(); mainWindow?.focus() })
+  refreshTrayMenu()
+  tray.on('click', showMain)
+  tray.on('double-click', showMain)
+}
+
+// Said once, the first time the X button sends the app to the tray.
+function showTrayHint() {
+  if (!tray || trayHint || settingsCache?.trayHint) return
+  trayHint = true
+  const shortcut = shortcutLabel()
+  tray.displayBalloon({ title: 'CikHarmes tetap berjalan', content: 'Aplikasi ada di tray dekat jam.' + (shortcut ? ' Tekan ' + shortcut + ' untuk tanya cepat.' : '') + ' Pilih Keluar di menu tray untuk menutup.', iconType: 'info' })
+  void saveSettings({ trayHint: true }).catch(() => {})
 }
 
 app.whenReady().then(async () => {
@@ -2720,6 +2811,8 @@ app.whenReady().then(async () => {
   trustedLocalHandler('updates:install',()=>updates.install())
   updates.start()
   app.once('will-quit',()=>{clearInterval(problemTimer);updates.stop()})
+  setupQuickAsk((await loadSettings()).quickShortcut)
+  app.once('will-quit',()=>miniBar?.dispose())
   await createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
@@ -2729,7 +2822,9 @@ app.on('before-quit', () => {
   isQuitting = true
   closeShops()
   terminals.reset()
-  for (const id of activeRuns) cancelRun(id)
+  // Keluar from the tray: the window saves the chat as interrupted first, then stops the runs itself.
+  const windowSaves = mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed() && !mainWindow.webContents.isCrashed()
+  if (!windowSaves) for (const id of activeRuns) cancelRun(id)
   hermesCodexLoginProcess?.kill()
   void fs.rm(path.join(app.getPath('userData'), 'runtime'), { recursive: true, force: true }).catch(() => {})
 })

@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.9.0
+
+- **Tanya cepat dari mana saja.** Tekan **Alt+Spasi** untuk membuka bar kecil di atas layar. Ketik pertanyaan, lalu jawabannya muncul di bar itu dan tersimpan sebagai chat biasa. Shortcut bisa diganti atau dimatikan di Pengaturan, Berjalan di latar belakang.
+- **Tetap jalan di tray.** Tombol X sekarang menyembunyikan jendela ke tray dekat jam. Klik ikonnya untuk membuka lagi, atau pilih **Keluar** untuk menutup. Bisa dimatikan di Pengaturan.
+- **Aksi cepat Windows.** Dari bar atau chat: “volume 50”, “kecilin suara”, “bisukan suara”, “kecerahan 70”, “matikan wifi”, “cek wifi”, “putar musik”, “lagu berikutnya”, “buka spotify”, “screenshot”, “kunci pc”, “tidurkan laptop”. Aksi ini berjalan di PC saja dan tidak dikirim ke model. Screenshot disimpan di Pictures\Screenshots.
+
 ### CikHarmes 0.8.0
 
 - **Pembaruan otomatis.** Aplikasi memeriksa rilis GitHub di latar belakang, mengunduh versi baru, lalu memasangnya saat kamu keluar atau menekan **Pasang**. Tugas yang sedang berjalan tidak diganggu. File yang tidak cocok dengan sidik jari SHA-512 ditolak.

@@ -595,3 +595,6 @@ body { min-width: 820px; }
 .session-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .session-options button { display: inline-flex; align-items: center; gap: 5px; background: #212a36; border: 1px solid #384555; color: #d1d9e5; border-radius: 7px; padding: 6px 11px; cursor: pointer; }
 .session-options button[aria-pressed=true] { background: #32435a; border-color: #7b9dc8; color: white; }
+
+.shortcut-select { margin-left: auto; min-width: 178px; flex: none; }
+.provider-settings-row .shortcut-warning { color: #f2c27b; }

@@ -60,6 +60,13 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('updates:state',notify)
     return ()=>ipcRenderer.removeListener('updates:state',notify)
   },
+  onQuickAsk:fn=>{
+    const ask=(_,request)=>{if(safeId(request?.id)&&typeof request.text==='string')fn({id:request.id,text:safeString(request.text,2000)})}
+    ipcRenderer.on('quick:ask',ask)
+    return ()=>ipcRenderer.removeListener('quick:ask',ask)
+  },
+  quickReply:(id,state,text)=>ipcRenderer.invoke('quick:reply',safeId(id),safeString(state,10),safeString(text,20000)),
+  quickStatus:()=>ipcRenderer.invoke('quick:status'),
   exportAnswer:(format,text)=>ipcRenderer.invoke('studio:export',format,text),
   trainingPanel:(op='view',value)=>ipcRenderer.invoke('training:panel',safeString(op,20),typeof value==='boolean'?value:safeString(value,80)),
   privateIntent: (text, history) => ipcRenderer.invoke('private:intent', text, history),

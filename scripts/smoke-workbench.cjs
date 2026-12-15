@@ -8,7 +8,7 @@ const { createHash } = require('node:crypto')
 if (!process.versions.electron) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cikharmes-workbench-'))
   try {
-    for (const phase of process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume']) {
+    for (const phase of process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume']) {
       const run = require('node:child_process').spawnSync(require('electron'), [__filename, ...process.argv.slice(2)], {
         stdio:'inherit', timeout:process.argv.includes('--live-lms')||phase==='native'?230000:140000, env:{...process.env, CIKHARMES_TEST_PHASE:phase, CIKHARMES_TEST_ROOT:tmp, CIKHARMES_WORKSPACE:path.join(tmp,'Proyek A')},
       })
@@ -98,6 +98,9 @@ if (!process.versions.electron) {
     }
     if(process.env.CIKHARMES_TEST_PHASE==='activity'){
       return require('./exercise-operator.cjs').testActivity({js,send,win,until,first,delay})
+    }
+    if(process.env.CIKHARMES_TEST_PHASE==='quick'){
+      return require('./exercise-quick.cjs')({BrowserWindow,js,until,send})
     }
     if(process.env.CIKHARMES_TEST_PHASE==='web'){
       return require('./exercise-web.cjs')({win,js,until,send,first})
@@ -240,9 +243,7 @@ if (!process.versions.electron) {
         const frame=await until(()=>indicator.webContents.capturePage().then(image=>image.isEmpty()?null:image).catch(()=>null),'indicator preview')
         fs.writeFileSync(path.join(os.tmpdir(),'cikharmes-remote-preview.png'),frame.toPNG())
       }
-      const closed = new Promise(resolve=>win.once('closed',resolve))
-      win.close()
-      await closed
+      await closeToTrayThenQuit(win)
       return
     }
     if (process.argv.includes('--preview')) {
@@ -394,8 +395,15 @@ if (!process.versions.electron) {
     await until(() => js('document.querySelector(".breadcrumbs")?.innerText.includes("Proyek B") && !document.querySelector(".message")'), 'isolated project')
     assert.match(await send('lihat latihan proyek'),/Belum ada latihan/)
     console.log('PASS: native composer, work browser isolation, prompt training, reload, project switch, chat summary')
+    await closeToTrayThenQuit(win)
+  }
+  // X keeps the app in the tray; Keluar in the tray menu quits and saves the chat.
+  async function closeToTrayThenQuit(win){
     const closed = new Promise(resolve=>win.once('closed',resolve))
     win.close()
+    await delay(300)
+    assert.ok(!win.isDestroyed()&&!win.isVisible(),'the X button hides the window to the tray')
+    app.quit()
     await closed
   }
   app.whenReady().then(test).then(() => app.quit()).catch(err => {console.error(err);app.exit(1)})

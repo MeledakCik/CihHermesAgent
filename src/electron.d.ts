@@ -69,6 +69,7 @@ type HermesSettings = {
   sandbox: 'docker' | 'local'
   startAtLogin: boolean
   closeToTray: boolean
+  quickShortcut: 'Alt+Space' | 'Control+Alt+Space' | 'Control+Shift+Space' | 'off'
   smartMode: boolean
   maxTurns: number
   maxToolCalls: number
@@ -180,6 +181,9 @@ interface Window {
     onStudioNotice:(fn:(text:string)=>void)=>()=>void
     recordProblem:(kind:'renderer'|'view',error:{name:string;stack:string})=>Promise<boolean>
     problemSettings:(enabled?:boolean)=>Promise<{enabled:boolean;waiting:number}>
+    onQuickAsk:(fn:(request:{id:string;text:string})=>void)=>()=>void
+    quickReply:(id:string,state:'working'|'answer'|'error'|'open'|'attention',text:string)=>Promise<boolean>
+    quickStatus:()=>Promise<{shortcut:string;active:boolean}>
     updateState:()=>Promise<UpdateState>
     checkUpdate:()=>Promise<UpdateState>
     installUpdate:()=>Promise<void>

@@ -1,0 +1,48 @@
+// "Cik Hermes" is the app's default model. It is not a model of its own: for each request it picks one of the
+// providers the user has connected on this laptop, by kind of task, and moves to the next one when a provider
+// is out of quota or not signed in. The answer always names the provider that really answered.
+const {classify}=require('./smart-router.cjs')
+
+const names={codex:'Codex',copilot:'Copilot',claude:'Claude',gemini:'Gemini',openai:'OpenAI',deepseek:'DeepSeek',
+  mistral:'Mistral',xai:'Grok',groq:'Groq',openrouter:'OpenRouter',nous:'Nous Portal',local:'Model lokal'}
+// Order of preference per kind of task. Account providers first where they fit, since they use plans the user
+// already pays for; fast providers first for short questions.
+const order={
+  deep:['codex','claude','copilot','openai','gemini','deepseek','mistral','xai','openrouter','nous','groq','local'],
+  normal:['codex','claude','copilot','gemini','openai','deepseek','mistral','xai','openrouter','nous','groq','local'],
+  light:['groq','gemini','codex','copilot','claude','deepseek','mistral','openai','xai','openrouter','nous','local'],
+  visual:['codex','claude','gemini','copilot','openai','xai','openrouter','nous'],
+}
+// Hermes providers that need a model id chosen by the user before they can answer.
+const needsModel=['groq','openai','local']
+
+// ready: {codex,copilot,hermes} runtime states, keys: providers with a saved key, model: {provider,id} the user picked.
+function targets({ready={},keys=[],local=false,nous=false,model={}}){
+  const list={}
+  if(ready.codex?.available&&ready.codex.authenticated!==false)list.codex={runtime:'codex'}
+  if(ready.copilot?.available&&ready.copilot.authenticated!==false)list.copilot={runtime:'copilot'}
+  if(ready.hermes?.available){
+    for(const id of keys){
+      if(needsModel.includes(id)&&!(model.provider===id&&model.id))continue
+      list[id]={runtime:'hermes',modelProvider:id}
+    }
+    if(local)list.local={runtime:'hermes',modelProvider:'local'}
+    if(nous)list.nous={runtime:'hermes',modelProvider:'nous'}
+  }
+  return list
+}
+// Returns the providers to try, best first. Tasks that control Windows apps need the Hermes runtime.
+function plan({text='',interaction=false,skip=[],...state}){
+  const kind=classify(text)
+  const list=targets(state)
+  let ids=order[kind].filter(id=>list[id]&&!skip.includes(id))
+  if(interaction)ids=ids.filter(id=>list[id].runtime==='hermes')
+  // A provider the user picked for its model id goes first among those that fit the task.
+  if(state.model?.provider&&ids.includes(state.model.provider)&&kind!=='light')ids=[state.model.provider,...ids.filter(id=>id!==state.model.provider)]
+  const rows=ids.map(id=>({id,...list[id],label:names[id],kind}))
+  // Hermes may also have its own provider set up with `hermes model`; it is the last resort.
+  if(state.ready?.hermes?.available&&!skip.includes('hermes')&&(interaction||!rows.length))rows.push({id:'hermes',runtime:'hermes',modelProvider:'default',label:'Hermes',kind})
+  return rows
+}
+const label=row=>'Cik Hermes · '+(row?.label||'model')
+module.exports={plan,targets,label,names,order}

@@ -56,12 +56,12 @@ type HermesSettings = {
   skillRoot: string
   workspacePath: string
   projectFolders: string[]
-  provider: 'auto' | 'codex' | 'hermes'
+  provider: 'auto' | 'codex' | 'hermes' | 'copilot'
   codexModel: string
   thinking: string
   hermesProvider: 'default' | 'nous' | 'openai-codex' | 'anthropic' | 'gemini' | 'deepseek' | 'custom'
   hermesModel: string
-  modelProvider: 'default' | 'copilot' | 'codex' | 'claude' | 'gemini' | 'groq' | 'openai' | 'openrouter' | 'nous' | 'local'
+  modelProvider: 'default' | 'copilot' | 'codex' | 'claude' | 'gemini' | 'deepseek' | 'mistral' | 'xai' | 'groq' | 'openai' | 'openrouter' | 'nous' | 'local'
   modelId: string
   apiKeys: Record<string, string>
   localModel: string
@@ -91,6 +91,7 @@ type HermesBootstrap = {
     hermes: { available: boolean; authenticated: boolean | null; command: string }
     claude: { available: boolean; authenticated: boolean | null; command: string }
     gemini: { available: boolean; authenticated: boolean | null; command: string }
+    copilot: { available: boolean; authenticated: boolean | null; command: string }
   }
   docker: { available: boolean; running: boolean; version: string }
   skillsDirectory: string | null
@@ -123,6 +124,8 @@ interface Window {
     onAuthCallback: (callback: (url: string) => void) => () => void
     refreshProviders: () => Promise<HermesBootstrap>
     connectCodex: () => Promise<{ message: string }>
+    connectCopilot: () => Promise<{ message: string }>
+    deviceSummary: () => Promise<{ deviceId: string; name: string; appVersion: string; platform: string; providers: string[] }>
     connectHermes: () => Promise<{ message: string }>
     connectHermesCodex: () => Promise<{ message: string }>
     connectPortal: () => Promise<{ started: boolean; message: string }>

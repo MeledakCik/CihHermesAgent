@@ -23,17 +23,19 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
   const root=useRef<HTMLDivElement>(null)
   const trigger=useRef<HTMLButtonElement>(null)
   const customId=s.modelId || (s.localModel==='local-auto'?'':s.localModel) || s.hermesModel
-  const selected=s.provider==='auto'?'auto':s.provider==='codex'?'codex/'+s.codexModel:
+  const selected=s.provider==='auto'?'auto':s.provider==='copilot'?'copilot':s.provider==='codex'?'codex/'+s.codexModel:
     s.modelProvider==='default'?'hermes/'+s.hermesProvider:'provider/'+s.modelProvider
   const needHermes=providers.hermes.available?'':'Perlu Hermes'
+  const needCopilot=providers.copilot?.available?'':'Perlu CLI'
   const needCodex=!providers.codex.available?'Perlu CLI':providers.codex.authenticated===false?'Perlu login':''
   const base:Choice[]=[
-    {key:'auto',label:'Otomatis',group:'CikHarmes',change:{provider:'auto'}},
+    {key:'auto',label:'Cik Hermes',group:'Model bawaan',change:{provider:'auto'}},
     ...[{slug:'',displayName:'Default Codex'},...codexModels].map(({slug,displayName}):Choice=>({
       key:'codex/'+slug,label:displayName,group:'Codex · ChatGPT',change:{provider:'codex',modelProvider:'codex',codexModel:slug},reason:needCodex,
     })),
     ...([['default','Default Hermes'],['openai-codex','ChatGPT via Hermes'],['deepseek','DeepSeek'],['custom','Endpoint khusus']] as const)
       .map(([id,label]):Choice=>({key:'hermes/'+id,label,group:'Hermes',change:{provider:'hermes',hermesProvider:id},reason:needHermes})),
+    {key:'copilot',label:'GitHub Copilot',group:'GitHub',change:{provider:'copilot',modelProvider:'copilot'},reason:needCopilot},
     ...modelCatalog.filter(m=>!['default','codex','copilot'].includes(m.id)).map((m):Choice=>({
       key:'provider/'+m.id,label:m.name,group:m.kind==='api-key'?'API':m.kind==='local'?'Di perangkat':'Hermes',
       change:{provider:'hermes',modelProvider:m.id as HermesSettings['modelProvider']},
@@ -43,13 +45,13 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
       .filter(([id])=>selected==='hermes/'+id).map(([id,label]):Choice=>({key:selected,label,group:'Hermes',change:{provider:'hermes',hermesProvider:id},reason:needHermes})),
   ]
   const active=base.find(c=>c.key===selected)
-  const label=(s.provider==='hermes' && customId) || active?.label || s.codexModel || 'Pilih model'
+  const label=s.provider==='auto'?'Cik Hermes':((s.provider==='hermes'||s.provider==='copilot') && customId) || active?.label || s.codexModel || 'Pilih model'
   const text=query.trim()
   const rows=base.map(c=>stars.includes(c.key)?{...c,group:'Favorit'}:c)
     .filter(c=>(c.label+' '+c.key+' '+c.group).toLowerCase().includes(text.toLowerCase()))
     .sort((a,b)=>Number(b.group==='Favorit')-Number(a.group==='Favorit'))
-  if(s.provider==='hermes'&&active&&/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,158}$/.test(text)){
-    rows.push({...active,key:'custom',group:'ID model untuk '+active.label,label:text,change:{...active.change,hermesModel:text}})
+  if((s.provider==='hermes'||s.provider==='copilot')&&active&&/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,158}$/.test(text)){
+    rows.push({...active,key:'custom',group:'ID model untuk '+active.label,label:text,change:{...active.change,...(s.provider==='copilot'?{modelId:text}:{hermesModel:text})}})
   }
   function close(){setOpen(false);trigger.current?.focus()}
   function choose(row?:Choice){
@@ -98,7 +100,8 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
           </div>
         </div>)}
       </div>
-      {s.provider==='hermes'&&<small>Ketik ID model untuk {active?.label || 'Hermes'}.</small>}
+      {(s.provider==='hermes'||s.provider==='copilot')&&<small>Ketik ID model untuk {active?.label || 'Hermes'}.</small>}
+      {s.provider==='auto'&&<small>Cik Hermes memilih model tersambung sesuai tugas dan menyebut model yang menjawab.</small>}
       <button className="configure" onClick={()=>{close();configure()}}><Settings2 size={14}/> Kelola koneksi model</button>
     </div>}
   </div>

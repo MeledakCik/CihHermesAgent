@@ -1,3 +1,4 @@
+import { AccountSessions } from './AccountSessions'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -34,7 +35,7 @@ import {listen} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
 type Page = 'chat' | 'skills' | 'mcp' | 'settings'
-type ProviderKey = 'codex' | 'hermes'
+type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string }
 // Keep space for a full user/assistant pair and a partial plan without trimming earlier turns.
@@ -52,8 +53,8 @@ function interrupted(message:Message,reason:string):Message{
     plan:message.plan?.map((row,i)=>i===index?{...row,state:'stopped'}:row)}
 }
 
-const providerOrder: ProviderKey[] = ['codex', 'hermes']
-const providerLabels: Record<ProviderKey, string> = { codex: 'Codex CLI', hermes: 'Hermes Agent' }
+const providerOrder: ProviderKey[] = ['codex', 'copilot', 'hermes']
+const providerLabels: Record<ProviderKey, string> = { codex: 'Codex CLI', copilot: 'GitHub Copilot', hermes: 'Hermes Agent' }
 const hermesModelLabels: Record<HermesSettings['hermesProvider'], string> = {
   default: 'Hermes · model default', nous: 'Nous Portal · satu langganan', 'openai-codex': 'Codex · ChatGPT',
   anthropic: 'Claude', gemini: 'Gemini', deepseek: 'DeepSeek', custom: 'Endpoint khusus',
@@ -216,7 +217,7 @@ function App() {
     : undefined
   const effectiveProviderKey: ProviderKey | undefined = settings?.provider === 'auto' ? autoProviderKey : settings?.provider
   const effectiveProviderStatus = effectiveProviderKey && boot ? boot.providers[effectiveProviderKey] : undefined
-  const providerName = effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Belum terhubung'
+  const providerName = settings?.provider === 'auto' ? 'Cik Hermes' : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Belum terhubung'
 
   useEffect(() => {
     let cancelled = false
@@ -407,7 +408,7 @@ function App() {
     try {
       if (patch.modelProvider && !patch.provider) {
         const id = patch.modelProvider
-        patch={provider:id==="default"?"auto":id==="codex"?"codex":"hermes",codexModel:"",hermesProvider:"default",modelId:"",localModel:"",hermesModel:"",thinking:"",...patch}
+        patch={provider:id==="default"?"auto":id==="codex"?"codex":id==="copilot"?"copilot":"hermes",codexModel:"",hermesProvider:"default",modelId:"",localModel:"",hermesModel:"",thinking:"",...patch}
       }
       const switched = patch.workspacePath && !sameFolder(boot.settings.workspacePath, patch.workspacePath)
       if (switched && (activeChatRef.current || privateDraft)) throw new Error('Selesaikan tugas aktif sebelum berpindah proyek.')
@@ -482,7 +483,7 @@ function App() {
     finally { dispatching.current = false }
     const id = crypto.randomUUID()
     const providerAtSend = boot.settings.provider === 'auto'
-      ? 'Otomatis'
+      ? 'Cik Hermes'
       : effectiveProviderKey === 'hermes'
         ? hermesModelLabels[boot.settings.hermesProvider]
         : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Auto provider'
@@ -720,7 +721,7 @@ function App() {
         <UpdateNotice/>
         <div className="sidebar-provider">
           <div className="provider-mini-icon"><Terminal size={15} /></div>
-          <div className="provider-mini-copy"><b>{providerName}</b><span>{effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}</span></div>
+          <div className="provider-mini-copy"><b>{providerName}</b><span>{settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}</span></div>
           <span className={effectiveProviderStatus?.authenticated === true ? 'presence-dot online' : 'presence-dot'} />
         </div>
         <div className="sidebar-foot"><ShieldCheck size={13} /> Sesi privat di perangkat</div>
@@ -1174,7 +1175,8 @@ function CloudAccountCard() {
     </div>
     {!supabaseConfigured && <div className="connection-message cloud-auth-error"><CircleAlert size={14} /> Koneksi CikHarmes belum disiapkan pada build aplikasi ini.</div>}
     {notice && <div className={noticeIsError ? 'connection-message cloud-auth-error' : 'connection-message'} role={noticeIsError ? 'alert' : 'status'}>{noticeIsError ? <CircleAlert size={14} /> : <CircleCheck size={14} />}{notice}</div>}
-    <p className="account-note">Akun ini hanya untuk CikHarmes. ChatGPT, Claude, Gemini, dan model lain memakai akun dan paketnya sendiri.</p>
+    {email && cloud.configured && access === 'active' && <AccountSessions cloud={cloud} />}
+    <p className="account-note">Satu akun Google untuk semua laptopmu: cek perangkat dan sesi di sini. ChatGPT, Copilot, Claude, dan model lain tetap memakai login atau API key-nya sendiri, yang hanya disimpan di tiap laptop.</p>
   </section>
 }
 

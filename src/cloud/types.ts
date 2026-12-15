@@ -34,3 +34,14 @@ export type CloudApiResponse<T> = {
   error?: string
   code?: string
 }
+
+export type CloudDevice = {
+  id: string
+  name: string
+  appVersion: string
+  platform: string
+  providers: string[]
+  lastSeenAt: string
+  createdAt: string
+  current: boolean
+}

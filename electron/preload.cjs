@@ -107,6 +107,8 @@ contextBridge.exposeInMainWorld('hermes', {
   },
   refreshProviders: () => ipcRenderer.invoke('provider:refresh'),
   connectCodex: () => ipcRenderer.invoke('provider:connect-codex'),
+  connectCopilot: () => ipcRenderer.invoke('provider:connect-copilot'),
+  deviceSummary: () => ipcRenderer.invoke('account:device'),
   connectHermes: () => ipcRenderer.invoke('provider:connect-hermes'),
   connectHermesCodex: () => ipcRenderer.invoke('provider:connect-hermes-codex'),
   connectPortal: () => ipcRenderer.invoke('provider:connect-portal'),

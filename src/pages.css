@@ -250,3 +250,13 @@
 .screen-failed h1{margin:0;font-size:20px}
 .screen-failed p{margin:0;max-width:46ch}
 .screen-failed button{min-height:36px;padding:0 16px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.account-sessions{display:grid;gap:8px;padding-top:13px;border-top:1px solid var(--hair)}
+.account-sessions-head{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.account-device{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:9px 10px;border:1px solid var(--hair);border-radius:10px}
+.account-device>svg{margin-top:2px;color:var(--dim)}
+.account-device div{display:grid;gap:2px;min-width:0}
+.account-device b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-device em{font-style:normal;font-weight:500;color:var(--dim)}
+.account-device span{font-size:12px;line-height:1.45;color:var(--dim)}
+.account-sessions>.secondary-button{justify-self:start}
+.account-sessions .account-note{border-top:0;padding-top:0}

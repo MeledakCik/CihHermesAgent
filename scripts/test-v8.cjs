@@ -169,7 +169,7 @@ test('model routes use real Hermes providers and refuse unsupported ones',()=>{
   assert.deepEqual(sources.route('local'),['--provider','custom','--base-url','http://127.0.0.1:11434/v1'])
   assert.deepEqual(sources.route('default','anthropic'),['--provider','anthropic'])
   assert.deepEqual(sources.route('default','default'),[])
-  assert.throws(()=>sources.route('copilot'),/belum didukung/)
+  assert.deepEqual(sources.route('deepseek'),['--provider','deepseek'])
 })
 test('model lists send a key only to its own host and explain failures',async()=>{
   const seen=[]

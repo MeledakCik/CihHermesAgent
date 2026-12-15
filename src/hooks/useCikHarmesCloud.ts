@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, supabaseConfigured } from '../supabase'
-import type { CloudLesson, CloudProfile, CloudToolUsage, CloudApiResponse } from '../cloud/types'
+import type { CloudDevice, CloudLesson, CloudProfile, CloudToolUsage, CloudApiResponse } from '../cloud/types'
 import { cloudApiBase } from '../cloud/api-base'
 
 const apiBase = cloudApiBase(import.meta.env.VITE_CIKHARMES_API_URL, import.meta.env.DEV)
@@ -67,6 +67,19 @@ export function useCikHarmesCloud(account: string) {
     callCloud<CloudLesson[]>('/lessons'),
   [callCloud])
 
+  // Devices signed in to this account; the install id is sent so the server can mark this device.
+  const saveDevice = useCallback((device: { deviceId: string; name: string; appVersion: string; platform: string; providers: string[] }) =>
+    callCloud<{ saved: true }>('/devices', { method: 'POST', body: JSON.stringify(device) }),
+  [callCloud])
+
+  const listDevices = useCallback((deviceId: string) =>
+    callCloud<CloudDevice[]>('/devices?current=' + encodeURIComponent(deviceId)),
+  [callCloud])
+
+  const removeDevice = useCallback((id: string) =>
+    callCloud<{ removed: true }>('/devices?id=' + encodeURIComponent(id), { method: 'DELETE' }),
+  [callCloud])
+
   return useMemo(() => ({
     loading,
     profile,
@@ -76,5 +89,8 @@ export function useCikHarmesCloud(account: string) {
     recordUsage,
     syncLessons,
     listLessons,
-  }), [loading, profile, error, configured, refresh, recordUsage, syncLessons, listLessons])
+    saveDevice,
+    listDevices,
+    removeDevice,
+  }), [loading, profile, error, configured, refresh, recordUsage, syncLessons, listLessons, saveDevice, listDevices, removeDevice])
 }

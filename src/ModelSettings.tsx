@@ -9,25 +9,27 @@ type Props=Pick<HermesBootstrap,'settings'|'providers'|'codexModels'|'modelCatal
   onRefresh:()=>Promise<void>
 }
 type Row={id:Id;name:string;state:string;ready:boolean;key?:boolean}
-const keyed=['groq','openai','openrouter'] as const
-export function ModelSettings({advanced,settings:s,providers,codexModels,modelCatalog,localModels,onPersist,onRefresh,refreshing}:Props){
+const keyed=['claude','gemini','openai','deepseek','mistral','xai','groq','openrouter'] as const
+export function ModelSettings({settings:s,providers,codexModels,modelCatalog,localModels,onPersist,onRefresh,refreshing}:Props){
   const [drafts,setDrafts]=useState<Record<string,string>>({})
   const [lists,setLists]=useState<Record<string,string[]>>({})
   const [loading,setLoading]=useState('')
   const [notice,setNotice]=useState<{id:string;text:string}>()
+  const [copilotNote,setCopilotNote]=useState('')
   const hermes=providers.hermes.available
-  const using=(id:Id)=>s.provider==='auto'?false:id==='codex'?s.provider==='codex':s.provider==='hermes'&&s.modelProvider===id
+  const using=(id:Id)=>s.provider==='auto'?false:id==='codex'?s.provider==='codex':id==='copilot'?s.provider==='copilot':s.provider==='hermes'&&s.modelProvider===id
   const name=(id:Id)=>modelCatalog.find(m=>m.id===id)?.name||id
   const accounts:Row[]=[
     {id:'codex',name:'Codex · ChatGPT',ready:providers.codex.available&&providers.codex.authenticated!==false,
       state:!providers.codex.available?'Belum terpasang. Pasang di bagian Hubungkan akun.':providers.codex.authenticated===false?'Belum masuk. Hubungkan akun ChatGPT di bawah.':providers.codex.authenticated?'Siap dipakai':'Terpasang. Status login diperiksa saat dipakai.'},
-    ...(['claude','gemini','nous'] as const).map((id):Row=>({id,name:name(id),ready:hermes,
-      state:!hermes?'Perlu runtime Hermes':id==='claude'?'Lewat Hermes, memakai login Claude Code atau API key Anthropic':id==='gemini'?'Lewat Hermes, memakai API key Google':'Lewat Hermes, memakai akun Nous Portal'})),
+    {id:'copilot',name:'GitHub Copilot',ready:!!providers.copilot?.available,
+      state:providers.copilot?.available?'Copilot CLI terpasang. Login GitHub dicek saat dipakai.':'Belum terpasang. Pilih Hubungkan untuk memasang Copilot CLI resmi dan login GitHub.'},
+    {id:'nous',name:name('nous'),ready:hermes,state:hermes?'Lewat Hermes, memakai akun Nous Portal':'Perlu runtime Hermes'},
   ]
-  const apis=keyed.map((id):Row=>({id,name:name(id),key:!!s.apiKeys?.[id],ready:hermes&&!!s.apiKeys?.[id],state:!hermes?'Perlu runtime Hermes':s.apiKeys?.[id]?'API key tersimpan terenkripsi di laptop ini':'Belum ada API key'}))
+  const apis=keyed.map((id):Row=>({id,name:name(id),key:!!s.apiKeys?.[id],ready:hermes&&!!s.apiKeys?.[id],state:!hermes?'Perlu runtime Hermes':s.apiKeys?.[id]?'API key tersimpan terenkripsi di laptop ini':modelCatalog.find(m=>m.id===id)?.description||'Belum ada API key'}))
   const localReady=hermes&&localModels.some(m=>m.available)
   const chosen=s.modelId||(s.localModel==='local-auto'?'':s.localModel)||s.hermesModel
-  const current=s.provider==='auto'?'Otomatis':s.provider==='codex'?'Codex · '+(codexModels.find(m=>m.slug===s.codexModel)?.displayName||'model bawaan'):(s.modelProvider==='default'?'Hermes':name(s.modelProvider))+(chosen?' · '+chosen:'')
+  const current=s.provider==='auto'?'Cik Hermes':s.provider==='copilot'?'GitHub Copilot'+(s.modelId?' · '+s.modelId:''):s.provider==='codex'?'Codex · '+(codexModels.find(m=>m.slug===s.codexModel)?.displayName||'model bawaan'):(s.modelProvider==='default'?'Hermes':name(s.modelProvider))+(chosen?' · '+chosen:'')
   async function pick(id:Id,patch:Partial<HermesSettings>={}){
     setNotice(undefined)
     if(await onPersist({modelProvider:id,...patch}))if(keyed.some(k=>k===id)&&!patch.modelId)void load(id)
@@ -65,20 +67,23 @@ export function ModelSettings({advanced,settings:s,providers,codexModels,modelCa
   return <section className="settings-card model-catalog-card">
     <div className="settings-card-heading"><div className="settings-icon blue"><Sparkles size={17}/></div><div><b>Model AI</b><p>Sedang dipakai: {current}</p></div>
       <button type="button" className="icon-button model-refresh" aria-label="Periksa ulang model" disabled={refreshing} onClick={()=>void onRefresh()}><RefreshCw size={15}/></button></div>
-    <div className="model-default-row"><div><b>Otomatis</b><span>CikHarmes memilih model sesuai tugas dan akun yang siap.</span></div>
+    <div className="model-default-row"><div><b>Cik Hermes · bawaan</b><span>Memilih model yang sudah kamu sambungkan sesuai tugas, pindah ke model lain saat kuota habis setelah kamu setujui, dan selalu menyebut model yang menjawab.</span></div>
       <button type="button" className={s.provider==='auto'?'primary-button':'secondary-button'} disabled={s.provider==='auto'} onClick={()=>void onPersist({modelProvider:'default',modelId:''})}>{s.provider==='auto'?'Dipakai':'Pilih'}</button></div>
-    {accounts.map(row=><div className="model-entry" key={row.id}><div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>{button(row)}</div>
+    {accounts.map(row=><div className="model-entry" key={row.id}><div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>
+      {row.id==='copilot'&&<button type="button" className="secondary-button" onClick={()=>void window.hermes.connectCopilot().then(r=>setCopilotNote(r.message)).catch(()=>setCopilotNote('Terminal login Copilot belum bisa dibuka.'))}>Hubungkan</button>}{button(row)}</div>
+      {row.id==='copilot'&&copilotNote&&<p className="model-notice" role="status">{copilotNote}</p>}
       {row.id==='codex'&&using('codex')&&codexModels.length>0&&<div className="model-pick"><AppSelect ariaLabel="Model Codex" searchable value={s.codexModel} searchPlaceholder="Cari model Codex"
         options={[{value:'',label:'Model bawaan Codex'},...codexModels.map(m=>({value:m.slug,label:m.displayName,description:m.description}))]} onChange={codexModel=>void onPersist({codexModel,thinking:''})}/></div>}</div>)}
     <div className="model-entry"><div className="model-provider-row"><div><b>Model lokal · Ollama</b><span>{!hermes?'Perlu runtime Hermes':localReady?localModels.length+' model siap di laptop ini':localModels[0]?.name||'Ollama belum terpasang'}</span></div>
       {button({id:'local',name:'Model lokal',state:'',ready:localReady})}</div>
       {using('local')&&localReady&&<div className="model-pick"><AppSelect ariaLabel="Model lokal" value={chosen} options={[{value:'',label:'Otomatis, model pertama'},...localModels.map(m=>({value:m.id,label:m.name}))]} onChange={localModel=>void onPersist({localModel,modelId:''})}/></div>}</div>
-    {advanced&&<div className="model-catalog-group"><div className="model-group-title">API key</div>
+    <div className="model-catalog-group"><div className="model-group-title">API key</div>
+      <p className="model-notice">Kunci disimpan terenkripsi hanya di laptop ini dan tidak pernah dikirim ke server CikHarmes. Claude memakai API key dari Claude Console, karena Anthropic tidak mengizinkan login Claude Pro/Max di aplikasi lain.</p>
       {apis.map(row=>{const id=row.id as typeof keyed[number];return <div className="model-entry" key={id}>
         <div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>{row.key&&button(row)}{row.key&&<button type="button" className="text-button" onClick={()=>void removeKey(id)}>Hapus key</button>}</div>
         <form className="model-pick" onSubmit={e=>{e.preventDefault();void saveKey(id)}}><input type="password" autoComplete="off" aria-label={'API key '+row.name} value={drafts[id]||''} onChange={e=>setDrafts(d=>({...d,[id]:e.target.value}))} placeholder={row.key?'Ganti API key':'Tempel API key'}/>
           <button className="secondary-button" disabled={!drafts[id]?.trim()||!!loading}>Simpan</button></form>
         {row.key&&using(id)&&modelPicker(id)}{message(id)}</div>})}
-    </div>}
+    </div>
   </section>
 }

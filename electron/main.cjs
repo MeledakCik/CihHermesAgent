@@ -35,6 +35,8 @@ const {visionIntent,screenPreview,browserAction}=require('./visual-control.cjs')
 const {nativeIntent,runNative}=require('./native-control.cjs')
 const {practiceNative,describeNative}=require('./native-practice.cjs')
 const router=require('./smart-router.cjs')
+const cikHermes=require('./cik-hermes.cjs')
+const copilotCli=require('./copilot-cli.cjs')
 const brain=require('./brain.cjs')
 const crew=require('./crew.cjs')
 const recall=require('./recall.cjs')
@@ -562,12 +564,12 @@ async function loadSettings() {
       ? (await safeStorage.decryptStringAsync(content)).result
       : content.toString('utf8')
     settingsCache = { ...defaultSettings(), ...JSON.parse(decoded) }
-    if (!['auto', 'codex', 'hermes'].includes(settingsCache.provider)) settingsCache.provider = 'auto'
+    if (!['auto', 'codex', 'hermes', 'copilot'].includes(settingsCache.provider)) settingsCache.provider = 'auto'
     for (const key of ['codexModel', 'hermesModel']) {
       if (typeof settingsCache[key] !== 'string' || (settingsCache[key] && !/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(settingsCache[key]))) settingsCache[key] = ''
     }
     if (!['default', 'nous', 'openai-codex', 'anthropic', 'gemini', 'deepseek', 'custom'].includes(settingsCache.hermesProvider)) settingsCache.hermesProvider = 'default'
-    if (!['default', 'copilot', 'codex', 'claude', 'gemini', 'groq', 'openai', 'openrouter', 'nous', 'local'].includes(settingsCache.modelProvider)) settingsCache.modelProvider = 'default'
+    if (!['default', 'copilot', 'codex', 'claude', 'gemini', 'deepseek', 'mistral', 'xai', 'groq', 'openai', 'openrouter', 'nous', 'local'].includes(settingsCache.modelProvider)) settingsCache.modelProvider = 'default'
     settingsCache.modelId = typeof settingsCache.modelId === 'string' ? settingsCache.modelId.slice(0,159) : ''
     settingsCache.localModel = typeof settingsCache.localModel === 'string' ? settingsCache.localModel.slice(0,159) : ''
     settingsCache.apiKeys = settingsCache.apiKeys && typeof settingsCache.apiKeys === 'object' ? settingsCache.apiKeys : {}
@@ -609,14 +611,14 @@ async function saveSettings(next) {
   if (!['','none','minimal','low','medium','high','xhigh','max','ultra'].includes(candidate.thinking)) candidate.thinking = ''
   candidate.projectFolders = [...new Set([candidate.workspacePath, ...(Array.isArray(candidate.projectFolders) ? candidate.projectFolders : [])]
     .filter(folder => typeof folder === 'string' && path.isAbsolute(folder)).map(folder => path.resolve(folder)))].slice(0,50)
-  if (!['auto', 'codex', 'hermes'].includes(candidate.provider)) candidate.provider = 'auto'
+  if (!['auto', 'codex', 'hermes', 'copilot'].includes(candidate.provider)) candidate.provider = 'auto'
   for (const key of ['codexModel', 'hermesModel']) {
     const model = typeof candidate[key] === 'string' ? candidate[key].trim() : ''
     if (model && !/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(model)) throw new Error('ID model hanya boleh berisi huruf, angka, titik, garis bawah, titik dua, garis miring, plus, atau tanda hubung.')
     candidate[key] = model
   }
   if (!['default', 'nous', 'openai-codex', 'anthropic', 'gemini', 'deepseek', 'custom'].includes(candidate.hermesProvider)) candidate.hermesProvider = 'default'
-  if (!['default', 'copilot', 'codex', 'claude', 'gemini', 'groq', 'openai', 'openrouter', 'nous', 'local'].includes(candidate.modelProvider)) candidate.modelProvider = 'default'
+  if (!['default', 'copilot', 'codex', 'claude', 'gemini', 'deepseek', 'mistral', 'xai', 'groq', 'openai', 'openrouter', 'nous', 'local'].includes(candidate.modelProvider)) candidate.modelProvider = 'default'
   candidate.modelId = typeof candidate.modelId === 'string' ? candidate.modelId.trim().slice(0,159) : ''
   candidate.localModel = typeof candidate.localModel === 'string' ? candidate.localModel.trim().slice(0,159) : ''
   if (!['docker', 'local'].includes(candidate.sandbox)) candidate.sandbox = 'docker'
@@ -635,7 +637,7 @@ async function saveSettings(next) {
   const incomingKeys = candidate.apiKeys && typeof candidate.apiKeys === 'object' ? candidate.apiKeys : {}
   const apiKeys = {}
   for (const [key, value] of Object.entries(incomingKeys)) {
-    if (!['groq','openai','openrouter','claude','gemini'].includes(key)) continue
+    if (!modelSources.keyed.includes(key)) continue
     if (typeof value !== 'string') continue
     if (value === '••••••') {
       if (typeof current.apiKeys?.[key] === 'string' && current.apiKeys[key]) apiKeys[key] = current.apiKeys[key]
@@ -725,13 +727,16 @@ async function appBootstrap(refresh = false) {
     ? installed.slice(0,60).map(id => ({ id, name:id, runtime:'Ollama', available:true }))
     : [{ id:'local-auto', name:installed === undefined ? 'Ollama belum terpasang' : installed ? 'Belum ada model di Ollama' : 'Ollama belum berjalan', runtime:'Ollama', available:false }]
   const modelCatalog = [
-    { id:'default', name:'CikHarmes Default', description:'Model ringan bawaan untuk ringkasan dan tugas umum.', kind:'default', provider:'cikharmes', authenticated:true, apiKeyRequired:false, recommended:true },
-    { id:'copilot', name:'GitHub Copilot', description:'Login akun dan sesi Copilot yang tersedia di perangkat.', kind:'account', provider:'copilot', authenticated:null, apiKeyRequired:false },
+    { id:'default', name:'Cik Hermes', description:'Model bawaan CikHarmes. Memilih model yang tersambung sesuai tugas dan pindah otomatis saat kuota habis.', kind:'default', provider:'cikharmes', authenticated:true, apiKeyRequired:false, recommended:true },
     { id:'codex', name:'Codex / ChatGPT', description:'Login resmi ChatGPT melalui CLI Codex.', kind:'account', provider:'codex', authenticated:providers.codex.authenticated, apiKeyRequired:false },
-    { id:'claude', name:'Claude', description:'Claude Pro/Max melalui login CLI atau Claude Code.', kind:'account', provider:'claude', authenticated:providers.claude.authenticated, apiKeyRequired:false },
-    { id:'gemini', name:'Gemini', description:'Login Google yang terhubung atau API Google.', kind:'account', provider:'gemini', authenticated:providers.gemini.authenticated, apiKeyRequired:false },
-    { id:'groq', name:'Groq', description:'Model cepat menggunakan API key Groq.', kind:'api-key', provider:'groq', authenticated:Boolean(settings.apiKeys?.groq), apiKeyRequired:true },
+    { id:'copilot', name:'GitHub Copilot', description:'Login GitHub melalui Copilot CLI resmi. Perlu langganan Copilot.', kind:'account', provider:'copilot', authenticated:providers.copilot.available?providers.copilot.authenticated:false, apiKeyRequired:false },
+    { id:'claude', name:'Claude', description:'API key dari Claude Console. Login Claude Pro/Max tidak boleh dipakai di aplikasi lain.', kind:'api-key', provider:'anthropic', authenticated:Boolean(settings.apiKeys?.claude), apiKeyRequired:true },
+    { id:'gemini', name:'Gemini', description:'API key dari Google AI Studio.', kind:'api-key', provider:'gemini', authenticated:Boolean(settings.apiKeys?.gemini), apiKeyRequired:true },
     { id:'openai', name:'OpenAI', description:'Model GPT menggunakan API key OpenAI.', kind:'api-key', provider:'openai', authenticated:Boolean(settings.apiKeys?.openai), apiKeyRequired:true },
+    { id:'deepseek', name:'DeepSeek', description:'API key dari platform DeepSeek.', kind:'api-key', provider:'deepseek', authenticated:Boolean(settings.apiKeys?.deepseek), apiKeyRequired:true },
+    { id:'mistral', name:'Mistral', description:'API key dari Mistral La Plateforme.', kind:'api-key', provider:'mistral', authenticated:Boolean(settings.apiKeys?.mistral), apiKeyRequired:true },
+    { id:'xai', name:'Grok · xAI', description:'API key dari konsol xAI.', kind:'api-key', provider:'xai', authenticated:Boolean(settings.apiKeys?.xai), apiKeyRequired:true },
+    { id:'groq', name:'Groq', description:'Model cepat menggunakan API key Groq.', kind:'api-key', provider:'groq', authenticated:Boolean(settings.apiKeys?.groq), apiKeyRequired:true },
     { id:'openrouter', name:'OpenRouter', description:'Satu API key untuk banyak model dan provider.', kind:'api-key', provider:'openrouter', authenticated:Boolean(settings.apiKeys?.openrouter), apiKeyRequired:true },
     { id:'nous', name:'Nous Portal', description:'Katalog multi-model melalui satu akun atau langganan.', kind:'account', provider:'nous', authenticated:providers.hermes.authenticated, apiKeyRequired:false },
     { id:'local', name:'Model lokal', description:'Ollama untuk inferensi ringan di perangkat.', kind:'local', provider:'ollama', authenticated:localModels.some(row => row.available), apiKeyRequired:false },
@@ -816,6 +821,7 @@ function providerStatus(forceRefresh = false) {
   const codexCommand = findExecutable('codex')
   const claudeCommand = findExecutable('claude')
   const geminiCommand = findExecutable('gemini')
+  const copilot = copilotCli.locate()
   const hermesInvocation = findHermesInvocation()
   const value = {
     codex: {
@@ -841,6 +847,12 @@ function providerStatus(forceRefresh = false) {
       available: Boolean(geminiCommand),
       authenticated: geminiCommand ? null : false,
       command: 'gemini',
+    },
+    // Copilot CLI has no status command; a missing login shows up as an error when it is used.
+    copilot: {
+      available: Boolean(copilot),
+      authenticated: copilot ? null : false,
+      command: 'copilot',
     },
   }
   providerStatusCache = { time: Date.now(), value }
@@ -1658,38 +1670,47 @@ function startChat(event, request) {
       send('done'); return
     }
     statuses = providerStatus()
-    if(greeting && !statuses.hermes.available && (!statuses.codex.available || statuses.codex.authenticated===false)){
+    if(greeting && !statuses.hermes.available && !statuses.copilot.available && (!statuses.codex.available || statuses.codex.authenticated===false)){
       send('provider','CikHarmes lokal');send('chunk',greeting);send('done');return
     }
     return executeProvider(initial,0)
 
     // Retry only once, before any tool activity. Rebuild runtime-specific flags and budget.
-    async function executeProvider(preferred,attempt){
+    async function executeProvider(preferred,attempt,skipped=[]){
     controller.signal.throwIfAborted()
-    if (!['auto', 'codex', 'hermes'].includes(preferred)) throw new Error('Runtime yang dipilih tidak tersedia.')
+    if (!['auto', 'codex', 'hermes', 'copilot'].includes(preferred)) throw new Error('Runtime yang dipilih tidak tersedia.')
     const isolated=compose||textOnly
     const mode = !isolated&&controls.agent ? 'agent' : 'plan'
     const needsLocalInteraction = !isolated&&promptNeedsLocalInteraction(request.prompt)
     if (needsLocalInteraction && !statuses.hermes.available) throw new Error('Untuk mengendalikan aplikasi Windows, pasang runtime Hermes di Pengaturan. Browser kerja tersedia langsung dari chat.')
-    if (needsLocalInteraction && preferred === 'codex') send('status', 'Mengalihkan kontrol desktop ke runtime Hermes.')
+    if (needsLocalInteraction && ['codex','copilot'].includes(preferred)) send('status', 'Mengalihkan kontrol desktop ke runtime Hermes.')
     const autoRoute=settings.smartMode&&preferred==='auto'&&!attempt
-    const limits=autoRoute?await learning.limited():[]
+    const limits=preferred==='auto'?await learning.limited():[]
     const quota=autoRoute?await learning.quota('codex'):undefined
-    const codexLimited=quota===0||limits.some(r=>r.provider==='codex'&&!r.model)
-    const hermesLimited=limits.some(r=>r.provider==='hermes')
-    const shouldOffer=codexLimited&&!hermesLimited&&!needsLocalInteraction&&!settings.codexModel&&statuses.hermes.available&&statuses.codex.available&&statuses.codex.authenticated!==false
-    const divert=shouldOffer&&await ask({kind:'model',title:'Pakai Hermes untuk tugas ini?',info:'Codex baru mencapai batas pemakaian. Jika setuju, prompt dan konteks akan diproses oleh Hermes. Jika tidak, tetap coba Codex.',button:'Gunakan Hermes'})
-    const chosen = divert||preferred === 'hermes'
-      ? 'hermes'
-      : needsLocalInteraction ? 'hermes'
-        : preferred === 'codex' ? 'codex'
-        : statuses.codex.available && statuses.codex.authenticated !== false ? 'codex'
-        : statuses.hermes.available ? 'hermes' : 'codex'
+    // Cik Hermes: pick among the providers connected on this laptop, skipping those out of quota.
+    let target=null
+    if(preferred==='auto'){
+      const state={text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
+        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
+        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId}}
+      const busy=[...new Set([...limits.filter(r=>!r.model).map(r=>r.provider),...(quota===0?['codex']:[])])]
+      target=cikHermes.plan({...state,skip:[...skipped,...busy]})[0]||cikHermes.plan({...state,skip:skipped})[0]||null
+      if(!target)throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model, lalu hubungkan ChatGPT (Codex) atau GitHub Copilot, atau simpan API key Claude, Gemini, atau provider lain.')
+      if(attempt||target.id!=='codex')send('activity','Cik Hermes · '+target.label+' · '+router.labels[target.kind],'agent')
+    }
+    const chosen = target ? target.runtime : needsLocalInteraction ? 'hermes' : preferred
+    // Which Hermes provider runs this request, and the model id the user picked for it, if any.
+    const hermesSource = target ? target.modelProvider : settings.modelProvider
+    const ownModel = !target || target.modelProvider === settings.modelProvider
+    const routeId = target ? target.id : chosen === 'hermes' ? (hermesSource === 'default' ? 'hermes' : hermesSource) : chosen
+    if (chosen === 'auto') throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model.')
     if (chosen === 'codex' && !statuses.codex.available) throw new Error('Codex CLI belum terpasang. Buka Pengaturan → Hubungkan akun untuk memasang dan login.')
     if (chosen === 'codex' && statuses.codex.authenticated === false) throw new Error('Akun ChatGPT belum terhubung. Buka Pengaturan → Hubungkan akun, lalu pilih Periksa status login.')
+    if (chosen === 'copilot' && !statuses.copilot.available) throw new Error('GitHub Copilot CLI belum terpasang. Buka Pengaturan → Akun & model, lalu pilih Hubungkan Copilot.')
     if (chosen === 'hermes' && !statuses.hermes.available) throw new Error('Runtime Hermes belum terpasang. Buka Pengaturan → Model tambahan untuk memasang runtime resmi dan memilih model.')
     if (chosen === 'codex' && statuses.codex.authenticated === null) send('status', 'Codex terdeteksi; status login akan diperiksa saat permintaan dimulai.')
-    const providerBudgetName = chosen === 'codex' ? 'Codex CLI' : 'Hermes Agent'
+    const runtimeName = chosen === 'codex' ? 'Codex CLI' : chosen === 'copilot' ? 'Copilot CLI' : 'Hermes Agent'
+    const providerBudgetName = runtimeName
     const runtimeDirectory = path.join(app.getPath('userData'), 'runtime', requestId)
     await fs.mkdir(runtimeDirectory, { recursive: true })
     const skillsSnapshot = isolated?{skills:[]}:await listSkills()
@@ -1713,7 +1734,7 @@ function startChat(event, request) {
     const tokenBudget = await checkEstimatedBudget(providerBudgetName, prompt)
     send('status', `Sisa estimasi ${tokenBudget.remaining.toLocaleString('id-ID')} token setelah konteks`)
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
-      model:chosen==='codex'?settings.codexModel:settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel,
+      model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
       thinking:settings.thinking,text:request.prompt,quota,remaining:tokenBudget.remaining,budget:settings.budgetTokens,
       enabled:autoRoute&&chosen==='codex',blocked:limits.filter(r=>r.provider===chosen&&r.model).map(r=>r.model)})
     if(autoRoute)send('activity','Model · '+(selection.model||providerBudgetName)+' · '+selection.reason,'agent')
@@ -1731,10 +1752,10 @@ function startChat(event, request) {
     let command
     let args
     let childEnv = { ...process.env }
-    if (chosen==='hermes' && settings.modelProvider !== 'default') {
-      const keyName = modelSources.sources[settings.modelProvider]?.key
-      if (keyName && settings.apiKeys?.[settings.modelProvider]) childEnv[keyName] = settings.apiKeys[settings.modelProvider]
-      if (['groq','openai','openrouter'].includes(settings.modelProvider) && !childEnv[keyName]) throw new Error('API key untuk model ini belum disimpan. Buka Pengaturan → Akun & model.')
+    if (chosen==='hermes' && hermesSource !== 'default') {
+      // The key only reaches the runtime's environment for this one request.
+      Object.assign(childEnv, modelSources.keyEnv(hermesSource, settings.apiKeys?.[hermesSource]))
+      if (modelSources.keyed.includes(hermesSource) && !settings.apiKeys?.[hermesSource]) throw new Error('API key ' + modelSources.sources[hermesSource].name + ' belum disimpan. Buka Pengaturan → Akun & model.')
     }
     let lastMessageFile
 
@@ -1767,19 +1788,26 @@ function startChat(event, request) {
           ? 'web,skills,file,terminal,browser,vision,computer_use,memory'
           : 'web,skills'
       args = [...(hermesInvocation?.prefixArgs || []), 'chat', '--oneshot', '--query-file', '-', '--format', 'stream-json', '--source', 'tool', '--max-turns', String(settings.maxTurns), '--toolsets', toolsets]
-      args.push(...modelSources.route(settings.modelProvider,settings.hermesProvider))
-      let selectedModel = [settings.modelId,settings.localModel,settings.hermesModel].find(id => id && id !== 'local-auto')
-      if (!selectedModel && settings.modelProvider === 'local') selectedModel = (await modelSources.list('local'))[0]
-      if (!selectedModel && modelSources.sources[settings.modelProvider]?.needsModel) throw new Error('Pilih model ' + modelSources.sources[settings.modelProvider].name + ' di Pengaturan → Akun & model terlebih dahulu.')
+      args.push(...modelSources.route(hermesSource,settings.hermesProvider))
+      let selectedModel = ownModel ? [settings.modelId,settings.localModel,settings.hermesModel].find(id => id && id !== 'local-auto') : ''
+      if (!selectedModel && hermesSource === 'local') selectedModel = (await modelSources.list('local'))[0]
+      if (!selectedModel && modelSources.sources[hermesSource]?.needsModel) throw new Error('Pilih model ' + modelSources.sources[hermesSource].name + ' di Pengaturan → Akun & model terlebih dahulu.')
       if (selectedModel) args.push('--model', selectedModel)
       if (settings.thinking) args.push('--reasoning', settings.thinking)
       if (mode === 'agent') childEnv = { ...childEnv, TERMINAL_ENV: sandbox }
       if (!isolated&&request.mcpServerIds?.length) send('status', 'Runtime Hermes memakai konfigurasi MCP milik Hermes. Koneksi MCP yang hanya disimpan di CikHarmes belum diteruskan.')
+    } else if (chosen === 'copilot') {
+      const copilot = copilotCli.locate()
+      if (!copilot) throw new Error('GitHub Copilot CLI belum terpasang. Buka Pengaturan → Akun & model, lalu pilih Hubungkan Copilot.')
+      command = copilot.command
+      Object.assign(childEnv, copilot.env || {})
+      args = [...copilot.prefix, ...copilotCli.args({prompt:copilotCli.fit(prompt), mode, model:selection.model, isolated})]
+      if (!isolated && request.mcpServerIds?.length) send('status', 'Copilot CLI memakai konfigurasi MCP miliknya sendiri. Koneksi MCP CikHarmes belum diteruskan.')
     } else {
       throw new Error('Provider yang dipilih tidak didukung di dalam aplikasi.')
     }
 
-    const providerLabel = chosen === 'codex' ? 'Codex CLI' : 'Hermes Agent'
+    const providerLabel = target ? cikHermes.label(target) : runtimeName
     if (skillMeta) send('activity', 'Skill · ' + skillMeta.name, 'agent')
     const connectedNames = servers.filter(server => server.transport !== 'sse').map(server => server.name)
     if (chosen === 'codex' && connectedNames.length) send('activity', 'MCP dikonfigurasi · ' + connectedNames.join(', '), 'agent')
@@ -1824,7 +1852,7 @@ function startChat(event, request) {
     let quotaAfter
     let streamError=''
     const handleRecord = (line) => {
-      if (!line.trim()) return
+      if (chosen === 'copilot' || !line.trim()) return
       try {
         const record = JSON.parse(line)
         quotaAfter=router.quotaLeft(record)??quotaAfter
@@ -1885,7 +1913,7 @@ function startChat(event, request) {
     })
     child.on('error', (error) => { spawnError = error })
     child.stdin.on('error', () => {})
-    child.stdin.end(prompt, 'utf8')
+    child.stdin.end(chosen === 'copilot' ? '' : prompt, 'utf8')
     let exitCode
     if (chosen === 'hermes') {
       const outcome = await Promise.race([
@@ -1925,23 +1953,25 @@ function startChat(event, request) {
       const streamedText = records.filter((record) => record.type === 'text' && typeof record.text === 'string').map((record) => record.text).join('')
       const finalText = streamedText || hermesResult?.text || ''
       answerText=String(finalText).trim()
+    } else if (chosen === 'copilot') {
+      answerText=output.trim()
     }
     if(cancelledRuns.has(requestId)){
       await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
       return
     }
     const modelName=selection.model
-    const source=modelName?chosen==='codex'?'Codex '+modelName:'Hermes '+modelName:providerLabel
+    const source=modelName?(chosen==='codex'?'Codex ':chosen==='copilot'?'Copilot ':'Hermes ')+modelName:runtimeName
     const succeeded=Boolean(exitCode===0 && !spawnError && answerText&&!provisioningFailed)
     await outcome(chosen,succeeded)
-    if(valid())await learning.route({provider:chosen,model:modelName,kind:selection.kind,ok:succeeded,quota:quotaAfter,
+    if(valid())await learning.route({provider:routeId,model:modelName,kind:selection.kind,ok:succeeded,quota:quotaAfter,
       limited:!succeeded&&router.limited([stderr,streamError,hermesResult?.error].join(' '))}).catch(()=>{})
     if(compose){
       const proposal=program?.goal?programs.parse(answerText):goal?jobs.proposedPlan(answerText):null
       const accepted=succeeded&&!toolCallCount&&(goal||program?.goal?!!proposal:reads.verifyPlan(answerText,intent.steps))
       if(accepted)controls.planEstimate=Math.ceil((prompt.length+answerText.length)/4)
       await learning.usage(source,Math.ceil((prompt.length+answerText.length)/4),toolCallCount,accepted).catch(()=>{})
-      await recordUsage(providerLabel,prompt,answerText,toolCallCount)
+      await recordUsage(providerBudgetName,prompt,answerText,toolCallCount)
       await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
       return accepted?(proposal||source):null
     }
@@ -1950,7 +1980,33 @@ function startChat(event, request) {
       throw Error('Terminal Codex gagal dimulai. Tugas tidak diulang otomatis. Untuk pemeriksaan lokal, coba “daftar file + daftar skrip”.')
     }
     if(attempt)await outcome('fallback',succeeded)
-    if(!succeeded&&!attempt&&settings.smartMode&&!spawnError&&valid()){
+    // Cik Hermes moves on to the next connected provider when one is out of quota, not signed in or missing,
+    // as long as nothing has run yet. Sending the request to another provider is asked first.
+    if(target&&!succeeded&&attempt<2&&!toolCallCount&&!answerText&&!started&&valid()&&!cancelledRuns.has(requestId)){
+      // A dropped connection is retried once with the same provider, as before.
+      const retrySame=!spawnError&&!attempt&&modelRecovery({preferred,chosen,mode,interaction:needsLocalInteraction,servers:servers.length,count:toolCallCount,
+        answer:answerText,detail:[stderr,streamError,hermesResult?.error].filter(Boolean).join('\n'),attempt,started,available:false})===chosen
+      if(retrySame){
+        clearTimeout(budgetTimerForTask)
+        await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
+        send('activity','Pemulihan · mencoba sekali lagi dengan '+target.label,'agent')
+        await require('node:timers/promises').setTimeout(700,undefined,{signal:controller.signal})
+        return executeProvider('auto',1,skipped)
+      }
+      // Another provider is offered only when this one is out of quota, not signed in, lacks the model or is missing.
+      const unusable=spawnError||/429|quota|usage.limit|rate.?limit|batas penggunaan|401|403|unauthori[sz]ed|not logged in|login required|authenticat|invalid.api.key|model.not.found|unknown model|not found: model/i.test([stderr,streamError,hermesResult?.error].join(' '))
+      const next=unusable&&cikHermes.plan({text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
+        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',
+        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',skip:[...skipped,target.id]})[0]
+      if(next&&await ask({kind:'model',title:'Coba dengan '+next.label+'?',info:target.label+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'.',button:'Coba '+next.label})){
+        clearTimeout(budgetTimerForTask)
+        await learning.usage(source,Math.ceil(prompt.length/4),toolCallCount,false).catch(()=>{})
+        await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
+        send('activity','Cik Hermes · pindah ke '+next.label,'agent')
+        return executeProvider('auto',attempt+1,[...skipped,target.id])
+      }
+    }
+    if(!target&&!succeeded&&!attempt&&settings.smartMode&&!spawnError&&valid()){
       const detail=[stderr,streamError,hermesResult?.error].filter(Boolean).join('\n')
       const next=modelRecovery({preferred,chosen,mode,interaction:needsLocalInteraction,
         servers:servers.length,count:toolCallCount,answer:answerText,detail,attempt,started,
@@ -1997,7 +2053,7 @@ function startChat(event, request) {
     await learning.usage(source,Math.ceil((prompt.length+answerText.length)/4),toolCallCount,succeeded).catch(()=>{})
     if (exitCode !== 0 || spawnError) {
       const detail=[stderr,streamError,hermesResult?.error].filter(Boolean).join('\n')
-      const provider=chosen==='codex'?'codex':settings.modelProvider==='default'?settings.hermesProvider:settings.modelProvider
+      const provider=chosen==='codex'?'codex':chosen==='copilot'?'copilot':hermesSource==='default'?settings.hermesProvider:hermesSource
       if(!textOnly&&greeting && !answerText){send('provider','CikHarmes lokal');send('chunk',greeting);send('done')}
       else send('error',require('./provider-failure.cjs').providerFailure({chosen,detail,code:exitCode,spawnError,provider,model:modelName}))
     } else {
@@ -2005,12 +2061,12 @@ function startChat(event, request) {
         await appendSecurityAudit(app.getPath('userData'), {category:'agent',action:'task_completed',outcome:'success',requestId}).catch(()=>{})
         await checkpoint('completed','answer_saved')
         send('done', '')
-        await recordUsage(providerLabel, request.prompt, answerText, toolCallCount)
+        await recordUsage(providerBudgetName, request.prompt, answerText, toolCallCount)
         if(!textOnly)await noteUse()
       } else {
         await appendSecurityAudit(app.getPath('userData'), {category:'agent',action:'task_stopped',outcome:'no_answer',requestId}).catch(()=>{})
         await checkpoint('failed','no_answer')
-        await recordUsage(providerLabel, request.prompt, '', toolCallCount)
+        await recordUsage(providerBudgetName, request.prompt, '', toolCallCount)
         send('error', providerLabel + ' selesai tanpa mengembalikan jawaban. Coba ulangi tugas atau pilih model lain.')
       }
     }
@@ -2061,6 +2117,48 @@ function launchCodexLogin() {
   terminal.on('error', (error) => console.error('Could not open Codex login terminal:', error.message))
   terminal.unref()
   return { message: codexAvailable ? 'Terminal login ChatGPT sudah dibuka. Selesaikan login di browser, lalu periksa statusnya di sini.' : 'Terminal memasang Codex CLI dan membuka login ChatGPT. Selesaikan login di browser, lalu periksa statusnya di sini.' }
+}
+
+// What this laptop tells the user's own account for its session list: a random install id (the server stores
+// only a hash), the computer name, app version and which providers are connected. Never keys or logins.
+async function deviceSummary() {
+  const file = path.join(app.getPath('userData'), 'device-id')
+  let deviceId = (await fs.readFile(file, 'utf8').catch(() => '')).trim()
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(deviceId)) {
+    deviceId = randomUUID()
+    await fs.writeFile(file, deviceId, 'utf8')
+  }
+  const settings = await loadSettings()
+  const status = providerStatus()
+  const providers = [
+    ...(status.codex.available && status.codex.authenticated !== false ? ['codex'] : []),
+    ...(status.copilot.available ? ['copilot'] : []),
+    ...(status.hermes.available ? ['hermes', ...modelSources.keyed.filter(id => settings.apiKeys?.[id])] : []),
+  ]
+  return { deviceId, name: os.hostname().slice(0, 80), appVersion: app.getVersion(), platform: process.platform === 'win32' ? 'Windows' : process.platform, providers }
+}
+
+// Copilot's own CLI signs in with GitHub in the browser; CikHarmes never sees the token.
+function launchCopilotLogin() {
+  const copilot = copilotCli.locate()
+  const npmAvailable = Boolean(findExecutable('npm'))
+  if (!copilot && !npmAvailable) {
+    void shell.openExternal('https://docs.github.com/copilot/how-tos/copilot-cli/cli-getting-started')
+    return { message: 'Panduan pemasangan GitHub Copilot CLI sudah dibuka. Setelah terpasang, pilih Hubungkan Copilot lagi.' }
+  }
+  const script = copilot
+    ? '& $env:CIKHARMES_COPILOT_COMMAND @($env:CIKHARMES_COPILOT_PREFIX | Where-Object { $_ }) login'
+    : '$ErrorActionPreference = \'Stop\'; npm.cmd install --global @github/copilot@latest; if ($LASTEXITCODE -ne 0) { throw \'Pemasangan Copilot CLI gagal.\' }; $globalBin = npm.cmd config get prefix; & (Join-Path $globalBin \'copilot.cmd\') login'
+  const terminal = spawn('powershell.exe', ['-NoLogo', '-NoExit', '-Command', script], {
+    detached: true,
+    env: { ...process.env, ...(copilot?.env || {}), CIKHARMES_COPILOT_COMMAND: copilot?.command || '', CIKHARMES_COPILOT_PREFIX: copilot?.prefix?.[0] || '' },
+    stdio: 'ignore',
+    windowsHide: false,
+  })
+  terminal.on('error', (error) => console.error('Could not open Copilot login terminal:', error.message))
+  terminal.unref()
+  providerStatusCache = undefined
+  return { message: copilot ? 'Terminal login GitHub Copilot sudah dibuka. Selesaikan login di browser, lalu pilih Copilot di daftar model.' : 'Terminal memasang GitHub Copilot CLI lalu membuka login GitHub. Selesaikan login di browser.' }
 }
 
 function launchHermesModelSetup() {
@@ -2830,6 +2928,8 @@ app.whenReady().then(async () => {
   })
   trustedLocalHandler('provider:refresh', () => appBootstrap(true))
   trustedLocalHandler('provider:connect-codex', () => launchCodexLogin())
+  trustedLocalHandler('provider:connect-copilot', () => launchCopilotLogin())
+  trustedLocalHandler('account:device', () => deviceSummary())
   trustedLocalHandler('provider:connect-hermes', () => launchHermesModelSetup())
   trustedLocalHandler('provider:connect-hermes-codex', () => launchHermesCodexLogin())
   trustedLocalHandler('provider:connect-portal', () => launchNousPortalSetup())

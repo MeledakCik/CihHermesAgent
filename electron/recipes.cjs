@@ -29,7 +29,7 @@ function recipe(input) {
   } else if(input.skill!==undefined) return null
   return result
 }
-const sourceName=value=>typeof value==='string' && /^(?:Codex|Hermes|MCP|Riset|Browser|Tool|Pengguna)(?: [a-z0-9._ -]{1,48})?$/i.test(value)&&!sensitive.test(value) ? value : 'Model'
+const sourceName=value=>typeof value==='string' && /^(?:Codex|Copilot|Hermes|MCP|Riset|Browser|Tool|Pengguna)(?: [a-z0-9._ -]{1,48})?$/i.test(value)&&!sensitive.test(value) ? value : 'Model'
 const guidance = 'Utamakan tool aktif. Jika tugas ini berpola dan akan berguna lagi, buat satu tool pada baris terakhir. Tool diuji lalu disimpan otomatis. Tanpa info pribadi, URL, kode, perintah atau rahasia.'
 const workflowGuide='CIK_TOOL {"trigger":"orientasi kode","action":"workflow","steps":["project.files","cli.versions"]} (1–5 ID: '+ids.join(',')+'). Action lain tanpa steps: timeline, read, catalog, skill (+skill ID), research (+topic publik). Untuk menghitung atau mendaftar nama file: CIK_TOOL {"name":"total js","program":{"source":"files|folders|scripts|tests","filter":"all|suffix|prefix|contains","value":".js","mode":"list|count|extensions","order":"asc|desc"}}.'
 function extract(text) {

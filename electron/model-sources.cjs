@@ -4,15 +4,26 @@ const sources={
   groq:{name:'Groq',key:'GROQ_API_KEY',base:'https://api.groq.com/openai/v1',args:['--provider','custom','--base-url','https://api.groq.com/openai/v1'],needsModel:true},
   openai:{name:'OpenAI',key:'OPENAI_API_KEY',base:'https://api.openai.com/v1',args:['--provider','openai'],needsModel:true},
   openrouter:{name:'OpenRouter',key:'OPENROUTER_API_KEY',base:'https://openrouter.ai/api/v1',args:['--provider','openrouter']},
-  claude:{name:'Claude',key:'ANTHROPIC_API_KEY',args:['--provider','anthropic']},
-  gemini:{name:'Gemini',key:'GOOGLE_API_KEY',args:['--provider','gemini']},
+  // Anthropic allows only API keys from the Claude Console in other apps; Pro/Max logins stay in Claude's own apps.
+  claude:{name:'Claude',key:'ANTHROPIC_API_KEY',base:'https://api.anthropic.com/v1',header:key=>({'x-api-key':key,'anthropic-version':'2023-06-01'}),args:['--provider','anthropic']},
+  gemini:{name:'Gemini',key:'GEMINI_API_KEY',alsoKey:'GOOGLE_API_KEY',base:'https://generativelanguage.googleapis.com/v1beta/openai',args:['--provider','gemini']},
+  deepseek:{name:'DeepSeek',key:'DEEPSEEK_API_KEY',base:'https://api.deepseek.com',args:['--provider','deepseek']},
+  mistral:{name:'Mistral',key:'MISTRAL_API_KEY',base:'https://api.mistral.ai/v1',args:['--provider','mistral']},
+  xai:{name:'Grok · xAI',key:'XAI_API_KEY',base:'https://api.x.ai/v1',args:['--provider','xai']},
   nous:{name:'Nous Portal',args:['--provider','nous']},
   local:{name:'Model lokal',base:'http://127.0.0.1:11434/v1',args:['--provider','custom','--base-url','http://127.0.0.1:11434/v1'],needsModel:true}
+}
+// Providers that run with an API key the user saves on this laptop.
+const keyed=['claude','gemini','openai','deepseek','mistral','xai','groq','openrouter']
+// The key goes to the runtime as environment variables only, never on the command line.
+function keyEnv(provider,key){
+  const source=sources[provider]
+  if(!source?.key||!key)return {}
+  return {[source.key]:key,...(source.alsoKey?{[source.alsoKey]:key}:{})}
 }
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,158}$/.test(id)
 function route(modelProvider,hermesProvider){
   if(Object.hasOwn(sources,modelProvider))return [...sources[modelProvider].args]
-  if(modelProvider==='copilot')throw Error('GitHub Copilot belum didukung di sini. Pilih model lain di Pengaturan.')
   return hermesProvider&&hermesProvider!=='default'?['--provider',hermesProvider]:[]
 }
 // Models that cannot answer a chat are left out of the list.
@@ -23,12 +34,12 @@ async function list(provider,{key='',request=fetch}={}){
   if(source.key&&provider!=='openrouter'&&!key)throw Error('Simpan API key '+source.name+' terlebih dahulu.')
   let res
   try{
-    res=await request(source.base+'/models',{headers:key?{authorization:'Bearer '+key}:{},redirect:'error',signal:AbortSignal.timeout(provider==='local'?1500:12000)})
+    res=await request(source.base+'/models',{headers:!key?{}:source.header?source.header(key):{authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(provider==='local'?1500:12000)})
   }catch{throw Error(provider==='local'?'Ollama belum berjalan. Buka aplikasi Ollama, lalu coba lagi.':source.name+' tidak dapat dihubungi. Periksa koneksi internet.')}
   if([401,403].includes(res.status))throw Error('API key '+source.name+' ditolak. Periksa atau ganti kunci.')
   if(!res.ok)throw Error(source.name+' belum dapat memberi daftar model (kode '+res.status+').')
   const body=await res.json().catch(()=>null)
-  return [...new Set((Array.isArray(body?.data)?body.data:[]).map(m=>m?.id).filter(id=>validId(id)&&chat(id)))].sort().slice(0,400)
+  return [...new Set((Array.isArray(body?.data)?body.data:[]).map(m=>String(m?.id||'').replace(/^models\//,'')).filter(id=>validId(id)&&chat(id)))].sort().slice(0,400)
 }
 // Failures are short-lived and never erase a list that worked before.
 function createCatalog(load,now=Date.now){
@@ -41,4 +52,4 @@ function createCatalog(load,now=Date.now){
     return cache.rows
   }
 }
-module.exports={sources,route,list,createCatalog,validId}
+module.exports={sources,keyed,keyEnv,route,list,createCatalog,validId}

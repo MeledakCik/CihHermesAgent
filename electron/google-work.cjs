@@ -28,7 +28,7 @@ function googleIntent(text,now=new Date()){
   if(add&&(/^(?:jadwal(?:kan|in))/.test(asked)||new RegExp('^\\S+\\s+(?:(?:saya|aku|untuk|sebuah|acara)\\s+)*(?:rapat|meeting|pertemuan|janji)\\b').test(asked)||/\b(?:jadwal|agenda|acara|event|kalender|calendar)\b/.test(q))&&!/\b(?:aplikasi|kode|file|tabel|halaman|fitur|excel|csv|contoh|template|belajar|pengingat|notulen|undangan|surat|materi|ringkasan|catatan|database|komponen|menu)\b/.test(q)){
     const said=text.trim(),from=said.toLowerCase().indexOf(asked.split(' ')[0]),raw=said.slice(Math.max(0,from)).replace(/[.!?]+$/,'').replace(/\s*\b(?:di|ke|dalam|pada)\s+(?:google\s+)?(?:kalender|calendar|jadwal|agenda)(?:ku|nya)?\b/i,'')
     const time=parseTime(raw,{now})
-    const title=plain((time?.rest||raw).replace(/¦/g,' ').replace(new RegExp('^\\s*(?:'+verbs+')\\s+(?:(?:untuk )?(?:saya|aku)\\s+|sebuah\\s+|baru\\s+)?(?:(?:jadwal|agenda|acara|event)\\s+(?:untuk\\s+)?)?','i'),'').replace(/(?:(?:\s|^)(?:pada|di|untuk|ya|dong))+\s*$/i,''),150)
+    const title=plain((time?.rest||raw).replace(/¦/g,' ').replace(new RegExp('^\\s*(?:'+verbs+')\\s+(?:(?:untuk )?(?:saya|aku)\\s+|sebuah\\s+|baru\\s+)?(?:(?:jadwal|agenda|acara|event)\\s+(?:untuk\\s+)?)?','i'),'').replace(/(?:(?:\s+|^)(?:pada|di|untuk|ya|dong))+\s*$/i,''),150)
     if(!time&&!/\b(?:kalender|calendar|agenda)\b/.test(q))return null
     return {op:'add',title:title&&title[0].toUpperCase()+title.slice(1),at:time?.at||0,repeat:!!time?.repeat,problem:time?.problem||''}
   }

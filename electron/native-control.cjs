@@ -74,7 +74,7 @@ const errors={
   occupied:'Kolom sudah berisi teks. Isinya tidak diubah.',
   timeout:'Kontrol Windows tidak merespons. Periksa jendela sebelum mencoba lagi.',
   closed:'Kontrol Windows berhenti. Periksa jendela tujuan.',
-  unsupported:'Kontrol ini memerlukan CikHarmes untuk Windows.'
+  unsupported:'Kontrol ini memerlukan Cik Hermes untuk Windows.'
 }
 function connect(query,signal){
   signal.throwIfAborted()

@@ -17,7 +17,7 @@ function createWorkBrowser(history) {
     const contents = browser.view.webContents
     if (action === 'state') return browser.state()
     if (action === 'chat') {
-      const main = BrowserWindow.getAllWindows().find(win => !win.isDestroyed() && win.getTitle() === 'CikHarmes Agent')
+      const main = BrowserWindow.getAllWindows().find(win => !win.isDestroyed() && win.getTitle() === 'Cik Hermes')
       if (main) { if (main.isMinimized()) main.restore(); main.show(); main.focus() }
     }
     if (action === 'go') {

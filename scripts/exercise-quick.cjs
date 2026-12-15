@@ -5,7 +5,7 @@ module.exports=async function exerciseQuick({BrowserWindow,js,until,send}){
   const volume=await send('volume sekarang berapa')
   assert.match(volume,/^Volume sekarang \d{1,3}%/)
   assert.equal(await js('document.querySelector(".message.assistant:last-child .message-meta span")?.innerText'),'Aksi cepat')
-  const mini=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='CikHarmes · Tanya cepat'),'mini bar window')
+  const mini=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Cik Hermes · Tanya cepat'),'mini bar window')
   const bar=source=>mini.webContents.executeJavaScript(source)
   await until(()=>bar('document.readyState==="complete"&&Boolean(document.getElementById("input"))'),'mini bar page')
   await bar('(()=>{const i=document.getElementById("input");i.value="antrean";i.dispatchEvent(new Event("input"));document.getElementById("form").requestSubmit()})()')

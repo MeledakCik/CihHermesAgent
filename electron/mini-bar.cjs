@@ -14,7 +14,7 @@ function createMiniBar({submit,openMain,icon}){
   function build(){
     if(win&&!win.isDestroyed())return win
     win=new BrowserWindow({width:WIDTH,height:76,show:false,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,
-      resizable:false,movable:true,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,alwaysOnTop:true,title:'CikHarmes · Tanya cepat',
+      resizable:false,movable:true,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,alwaysOnTop:true,title:'Cik Hermes · Tanya cepat',
       webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'mini-preload.cjs')}})
     win.setMenu(null)
     win.setAlwaysOnTop(true,'pop-up-menu')
@@ -49,7 +49,7 @@ function createMiniBar({submit,openMain,icon}){
     if(win&&!win.isDestroyed())win.webContents.send('mini:state',state)
     if(!working&&(!win||win.isDestroyed()||!win.isVisible())&&Notification.isSupported()){
       const body=String(state.text||'').replace(/[*_`#>]/g,'').replace(/\s+/g,' ').trim().slice(0,180)
-      const note=new Notification({title:state.state==='error'?'CikHarmes belum bisa menjawab':'Jawaban CikHarmes',body:body||'Jawaban siap.',silent:false,...(icon?{icon}:{})})
+      const note=new Notification({title:state.state==='error'?'Cik Hermes belum bisa menjawab':'Jawaban Cik Hermes',body:body||'Jawaban siap.',silent:false,...(icon?{icon}:{})})
       note.on('click',()=>void show())
       note.show()
     }

@@ -43,7 +43,7 @@ async function runRemote(action,{browser,workspace,signal,activity,check=probe,u
     signal.throwIfAborted()
     let data
     try{data=JSON.parse(raw)}catch{/* basic list below */}
-    const names=new Map([['code','Visual Studio Code'],['chrome','Google Chrome'],['msedge','Microsoft Edge'],['cikharmes agent','CikHarmes'],['windowsterminal','Windows Terminal'],['winword','Word']])
+    const names=new Map([['code','Visual Studio Code'],['chrome','Google Chrome'],['msedge','Microsoft Edge'],['cikharmes agent','Cik Hermes'],['windowsterminal','Windows Terminal'],['winword','Word']])
     const label=value=>typeof value==='string'&&/^[\p{L}\d ._-]{1,60}$/u.test(value)?names.get(value.toLowerCase())||value:''
     const active=label(data?.active)
     if(!active)return 'Fokus Windows belum terbaca.\n\n'+await runRemote({op:'apps'},{browser,workspace,signal,activity,check})

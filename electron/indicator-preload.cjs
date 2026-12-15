@@ -20,7 +20,7 @@ ipcRenderer.on('indicator:state',(_,state)=>{
   document.getElementById('glyph').setAttribute('d',glyphs[state.kind]||glyphs.desktop)
   const app=typeof state.targetApp==='string'?state.targetApp.trim().slice(0,60):''
   const mode=applications.get(app.toLowerCase())||app||names[state.kind]||'Kontrol lokal'
-  document.getElementById('heading').textContent=state.visual?'CikHarmes sedang remote':'CikHarmes · '+mode
+  document.getElementById('heading').textContent=state.visual?'Cik Hermes sedang remote':'Cik Hermes · '+mode
   document.getElementById('mode').textContent=state.visual&&(app||['browser','practice'].includes(state.kind))?mode:''
   const label=document.getElementById('activity')
   const suffix=app&&[' di ',' jendela ',' '].map(prefix=>prefix+app).find(text=>state.label.endsWith(text))

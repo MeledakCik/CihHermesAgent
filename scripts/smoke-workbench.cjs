@@ -115,8 +115,8 @@ if (!process.versions.electron) {
       // Explicit opt-in only. No new tabs, logins, credentials, page titles or assignment data in logs.
       win.show()
       win.focus()
-      await until(()=>win.isFocused(),'activate CikHarmes before the live test')
-      const overlay=()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote CikHarmes'&&w.isVisible())
+      await until(()=>win.isFocused(),'activate Cik Hermes before the live test')
+      const overlay=()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote Cik Hermes'&&w.isVisible())
       const {probe}=require('../electron/private-session.cjs')
       const foreground=async()=>{
         const {active,host}=JSON.parse(await probe({kind:'app',address:''},'activity'))
@@ -126,7 +126,7 @@ if (!process.versions.electron) {
       const result=await send('Cek tugas LMS UNIKOM pakai Chrome yang sudah terbuka',async()=>{
         const bar=await until(overlay,'Chrome indicator')
         await until(()=>bar.webContents.executeJavaScript('document.querySelector("#mode").innerText==="Chrome"'),'Chrome source')
-        await until(()=>BrowserWindow.getAllWindows().some(w=>w.getTitle()==='Kursor remote CikHarmes'&&w.isVisible()),'visible cursor layer')
+        await until(()=>BrowserWindow.getAllWindows().some(w=>w.getTitle()==='Kursor remote Cik Hermes'&&w.isVisible()),'visible cursor layer')
         await until(async()=>bar.isDestroyed()||await bar.webContents.executeJavaScript('document.querySelector("#activity").innerText.includes("Membaca linimasa")'),'timeline read or dismissal')
         if(!bar.isDestroyed())foregroundDuringRead=await foreground()
       })
@@ -242,7 +242,7 @@ if (!process.versions.electron) {
       await js('document.querySelector("[aria-label=\'Kirim pesan\']").click()')
       await until(()=>js('Boolean(document.querySelector(".live-remote-card"))'),'running local task')
       if(process.argv.includes('--preview')){
-        const indicator=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote CikHarmes'&&w.isVisible()),'visible control indicator')
+        const indicator=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote Cik Hermes'&&w.isVisible()),'visible control indicator')
         await until(()=>indicator.webContents.executeJavaScript('!document.querySelector("#stop")?.disabled && document.querySelector("#mode")?.innerText.includes("Browser")'),'browser control')
         indicator.webContents.invalidate()
         await delay(400)
@@ -308,7 +308,7 @@ if (!process.versions.electron) {
     await until(()=>js('document.querySelector(".learn-status")?.innerText'),'training data')
     assert.equal(await js('document.querySelectorAll(".practice-list .passed").length'),4)
     const practiceWindow=()=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/computer-practice.html'))
-    const practiceControl=()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote CikHarmes'&&w.isVisible())
+    const practiceControl=()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote Cik Hermes'&&w.isVisible())
     await js('document.querySelector(".practice-start").click()')
     await until(practiceWindow,'isolated exercise window')
     const control=await until(practiceControl,'cancellation control')

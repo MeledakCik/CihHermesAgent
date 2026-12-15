@@ -18,8 +18,8 @@ async function run() {
   assert.equal(safeSite('https://user:pw@example.org'), null)
   assert.equal(safeSite('https://example.org/auth?code=fixture'), 'https://example.org')
   app.setAccessibilitySupportEnabled(true)
-  const win = new BrowserWindow({ width: 500, height: 240, title: 'Tes sesi CikHarmes', webPreferences: { sandbox: true } })
-  await win.loadURL('data:text/html,' + encodeURIComponent('<title>Tes sesi CikHarmes</title><button onclick="this.textContent=this.textContent===\'Sign in\'?\'Log out\':\'Sign in\'">Sign in</button>'))
+  const win = new BrowserWindow({ width: 500, height: 240, title: 'Tes sesi Cik Hermes', webPreferences: { sandbox: true } })
+  await win.loadURL('data:text/html,' + encodeURIComponent('<title>Tes sesi Cik Hermes</title><button onclick="this.textContent=this.textContent===\'Sign in\'?\'Log out\':\'Sign in\'">Sign in</button>'))
   let busy = true
   const sessions = createPrivateSessions({ owner: () => win, agentBusy: () => busy })
   assert.throws(() => sessions.begin())
@@ -42,7 +42,7 @@ async function run() {
   let stopped = ''
   const indicator = createRemoteIndicator(id => { stopped = id; indicator.hide(id) })
   indicator.show('fixture', 'Kontrol desktop')
-  const overlay = BrowserWindow.getAllWindows().find(w => w.getTitle()==='Kontrol remote CikHarmes')
+  const overlay = BrowserWindow.getAllWindows().find(w => w.getTitle()==='Kontrol remote Cik Hermes')
   for (let attempt = 0; !overlay.isVisible() && attempt < 50; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 100))
   }

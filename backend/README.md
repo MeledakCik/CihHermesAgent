@@ -1,4 +1,4 @@
-# CikHarmes API
+# Cik Hermes API
 
 Backend untuk profil pengguna, penggunaan model, dan latihan proyek. Supabase memverifikasi akun dan menjalankan kebijakan akses per pengguna. Aplikasi desktop menjalankan browser, CLI, dan computer use.
 

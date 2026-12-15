@@ -17,7 +17,7 @@ export function useCikHarmesCloud(account: string) {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error: sessionError } = await supabase.auth.getSession()
     if (sessionError) throw sessionError
-    if (!data.session?.access_token) throw new Error('Masuk dengan akun CikHarmes terlebih dahulu.')
+    if (!data.session?.access_token) throw new Error('Masuk dengan akun Cik Hermes terlebih dahulu.')
     return data.session.access_token
   }, [])
 

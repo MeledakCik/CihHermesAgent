@@ -40,7 +40,7 @@ async function create(format,text){
   const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,javascript:false}})
   try{
     const plain=text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-    const html='<meta charset="utf-8"><style>body{white-space:pre-wrap;overflow-wrap:anywhere;color:#182236;font:12pt/1.55 Segoe UI,sans-serif}header{color:#355388;margin-bottom:18pt;font-weight:600}</style><header>CikHarmes</header>'+plain
+    const html='<meta charset="utf-8"><style>body{white-space:pre-wrap;overflow-wrap:anywhere;color:#182236;font:12pt/1.55 Segoe UI,sans-serif}header{color:#355388;margin-bottom:18pt;font-weight:600}</style><header>Cik Hermes</header>'+plain
     await win.loadURL('data:text/html;charset=UTF-8,'+encodeURIComponent(html))
     return await win.webContents.printToPDF({pageSize:'A4'})
   }finally{win.destroy()}

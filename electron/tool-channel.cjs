@@ -44,7 +44,7 @@ function request(scope,key,command){
   return new Promise((resolve,reject)=>{
     if(!key)return reject(Error('Salin kembali konfigurasi MCP dari tab Training.'))
     const socket=net.createConnection(address(scope))
-    const failed=()=>reject(Error('Buka proyek terkait di CikHarmes dan periksa konfigurasi MCP.'))
+    const failed=()=>reject(Error('Buka proyek terkait di Cik Hermes dan periksa konfigurasi MCP.'))
     socket.on('error',failed)
     socket.once('close',failed)
     socket.setTimeout(command.op==='use_tool'?331000:16000,()=>socket.destroy())

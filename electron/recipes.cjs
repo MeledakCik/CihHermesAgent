@@ -53,7 +53,7 @@ function smallTalk(text,history=[],project='') {
   if(/^(?:(?:hai+|halo+|hei|hey|hi+|hello|pagi|siang|sore|malam|selamat (?:pagi|siang|sore|malam)|assalamualaikum)[, ]*)+(?:cik ?h[ae]rmes|kak|bro|gan)?$/.test(t))
     return (t.startsWith('assalam')?'Waalaikumsalam!':'Halo!')+' '+(recent?'Mau lanjut dari obrolan tadi atau mulai hal baru?':'Mau dibantu apa di proyek **'+project.replace(/[^\p{L}\d -]/gu,'')+'**?')
   if(/^(?:ok(?:e)?[, ]+)?(?:makasih|terima kasih|thanks|thx|thank you)(?: banyak)?(?: kak| bro)?$/.test(t))return 'Sama-sama! Kalau ada yang mau dilanjutkan, langsung bilang saja.'
-  if(/^(?:kamu |lu |bisa bantu )?(?:bisa apa(?: aja)?|siapa kamu|siapa namamu|apa saja yang bisa kamu lakukan|bantuan|help)$/.test(t)) return 'Saya CikHarmes. Coba **ringkas tab aktif di Chrome**, **cek tugas di tab aktif Chrome**, atau **daftar tools MCP**. Untuk situs tertentu, sebutkan nama domainnya.'
+  if(/^(?:kamu |lu |bisa bantu )?(?:bisa apa(?: aja)?|siapa kamu|siapa namamu|apa saja yang bisa kamu lakukan|bantuan|help)$/.test(t)) return 'Saya Cik Hermes. Coba **ringkas tab aktif di Chrome**, **cek tugas di tab aktif Chrome**, atau **daftar tools MCP**. Untuk situs tertentu, sebutkan nama domainnya.'
   if(/^(?:apa kabar(?:mu)?|gimana kabar(?:mu)?)$/.test(t))return 'Saya siap membantu. Kamu sendiri bagaimana hari ini?'
   if(/^(?:oke|ok|sip|mantap|siap)$/.test(t))return recent?'Siap. Kalau mau lanjut, sebutkan langkah berikutnya.':'Siap, mau mulai dari mana?'
   return null

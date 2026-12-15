@@ -77,7 +77,7 @@ module.exports=async function({win,js,until,send,first}){
       win.focus()
       await until(()=>win.isFocused(),'test chat in front')
       return send(prompt,async()=>{
-        const bar=await until(()=>BrowserWindow.getAllWindows().find(b=>b.getTitle()==='Kontrol remote CikHarmes'&&b.isVisible()),'remote panel')
+        const bar=await until(()=>BrowserWindow.getAllWindows().find(b=>b.getTitle()==='Kontrol remote Cik Hermes'&&b.isVisible()),'remote panel')
         await until(()=>bar.webContents.executeJavaScript('document.querySelector("#mode").innerText==="Chrome"'),'Chrome name')
       })
     }

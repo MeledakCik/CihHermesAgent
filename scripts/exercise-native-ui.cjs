@@ -20,11 +20,11 @@ module.exports=async function({js,send,win,until,delay}){
   async function review(action,approve=true){
     await until(()=>js('!!document.querySelector(".accept-operation")'),'waiting for review')
     const {BrowserWindow}=require('electron')
-    const frame=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kursor remote CikHarmes'&&w.isVisible()),'native blue frame')
+    const frame=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kursor remote Cik Hermes'&&w.isVisible()),'native blue frame')
     assert.equal(frame.isFocusable(),false)
     assert.equal(frame.isAlwaysOnTop(),true)
-    const top=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote CikHarmes')
-    assert.equal(await top.webContents.executeJavaScript('document.getElementById("heading").innerText'),'CikHarmes sedang remote')
+    const top=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote Cik Hermes')
+    assert.equal(await top.webContents.executeJavaScript('document.getElementById("heading").innerText'),'Cik Hermes sedang remote')
     assert.equal(await top.webContents.executeJavaScript('document.getElementById("mode").innerText'),expectedApp)
     assert.equal(await js('document.querySelector(".accept-operation")?.innerText||document.querySelector(".message:last-child")?.innerText'),action+' sekali')
     if(action==='Ketik')assert.equal(await js('document.querySelector(".operation pre").innerText'),'Latihan CikHarmes 20')
@@ -50,7 +50,7 @@ module.exports=async function({js,send,win,until,delay}){
       assert.match(await send('Sorot tombol Periksa di '+dest,async()=>{
         const {BrowserWindow}=require('electron')
         await until(async()=>{
-          const overlay=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kursor remote CikHarmes'&&w.isVisible())
+          const overlay=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kursor remote Cik Hermes'&&w.isVisible())
           return overlay&&overlay.webContents.executeJavaScript('!document.getElementById("focus-box").hidden && document.getElementById("focus-box").offsetWidth>10')
         },'visible highlight bound to accessible button')
       }),/Tidak ada klik/)

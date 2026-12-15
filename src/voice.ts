@@ -43,20 +43,23 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
     const context = new AudioContext({ sampleRate: 16000 })
     const source = context.createMediaStreamSource(stream)
     const analyser = context.createAnalyser()
-    analyser.fftSize = 1024
+    analyser.fftSize = 2048
     source.connect(analyser)
     const recorder = new MediaRecorder(stream)
     const chunks: Blob[] = []
-    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
+    let tick = () => {}
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); tick() }
     const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve() })
-    recorder.start(250)
+    recorder.start(100)
     onStage?.('listening')
     const samples = new Float32Array(analyser.fftSize)
     const started = Date.now()
     let heard = 0, quietSince = 0
     await new Promise<void>(resolve => {
       finish = resolve
-      const tick = () => {
+      // The recorder itself sets the pace. Animation frames stop while this window is in the tray or covered,
+      // which is the usual case for the mini bar, and the microphone would then stay open.
+      tick = () => {
         if (recorder.state !== 'recording') return resolve()
         analyser.getFloatTimeDomainData(samples)
         let sum = 0
@@ -66,10 +69,11 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
         const now = Date.now()
         if (level > 0.02) { heard = heard || now; quietSince = 0 } else if (heard && !quietSince) quietSince = now
         if (now - started > 15000 || (heard && quietSince && now - quietSince > 1200) || (!heard && now - started > 6000)) return resolve()
-        requestAnimationFrame(tick)
       }
-      requestAnimationFrame(tick)
+      // Backstop for a recorder that sends nothing.
+      setTimeout(resolve, 17000)
     })
+    tick = () => {}
     if (recorder.state === 'recording') recorder.stop()
     await stopped
     for (const track of stream.getTracks()) track.stop()

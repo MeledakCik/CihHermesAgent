@@ -1,5 +1,5 @@
 // GitHub Copilot through GitHub's own Copilot CLI (`copilot -p`), signed in with `copilot login`.
-// CikHarmes never reads the CLI's login. An npm install only has a .cmd shim, and a .cmd needs cmd.exe,
+// Cik Hermes never reads the CLI's login. An npm install only has a .cmd shim, and a .cmd needs cmd.exe,
 // which would parse the prompt as a command line, so the package's script is started with Node instead.
 const path=require('node:path')
 const fs=require('node:fs')

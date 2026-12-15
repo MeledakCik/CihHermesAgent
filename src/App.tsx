@@ -327,17 +327,17 @@ function App() {
     if (!quickPrompt || !boot) return
     const {id,text}=quickPrompt
     const handOff=(message:string)=>{setQuickPrompt(null);void window.hermes.quickReply(id,'open',message)}
-    if (activeChat || privateDraft || dispatching.current) return handOff('CikHarmes masih mengerjakan tugas lain. Lihat di jendela utama.')
+    if (activeChat || privateDraft || dispatching.current) return handOff('Cik Hermes masih mengerjakan tugas lain. Lihat di jendela utama.')
     if (messages.length) {
       if (quickFresh.current === id) return
       quickFresh.current = id
-      void newChat().then(ok => { if (!ok) handOff('Chat yang terbuka belum bisa ditutup. Lanjutkan di jendela CikHarmes.') })
+      void newChat().then(ok => { if (!ok) handOff('Chat yang terbuka belum bisa ditutup. Lanjutkan di jendela Cik Hermes.') })
       return
     }
     setQuickPrompt(null)
     void window.hermes.quickReply(id,'working','Sedang berpikir…')
     void send(false,undefined,text,chat=>{quickRef.current={ask:id,chat,text:''}}).then(sent=>{
-      if(!sent&&quickRef.current?.ask!==id)void window.hermes.quickReply(id,'open','Lanjutkan di jendela CikHarmes.')
+      if(!sent&&quickRef.current?.ask!==id)void window.hermes.quickReply(id,'open','Lanjutkan di jendela Cik Hermes.')
     })
   // send and newChat change every render. The effect reruns on the state they read, so it always gets the current ones.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -348,7 +348,7 @@ function App() {
     if(quick&&event.id===quick.chat){
       if(event.type==='chunk')quick.text+=event.text
       else if((event.type==='activity'||event.type==='status')&&event.text)void window.hermes.quickReply(quick.ask,'working',event.text)
-      else if(event.type==='operation'&&event.data.token)void window.hermes.quickReply(quick.ask,'attention','CikHarmes butuh persetujuanmu di jendela utama.')
+      else if(event.type==='operation'&&event.data.token)void window.hermes.quickReply(quick.ask,'attention','Cik Hermes butuh persetujuanmu di jendela utama.')
       else if(event.type==='done'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'answer',quick.text.trim()||'Selesai.')}
       else if(event.type==='error'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'error',formatProviderError(event.text))}
     }
@@ -697,7 +697,7 @@ function App() {
       <aside className="sidebar">
         <div className="brand-row">
           <AppMark/>
-          <div className="brand-name">CikHarmes</div>
+          <div className="brand-name">Cik Hermes</div>
           <IconButton label="Menu lainnya" onClick={() => setPage('settings')} className="brand-more"><MoreHorizontal size={18} /></IconButton>
         </div>
 
@@ -988,7 +988,7 @@ function ChatPage(props: {
             </div>
           </div> : <div className="message-list">{messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
             <div className="message-avatar">{message.role === 'assistant' ? <AppMark/> : <UserRound size={14}/>}</div>
-            <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'CikHarmes Agent' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
+            <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'Cik Hermes' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
               {!!message.plan?.length&&<PlanView rows={message.plan} id={message.id} running={activeChat===message.id} paused={message.paused} hint={message.hint}/>}
               {!!message.plan?.length&&message.partial&&<details className="plan-results" open={activeChat!==message.id}>
                 <summary>Hasil langkah yang selesai</summary>
@@ -1130,7 +1130,7 @@ function CloudAccountCard() {
       if (active) setEmail(data.session?.user.email || '')
     }).catch((error: unknown) => {
       if (active) {
-        setNotice(error instanceof Error ? error.message : 'Sesi akun CikHarmes tidak dapat dibaca.')
+        setNotice(error instanceof Error ? error.message : 'Sesi akun Cik Hermes tidak dapat dibaca.')
         setNoticeIsError(true)
       }
     }).finally(() => { if (active) setAuthReady(true) })
@@ -1150,7 +1150,7 @@ function CloudAccountCard() {
       if (error) throw error
       if (!data.url) throw new Error('Google tidak mengembalikan alamat login. Coba lagi.')
       await window.hermes.authOpenOAuth(data.url)
-      setNotice('Selesaikan login di browser. CikHarmes akan terbuka kembali otomatis.')
+      setNotice('Selesaikan login di browser. Cik Hermes akan terbuka kembali otomatis.')
       setNoticeIsError(false)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Login Google tidak dapat dimulai.')
@@ -1169,10 +1169,10 @@ function CloudAccountCard() {
       const { error } = await authClient.auth.signOut({ scope: 'local' })
       if (error) throw error
       setEmail('')
-      setNotice('Akun CikHarmes sudah keluar dari perangkat ini.')
+      setNotice('Akun Cik Hermes sudah keluar dari perangkat ini.')
       setNoticeIsError(false)
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Akun CikHarmes belum dapat dikeluarkan.')
+      setNotice(error instanceof Error ? error.message : 'Akun Cik Hermes belum dapat dikeluarkan.')
       setNoticeIsError(true)
     } finally {
       setBusy(false)
@@ -1190,17 +1190,17 @@ function CloudAccountCard() {
     : access === 'suspended' ? 'Akses akun sedang ditangguhkan'
     : 'Masuk dengan Google · Status akses belum bisa dimuat'
 
-  return <section className="settings-card cloud-account-card" aria-label="Akun CikHarmes">
+  return <section className="settings-card cloud-account-card" aria-label="Akun Cik Hermes">
     <div className="account-line">
       <div className="account-avatar" aria-hidden="true">{email ? email.slice(0, 1) : <UserRound size={19} />}</div>
-      <div><b title={email || undefined}>{email || 'Akun CikHarmes'}</b><p role="status">{email && <span className={access === 'active' ? 'account-dot active' : 'account-dot'} />}{state}</p></div>
+      <div><b title={email || undefined}>{email || 'Akun Cik Hermes'}</b><p role="status">{email && <span className={access === 'active' ? 'account-dot active' : 'account-dot'} />}{state}</p></div>
       {!supabaseConfigured
         ? <button className="secondary-button" disabled>Login belum disiapkan</button>
         : email
           ? <button className="secondary-button" disabled={busy} onClick={() => void signOut()}><LogOut size={14} /> Keluar</button>
           : <button className="primary-button" disabled={busy || !authReady} onClick={() => void signIn()}>{busy ? <><span className="loading-ring small" /> Membuka…</> : <><LogIn size={14} /> Masuk dengan Google</>}</button>}
     </div>
-    {!supabaseConfigured && <div className="connection-message cloud-auth-error"><CircleAlert size={14} /> Koneksi CikHarmes belum disiapkan pada build aplikasi ini.</div>}
+    {!supabaseConfigured && <div className="connection-message cloud-auth-error"><CircleAlert size={14} /> Koneksi Cik Hermes belum disiapkan pada build aplikasi ini.</div>}
     {notice && <div className={noticeIsError ? 'connection-message cloud-auth-error' : 'connection-message'} role={noticeIsError ? 'alert' : 'status'}>{noticeIsError ? <CircleAlert size={14} /> : <CircleCheck size={14} />}{notice}</div>}
     {email && cloud.configured && access === 'active' && <AccountSessions cloud={cloud} />}
     <p className="account-note">Satu akun Google untuk semua laptopmu: cek perangkat dan sesi di sini. ChatGPT, Copilot, Claude, dan model lain tetap memakai login atau API key-nya sendiri, yang hanya disimpan di tiap laptop.</p>
@@ -1249,7 +1249,7 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
     :state?.wake==='failed'?'Pendengar berhenti. Matikan lalu nyalakan lagi.'
     :'Ucapkan “Hai Cik” (dilafalkan “hey chick”) untuk membuka bar dan langsung bicara. Hanya kata itu yang dicari, di PC ini, tanpa rekaman.'
   return <section className="settings-card">
-    <div className="settings-card-heading"><div className="settings-icon blue"><Mic size={17} /></div><div><b>Suara</b><p>Bicara ke CikHarmes lewat tombol mikrofon di bar tanya cepat atau di chat. Suaramu dikenali di PC ini dengan Whisper dan tidak dikirim ke mana pun.</p></div></div>
+    <div className="settings-card-heading"><div className="settings-icon blue"><Mic size={17} /></div><div><b>Suara</b><p>Bicara ke Cik Hermes lewat tombol mikrofon di bar tanya cepat atau di chat. Suaramu dikenali di PC ini dengan Whisper dan tidak dikirim ke mana pun.</p></div></div>
     <div className="provider-settings-row background-setting-row"><div><b>Model suara (Whisper)</b><span>{ready?'Siap dipakai. Tersimpan di PC ini.'
       :state?.model==='downloading'?'Mengunduh… '+Math.round((state.progress||0)*100)+'% dari '+megabytes(state.size)
       :'Diunduh sekali dari Hugging Face, sekitar '+megabytes(state?.size||137000000)+'.'}</span></div>
@@ -1257,7 +1257,7 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
     {note&&<div className="connection-message">{note}</div>}
     <div className="provider-settings-row background-setting-row"><div><b>Bacakan jawaban</b><span>{indonesian===false?'Belum ada suara Bahasa Indonesia di Windows, jadi jawaban dibacakan dengan logat Inggris.':'Saat kamu bertanya dengan suara, jawabannya dibacakan.'}</span></div>
       <label className="toggle"><input type="checkbox" checked={settings.voiceSpeak} onChange={()=>void onPersist({voiceSpeak:!settings.voiceSpeak})}/><span/></label></div>
-    {indonesian===false&&<div className="provider-refresh-row"><button className="secondary-button" onClick={()=>void window.hermes.voiceSpeechSettings()}>Pasang suara Indonesia</button><span>Di Pengaturan Windows, pilih Tambahkan suara lalu Bahasa Indonesia. Setelah itu buka ulang CikHarmes.</span></div>}
+    {indonesian===false&&<div className="provider-refresh-row"><button className="secondary-button" onClick={()=>void window.hermes.voiceSpeechSettings()}>Pasang suara Indonesia</button><span>Di Pengaturan Windows, pilih Tambahkan suara lalu Bahasa Indonesia. Setelah itu buka ulang Cik Hermes.</span></div>}
     <div className="provider-settings-row background-setting-row"><div><b>Panggil dengan “Hai Cik”</b><span className={state?.wake&&!['off','listening'].includes(state.wake)?'shortcut-warning':undefined}>{ready?wake:'Unduh model suara dulu.'}</span></div>
       <label className="toggle"><input type="checkbox" disabled={!ready} checked={settings.wakeWord} onChange={()=>void onPersist({wakeWord:!settings.wakeWord})}/><span/></label></div>
   </section>
@@ -1435,7 +1435,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
     </section>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><Power size={17} /></div><div><b>Berjalan di latar belakang</b><p>Jika jendela masuk tray, tugas yang sedang berjalan tetap aktif selama Windows dan laptop menyala.</p></div></div>
-      <div className="provider-settings-row background-setting-row"><div><b>Mulai saat Windows masuk</b><span>Buka CikHarmes otomatis setelah Anda login ke Windows.</span></div><label className="toggle"><input type="checkbox" checked={settings.startAtLogin} onChange={() => onPersist({ startAtLogin: !settings.startAtLogin })} /><span /></label></div>
+      <div className="provider-settings-row background-setting-row"><div><b>Mulai saat Windows masuk</b><span>Buka Cik Hermes otomatis setelah Anda login ke Windows.</span></div><label className="toggle"><input type="checkbox" checked={settings.startAtLogin} onChange={() => onPersist({ startAtLogin: !settings.startAtLogin })} /><span /></label></div>
       <QuickShortcut value={settings.quickShortcut} onChange={quickShortcut => onPersist({ quickShortcut })}/>
       <div className="provider-settings-row background-setting-row"><div><b>Tutup ke system tray</b><span>Tombol X menyembunyikan jendela ke tray dekat jam, jadi tanya cepat tetap siap. Pilih Keluar di menu tray untuk benar-benar menutup.</span></div><label className="toggle"><input type="checkbox" checked={settings.closeToTray} onChange={() => onPersist({ closeToTray: !settings.closeToTray })} /><span /></label></div>
     </section>
@@ -1449,7 +1449,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
     </section>
     <AppHealth/>
     </>}
-    <div className="settings-version">CikHarmes Agent <span>v{__APP_VERSION__}</span></div>
+    <div className="settings-version">Cik Hermes <span>v{__APP_VERSION__}</span></div>
   </div>
 }
 

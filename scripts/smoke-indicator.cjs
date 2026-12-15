@@ -10,8 +10,8 @@ if(process.argv.includes('--reduced'))app.commandLine.appendSwitch('force-prefer
 const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
 const {createRemoteIndicator,controlBounds}=require(path.join(root,'remote-indicator.cjs'))
 const find=title=>BrowserWindow.getAllWindows().find(w=>w.getTitle()===title)
-const frame=()=>find('Kursor remote CikHarmes')
-const control=()=>find('Kontrol remote CikHarmes')
+const frame=()=>find('Kursor remote Cik Hermes')
+const control=()=>find('Kontrol remote Cik Hermes')
 const js=(win,script)=>win.webContents.executeJavaScript(script)
 const key=async(win,keyCode)=>{
   for(const type of keyCode==='Enter'?['keyDown','char','keyUp']:['keyDown','keyUp'])win.webContents.sendInputEvent({type,keyCode})
@@ -145,7 +145,7 @@ async function run(){
     await session.ready(theme)
     const top=control(),glow=frame()
     await delay(200)
-    assert.ok(await js(top,'document.getElementById("heading").innerText==="CikHarmes sedang remote"'))
+    assert.ok(await js(top,'document.getElementById("heading").innerText==="Cik Hermes sedang remote"'))
     assert.ok(await js(top,'document.querySelector("#stop").innerText==="Ambil alih"'))
     assert.equal(await js(top,'matchMedia("(prefers-color-scheme: dark)").matches'),theme==='dark')
     if(process.argv.includes('--preview')){

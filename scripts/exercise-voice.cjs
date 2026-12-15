@@ -24,9 +24,13 @@ module.exports=async function exerciseVoice({app,BrowserWindow,js,until}){
       return target.stream
     }
   })()`)
-  const mini=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='CikHarmes · Tanya cepat'),'mini bar window')
+  const mini=await until(()=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Cik Hermes · Tanya cepat'),'mini bar window')
   const bar=source=>mini.webContents.executeJavaScript(source)
   await until(()=>bar('document.readyState==="complete"&&Boolean(document.getElementById("mic"))'),'mini bar page')
+  // The main window records. People use the bar while that window is in the tray.
+  const main=BrowserWindow.getAllWindows().find(w=>w!==mini&&w.getTitle()!==mini.getTitle())
+  main.hide()
+  await until(()=>js('document.visibilityState==="hidden"'),'main window hidden')
   const started=Date.now()
   await bar('document.getElementById("mic").click()')
   await until(()=>bar('document.querySelector("main").dataset.state==="listening"'),'listening')

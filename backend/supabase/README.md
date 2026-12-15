@@ -1,4 +1,4 @@
-# CikHarmes Cloud
+# Cik Hermes Cloud
 
 Cloud foundation for multi-user accounts. The desktop agent and its computer-control tools remain local to each user's device.
 
@@ -18,10 +18,10 @@ Cloud foundation for multi-user accounts. The desktop agent and its computer-con
 
 The desktop app uses the project's publishable Supabase key from the local `.env` file (see `.env.example`). This key is public and is safe to include in the client when RLS is enabled. The Google OAuth client secret is stored only in Supabase Auth and must never be copied into the repository or desktop app. Electron stores the user's Supabase session with OS encryption.
 
-Google Cloud remains in Testing status, so only listed test users can sign in. Complete the app's branding, privacy-policy, and verification requirements before publishing it to general users. A CikHarmes Google login creates a CikHarmes profile; it does not create model-provider API keys or transfer ChatGPT, Claude, Gemini, DeepSeek, or Groq plans.
+Google Cloud remains in Testing status, so only listed test users can sign in. Complete the app's branding, privacy-policy, and verification requirements before publishing it to general users. A Cik Hermes Google login creates a Cik Hermes profile; it does not create model-provider API keys or transfer ChatGPT, Claude, Gemini, DeepSeek, or Groq plans.
 
 The desktop uses the production Vercel API for its cloud profile. The Supabase Edge Functions are optional. Before a future CLI migration, compare the hosted migration history with the SQL applied in the SQL Editor.
 
 ## Public service gate
 
-Do not open signups or enable a model until CikHarmes has an upstream provider agreement/account, per-user rate and spend limits, an abuse response, and a clear free/paid usage policy. The desktop app must never receive an upstream provider key or Supabase secret key.
+Do not open signups or enable a model until Cik Hermes has an upstream provider agreement/account, per-user rate and spend limits, an abuse response, and a clear free/paid usage policy. The desktop app must never receive an upstream provider key or Supabase secret key.

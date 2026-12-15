@@ -151,7 +151,7 @@ async function runQuick(action,options={}){
   if(action.op==='screenshot'){
     const folder=options.folder||path.join(os.homedir(),'Pictures','Screenshots')
     await fs.mkdir(folder,{recursive:true})
-    const file=path.join(folder,'CikHarmes '+stamp()+'.png')
+    const file=path.join(folder,'Cik Hermes '+stamp()+'.png')
     await options.beforeCapture?.()
     const data=await call(['screenshot',file]).finally(()=>options.afterCapture?.())
     if(!data.ok)throw Error('Screenshot gagal disimpan.')

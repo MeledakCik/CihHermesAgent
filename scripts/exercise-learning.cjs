@@ -52,7 +52,7 @@ module.exports=async({js,send,first,until,profile})=>{
     assert.equal(memory.frequent.id,row.id)
     assert.deepEqual(memory.traits,['Node.js'])
     await newChat()
-    assert.match(await send("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di CikHarmes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas."),/belum membuka berkas/)
+    assert.match(await send("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di Cik Hermes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas."),/belum membuka berkas/)
     assert.deepEqual(snapshot(),after)
     assert.equal(await requests(),1)
     assert.equal((await catalog())[0].uses,1)

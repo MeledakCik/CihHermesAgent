@@ -78,7 +78,7 @@ export function ModelSettings({settings:s,providers,codexModels,modelCatalog,loc
       {button({id:'local',name:'Model lokal',state:'',ready:localReady})}</div>
       {using('local')&&localReady&&<div className="model-pick"><AppSelect ariaLabel="Model lokal" value={chosen} options={[{value:'',label:'Otomatis, model pertama'},...localModels.map(m=>({value:m.id,label:m.name}))]} onChange={localModel=>void onPersist({localModel,modelId:''})}/></div>}</div>
     <div className="model-catalog-group"><div className="model-group-title">API key</div>
-      <p className="model-notice">Kunci disimpan terenkripsi hanya di laptop ini dan tidak pernah dikirim ke server CikHarmes. Claude memakai API key dari Claude Console, karena Anthropic tidak mengizinkan login Claude Pro/Max di aplikasi lain.</p>
+      <p className="model-notice">Kunci disimpan terenkripsi hanya di laptop ini dan tidak pernah dikirim ke server Cik Hermes. Claude memakai API key dari Claude Console, karena Anthropic tidak mengizinkan login Claude Pro/Max di aplikasi lain.</p>
       {apis.map(row=>{const id=row.id as typeof keyed[number];return <div className="model-entry" key={id}>
         <div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>{row.key&&button(row)}{row.key&&<button type="button" className="text-button" onClick={()=>void removeKey(id)}>Hapus key</button>}</div>
         <form className="model-pick" onSubmit={e=>{e.preventDefault();void saveKey(id)}}><input type="password" autoComplete="off" aria-label={'API key '+row.name} value={drafts[id]||''} onChange={e=>setDrafts(d=>({...d,[id]:e.target.value}))} placeholder={row.key?'Ganti API key':'Tempel API key'}/>

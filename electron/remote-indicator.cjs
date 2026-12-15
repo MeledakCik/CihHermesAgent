@@ -83,7 +83,7 @@ function createRemoteIndicator(stop,quitting=()=>false) {
     if(!quitting())for(const id of [...tasks.keys()])stop(id)
   }
   function openControl(area){
-    const win=surface('Kontrol remote CikHarmes',controlBounds(area),'indicator-preload.cjs',true)
+    const win=surface('Kontrol remote Cik Hermes',controlBounds(area),'indicator-preload.cjs',true)
     control={win,ready:false}
     win.on('close',event=>{
       if(!tasks.size||quitting())return
@@ -103,7 +103,7 @@ function createRemoteIndicator(stop,quitting=()=>false) {
     }).catch(()=>{if(!win.isDestroyed())win.destroy()})
   }
   function openLayer(display){
-    const win=surface('Kursor remote CikHarmes',display.bounds,'cursor-preload.cjs',false)
+    const win=surface('Kursor remote Cik Hermes',display.bounds,'cursor-preload.cjs',false)
     displayKey=display.id+':'+boundsKey(display.bounds)+':'+boundsKey(display.workArea)
     layer={win,ready:false}
     win.once('closed',()=>{if(layer?.win===win)releaseLayer()})

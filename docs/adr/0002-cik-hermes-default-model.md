@@ -5,7 +5,7 @@
 
 ## Konteks
 
-Pengguna ingin model yang tersambung tidak hanya Codex, tetapi juga Claude, GitHub Copilot, dan lainnya, dengan satu akun Google untuk mengecek sesi, dan model bawaan bernama Cik Hermes. CikHarmes belum punya model sendiri dan belum punya perjanjian provider untuk menjual akses model.
+Pengguna ingin model yang tersambung tidak hanya Codex, tetapi juga Claude, GitHub Copilot, dan lainnya, dengan satu akun Google untuk mengecek sesi, dan model bawaan bernama Cik Hermes. Cik Hermes belum punya model sendiri dan belum punya perjanjian provider untuk menjual akses model.
 
 ## Keputusan
 

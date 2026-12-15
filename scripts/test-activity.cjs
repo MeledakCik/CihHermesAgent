@@ -40,13 +40,13 @@ test('procedure questions and user-supplied data never authorize workspace acces
   for(const text of [
   "Setiap pagi saya cek isi folder utama dan skrip npm sebelum kerja. Bagaimana urutan pengecekan harian yang paling ringkas untuk dua hal itu? Jawab singkat, tidak perlu buka terminal atau file sekarang.",
   "Saya selalu memeriksa dua hal yang sama di setiap proyek sebelum mulai kerja. Pagi ini di folder utama ada katalog.js, paket-baru.js, package.json dan README.md, sedangkan skrip npm ada check, start dan cek-koleksi. Tolong susun ringkasan pagi dalam dua daftar. Gunakan data ini saja.",
-  "Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di CikHarmes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas.",
-  "Di tim saya, setiap mulai shift selalu ada pemeriksaan berulang untuk versi CLI dan dependensi Node. Bagaimana alur paling praktis di CikHarmes supaya tiap pagi tidak perlu mengetik panjang? Cukup jelaskan caranya dulu."
+  "Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di Cik Hermes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas.",
+  "Di tim saya, setiap mulai shift selalu ada pemeriksaan berulang untuk versi CLI dan dependensi Node. Bagaimana alur paling praktis di Cik Hermes supaya tiap pagi tidak perlu mengetik panjang? Cukup jelaskan caranya dulu."
 ]){
     assert.equal(reads.analyze(text).protected,true)
     assert.equal(reads.analyze(text).steps,undefined)
   }
-  assert.deepEqual(reads.analyze("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di CikHarmes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas.").topics,['project.packages','project.tests'])
+  assert.deepEqual(reads.analyze("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di Cik Hermes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas.").topics,['project.packages','project.tests'])
   assert.equal(reads.analyze("Saya selalu memeriksa dua hal yang sama di setiap proyek sebelum mulai kerja. Pagi ini di folder utama ada katalog.js, paket-baru.js, package.json dan README.md, sedangkan skrip npm ada check, start dan cek-koleksi. Tolong susun ringkasan pagi dalam dua daftar. Gunakan data ini saja.").supplied,true)
 })
 test('local read learning is scoped, idempotent, opt-out, and cannot reinstate a pending or rejected workflow',async t=>{
@@ -70,7 +70,7 @@ test('local read learning is scoped, idempotent, opt-out, and cannot reinstate a
   assert.equal(await user.learnRead(steps),false)
   const restored=session()
   assert.equal((await restored.match("Bisa rangkum daftar file utama dan skrip npm proyek ini untuk pengecekan pagi? Saya hanya butuh nama berkas dan nama skrip terbaru, tanpa menjalankan skrip.")).id,row.id)
-  assert.equal(await restored.match("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di CikHarmes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas."),undefined)
+  assert.equal(await restored.match("Setiap menerima proyek Node.js baru, saya selalu memeriksa dependensi proyek lalu daftar skrip pengujian. Bagaimana cara paling praktis mengulangi dua pengecekan ini di Cik Hermes setiap pagi tanpa mengetik panjang? Cukup jelaskan alurnya, belum perlu membaca berkas."),undefined)
   for(const decision of ['pending','rejected']){
     await restored.action(decision,row.id)
     assert.equal(await restored.match('Tampilkan nama file dan skrip npm'),undefined)

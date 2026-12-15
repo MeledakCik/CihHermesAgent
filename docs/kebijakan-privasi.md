@@ -1,8 +1,8 @@
-# Kebijakan privasi CikHarmes
+# Kebijakan privasi Cik Hermes
 
 Diperbarui 15 Desember 2026. Versi izin latihan model: 2026-12-14
 
-CikHarmes Agent berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan.
+Cik Hermes berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan.
 
 ## Yang tidak pernah kami simpan di server
 
@@ -26,11 +26,11 @@ Ingatan, catatan, dan tool disimpan di Turso dalam bentuk terenkripsi. Skor lati
 
 ## Yang hanya dipakai dengan izinmu
 
-Pilihan **Bantu latih model CikHarmes** mati sejak awal. Kalau kamu menyalakannya, aplikasi menyimpan contoh permintaan singkat yang berhasil dikerjakan oleh alat baca bawaan. Contohnya “cek file dan skrip” beserta nama langkah yang cocok.
+Pilihan **Bantu latih model Cik Hermes** mati sejak awal. Kalau kamu menyalakannya, aplikasi menyimpan contoh permintaan singkat yang berhasil dikerjakan oleh alat baca bawaan. Contohnya “cek file dan skrip” beserta nama langkah yang cocok.
 
 - Contoh yang memuat sandi, tautan, email, nomor panjang, atau lokasi folder dibuang sebelum dikirim.
 - Email, nama, dan nama proyek tidak ikut dalam kumpulan data latihan.
-- Contoh dari banyak pengguna dapat digabung untuk melatih model CikHarmes.
+- Contoh dari banyak pengguna dapat digabung untuk melatih model Cik Hermes.
 - Penyaring otomatis bisa saja keliru. Jangan menulis informasi pribadi di permintaan singkat kalau pilihan ini menyala.
 
 Saat kamu mematikannya, contoh milikmu dihapus dari server pada sinkronisasi berikutnya. Contoh yang sudah terlanjur dipakai melatih sebuah model tidak bisa ditarik dari model itu, tetapi tidak dipakai lagi untuk latihan berikutnya.
@@ -39,7 +39,7 @@ Saat kamu mematikannya, contoh milikmu dihapus dari server pada sinkronisasi ber
 
 Kalau aplikasi mengalami error atau berhenti mendadak, laporan singkat dikirim otomatis saat kamu sedang masuk. Kamu bisa mematikannya di Pengaturan, bagian Pembaruan dan laporan masalah.
 
-- Isinya hanya versi aplikasi, versi Windows, jenis dan kode error, nomor baris di kode aplikasi CikHarmes, dan jumlah kejadian.
+- Isinya hanya versi aplikasi, versi Windows, jenis dan kode error, nomor baris di kode aplikasi Cik Hermes, dan jumlah kejadian.
 - Pesan error, isi chat, nama file, lokasi folder, dan nama proyek tidak ikut.
 - Server memeriksa akunmu supaya laporan tidak bisa dikirim sembarang orang, tetapi akunmu tidak disimpan bersama laporan. Karena itu laporan tidak bisa dicari atau dihapus per akun.
 
@@ -51,13 +51,13 @@ Untuk pembaruan, aplikasi memeriksa versi baru di GitHub. GitHub menerima alamat
 
 Permintaan, potongan percakapan yang terkait, ingatan proyek, dan catatan yang cocok dikirim ke penyedia model yang kamu pilih. Saat mengerjakan proyek, bagian file dan hasil tool yang dibutuhkan ikut dikirim ke penyedia itu. Penyedianya misalnya ChatGPT, GitHub Copilot, Claude, Gemini, DeepSeek, Mistral, Grok, Groq, atau OpenRouter. Penyedia itu punya kebijakannya sendiri. Model lokal lewat Ollama berjalan di laptopmu.
 
-Model bawaan **Cik Hermes** bukan model terpisah. Untuk tiap permintaan, Cik Hermes memilih salah satu penyedia yang sudah kamu sambungkan di laptop itu sesuai jenis tugas, dan jawabannya selalu menyebut penyedia yang menjawab. Kalau penyedia itu kehabisan kuota atau belum login, aplikasi bertanya dulu sebelum mengirim permintaan yang sama ke penyedia lain. Selama kuota itu masih habis, permintaan berikutnya langsung memakai penyedia lain yang sudah kamu sambungkan. Permintaan tidak dikirim ke server CikHarmes.
+Model bawaan **Cik Hermes** bukan model terpisah. Untuk tiap permintaan, Cik Hermes memilih salah satu penyedia yang sudah kamu sambungkan di laptop itu sesuai jenis tugas, dan jawabannya selalu menyebut penyedia yang menjawab. Kalau penyedia itu kehabisan kuota atau belum login, aplikasi bertanya dulu sebelum mengirim permintaan yang sama ke penyedia lain. Selama kuota itu masih habis, permintaan berikutnya langsung memakai penyedia lain yang sudah kamu sambungkan. Permintaan tidak dikirim ke server Cik Hermes.
 
 Login ChatGPT dan GitHub Copilot ditangani aplikasi resmi mereka (Codex CLI dan Copilot CLI) di laptopmu. API key yang kamu tempel disimpan terenkripsi di laptop itu saja dan hanya diteruskan ke penyedianya sendiri.
 
 Aksi cepat Windows (volume, kecerahan, Wi-Fi, musik, buka aplikasi, kunci, tidur dan screenshot) berjalan di laptopmu dan tidak dikirim ke model atau server. Screenshot hanya disimpan di folder Pictures\Screenshots. Pertanyaan biasa dari bar tanya cepat diperlakukan sama seperti chat di jendela utama.
 
-Suara yang kamu ucapkan ke CikHarmes dikenali di laptopmu dengan model Whisper dan tidak dikirim ke server. Teks hasilnya diperlakukan sama seperti chat yang kamu ketik. Fitur “Hai Cik” memakai pengenal suara offline Windows yang hanya mencari kata itu, tanpa menyimpan rekaman. Model suara diunduh sekali dari Hugging Face, yang menerima alamat IP seperti unduhan biasa.
+Suara yang kamu ucapkan ke Cik Hermes dikenali di laptopmu dengan model Whisper dan tidak dikirim ke server. Teks hasilnya diperlakukan sama seperti chat yang kamu ketik. Fitur “Hai Cik” memakai pengenal suara offline Windows yang hanya mencari kata itu, tanpa menyimpan rekaman. Model suara diunduh sekali dari Hugging Face, yang menerima alamat IP seperti unduhan biasa.
 
 ## Pencarian web
 

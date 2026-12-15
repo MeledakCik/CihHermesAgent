@@ -19,7 +19,7 @@ app.whenReady().then(async()=>{
   }})
   await bar.show()
   const {BrowserWindow}=require('electron')
-  const win=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='CikHarmes · Tanya cepat')
+  const win=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Cik Hermes · Tanya cepat')
   const js=script=>win.webContents.executeJavaScript(script)
   await delay(300)
   if(out)fs.writeFileSync(out+'-idle.png',(await win.webContents.capturePage()).toPNG())

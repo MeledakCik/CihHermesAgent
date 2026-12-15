@@ -108,7 +108,7 @@ test('explicit work browser uses the work panel and never foregrounds Chrome',as
   assert.match(await runLocalWork({intent,signal:new AbortController().signal,activity(){},focus:()=>assert.fail(),
     browser:{timeline:async()=>'empty'}}),/Browser kerja/)
 })
-test('only installed system shells are selectable and CikHarmes credentials stay out of them',()=>{
+test('only installed system shells are selectable and Cik Hermes credentials stay out of them',()=>{
   const {terminalEnv,shellSpec,dimensions}=require('../electron/project-terminal.cjs')
   const env=terminalEnv({PATH:'a',USERPROFILE:'b',OPENAI_API_KEY:'x',TURSO_AUTH_TOKEN:'x',CIKHARMES_TRAINING_KEY:'x',ELECTRON_RUN_AS_NODE:'x',VITE_URL:'x',NODE_OPTIONS:'x'})
   assert.ok(!Object.values(env).includes('x'))

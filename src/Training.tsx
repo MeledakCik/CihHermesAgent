@@ -249,7 +249,7 @@ export function Training({folder}:{folder:string}){
     </section>
     <section className="settings-card learn-details">
       <details><summary><Network size={16}/>Latih lewat MCP<ChevronRight size={14}/></summary>
-        <p>Salin hanya ke klien MCP tepercaya di komputer ini. Salinan menyertakan kunci akses proyek yang disembunyikan di pratinjau. Saat CikHarmes terbuka, <code>find_tools</code> dan <code>run_tool</code> mencari dan menjalankan rangkaian aktif. <code>propose_tool</code> mengirim usulan untuk ditinjau.</p>
+        <p>Salin hanya ke klien MCP tepercaya di komputer ini. Salinan menyertakan kunci akses proyek yang disembunyikan di pratinjau. Saat Cik Hermes terbuka, <code>find_tools</code> dan <code>run_tool</code> mencari dan menjalankan rangkaian aktif. <code>propose_tool</code> mengirim usulan untuk ditinjau.</p>
         <div className="learn-line">
           <div><b>Izinkan tool bawaan lewat MCP</b><p>Klien MCP bisa membaca file proyek ini, mencari, dan membuka web. Menulis file dan menjalankan perintah selalu ditanya lewat jendela Windows.</p></div>
           <label className="toggle"><input aria-label="Izinkan tool bawaan lewat MCP" type="checkbox" checked={data.mcpTools} disabled={busy} onChange={()=>void update('mcpTools',!data.mcpTools)}/><span/></label>

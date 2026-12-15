@@ -31,7 +31,7 @@ Contoh untuk dicoba di chat:
 
 ## Di Turso
 
-1. Masuk ke [app.turso.tech](https://app.turso.tech) dan buka database CikHarmes.
+1. Masuk ke [app.turso.tech](https://app.turso.tech) dan buka database Cik Hermes.
 2. Buka penyunting datanya, lalu pilih salah satu tabel di bawah. Kalau ada kotak SQL, kamu juga bisa menjalankan perintah di sebelahnya.
 
 | Tabel | Isi | Contoh perintah |
@@ -45,7 +45,7 @@ Kode acak di kolom `owner`, `project`, dan `payload` itu **bukan data rusak**. I
 
 ## Di Supabase
 
-1. Masuk ke [supabase.com/dashboard](https://supabase.com/dashboard) dan buka proyek CikHarmes.
+1. Masuk ke [supabase.com/dashboard](https://supabase.com/dashboard) dan buka proyek CikHermes.
 2. Pilih **Table Editor**, lalu tabel `tool_catalog`. Seharusnya ada 36 baris.
 3. Kolom `enabled` adalah saklar. Kalau diubah ke `false`, tool itu mati di semua laptop pada sinkronisasi berikutnya.
 

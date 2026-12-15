@@ -1,10 +1,10 @@
-# CikHarmes Agent
+# Cik Hermes
 
 Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain-council` dengan Codex CLI, atau memakai runtime Hermes Agent resmi sebagai pilihan model dan tools tambahan.
 
 ## Fitur saat ini
 
-### CikHarmes 0.13.0
+### Cik Hermes 0.13.0
 
 - **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ditambah tool kerja harian: isi folder, kerangka kode, cek rahasia, diff, commit dan push Git, skrip npm, cek situs, cek port, pindah file, dan catatan. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.
 - **Model API memakai tool sendiri.** Tugas proyek yang kecil lewat Groq, Gemini, OpenAI, DeepSeek, Mistral, atau Grok memakai tool bawaan langsung, tanpa menyalakan runtime agent. Tiap perubahan tetap muncul sebagai kartu izin. Tugas besar, kontrol layar, dan model yang tidak mendukung tool tetap lewat runtime Hermes.
@@ -13,23 +13,23 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 - **Ingat kuota.** Kalau jatah ChatGPT habis, aplikasi langsung memberi tahu sampai kapan dan memakai model lain yang tersambung.
 - **Riset otomatis.** Pertanyaan soal harga, berita, jadwal, atau versi terbaru dicari dulu lewat Bing dan Google News, lalu disimpan di proyek dan dijawab dengan sumbernya.
 
-### CikHarmes 0.11.0
+### Cik Hermes 0.11.0
 
 - **Cik Hermes** jadi model bawaan dan memilih penyedia yang tersambung sesuai tugas. GitHub Copilot dan beberapa penyedia API ditambahkan, begitu juga daftar sesi perangkat di akun.
 
-### CikHarmes 0.10.0
+### Cik Hermes 0.10.0
 
-- **Bicara ke CikHarmes.** Tekan tombol mikrofon di bar tanya cepat atau di chat, lalu bicara. Rekaman berhenti sendiri setelah jeda. Suara dikenali di PC ini dengan Whisper (model diunduh sekali dari Pengaturan, bagian Suara, sekitar 137 MB) dan tidak dikirim ke mana pun.
+- **Bicara ke Cik Hermes.** Tekan tombol mikrofon di bar tanya cepat atau di chat, lalu bicara. Rekaman berhenti sendiri setelah jeda. Suara dikenali di PC ini dengan Whisper (model diunduh sekali dari Pengaturan, bagian Suara, sekitar 137 MB) dan tidak dikirim ke mana pun.
 - **Jawaban dibacakan.** Kalau kamu bertanya dengan suara, jawabannya dibacakan dengan suara Windows. Untuk logat Indonesia, pasang suara Bahasa Indonesia di Pengaturan Windows.
 - **Panggil dengan “Hai Cik”.** Opsional dan mati sejak awal. Pengenal suara offline milik Windows hanya mencari kata itu, tanpa merekam.
 
-### CikHarmes 0.9.0
+### Cik Hermes 0.9.0
 
 - **Tanya cepat dari mana saja.** Tekan **Alt+Spasi** untuk membuka bar kecil di atas layar. Ketik pertanyaan, lalu jawabannya muncul di bar itu dan tersimpan sebagai chat biasa. Shortcut bisa diganti atau dimatikan di Pengaturan, Berjalan di latar belakang.
 - **Tetap jalan di tray.** Tombol X sekarang menyembunyikan jendela ke tray dekat jam. Klik ikonnya untuk membuka lagi, atau pilih **Keluar** untuk menutup. Bisa dimatikan di Pengaturan.
 - **Aksi cepat Windows.** Dari bar atau chat: “volume 50”, “kecilin suara”, “bisukan suara”, “kecerahan 70”, “matikan wifi”, “cek wifi”, “putar musik”, “lagu berikutnya”, “buka spotify”, “screenshot”, “kunci pc”, “tidurkan laptop”. Aksi ini berjalan di PC saja dan tidak dikirim ke model. Screenshot disimpan di Pictures\Screenshots.
 
-### CikHarmes 0.8.0
+### Cik Hermes 0.8.0
 
 - **Pembaruan otomatis.** Aplikasi memeriksa rilis GitHub di latar belakang, mengunduh versi baru, lalu memasangnya saat kamu keluar atau menekan **Pasang**. Tugas yang sedang berjalan tidak diganggu. File yang tidak cocok dengan sidik jari SHA-512 ditolak.
 - **Laporan masalah tanpa data pribadi.** Crash dan error dikirim sebagai versi, jenis error, dan baris kode aplikasi saja. Bisa dimatikan di Pengaturan, Komputer.
@@ -38,33 +38,33 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 Menerbitkan versi baru: naikkan versi, jalankan `npm run dist`, lalu unggah `CikHarmes-Agent-Setup-x.y.z.exe`, file `.blockmap` miliknya, dan `latest.yml` dari folder `release` ke satu rilis GitHub bertag `vx.y.z`. Aplikasi melihatnya setelah rilis itu diterbitkan (bukan draf). Laporan masalah yang paling sering muncul dilihat dengan `node --env-file=.env.local scripts/list-errors.mjs` di folder backend setelah `npm run build`.
 
-### CikHarmes 0.7.0
+### Cik Hermes 0.7.0
 
 - **Ingatan proyek lebih kaya.** Model mengenal bahasa, teknologi, struktur umum, riwayat pemeriksaan dan catatan yang disetujui sebelum mulai bekerja. Data ini memakai daftar istilah tetap, jadi nama paket pribadi, isi file dan chat tidak ikut tersimpan.
-- **Izin dan privasi.** **Bantu latih model CikHarmes** mati sejak awal dan bisa dicabut. [Kebijakan privasi](docs/kebijakan-privasi.md) dapat dibaca di aplikasi, dan **Hapus data cloud** membersihkan arsip akun.
+- **Izin dan privasi.** **Bantu latih model Cik Hermes** mati sejak awal dan bisa dicabut. [Kebijakan privasi](docs/kebijakan-privasi.md) dapat dibaca di aplikasi, dan **Hapus data cloud** membersihkan arsip akun.
 - **Tool buatan model tersimpan otomatis.** Tool dari Codex atau Hermes diuji di proyek sementara lalu siap dipakai. Hanya pemeriksaan baca bawaan yang aktif sendiri. Jenis lain menunggu persetujuan.
 - **Latihan agent** berisi 31 skenario dan berjalan sendiri saat komputer tidak dipakai, paling sering sekali sehari.
 - **Pengaturan model** menjelaskan apa yang masih kurang, memuat daftar model Groq, OpenAI, OpenRouter dan Ollama, serta bisa menghapus API key. Jalur Groq dan model lokal diperbaiki.
 - **Installer bertanda tangan** dibuat lewat `npm run dist:signed` setelah thumbprint sertifikat diisi di `CIK_CERT_SHA1`.
 - Ekspor lama ke Turso pribadi dihapus karena tidak terenkripsi.
 
-### CikHarmes 0.6.5
+### Cik Hermes 0.6.5
 
 Menu proyek tidak lagi terpotong di sidebar. Daftar chat lebih lega, dan sidebar menyesuaikan jendela yang pendek.
 
-### CikHarmes 0.6.4
+### Cik Hermes 0.6.4
 
 Pengaturan, Skills dan Server MCP memakai satu gaya yang sama di tema gelap dan terang, dengan teks yang lebih besar dan kartu akun yang lebih ringkas.
 
-### CikHarmes 0.6.3
+### Cik Hermes 0.6.3
 
 Kalimat sehari-hari seperti **pencet tombol Detail di Chrome dong**, **screenshot layar**, **aplikasi apa saja yang terbuka**, **file js ada berapa** dan **mcp apa aja yang aktif** langsung memakai tool lokal. Kalimat dengan larangan atau pertanyaan cara tidak menjalankan kontrol. Daftar MCP memeriksa semua server sekaligus, membaca seluruh halaman tool, membatasi waktu tunggu dan menjelaskan server yang gagal.
 
-### CikHarmes 0.6.2
+### Cik Hermes 0.6.2
 
 Memori proyek tersinkron otomatis untuk akun aktif. Pilihan yang pernah dimatikan tetap mati.
 
-### CikHarmes 0.6.1
+### Cik Hermes 0.6.1
 
 Tampilan sederhana aktif saat pertama kali dibuka. Pilih **Pengaturan → Mode lanjutan** untuk melihat Training, Skills, Server MCP, pengaturan kunci model dan statistik. Gunakan **Tampilan sederhana** untuk kembali. Pilihan ini tersimpan di perangkat.
 
@@ -72,14 +72,14 @@ Di **Pengaturan → Akun & model → Data proyek**, pengguna dengan akses aktif 
 
 Untuk menguji salinan GitHub, jalankan `npm ci`, `npm ci --prefix backend`, `npm test --prefix backend` dan `node --test scripts/test-memory-bridge.mjs`. Untuk membangun aplikasi gunakan Node.js 24 dan Windows x64. Salin .env.example ke .env.local dan isi konfigurasi publik Supabase proyek yang cocok dengan konfigurasi OAuth dan CSP aplikasi.
 
-### CikHarmes 0.6.0
+### Cik Hermes 0.6.0
 
 Tekan **Ctrl+K** untuk membuka **Antrean**, **Tool proyek** atau **Catatan**. Pilih folder dan mode Agent untuk memeriksa proyek. Tugas lokal pada tabel berikut dapat dijalankan tanpa menunggu jawaban model.
 
 | Coba di chat | Yang terjadi |
 | --- | --- |
-| **Total file JavaScript ada berapa?** | Menghitung file berakhiran .js di akar. Jika ada aturan identik yang aktif, CikHarmes menggunakan aturan itu dan menampilkan versinya. |
-| **Buat tool total js lengkap untuk hitung file .js termasuk subfolder** | CikHarmes menguji aturan di folder contoh dan meminta persetujuan. Gunakan **count JavaScript files recursively** di chat baru untuk mengecek ulang data terbaru. |
+| **Total file JavaScript ada berapa?** | Menghitung file berakhiran .js di akar. Jika ada aturan identik yang aktif, Cik Hermes menggunakan aturan itu dan menampilkan versinya. |
+| **Buat tool total js lengkap untuk hitung file .js termasuk subfolder** | Cik Hermes menguji aturan di folder contoh dan meminta persetujuan. Gunakan **count JavaScript files recursively** di chat baru untuk mengecek ulang data terbaru. |
 | **Simpan keputusan: basis data SQLite** | Periksa dan setujui catatan. Ketik **cari catatan database** di chat baru pada proyek yang sama. |
 | **Inventaris subfolder** atau **Kesiapan pengujian** | Pemeriksa lokal mengelompokkan jenis file, mencari nama tes dan, untuk kesiapan pengujian, memeriksa konfigurasi serta nama skrip npm. Tes proyek tidak dijalankan. |
 | **Jadwalkan inventaris subfolder dalam 15 menit** | Lihat status dengan **antrean** dan laporan dengan **hasil inventaris**. Pilihan waktu di Antrean adalah sekarang, 5, 15 atau 60 menit. |
@@ -90,9 +90,9 @@ Tekan **Ctrl+K** untuk membuka **Antrean**, **Tool proyek** atau **Catatan**. Pi
 
 **Jadwal dan jeda.** Tugas sekali jalan menunggu aplikasi terbuka, proyek dan akun sesuai, mode Agent aktif serta sesi privat selesai. Boleh meminimalkan jendela. Pekerjaan yang lewat jadwal dapat dimulai saat kondisi terpenuhi lagi. Antrean menyimpan hingga sepuluh tugas dan mengulangi satu kali kegagalan I/O sementara setelah sedikitnya lima detik. **Mulai sekarang** memajukan jadwal tugas yang dijeda. Tombol **Jeda** pada indikator remote menunggu batas langkah rencana. Gunakan **Hentikan** untuk membatalkan.
 
-**Privasi.** Pencarian catatan memakai sinonim dan potongan kata lokal. Paling banyak 80 catatan per akun dan proyek disimpan dalam penyimpanan terenkripsi di perangkat. Tidak ada sinkronisasi isi catatan atau pelatihan bobot model. **Lupakan memori** juga menghapus catatan proyek. Riwayat chat yang sudah ada tetap tersimpan sampai dihapus terpisah. Draf teks chat yang sudah berisi pesan dipertahankan dalam memori saat berpindah chat di proyek yang sama. Setelah berpindah chat atau memulai ulang aplikasi, lampirkan kembali dokumen untuk mencoba ulang. CikHarmes meminta konfirmasi untuk mengirim cuplikan dokumen setiap kali dicoba.
+**Privasi.** Pencarian catatan memakai sinonim dan potongan kata lokal. Paling banyak 80 catatan per akun dan proyek disimpan dalam penyimpanan terenkripsi di perangkat. Tidak ada sinkronisasi isi catatan atau pelatihan bobot model. **Lupakan memori** juga menghapus catatan proyek. Riwayat chat yang sudah ada tetap tersimpan sampai dihapus terpisah. Draf teks chat yang sudah berisi pesan dipertahankan dalam memori saat berpindah chat di proyek yang sama. Setelah berpindah chat atau memulai ulang aplikasi, lampirkan kembali dokumen untuk mencoba ulang. Cik Hermes meminta konfirmasi untuk mengirim cuplikan dokumen setiap kali dicoba.
 
-### CikHarmes 0.5.0
+### Cik Hermes 0.5.0
 
 Tekan **Ctrl+K** untuk mencari chat dan perintah, mengganti tema, membuka antrean, atau memeriksa tool proyek. Tombol panel kiri di bilah atas menyembunyikan sidebar. Tekan **Esc** untuk menghentikan pembacaan dan dikte ketika jendela chat aktif. Saat dikte aktif, ucapkan **hentikan dikte** untuk berhenti tanpa mengirim draf. Dikte memerlukan layanan pengenalan suara yang tersedia.
 
@@ -109,15 +109,15 @@ Tekan **Ctrl+K** untuk mencari chat dan perintah, mengganti tema, membuka antrea
 
 **Kontrol remote.** Gunakan **Ambil alih** untuk menghentikan tugas yang mengendalikan komputer. Saat Windows mengizinkan pendaftaran pintasan, **Ctrl+Shift+F12** menghentikan tugas remote meski aplikasi lain sedang aktif. Arahkan mouse ke tombol untuk mengecek ketersediaan. Langkah yang sudah terjadi tidak dibatalkan secara retroaktif.
 
-**Antrean dan memori.** Antrean berjalan ketika CikHarmes aktif, termasuk saat diminimalkan atau berada di tray. Pemeriksaan menunggu proyek, akun dan mode Agent yang sama. Setelah aplikasi ditutup, pemeriksaan dapat dilanjutkan dari tahap tersimpan atau diulang jika daftar file dan manifest berubah. Hingga 10 pekerjaan disimpan per proyek. Antrean ini khusus pemeriksaan baca, tanpa klik, pengiriman pesan, shell, atau layanan ketika laptop mati. Riwayat untuk model dibatasi tiga pasangan dialog dengan anggaran 7.600 karakter dari 12 pesan terakhir. Pemilihan memakai kata kunci, sinonim dan kebaruan. Urutan alur yang sesuai diprioritaskan menurut kemiripan, keberhasilan dan waktu lokal. Latihan tidak mengganti bobot model.
+**Antrean dan memori.** Antrean berjalan ketika Cik Hermes aktif, termasuk saat diminimalkan atau berada di tray. Pemeriksaan menunggu proyek, akun dan mode Agent yang sama. Setelah aplikasi ditutup, pemeriksaan dapat dilanjutkan dari tahap tersimpan atau diulang jika daftar file dan manifest berubah. Hingga 10 pekerjaan disimpan per proyek. Antrean ini khusus pemeriksaan baca, tanpa klik, pengiriman pesan, shell, atau layanan ketika laptop mati. Riwayat untuk model dibatasi tiga pasangan dialog dengan anggaran 7.600 karakter dari 12 pesan terakhir. Pemilihan memakai kata kunci, sinonim dan kebaruan. Urutan alur yang sesuai diprioritaskan menurut kemiripan, keberhasilan dan waktu lokal. Latihan tidak mengganti bobot model.
 
 **Tool khusus.** Perintah sederhana dikompilasi lokal. Deskripsi lain dapat dikirim ke model untuk menyusun aturan JSON terbatas. Sumber data hanya nama file atau folder di akar proyek (350 entri pertama yang lolos filter) serta nama skrip atau pengujian npm (40 nama pertama). Operasi meliputi penyaringan teks, daftar terurut, hitungan dan pengelompokan ekstensi. Jawaban model harus mengikuti format yang diperbolehkan. Tidak ada eksekusi kode buatan model di interpreter ini. Aturan dan antrean tersimpan di penyimpanan terenkripsi OS per proyek dan akun, tanpa sinkronisasi cloud untuk kedua jenis data baru. SQLite menyimpan indeks ID, versi, dan jumlah pemakaian tanpa nama atau isi aturan. Maksimal 40 tool per proyek dengan 5 versi terakhir. Training perlu aktif untuk pembuatan dan pemakaian tool khusus.
 
 **Dokumen.** Klik penjepit kertas, tempel atau jatuhkan satu dokumen hingga 8 MB. PDF berbasis teks (20 halaman pertama), DOCX, XLSX, PPTX, TXT, Markdown, CSV, TSV dan JSON didukung sebagai teks sampai 18.000 karakter. Tinjau cuplikan sebelum dikirim ke penyedia model. Dokumen kompleks dan hasil pindai dapat memerlukan konversi. Tampilan asli, grafik dan rumus tidak direkonstruksi. Isi mentah lampiran tidak dijadikan pesan. Jawaban yang mengutip dokumen tetap tersimpan dalam chat. Gunakan ikon unduh di jawaban untuk membuat PDF, DOCX, XLSX atau PPTX dari teks.
 
-### CikHarmes 0.4.0
+### Cik Hermes 0.4.0
 
-| Contoh permintaan | Yang dilakukan CikHarmes |
+| Contoh permintaan | Yang dilakukan Cik Hermes |
 | --- | --- |
 | **Sorot teks "Daftar Katalog" di layar** | OCR Windows mencari frasa pada gambar layar, memeriksa posisi kedua kali, lalu menyorot hasil tunggal. Untuk membatasi area ganti “di layar” dengan “di Browser kerja”. Perlu paket bahasa OCR Windows. |
 | **Pelajari proyek ini** | Menyusun rencana berdasarkan folder. Proyek Node.js mendapat pemeriksaan paket dan skrip. Repositori Git mendapat pemeriksaan status. |
@@ -134,7 +134,7 @@ Untuk memindahkan rutinitas, masuk dengan akun sama pada kedua perangkat, hubung
 
 Setiap proyek menyimpan satu posisi rencana lokal. Memulai rencana lain yang mendukung pemulihan mengganti posisi sebelumnya. Klik, ketikan, akses halaman pribadi dan percakapan model bebas tidak dapat diputar ulang dengan perintah ini. Saat perangkat mati, pekerjaan berhenti hingga aplikasi dijalankan lagi.
 
-### CikHarmes 0.3.0
+### Cik Hermes 0.3.0
 
 | Ketik di chat | Hasil |
 | --- | --- |
@@ -150,7 +150,7 @@ Setiap proyek menyimpan satu posisi rencana lokal. Memulai rencana lain yang men
 
 Di **Pengaturan → Training**, matikan **Memori proyek** untuk menjeda pencatatan dan penggunaan memori. **Lupakan memori** menghapus penanda proyek, domain, rutinitas dan riwayat pemulihan untuk akun serta folder ini. Alur aktif, riwayat chat, statistik tool dan hasil latihan tetap terpisah. Pengguna dapat menonaktifkan alur dari tab **Aktif**.
 
-Pembuat tool hanya menerima rangkaian ID bawaan. CikHarmes menguji kombinasi baca baru dalam folder sementara yang berisi data contoh dan memeriksa kesesuaian hasilnya. Usulan model yang belum dijalankan tetap memerlukan tinjauan walaupun lulus simulasi. Kode baru dari model tidak dijalankan oleh pembuat tool.
+Pembuat tool hanya menerima rangkaian ID bawaan. Cik Hermes menguji kombinasi baca baru dalam folder sementara yang berisi data contoh dan memeriksa kesesuaian hasilnya. Usulan model yang belum dijalankan tetap memerlukan tinjauan walaupun lulus simulasi. Kode baru dari model tidak dijalankan oleh pembuat tool.
 
 Mode pintar mencoba lagi hanya pada gangguan baca sementara, misalnya ketika editor sedang menulis package.json. Riwayat pemulihan yang berhasil dapat memberi satu kesempatan tambahan. Untuk tab yang belum ditemukan, agent memeriksa ulang domain yang disebutkan. Penolakan akses, perubahan sesi atau target, klik, ketikan dan perintah shell tidak diulang oleh mekanisme ini. Latihan memperbarui hasil lokal dan prioritas pengujian tanpa memperbarui bobot model.
 
@@ -158,7 +158,7 @@ Untuk pengujian pengembang, jalankan **npm run build**, **npm run test:all**, **
 
 ### Alur baca otomatis di versi 0.2.6
 
-* Coba **Setiap pagi saya cek dependensi proyek dan daftar skrip pengujian.** Pada kombinasi baru dalam mode Agent dan mode pintar, model dapat menyusun daftar ID. CikHarmes memeriksa kecocokan semua langkah dan urutannya. Bila model tidak tersedia atau memberikan langkah berbeda, pemeriksaan yang dikenali tetap berjalan secara lokal.
+* Coba **Setiap pagi saya cek dependensi proyek dan daftar skrip pengujian.** Pada kombinasi baru dalam mode Agent dan mode pintar, model dapat menyusun daftar ID. Cik Hermes memeriksa kecocokan semua langkah dan urutannya. Bila model tidak tersedia atau memberikan langkah berbeda, pemeriksaan yang dikenali tetap berjalan secara lokal.
 * Buka chat baru di proyek yang sama dan ketik **Bisa tampilkan nama dependensi dan skrip tes proyek ini?** Label **Tool tersimpan** menandakan alur aktif dipakai tanpa permintaan ke model. Hasil dibaca ulang setiap kali. Untuk melihat cara kerja saja, tambahkan **Cukup jelaskan alurnya, belum perlu membaca berkas**.
 * **Pengaturan → Training → Simpan alur baca otomatis** aktif secara bawaan. Setelah berhasil, kombinasi 2–5 pemeriksaan nama berkas, skrip, skrip pengujian, dependensi, struktur proyek atau versi CLI dapat langsung aktif. Riwayat perintah model hanya memenuhi syarat jika semua operasi dikenali sebagai pemeriksaan yang selesai dengan kode nol. Usulan dari MCP, hasil sinkronisasi baru, serta alur campuran tetap memerlukan peninjauan. Keputusan menolak atau menunda tetap berlaku. Pembelajaran ini tidak mengubah bobot model.
 * Jalankan `npm run test:activity` untuk uji terisolasi memakai penyedia simulasi. `npm run test:learning:live` memakai akun CLI dan kuota model dengan proyek sementara. Uji ini memeriksa SQLite, jumlah permintaan model di chat baru, perubahan file, permintaan penjelasan dan pembacaan penanda acak lewat terminal.
@@ -186,7 +186,7 @@ Menu model dan Thinking mengikuti tombolnya dengan jarak 5 piksel. Saat ruang se
 | Cek tugas di tab aktif Browser kerja | Baca teks yang tampak di panel proyek. |
 | Cek tugas LMS UNIKOM pakai Chrome yang sudah terbuka | Gunakan pembaca Linimasa khusus UNIKOM. |
 
-Untuk situs lain gunakan alamat HTTPS. Jika judul tab latar tidak menyebut situs, aktifkan tab itu dan gunakan perintah untuk tab aktif. CikHarmes berhenti bila ada beberapa kandidat yang sama kuat atau alamat berubah. Permintaan baca saja tidak membuka halaman baru. Setelah pemeriksaan dengan nama domain, pesan berikutnya **cek tugas** bisa memakai situs yang sama dalam chat itu.
+Untuk situs lain gunakan alamat HTTPS. Jika judul tab latar tidak menyebut situs, aktifkan tab itu dan gunakan perintah untuk tab aktif. Cik Hermes berhenti bila ada beberapa kandidat yang sama kuat atau alamat berubah. Permintaan baca saja tidak membuka halaman baru. Setelah pemeriksaan dengan nama domain, pesan berikutnya **cek tugas** bisa memakai situs yang sama dalam chat itu.
 
 Ringkasan dan pencarian menggunakan teks yang tersedia melalui aksesibilitas Chrome atau tampilan Browser kerja. Petikan disimpan di riwayat chat lokal dan diganti dengan keterangan singkat sebelum riwayat diteruskan ke model. Hasil terbatas pada bagian yang terlihat. Teks di gambar, dokumen bersarang, elemen formulir, serta halaman autentikasi tidak didukung. Gunakan **Sesi privat** untuk login.
 
@@ -196,14 +196,14 @@ Jalankan `npm run build` dan `npm run test:web -- --preview` untuk menguji menu 
 
 * **Pilih tab contoh.id di Chrome** mencari tab situs yang sudah terbuka. **Lihat kontrol di Chrome situs contoh.id** juga memilih tab sebelum memeriksa kontrol. Judul tab menjadi petunjuk awal. Alamat HTTPS harus sesuai, termasuk port jika disebutkan.
 
-* **Cek tugas LMS UNIKOM pakai Chrome yang sudah terbuka** mencari dashboard di Chrome, termasuk tab latar berjudul *Dashboard* atau *Dasbor*. CikHarmes memeriksa alamat dan sesi sebelum membaca linimasa. Jika ada beberapa pilihan yang meragukan, aktifkan satu dashboard dan coba lagi. Permintaan ini tidak membuat tab baru.
-* **Cek tugas LMS UNIKOM di Browser kerja** tetap menggunakan tab di dalam CikHarmes. Panel remote menampilkan nama aplikasi tujuan untuk tindakan lokal. Saat klik atau pengisian kolom Chrome disetujui, CikHarmes menampilkan jendela tujuan lalu memeriksa ulang kontrolnya.
+* **Cek tugas LMS UNIKOM pakai Chrome yang sudah terbuka** mencari dashboard di Chrome, termasuk tab latar berjudul *Dashboard* atau *Dasbor*. Cik Hermes memeriksa alamat dan sesi sebelum membaca linimasa. Jika ada beberapa pilihan yang meragukan, aktifkan satu dashboard dan coba lagi. Permintaan ini tidak membuat tab baru.
+* **Cek tugas LMS UNIKOM di Browser kerja** tetap menggunakan tab di dalam Cik Hermes. Panel remote menampilkan nama aplikasi tujuan untuk tindakan lokal. Saat klik atau pengisian kolom Chrome disetujui, Cik Hermes menampilkan jendela tujuan lalu memeriksa ulang kontrolnya.
 * Pengujian khusus akun yang sudah masuk dan tab yang sudah terbuka dapat dijalankan dengan `node scripts/smoke-workbench.cjs --live-chrome-only`. Pengujian ini tidak masuk dalam rangkaian tes otomatis biasa.
 
 ### Penanda remote di versi 0.2.2
 
-* Saat CikHarmes mengoperasikan Windows, Chrome atau Browser kerja, gradasi biru membingkai monitor aktif. Cahaya mengikuti kursor Windows. Saat target dikenali, panah muncul sebentar di posisi kontrol. Penanda tidak menggerakkan mouse dan tidak menyimpan koordinat di chat.
-* Panel **CikHarmes sedang remote** menampilkan tindakan dan durasi. Geser dari judulnya bila menghalangi layar. Klik **Hentikan** untuk membatalkan tugas. Saat panel memiliki fokus, tombol **Esc** juga menghentikannya. Perintah terminal biasa hanya menampilkan panel status.
+* Saat Cik Hermes mengoperasikan Windows, Chrome atau Browser kerja, gradasi biru membingkai monitor aktif. Cahaya mengikuti kursor Windows. Saat target dikenali, panah muncul sebentar di posisi kontrol. Penanda tidak menggerakkan mouse dan tidak menyimpan koordinat di chat.
+* Panel **Cik Hermes sedang remote** menampilkan tindakan dan durasi. Geser dari judulnya bila menghalangi layar. Klik **Hentikan** untuk membatalkan tugas. Saat panel memiliki fokus, tombol **Esc** juga menghentikannya. Perintah terminal biasa hanya menampilkan panel status.
 * Uji mandiri dengan mengetik **Latihan remote** atau buka **Pengaturan → Training**. Pengujian indikator untuk pengembang tersedia melalui `npm run test:indicator`. Gunakan `-- --preview` untuk contoh latar terang dan gelap atau `-- --reduced` untuk memeriksa mode gerak terbatas.
 
 ### Pemulihan rencana di versi 0.2.1
@@ -220,19 +220,19 @@ Jalankan `npm run build` dan `npm run test:web -- --preview` untuk menguji menu 
 * **Cek kesiapan proyek**, **tinjau perubahan proyek**, **uji proyek sebelum rilis**, dan **audit tampilan halaman ini** menyusun urutan langkah dari alat lokal. Mode Rencana hanya menampilkan urutannya. Dalam mode Agent, setiap skrip, klik, pilihan tab Chrome, gulir desktop, dan pengisian kolom tetap ditinjau satu per satu.
 * **Jeda** menunggu di antara langkah atau sesudah persetujuan. Tugas yang sudah dikirim ke aplikasi lain dapat tetap selesai. **Lanjut** meneruskan rencana yang sedang dijeda. **Hentikan** menghentikan urutan. Riwayat menampilkan status setiap langkah tanpa menjalankan ulang perintah ketika aplikasi dibuka kembali.
 * Untuk jendela yang sudah terbuka, coba **pilih tab 2 di Chrome**, **gulir ke bawah di Chrome lalu lihat kontrol di Chrome**, atau **gulir ke atas di aplikasi Notepad**. Tab dihitung dari kiri di antara tab yang terlihat. Periksa judul sebelum menyetujui. Gulir perlu dukungan aksesibilitas dan satu area yang jelas. Bila target berubah di tengah rencana, lakukan pemeriksaan baru.
-* **Buatkan website toko sepatu modern sampai bisa dijalankan** menyiapkan demo HTML mandiri di folder baru dalam proyek aktif setelah persetujuan. Browser kerja menampilkan hasil melalui server lokal khusus selama 30 menit. CikHarmes menguji tambah dan hapus pada keranjang contoh lalu memeriksa desain. Situs ini tidak menyediakan layanan pembayaran atau server pesanan. Buka index.html untuk memakai kembali contoh. Folder yang sudah ada tidak ditimpa.
+* **Buatkan website toko sepatu modern sampai bisa dijalankan** menyiapkan demo HTML mandiri di folder baru dalam proyek aktif setelah persetujuan. Browser kerja menampilkan hasil melalui server lokal khusus selama 30 menit. Cik Hermes menguji tambah dan hapus pada keranjang contoh lalu memeriksa desain. Situs ini tidak menyediakan layanan pembayaran atau server pesanan. Buka index.html untuk memakai kembali contoh. Folder yang sudah ada tidak ditimpa.
 * Saat belajar aktif, **Pengaturan → Training → Rencana kerja** menampilkan ringkasan 30 rencana lokal terakhir per akun dan proyek. Yang disimpan hanya jenis langkah dan letak kegagalan. Saat mode pintar aktif, kegagalan skrip memicu pemeriksaan ketersediaan skrip lebih awal pada urutan berikutnya. Dua keberhasilan alur baca yang memenuhi syarat menghasilkan usulan pintasan untuk ditinjau. **Reset statistik** juga menghapus riwayat rencana.
 
 Uji versi ini dengan `npm run build`, `npm run test:all`, `npm run test:planner`, dan `npm run test:native-ui`. Pengujian UI menggunakan data contoh di folder sementara.
 
 ### Kontrol langsung Windows dan Chrome di versi 0.1.20
 
-1. Buka jendela aplikasi tujuan. Di Chrome, aktifkan tab yang akan dipakai. Jendela boleh berada di belakang CikHarmes, tetapi jangan diminimalkan.
+1. Buka jendela aplikasi tujuan. Di Chrome, aktifkan tab yang akan dipakai. Jendela boleh berada di belakang Cik Hermes, tetapi jangan diminimalkan.
 2. Kirim **lihat kontrol di Chrome** atau **lihat kontrol di aplikasi Notepad**. Jika ada beberapa jendela, gunakan nomor yang ditampilkan, misalnya **lihat kontrol di Chrome #12345**. Anda juga dapat membatasi situs dengan **lihat kontrol di Chrome situs contoh.id**.
 3. Klik nama kontrol untuk menyiapkan draf. Ganti isi tanda kutip untuk mengetik. Perintah dapat ditulis langsung, misalnya **ketik "Halo" di kolom Catatan di Chrome**, **klik tombol Detail di Chrome**, atau **ketik "Halo" di Notepad** jika hanya ada satu editor kosong.
 4. Pilih mode **Agent** dan periksa pratinjau tujuan sebelum menyetujui satu tindakan. Dalam mode **Rencana** Anda tetap dapat melihat daftar kontrol. Jika izin kedaluwarsa, atau jendela, tab, kolom, dan tombol yang diperiksa berubah, lihat kembali daftar kontrol.
 
-Kontrol langsung menggunakan Windows UI Automation. Tombol dan tautan perlu mendukung InvokePattern. Kolom harus kosong dan dapat diisi lewat aksesibilitas. Aplikasi dengan kontrol khusus, jendela administrator, halaman dengan beberapa dokumen, dan antarmuka berbasis kanvas mungkin tidak terbaca. Di Chrome, gunakan HTTPS atau halaman HTTP lokal. Gunakan Sesi privat untuk login. Jangan ketik rahasia di chat. Perintah ketik langsung yang dikenali diproses lokal dan isinya disamarkan di riwayat. Aplikasi tujuan tetap dapat menyimpan teks atau bereaksi saat kolom berubah. CikHarmes tidak menekan Enter, menyalin clipboard, atau mengulangi klik. Periksa hasil di aplikasi tujuan.
+Kontrol langsung menggunakan Windows UI Automation. Tombol dan tautan perlu mendukung InvokePattern. Kolom harus kosong dan dapat diisi lewat aksesibilitas. Aplikasi dengan kontrol khusus, jendela administrator, halaman dengan beberapa dokumen, dan antarmuka berbasis kanvas mungkin tidak terbaca. Di Chrome, gunakan HTTPS atau halaman HTTP lokal. Gunakan Sesi privat untuk login. Jangan ketik rahasia di chat. Perintah ketik langsung yang dikenali diproses lokal dan isinya disamarkan di riwayat. Aplikasi tujuan tetap dapat menyimpan teks atau bereaksi saat kolom berubah. Cik Hermes tidak menekan Enter, menyalin clipboard, atau mengulangi klik. Periksa hasil di aplikasi tujuan.
 
 **Pengaturan → Training → Latihan remote** atau perintah **latihan remote** menjalankan empat tes memakai aplikasi contoh Windows dan Chrome dengan profil sementara. Teks dan tombol uji ditentukan sebelumnya. Hanya jendela latihan yang dapat dijalankan tanpa konfirmasi per langkah. Hasilnya masuk ke **Hasil tugas proyek** jika pembelajaran aktif. Aplikasi dengan kegagalan terakhir didahulukan pada latihan berikutnya. Tindakan yang dilewati tidak dinilai. Latihan ini tidak mengubah bobot model.
 
@@ -241,19 +241,19 @@ Build Windows x64 memerlukan kompiler .NET Framework 4.x. Jalankan `npm run test
 ### Kontrol dan pembelajaran di versi 0.1.19
 
 * **Lihat layar** mengambil satu pratinjau monitor tempat kursor berada. Gunakan saat tidak ada data sensitif yang terlihat. **Lihat tombol aplikasi Notepad** membaca label tombol Windows jika jendela unik dan menyediakan aksesibilitas. **Fokus aplikasi VS Code** mengaktifkan jendela yang cocok dan memeriksa fokusnya.
-* Di **Browser kerja**, ketik **lihat tombol**, lalu **klik tombol Detail**. CikHarmes menunggu kontrol dimuat, mencocokkan nama, dan meminta keputusan sebelum klik. Jika tab atau target berubah, ulangi permintaan. Klik tidak diulang otomatis. Perubahan tampilan hanya menandakan respons halaman. Verifikasi sendiri hasil transaksi dan gunakan Sesi privat untuk autentikasi.
+* Di **Browser kerja**, ketik **lihat tombol**, lalu **klik tombol Detail**. Cik Hermes menunggu kontrol dimuat, mencocokkan nama, dan meminta keputusan sebelum klik. Jika tab atau target berubah, ulangi permintaan. Klik tidak diulang otomatis. Perubahan tampilan hanya menandakan respons halaman. Verifikasi sendiri hasil transaksi dan gunakan Sesi privat untuk autentikasi.
 * **Uji proyek**, **periksa proyek**, **build proyek**, **npm run lint** dan **npm test** meninjau skrip npm di folder aktif. Mode Rencana hanya menampilkan pilihan. Di mode Agent, tinjau skrip dan pilih **Jalankan sekali**. Ini menjalankan kode proyek langsung di Windows, termasuk skrip pre dan post, terpisah dari Docker dan tab terminal pribadi. Hanya jalankan proyek tepercaya. Skrip bisa mengubah file dan memakai jaringan. Jika lint gagal dengan kode 1 dan proyek menyediakan **lint:fix**, Anda bisa menyetujui satu perbaikan dan pemeriksaan ulang. Tombol **Hentikan** membatalkan proses. Waktu tunggu persetujuan 90 detik, batas eksekusi mengikuti pengaturan hingga 15 menit.
 * **Mode pintar** mencoba ulang koneksi halaman yang gagal sebelum terhubung dan gangguan model tertentu paling banyak sekali. Pengalihan model ketika kuota habis atau model tidak tersedia hanya ditawarkan di pilihan Otomatis dalam mode Rencana sebelum ada keluaran, kontrol desktop atau pemakaian tool, tanpa server MCP yang dipilih. Tinjau permintaan sebelum mengirim konteks ke runtime alternatif.
 * **Pengaturan → Training → Hasil tugas proyek** merangkum 40 hasil lokal terakhir per akun dan folder. Untuk permintaan umum, riwayat membantu memilih di antara skrip sejenis. Skrip spesifik yang tersedia tetap diutamakan. **Reset statistik** menghapus hasil ini tanpa memengaruhi tool atau latihan komputer. Nonaktifkan **Belajar dari tugas** untuk menghentikan pencatatan dan pemeringkatan. Pembelajaran ini tidak mengubah bobot model.
-* Pratinjau dan keluaran panel agent bersifat sementara. CikHarmes tidak memasukkannya ke riwayat chat, statistik lokal, atau sinkronisasi cloud. Ringkasan dan nama langkah tetap tersimpan dalam chat. Program eksternal serta runtime model dapat mengelola log mereka sendiri.
+* Pratinjau dan keluaran panel agent bersifat sementara. Cik Hermes tidak memasukkannya ke riwayat chat, statistik lokal, atau sinkronisasi cloud. Ringkasan dan nama langkah tetap tersimpan dalam chat. Program eksternal serta runtime model dapat mengelola log mereka sendiri.
 
 ### Terminal dan kontrol desktop di versi 0.1.18
 
-Pilih **Terminal** di sidebar atau tekan **Ctrl + backtick** (tombol di bawah Esc). Terminal dimulai di folder proyek aktif. Ketik **buka CMD** atau **buka PowerShell** di chat untuk membuka shell tersebut. Ketik perintah langsung di panel terminal. Perintah berjalan dengan hak akses pengguna Windows yang menjalankan CikHarmes, termasuk saat sandbox Docker untuk agent dipilih.
+Pilih **Terminal** di sidebar atau tekan **Ctrl + backtick** (tombol di bawah Esc). Terminal dimulai di folder proyek aktif. Ketik **buka CMD** atau **buka PowerShell** di chat untuk membuka shell tersebut. Ketik perintah langsung di panel terminal. Perintah berjalan dengan hak akses pengguna Windows yang menjalankan Cik Hermes, termasuk saat sandbox Docker untuk agent dipilih.
 
 * Tombol **+** membuka sesi baru. Panah di sebelahnya menampilkan pilihan PowerShell dan Command Prompt. Ada batas delapan tab untuk seluruh proyek.
 * Sembunyikan panel untuk mempertahankan proses dan variabel selama aplikasi berjalan. Tutup tab untuk mengakhiri sesi. Ketik `exit` untuk keluar dari shell, atau tekan **Ctrl+C** tanpa seleksi untuk menginterupsi perintah. Jika ada teks terseleksi, **Ctrl+C** menyalinnya.
-* CikHarmes tidak meneruskan isi terminal interaktif ke chat atau Training. Shell dan program CLI yang Anda jalankan bisa menyimpan riwayat sendiri. Perintah multibaris memerlukan konfirmasi saat ditempel.
+* Cik Hermes tidak meneruskan isi terminal interaktif ke chat atau Training. Shell dan program CLI yang Anda jalankan bisa menyimpan riwayat sendiri. Perintah multibaris memerlukan konfirmasi saat ditempel.
 * Pertanyaan **cek aku sedang ngapain?** membaca aplikasi yang sedang aktif dan jendela lain yang terlihat pada saat itu. Untuk browser aktif, nama domain disertakan jika terbaca. Pemeriksaan ini tidak memakai gambar layar atau menyalin isi jendela.
 
 ### Latihan komputer di versi 0.1.17
@@ -281,7 +281,7 @@ Tekan ikon panel di kanan atas atau pilih **Browser kerja**. Gunakan **+** untuk
 
 * Coba **buka localhost:3000**, **pilih tab 1**, **gulir ke bawah**, **muat ulang browser kerja**, **daftar aplikasi**, atau **fokus aplikasi VS Code**. Pemilihan aplikasi hanya berjalan bila ada satu target yang jelas.
 * Pilih **Tool → Perintah cepat** untuk menjalankan tool baca-saja. Ketik **help** untuk menampilkan daftar perintah dan **clear** untuk membersihkan hasil.
-* Gunakan **Tool** untuk merangkai satu sampai lima langkah. Atau ketik **buat tool ringkas proyek => daftar file + cek cli** di chat. Selanjutnya ketik **ringkas proyek** di proyek yang sama. Panggilan langsung tidak memerlukan permintaan ke model. CikHarmes mengecek kembali status aktif dan menjalankan langkahnya dengan data terbaru.
+* Gunakan **Tool** untuk merangkai satu sampai lima langkah. Atau ketik **buat tool ringkas proyek => daftar file + cek cli** di chat. Selanjutnya ketik **ringkas proyek** di proyek yang sama. Panggilan langsung tidak memerlukan permintaan ke model. Cik Hermes mengecek kembali status aktif dan menjalankan langkahnya dengan data terbaru.
 * Di bawah pesan, **+** membuka pilihan skill. Pemilih model memuat pencarian, favorit, dan pilihan runtime. Pilih provider Hermes lalu ketik ID model bila perlu. **Bawaan** di sebelahnya mengatur tingkat penalaran. Provider lain memerlukan konfigurasi masing-masing. Kontrol desktop lanjutan memakai Hermes.
 
 ### Training dan penggunaan ulang
@@ -289,12 +289,12 @@ Tekan ikon panel di kanan atas atau pilih **Browser kerja**. Gunakan **+** untuk
 Buka **Pengaturan → Training**. Di sini Anda bisa meninjau tool, menyalakan atau menjeda pembelajaran, dan melihat antrean cloud. Pembelajaran menyimpan pintasan dan hasil penggunaan per proyek. Bobot model tetap sama.
 
 * Coba **cari penjelasan tentang fotosintesis**. Riset cepat mencari petikan Wikipedia dan menautkan artikelnya. Coba **riset fotosintesis** untuk memakai cache proyek selama enam jam. Topik publik dikirim ke Wikipedia. Matikan **Mode pintar** di Akun & model untuk melewati deteksi riset otomatis.
-* Model dapat menambahkan satu usulan terstruktur setelah jawaban. CikHarmes juga mengusulkan pintasan untuk skill yang dipakai pada tugas yang selesai. Buka **Perlu ditinjau** lalu pilih **Aktifkan** atau **Tolak**. Untuk pintasan skill, tambahkan tanda titik dua dan tugas, misalnya **pakai software testing: periksa tes proyek ini**. Setelah dua kegagalan beruntun, pintasan kembali ke daftar tinjauan.
+* Model dapat menambahkan satu usulan terstruktur setelah jawaban. Cik Hermes juga mengusulkan pintasan untuk skill yang dipakai pada tugas yang selesai. Buka **Perlu ditinjau** lalu pilih **Aktifkan** atau **Tolak**. Untuk pintasan skill, tambahkan tanda titik dua dan tugas, misalnya **pakai software testing: periksa tes proyek ini**. Setelah dua kegagalan beruntun, pintasan kembali ke daftar tinjauan.
 * Di **Latih lewat MCP**, salin konfigurasi hanya ke klien lokal tepercaya. Salinan memuat kunci akses khusus proyek. Pilih **Ganti kunci MCP** untuk mencabut akses baca dan eksekusi dari salinan sebelumnya. Klien perlu konfigurasi baru setelah penggantian.
 * `find_tools` mencari rangkaian aktif dengan argumen opsional `query`. Kirim `id` hasilnya ke `run_tool` saat proyek tersebut terbuka dan tidak sibuk. Klien menerima hasil dari tindakan yang disetujui, termasuk nama file, ringkasan Git, atau statistik tampilan bila dipilih. Kunci dan hasil itu tidak ikut disinkronkan sebagai definisi tool.
 * `propose_tool` menerima `workflow` dengan `steps`, `research` dengan `topic`, `skill` dengan ID skill terpasang, `timeline`, `catalog`, atau `read`. Usulan diimpor saat sinkronisasi atau ketika Training diperiksa. `training_status` melaporkan jumlah usulan yang belum diimpor. Model tidak bisa menyimpan skrip bebas sebagai langkah.
 * Akun beta aktif dapat menyinkronkan metadata pintasan, topik, dan statistik. **Hubungkan perangkat lain** menggunakan ID dari proyek pertama dan akun yang sama. Pintasan yang masuk perlu ditinjau di perangkat baru. Latihan bebas dari perintah **Ajari**, chat, dan cache petikan tetap di perangkat. Saat offline, buka kembali proyek untuk mengirim antrean. Data yang sudah terkirim tetap ada bila sinkronisasi dimatikan.
-* **Cek tugas LMS saya** mengarah ke LMS UNIKOM. Bila Chrome meminta login, selesaikan langsung di tab tersebut. CikHarmes menunggu dashboard hingga dua menit. Perintah **baca https://example.org** menunggu artikel di situs yang diminta jika Browser kerja menemukan form sandi.
+* **Cek tugas LMS saya** mengarah ke LMS UNIKOM. Bila Chrome meminta login, selesaikan langsung di tab tersebut. Cik Hermes menunggu dashboard hingga dua menit. Perintah **baca https://example.org** menunggu artikel di situs yang diminta jika Browser kerja menemukan form sandi.
 
 Contoh usulan untuk MCP
 
@@ -310,24 +310,24 @@ Pilih **+** di samping **Proyek** untuk membuka folder. Setiap proyek memiliki c
 
 Latih perintah singkat dengan **Ajari: cek kuliah => cek tugas LMS UNIKOM**. Kirim **cek kuliah** untuk mengulangi instruksi tersebut dalam proyek ini. **Lihat latihan proyek** menampilkan daftar dan **lupakan latihan cek kuliah** menghapus contoh itu. Buka **Ringkasan chat** untuk melihat permintaan serta hasil terakhir, atau perluas daftar langkah pada jawaban untuk meninjau aktivitas.
 
-Gunakan **Sesi privat** di bagian atas jendela untuk masuk, keluar, atau memeriksa akun pada situs HTTPS dan aplikasi Windows. Pilih aplikasi yang sedang berjalan atau berkas aplikasinya. Isi kredensial, pilih autofill, atau selesaikan login Google di jendela tujuan. Model menerima tujuan dan hasil sesi. Di Chrome, CikHarmes mencari tab yang sesuai dan memeriksa alamatnya sebelum menggunakan tab itu. Dashboard dan formulir login LMS UNIKOM dapat dikenali otomatis. Untuk situs atau aplikasi lain, periksa petunjuk akun dan konfirmasikan hasilnya.
+Gunakan **Sesi privat** di bagian atas jendela untuk masuk, keluar, atau memeriksa akun pada situs HTTPS dan aplikasi Windows. Pilih aplikasi yang sedang berjalan atau berkas aplikasinya. Isi kredensial, pilih autofill, atau selesaikan login Google di jendela tujuan. Model menerima tujuan dan hasil sesi. Di Chrome, Cik Hermes mencari tab yang sesuai dan memeriksa alamatnya sebelum menggunakan tab itu. Dashboard dan formulir login LMS UNIKOM dapat dikenali otomatis. Untuk situs atau aplikasi lain, periksa petunjuk akun dan konfirmasikan hasilnya.
 
-Saat Hermes menggunakan desktop, lingkaran biru mengikuti posisi kursor Windows. Indikator CikHarmes menampilkan jenis tugas, aktivitas, waktu berjalan dan tombol **Hentikan**, termasuk ketika jendela utama diminimalkan. Seret bagian kiri indikator untuk memindahkannya.
+Saat Hermes menggunakan desktop, lingkaran biru mengikuti posisi kursor Windows. Indikator Cik Hermes menampilkan jenis tugas, aktivitas, waktu berjalan dan tombol **Hentikan**, termasuk ketika jendela utama diminimalkan. Seret bagian kiri indikator untuk memindahkannya.
 
-- **Codex sebagai default**: menggunakan sesi login ChatGPT milik Codex CLI. API key tidak disimpan oleh CikHarmes.
+- **Codex sebagai default**: menggunakan sesi login ChatGPT milik Codex CLI. API key tidak disimpan oleh Cik Hermes.
 - **Pemilih model yang rapi**: dropdown bertema abu/biru menggantikan select bawaan Windows. Model Codex dimuat dari katalog CLI yang terpasang; model Hermes dapat mengikuti default atau menerima ID model override.
 - **Runtime Hermes opsional**: gunakan provider default Hermes, atau pilih Nous Portal, OpenAI Codex, Anthropic, Gemini, DeepSeek, dan endpoint khusus di kotak model. Autentikasi tetap dimiliki Hermes.
 - **Satu akun model**: tombol Nous Portal membuka alur resmi Hermes `setup --portal`, lalu memilih Hermes/Nous untuk sesi. Portal adalah login dan langganan sendiri, bukan pembuat API key atau pemindah paket Google/Claude/ChatGPT.
-- **Akun CikHarmes**: masuk memakai Google OAuth, dengan sesi disimpan terenkripsi oleh Windows. Login ini menghubungkan profil CikHarmes dan tidak menggantikan akun atau paket model.
+- **Akun Cik Hermes**: masuk memakai Google OAuth, dengan sesi disimpan terenkripsi oleh Windows. Login ini menghubungkan profil Cik Hermes dan tidak menggantikan akun atau paket model.
 - **Suara**: mikrofon di composer mendikte bahasa Indonesia melalui layanan pengenalan suara browser (perlu izin dan internet); tombol speaker membacakan jawaban memakai suara yang tersedia di perangkat.
 - **Riwayat lokal**: chat dapat dibuka lagi setelah aplikasi dimulai ulang. Chat dan memori workspace dienkripsi dengan `safeStorage` Electron.
 - **Memori codebase per workspace**: catatan yang Anda konfirmasi disisipkan sebagai konteks singkat di chat workspace itu. Agent tidak menulis memori secara otomatis.
-- **Pemilihan skill otomatis**: CikHarmes memilih satu skill yang paling sesuai berdasarkan deskripsi singkat; pengguna juga dapat memilih skill atau menonaktifkannya.
+- **Pemilihan skill otomatis**: Cik Hermes memilih satu skill yang paling sesuai berdasarkan deskripsi singkat; pengguna juga dapat memilih skill atau menonaktifkannya.
 - **Mode Rencana / Agent**: Codex dibatasi ke workspace dan sandbox Codex. Di Hermes, Rencana hanya mengaktifkan `web,skills`; Agent mengaktifkan file, terminal, browser, vision, computer use, dan memory.
 - **Sandbox Hermes**: untuk sesi Agent, terminal/file Hermes memakai Docker jika dipilih. Pilihan Perangkat memakai backend lokal Hermes. Browser dan kontrol desktop tetap berjalan pada perangkat.
 - **Kontrol desktop**: Hermes dapat memakai CUA Driver resmi untuk melihat layar dan mengoperasikan aplikasi desktop saat sesi Agent berjalan. Driver perlu dipasang melalui tombol di Pengaturan.
 - **Jalan di latar belakang**: opsi tutup-ke-tray menjaga proses aplikasi hidup. Opsi mulai saat Windows masuk membuka aplikasi otomatis.
-- **Skill/MCP**: skill dibaca dari plugin lokal. Koneksi MCP CikHarmes diteruskan ke Codex; runtime Hermes menggunakan konfigurasi MCP Hermes miliknya.
+- **Skill/MCP**: skill dibaca dari plugin lokal. Koneksi MCP Cik Hermes diteruskan ke Codex; runtime Hermes menggunakan konfigurasi MCP Hermes miliknya.
 - **Rahasia MCP**: header dan environment disimpan terenkripsi saat OS mendukung `safeStorage`, lalu disamarkan pada UI.
 
 ## Model dan akun
@@ -341,9 +341,9 @@ Setiap vendor menentukan login, paket, kuota, dan billingnya sendiri. Untuk meng
 - Groq: gunakan endpoint khusus yang kompatibel dengan API OpenAI melalui setup Hermes; endpoint dan key mengikuti akun Groq.
 - Nous Portal: satu login/langganan Portal untuk katalog model Portal yang tersedia; pemakaian dan model mengikuti paket Portal.
 
-Untuk menghubungkan Portal, gunakan **Hubungkan akun** di Pengaturan. Untuk provider langsung atau mengganti model default, gunakan **Atur provider**; CikHarmes membuka pemilih resmi Hermes di terminal. Nilai login tidak dibaca atau disalin ke konfigurasi CikHarmes.
+Untuk menghubungkan Portal, gunakan **Hubungkan akun** di Pengaturan. Untuk provider langsung atau mengganti model default, gunakan **Atur provider**; Cik Hermes membuka pemilih resmi Hermes di terminal. Nilai login tidak dibaca atau disalin ke konfigurasi Cik Hermes.
 
-## CikHarmes Cloud
+## Cik Hermes Cloud
 
 Backend multi-user memakai Supabase Auth dan Postgres. Google OAuth sudah tersambung untuk login desktop; Google Cloud masih berstatus **Testing**, jadi hanya akun yang ditambahkan sebagai test user yang dapat login. Akun baru berstatus antrean beta. Agent dan kendali komputer tetap lokal pada perangkat; katalog model aktif, gateway inferensi, kuota, dan billing belum tersedia.
 
@@ -351,7 +351,7 @@ Untuk arsitektur dan prasyarat provisioning, lihat [docs/adr/0001-cikharmes-clou
 
 ## Tools dan batas akses
 
-Mode Rencana di Hermes hanya membuka tools web dan skill. Mode Agent membuka toolset desktop Hermes. Terminal/file bisa dijalankan di Docker agar terpisah dari host; browser dan kontrol desktop tetap memakai perangkat agar dapat menggunakan aplikasi/sesi yang sedang terbuka. Saat permintaan sudah jelas, Agent menjalankan langkah lokal yang diminta; untuk pesan, formulir, unggahan, penghapusan, atau transaksi yang tujuannya masih ambigu, Agent meminta satu klarifikasi. Akses CikHarmes MCP yang dipilih hanya berlaku di jalur Codex.
+Mode Rencana di Hermes hanya membuka tools web dan skill. Mode Agent membuka toolset desktop Hermes. Terminal/file bisa dijalankan di Docker agar terpisah dari host; browser dan kontrol desktop tetap memakai perangkat agar dapat menggunakan aplikasi/sesi yang sedang terbuka. Saat permintaan sudah jelas, Agent menjalankan langkah lokal yang diminta; untuk pesan, formulir, unggahan, penghapusan, atau transaksi yang tujuannya masih ambigu, Agent meminta satu klarifikasi. Akses Cik Hermes MCP yang dipilih hanya berlaku di jalur Codex.
 
 Login Google bukan pengganti paket dan akses API vendor. Ketersediaan tools juga bergantung pada runtime Hermes dan driver yang dipasang. Aplikasi hanya berjalan selama Windows menyala; penjadwalan agent 24 jam tanpa aplikasi masih belum tersedia.
 
@@ -378,9 +378,9 @@ Installer Windows ada di `release/`.
 
 ## Skill
 
-Folder default: `C:\Projek-Web\deep-research-domain-council-plugin`. CikHarmes mencari `.agents/skills`, `.claude/skills`, `.codex/skills`, atau `skills`; skill perlu memiliki `SKILL.md` dengan frontmatter.
+Folder default: `C:\Projek-Web\deep-research-domain-council-plugin`. Cik Hermes mencari `.agents/skills`, `.claude/skills`, `.codex/skills`, atau `skills`; skill perlu memiliki `SKILL.md` dengan frontmatter.
 
-OpenAI menandai repo lama `openai/skills` sebagai deprecated; CikHarmes menautkan repo plugin Codex terbaru. Skill eksternal tetap dibaca sebagai instruksi dan perlu ditinjau sebelum dipasang.
+OpenAI menandai repo lama `openai/skills` sebagai deprecated; Cik Hermes menautkan repo plugin Codex terbaru. Skill eksternal tetap dibaca sebagai instruksi dan perlu ditinjau sebelum dipasang.
 
 ## Backend Vercel dan database
 

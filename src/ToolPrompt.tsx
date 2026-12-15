@@ -93,7 +93,7 @@ export function ToolPrompt({draft,folder,onDraft,onSend,inputRef}:{
         </button>)}
       </div>
     </div>}
-    <textarea ref={inputRef} aria-label="Pesan untuk CikHarmes" value={draft} rows={2}
+    <textarea ref={inputRef} aria-label="Pesan untuk Cik Hermes" value={draft} rows={2}
       placeholder="Tulis tugas atau ketik / untuk memilih tool…"
       aria-controls={open?'tool-options':undefined} aria-activedescendant={open&&selected>=0?'tool-suggestion-'+selected:undefined}
       onFocus={()=>setFocused(true)} onBlur={()=>{setFocused(false);setData(null);setFailed(false)}}

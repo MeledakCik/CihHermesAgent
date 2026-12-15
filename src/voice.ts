@@ -47,19 +47,20 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
     source.connect(analyser)
     const recorder = new MediaRecorder(stream)
     const chunks: Blob[] = []
-    let tick = () => {}
-    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); tick() }
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
     const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve() })
-    recorder.start(100)
+    recorder.start(250)
     onStage?.('listening')
     const samples = new Float32Array(analyser.fftSize)
     const started = Date.now()
     let heard = 0, quietSince = 0
+    // Animation frames and timers stop or slow down while this window is in the tray or covered, which is the
+    // usual case for the mini bar, and the microphone would then stay open. A worker's timer keeps its pace.
+    const beat = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' }))
+    const clock = new Worker(beat)
     await new Promise<void>(resolve => {
       finish = resolve
-      // The recorder itself sets the pace. Animation frames stop while this window is in the tray or covered,
-      // which is the usual case for the mini bar, and the microphone would then stay open.
-      tick = () => {
+      const tick = () => {
         if (recorder.state !== 'recording') return resolve()
         analyser.getFloatTimeDomainData(samples)
         let sum = 0
@@ -70,10 +71,11 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
         if (level > 0.02) { heard = heard || now; quietSince = 0 } else if (heard && !quietSince) quietSince = now
         if (now - started > 15000 || (heard && quietSince && now - quietSince > 1200) || (!heard && now - started > 6000)) return resolve()
       }
-      // Backstop for a recorder that sends nothing.
-      setTimeout(resolve, 17000)
+      clock.onmessage = tick
+      clock.onerror = () => resolve()
     })
-    tick = () => {}
+    clock.terminate()
+    URL.revokeObjectURL(beat)
     if (recorder.state === 'recording') recorder.stop()
     await stopped
     for (const track of stream.getTracks()) track.stop()

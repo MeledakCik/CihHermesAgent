@@ -12,8 +12,7 @@ const asked=[]
 let groq=413,base
 const answer=(response,text)=>{response.writeHead(200,{'content-type':'text/event-stream'});response.end('data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')}
 const server=http.createServer((request,response)=>{
-  let body=''
-  request.on('data',part=>{body+=part}).on('end',()=>{
+  request.resume().on('end',()=>{
     if(request.url.endsWith('/models'))return response.end(JSON.stringify({data:[{id:'openai/gpt-oss-120b'},{id:'openai/gpt-oss-20b'}]}))
     asked.push(request.url.split('/')[1])
     if(request.url.startsWith('/lokal'))return answer(response,'Ini jawaban dari laptop.')

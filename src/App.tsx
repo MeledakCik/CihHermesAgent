@@ -18,6 +18,7 @@ import { MemorySettings } from './MemorySettings'
 import { AppSelect, type SelectOption } from './AppSelect'
 import { TokenUsage } from './TokenUsage'
 import { ModelSettings } from './ModelSettings'
+import { GoogleAccount } from './GoogleAccount'
 import { TrainingInvite } from './Privacy'
 import {OperationView,type LocalOperation} from './OperationView'
 import {ActivityTrail} from './ActivityTrail'
@@ -498,8 +499,10 @@ function App() {
       : effectiveProviderKey === 'hermes'
         ? hermesModelLabels[boot.settings.hermesProvider]
         : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Auto provider'
+    // Notes, calendar and mail answers stay on this laptop: they never become context for a model.
+    const onlyHere = new Set(['Catatan lokal', 'Google', 'Rutinitas'])
     const conversationHistory = context
-      .filter((message,index) => !message.error && message.text.trim()&&message.provider!=='Catatan lokal'&&!(message.role==='user'&&context[index+1]?.provider==='Catatan lokal')&&!message.hasAttachment&&!(message.role==='assistant'&&context[index-1]?.hasAttachment))
+      .filter((message,index) => !message.error && message.text.trim()&&!onlyHere.has(message.provider||'')&&!(message.role==='user'&&onlyHere.has(context[index+1]?.provider||''))&&!message.hasAttachment&&!(message.role==='assistant'&&context[index-1]?.hasAttachment))
       .slice(-96)
       .map(({ role, text, provider },i,turns) => role==='assistant' && /^(Web lokal|Tool proyek|Evaluasi lokal|Antrean|Catatan lokal)$/.test(provider||'')
         ? {role,provider,text:provider==='Web lokal'?'Halaman diperiksa secara lokal.':'Pemeriksaan lokal selesai.'}
@@ -1331,6 +1334,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
       </>}
       <TokenUsage initial={usage} settings={settings} onPersist={onPersist} />
       <ModelSettings advanced={advanced} settings={settings} providers={providers} codexModels={codexModels} modelCatalog={modelCatalog} localModels={localModels} onPersist={onPersist} onRefresh={onRefreshProviders} refreshing={refreshingProviders}/>
+      <GoogleAccount/>
       {advanced&&<>{securitySnapshot && <section className="settings-card security-card">
         <div className="settings-card-heading"><div className="settings-icon blue"><ShieldCheck size={17} /></div><div><b>Keamanan aplikasi</b><p>Status integritas runtime lokal dan binding perangkat.</p></div></div>
         <div className="security-grid"><div><b>HWID binding</b><span>{securitySnapshot.hwid.slice(0,12)}••••</span></div><div><b>Integritas</b><span>{securitySnapshot.integrity}</span></div><div><b>Context isolation</b><span>{securitySnapshot.contextIsolation ? 'Aktif' : 'Tidak aktif'}</span></div><div><b>Sandbox</b><span>{securitySnapshot.sandbox ? 'Aktif' : 'Tidak aktif'}</span></div></div>

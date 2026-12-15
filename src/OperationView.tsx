@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Globe2,Monitor,Terminal,RotateCw,X,TextCursorInput,MousePointer2,ChevronRight} from 'lucide-react'
+import {Globe2,Monitor,Terminal,RotateCw,X,CalendarDays,Mail,TextCursorInput,MousePointer2,ChevronRight} from 'lucide-react'
 import './operation.css'
 
 export type LocalOperation=Operation & {id:string}
@@ -8,7 +8,7 @@ export function OperationView({task,onClose,onPick}:{task:LocalOperation;onClose
   const [notice,setNotice]=useState('')
   const view=useRef<HTMLPreElement>(null)
   const pinned=useRef(true)
-  const Icon={browser:Globe2,desktop:Monitor,terminal:Terminal,model:RotateCw}[task.kind]
+  const Icon={browser:Globe2,desktop:Monitor,terminal:Terminal,model:RotateCw,calendar:CalendarDays,mail:Mail}[task.kind]
   useEffect(()=>{
     const el=view.current
     if(el&&pinned.current)el.scrollTop=el.scrollHeight

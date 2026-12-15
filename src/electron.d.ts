@@ -90,6 +90,7 @@ type HermesSettings = {
 }
 type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
 
+type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
 type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string }
 
 type HermesBootstrap = {
@@ -109,7 +110,7 @@ type HermesBootstrap = {
   skillsDirectory: string | null
   skills: HermesSkill[]
 }
-type Operation={kind:'terminal'|'browser'|'desktop'|'model';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
+type Operation={kind:'terminal'|'browser'|'desktop'|'model'|'calendar'|'mail';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
 type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'draft' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}
 
 type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed'}
@@ -184,6 +185,7 @@ interface Window {
     listCheckpoints: (requestId?:string) => Promise<unknown[]>
     latestCheckpoint: (requestId?:string) => Promise<unknown|null>
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
+    google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
     localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
     usageView: () => Promise<TokenUsageView>

@@ -31,6 +31,9 @@ const {quickIntent,runQuick}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const {baseIntent,answerBase,still}=require('./base-brain.cjs')
+const {createGoogle}=require('./google-account.cjs')
+const {googleIntent,createGoogleWork}=require('./google-work.cjs')
+const {routineIntent,createRoutines}=require('./routines.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
@@ -168,6 +171,37 @@ const personal=createPersonalMemory({
   read:()=>readLocalJson(localFile('personal-memory.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('personal-memory.secure'),value))})
 // “Buka aplikasi musik” becomes the app the person uses for music.
+// Calendar and mail go from this laptop straight to Google. Routines run here too.
+const google=createGoogle({
+  read:()=>readLocalJson(localFile('google.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('google.secure'),value)),
+  open:url=>shell.openExternal(url)})
+const googleWork=createGoogleWork({google})
+const ifGoogle=(need,task)=>async signal=>(await google.status())[need]?task(signal):null
+const routines=createRoutines({
+  read:()=>readLocalJson(localFile('routines.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('routines.secure'),value)),
+  quick:action=>runQuick(action),
+  quiet:async op=>{
+    const out=await new Promise((resolve,reject)=>execFile(require('./native-control.cjs').bin('CikQuick'),['quiet',op],{windowsHide:true,timeout:8000},(error,stdout)=>stdout?resolve(stdout):reject(error||Error('Jangan Ganggu tidak terbaca.'))))
+    const state=JSON.parse(out)
+    if(!state.ok)throw Error('Windows tidak mengizinkan aplikasi ini mengubah Jangan Ganggu')
+    return state
+  },
+  weather:require('./weather.cjs'),
+  agenda:ifGoogle('calendar',signal=>googleWork.run({op:'agenda'},{signal})),
+  mail:ifGoogle('mail',signal=>googleWork.run({op:'mail'},{signal})),
+  reminders:()=>reminders.view(),name:()=>personal.name(),
+  notify:({text})=>{
+    const {Notification}=require('electron')
+    if(!Notification.isSupported())return
+    const note=new Notification({title:'Ringkasan pagi',body:text.replace(/\*\*/g,'').replace(/\n+/g,'\n').slice(0,400)})
+    note.on('click',()=>{showMain();mainWindow?.webContents.send('quick:ask',{id:randomUUID(),text:'ringkasan pagi'})})
+    briefNotes.splice(0,1,note);note.show()
+  },
+  report:error=>recordProblem('main',error)})
+// Kept here because a notification that is garbage collected stops answering clicks.
+const briefNotes=[]
 let localBrain
 // Answers that need no model at all. They come before any model, so they also save tokens.
 async function baseAnswer(text,workspace=''){
@@ -1249,11 +1283,17 @@ function startChat(event, request) {
       }
       const reminder = await reminders.handle(request.prompt)
       if (reminder) return answer('Pengingat',reminder)
-      const own = await personal.handle(request.prompt)
+      const routine = routineIntent(request.prompt)
+      if (routine) return answer('Rutinitas',await routines.run(routine))
+      const read = googleIntent(request.prompt)
+      if (read && ['agenda','mail'].includes(read.op)) return answer('Google',await googleWork.run(read))
+      const own = read ? null : await personal.handle(request.prompt)
       if (own?.text) return answer('Ingatan',own.text)
       if (own?.saved) send('activity','Diingat · ' + own.saved,'agent')
     }
-    if (!builtin && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
+    // Adding an event or sending a message has its own card with the full content.
+    const googleTask = !request.attachment && !builtin && googleIntent(request.prompt)
+    if (!builtin && !googleTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
       send('error', 'Aksi sensitif terdeteksi (pembayaran, hapus, upload, deploy, atau perintah berisiko). Konfirmasi dengan menulis “approve” pada tugas baru sebelum dijalankan.')
@@ -1305,6 +1345,7 @@ function startChat(event, request) {
       const text=await toolkit.call(builtin.id,builtin.args,{...controls,browser:workBrowser,revealBrowser:()=>revealBrowser(true),off:await learning.toolsOff()})
       send('chunk',toolkit.render(builtin.id,text));send('done');return
     }
+    if(googleTask)return respondLocal('Google',await googleWork.run(googleTask,controls))
     const attachment=request.attachment
     const quick=!attachment&&await quickFor(request.prompt)
     if(quick&&!(quick.op==='screenshot'&&visionIntent(request.prompt))){
@@ -2722,6 +2763,9 @@ function setupQuickAsk(shortcut) {
     submit: async (text, spoken) => {
       const reminder = await reminders.handle(text)
       if (reminder) { if (spoken) speakAnswer(reminder); return { state: 'answer', text: reminder } }
+      const routine = routineIntent(text), read = !routine && googleIntent(text)
+      const planned = routine ? await routines.run(routine) : read && ['agenda', 'mail'].includes(read.op) ? await googleWork.run(read) : null
+      if (planned) { if (spoken) speakAnswer(planned); return { state: 'answer', text: planned } }
       const basic = await baseAnswer(text, settingsCache?.workspacePath)
       if (basic) { if (spoken) speakAnswer(basic); return { state: 'answer', text: basic } }
       const action = await quickFor(text, { loose: true })
@@ -3243,9 +3287,23 @@ app.whenReady().then(async () => {
     else if (op === 'enable') await personal.enable(value)
     return personal.view()
   })
+  trustedLocalHandler('google:control', async op => {
+    if (op === 'import') {
+      const pick = await dialog.showOpenDialog(mainWindow, { title: 'Pilih file client dari Google Cloud', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] })
+      if (pick.canceled || !pick.filePaths[0]) return google.status()
+      if ((await fs.stat(pick.filePaths[0])).size > 20000) throw new Error('File ini bukan client dari Google Cloud.')
+      return google.importClient(await fs.readFile(pick.filePaths[0], 'utf8'))
+    }
+    if (op === 'connect') { const state = await google.connect(); showMain(); return state }
+    if (op === 'disconnect') return google.disconnect()
+    if (op === 'cancel') google.cancel()
+    return google.status()
+  })
+  void routines.begin()
+  app.once('will-quit', () => routines.stop())
   void reminders.start()
   // Timers stand still during sleep, so look at the clock as soon as the laptop wakes.
-  require('electron').powerMonitor.on('resume', () => void reminders.tick())
+  require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick() })
   app.once('will-quit', () => { reminders.stop(); toasts.dispose() })
   app.once('will-quit',()=>miniBar?.dispose())
   await createWindow()

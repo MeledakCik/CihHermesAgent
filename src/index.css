@@ -604,3 +604,9 @@ body { min-width: 820px; }
 .memory-list li b { font-weight: 500; overflow-wrap: anywhere; }
 .memory-list li span, .memory-empty { font-size: 12px; opacity: .72; }
 .memory-empty { margin: 0; padding: 12px 0; border-top: 1px solid #2a333f; }
+
+.google-row > div:first-child { flex: 1; min-width: 0; }
+.google-steps { margin-top: 10px; color: #aab4c2; font-size: 11px; line-height: 1.6; }
+.google-steps summary { cursor: pointer; color: #ccdaec; }
+.google-steps ol { margin: 8px 0; padding-left: 18px; }
+.google-steps a { color: #8fb8f5; }

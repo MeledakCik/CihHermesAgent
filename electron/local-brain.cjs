@@ -92,7 +92,7 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
   function stop(){clearTimeout(timer);const old=running;running=null;old?.then(r=>r.child.kill()).catch(()=>{})}
   async function boot(gpu,signal){
     const port=await freePort(),key=randomBytes(24).toString('hex')
-    const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--n-gpu-layers',gpu?'99':'0'],
+    const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--temp','0.1','--n-gpu-layers',gpu?'99':'0'],
       {cwd:engineDir,windowsHide:true,stdio:'ignore',env:{...process.env,LLAMA_API_KEY:key}})
     let gone=false
     child.once('error',()=>{gone=true});child.once('exit',()=>{gone=true})

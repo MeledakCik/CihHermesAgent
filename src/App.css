@@ -213,3 +213,4 @@
 .conversation-row .recent-chat > span:last-child { min-width:0; }
 .conversation-row .recent-chat b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:920px){ .progress-panel { position:absolute; top:0; bottom:0; right:0; z-index:5; width:min(310px,85%); box-shadow:-10px 0 24px #0004; } }
+.voice-note button { margin-left: 8px; }

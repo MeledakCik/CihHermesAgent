@@ -851,6 +851,7 @@ function ChatPage(props: {
   ]
   const [listening, setListening] = useState(false)
   const [voiceNotice, setVoiceNotice] = useState('')
+  const [voiceMissing, setVoiceMissing] = useState(false)
   const recognitionRef = useRef<{ stop: () => void } | null>(null)
   const draftRef = useRef(draft)
   useEffect(() => { draftRef.current = draft }, [draft])
@@ -865,12 +866,28 @@ function ChatPage(props: {
     document.addEventListener('keydown',stop)
     return ()=>document.removeEventListener('keydown',stop)
   },[])
+  // The microphone offers the model itself, so nobody has to look for it in settings.
+  const downloadVoice = async () => {
+    setVoiceMissing(false)
+    setVoiceNotice('Mengunduh model pengenal ucapan…')
+    const off = window.hermes.onVoice(event => { if (event.type === 'state' && event.state.model === 'downloading') setVoiceNotice('Mengunduh model pengenal ucapan… ' + Math.round((event.state.progress || 0) * 100) + '%') })
+    const state = await window.hermes.voiceDownload().catch(() => null)
+    off()
+    if (state?.model === 'ready') setVoiceNotice('Suara siap. Klik mikrofon lalu bicara.')
+    else { setVoiceMissing(true); setVoiceNotice(state?.error || 'Unduhan gagal. Coba lagi.') }
+  }
   // Dictation uses the same Whisper model as the mini bar. Audio never leaves this PC.
   const toggleDictation = async () => {
     void window.hermes.voiceStop()
     if (listening) { recognitionRef.current?.stop(); return }
     const state = await window.hermes.voiceState().catch(() => null)
-    if (state?.model !== 'ready') { setVoiceNotice('Nyalakan suara dulu di Pengaturan, bagian Suara. Model suara diunduh sekali, lalu jalan di PC ini.'); return }
+    if (state?.model !== 'ready') {
+      if (state?.model === 'downloading') { setVoiceNotice('Model pengenal ucapan sedang diunduh, ' + Math.round((state.progress || 0) * 100) + '%. Coba mikrofon lagi sebentar lagi.'); return }
+      setVoiceMissing(true)
+      setVoiceNotice('Model pengenal ucapan belum ada di PC ini. Ini berbeda dari suara Windows yang membacakan jawaban. Unduh sekali, lalu jalan tanpa internet.')
+      return
+    }
+    setVoiceMissing(false)
     const session = listen(undefined, stage => setVoiceNotice(stage === 'listening' ? 'Mendengarkan… berhenti sendiri setelah jeda.' : 'Mengenali suara…'))
     recognitionRef.current = session
     setListening(true)
@@ -1005,7 +1022,7 @@ function ChatPage(props: {
             <input type="file" hidden ref={fileInput} accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.png" onChange={e=>{void pick(e.target.files?.[0]);e.target.value=''}}/>
             {(attachment||reading)&&<div className="attachment"><Paperclip size={14}/><span>{reading?'Membaca di perangkat…':attachment?.name}</span><small>{attachment?.png?'Ikon lokal':attachment?.text?attachment.text.length+' karakter':''}</small><button aria-label="Lepas lampiran" onClick={()=>{loadId.current++;attach(undefined);setReading(false)}}><X size={14}/></button></div>}
             <ToolPrompt inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
-            {voiceNotice && <div className="voice-note" role="status">{voiceNotice}</div>}
+            {voiceNotice && <div className="voice-note" role="status">{voiceNotice}{voiceMissing && <button type="button" className="secondary-button" onClick={() => void downloadVoice()}>Unduh sekarang · 137 MB</button>}</div>}
             <div className="composer-controls">
               <button className="attach-file" aria-label="Lampirkan file" title="Lampirkan dokumen atau potongan ikon PNG" disabled={!!activeChat} onClick={()=>fileInput.current?.click()}><Paperclip size={15}/></button>
               <AppSelect className={"skill-quick"+(settings.selectedSkill && settings.selectedSkill!=="auto"?" picked":"")} value={settings.selectedSkill === null ? "" : settings.selectedSkill ?? "auto"} options={skillOptions} onChange={selectedSkill=>void props.onPersist({selectedSkill})} ariaLabel="Pilih skill" icon={Plus} searchable searchPlaceholder="Cari skill…" />

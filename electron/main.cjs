@@ -2661,7 +2661,7 @@ function applyWakeWord() {
 }
 function listenFromMini() {
   const contents = mainWindow?.webContents
-  if (voice.state().model !== 'ready') return miniBar.reply({ state: 'error', text: 'Suara belum aktif. Buka Pengaturan, Suara, lalu unduh model suara.' })
+  if (voice.state().model !== 'ready') return miniBar.reply({ state: 'error', text: 'Model pengenal ucapan belum diunduh. Buka Pengaturan, bagian Suara, lalu klik Unduh model suara.' })
   if (!contents || contents.isDestroyed() || contents.isCrashed()) return miniBar.reply({ state: 'error', text: 'Jendela CikHarmes belum siap.' })
   if (voiceAsk) return
   voice.stop()

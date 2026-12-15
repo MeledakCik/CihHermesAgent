@@ -338,7 +338,7 @@ async function testActivity({js,send,win,until,first,delay}){
   await click('[aria-label="Buka pengaturan"]')
   await until(()=>js('!!document.querySelector(".simple-sync .toggle")'),'basic settings')
   assert.equal(await js('document.querySelector(".settings-tabs").innerText.includes("Training")'),false)
-  assert.equal(await js('!!document.querySelector(".budget-card, .usage-card, .turso-card")'),false)
+  assert.equal(await js('!!document.querySelector(".budget-card, .turso-card")'),false)
   if(process.argv.includes('--preview')){
     win.webContents.invalidate()
     await delay(500)

@@ -4,7 +4,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
-### Cik Hermes 0.13.0
+### Cik Hermes 0.14.0
 
 - **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ditambah tool kerja harian: isi folder, kerangka kode, cek rahasia, diff, commit dan push Git, skrip npm, cek situs, cek port, pindah file, dan catatan. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.
 - **Tool riset dan mutu.** 13 tool dari plugin Hermes Council (MIT, Ival Ramzi Haikal dan kasyaf-anugrah): catatan sumber dan klaim, audit riset, perbandingan dugaan, kontras warna, gaya tulisan, audit plugin, dan panduan. Catatannya tersimpan terenkripsi di laptop dan tidak disinkronkan.

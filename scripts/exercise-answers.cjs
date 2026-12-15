@@ -89,6 +89,11 @@ module.exports=async function exerciseAnswers({js,until,send,win,delay}){
       assert.match(answer,/Judul sudah diganti/)
       assert.equal(fs.readFileSync(file,'utf8'),'judul baru\n')
       assert.match(bodies[1].messages.at(-1).content,/judul lama/)
+      await send('Kasih aku 3 ide nama kucing yang lucu')
+      const direct=bodies.at(-1)
+      assert.equal(direct.tools,undefined)
+      assert.match(JSON.stringify(direct.messages),/nama kucing/)
+      assert.ok(!JSON.stringify(direct.messages).includes('CIK_TOOL'),'a direct answer is not asked to make a tool')
       assert.equal(calls.length,ran,'no agent runtime was started')
       console.log('PASS: API model read and edited a file with built-in tools after one approval')
     }finally{sources.groq.base=real;fake.closeAllConnections();fake.close();fs.rmSync(file,{force:true})}

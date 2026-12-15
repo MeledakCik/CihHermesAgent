@@ -2022,7 +2022,10 @@ function startChat(event, request) {
             }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
           }
           laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
-        } else laneText=(await fastLane.ask(asking)).text
+        } else {
+          // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
+          laneText=(await fastLane.ask({...asking,prompt:prompt.replace('\n\n'+guidance,'')})).text
+        }
         exitCode=0
       } catch(error) {
         // This model cannot use tools, so the agent runtime takes the task. Nothing has run yet.

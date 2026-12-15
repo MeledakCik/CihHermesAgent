@@ -53,7 +53,7 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
     onStage?.('listening')
     const samples = new Float32Array(analyser.fftSize)
     const started = Date.now()
-    let heard = 0, quietSince = 0
+    let heard = 0, quietSince = 0, loud = 0
     // Animation frames and timers stop or slow down while this window is in the tray or covered, which is the
     // usual case for the mini bar, and the microphone would then stay open. A worker's timer keeps its pace.
     const beat = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' }))
@@ -68,7 +68,8 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
         const level = Math.sqrt(sum / samples.length)
         onLevel?.(Math.min(1, level * 12))
         const now = Date.now()
-        if (level > 0.02) { heard = heard || now; quietSince = 0 } else if (heard && !quietSince) quietSince = now
+        // A click or a short noise is not speech yet.
+        if (level > 0.02) { loud++; if (loud >= 5) heard = heard || now; quietSince = 0 } else if (heard && !quietSince) quietSince = now
         if (now - started > 15000 || (heard && quietSince && now - quietSince > 1200) || (!heard && now - started > 6000)) return resolve()
       }
       clock.onmessage = tick

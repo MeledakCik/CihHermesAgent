@@ -4,7 +4,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
-### CikHarmes 0.12.0
+### CikHarmes 0.13.0
 
 - **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ditambah tool kerja harian: isi folder, kerangka kode, cek rahasia, diff, commit dan push Git, skrip npm, cek situs, cek port, pindah file, dan catatan. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.
 - **Model API memakai tool sendiri.** Tugas proyek yang kecil lewat Groq, Gemini, OpenAI, DeepSeek, Mistral, atau Grok memakai tool bawaan langsung, tanpa menyalakan runtime agent. Tiap perubahan tetap muncul sebagai kartu izin. Tugas besar, kontrol layar, dan model yang tidak mendukung tool tetap lewat runtime Hermes.

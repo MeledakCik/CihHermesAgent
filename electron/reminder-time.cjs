@@ -1,3 +1,4 @@
+const {spoken}=require('./clock.cjs')
 // Reads everyday Indonesian times such as “jam setengah 8 malam”, “2 jam lagi”, or “tiap senin jam 7”.
 // Everything here is plain arithmetic on this PC, so a reminder never needs a model.
 const words={satu:1,dua:2,tiga:3,empat:4,lima:5,enam:6,tujuh:7,delapan:8,sembilan:9,sepuluh:10,sebelas:11,'dua belas':12,'lima belas':15,'dua puluh':20,'tiga puluh':30,'empat puluh':40,'empat puluh lima':45}
@@ -48,6 +49,8 @@ const at=(day,h,m)=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),h,m)
 
 // Returns what was understood and the text that is left, or null when there is no time in it.
 function parseTime(text,{now=new Date(),alarm=false}={}){
+  // “Tanggal dua puluh satu” is a date like “tanggal 21”, never today.
+  if(typeof text==='string')text=text.replace(/\btanggal\s+((?:(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|puluh|belas)(?:\s+|$))+)/gi,(_,n)=>'tanggal '+spoken(n.toLowerCase().replace(/\s+/g,' '))+'')
   let rest=' '+text+' '
   const take=(pattern,keep=()=>true)=>{
     const m=new RegExp('(?<![\\p{L}\\d])(?:'+pattern+')(?![\\p{L}\\d])','iu').exec(rest)

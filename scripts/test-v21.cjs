@@ -76,3 +76,14 @@ test('the laptop model never shows raw tool calls and stops repeating a step',as
   assert.equal(runs,1)
   assert.equal(bodies.length,3)
 })
+test('meetings are added on the day that was said, with names as typed',()=>{
+  const at=(...d)=>new Date(...d).getTime()
+  for(const [text,title,time] of [
+    ['Tolong atur untuk saya rapat hari selasa depan pukul sebelas pagi dengan Joko','Rapat dengan Joko',at(2026,11,22,11)],
+    ['tambahkan rapat panitia tanggal dua puluh satu pukul tujuh','Rapat panitia',at(2026,11,21,7)],
+    ['tambahkan rapat dengan Dika untuk jam tiga sore pada hari selasa','Rapat dengan Dika',at(2026,11,22,15)],
+    ['Jadwalkan meeting sama PT Maju Jaya besok jam 14.00','Meeting sama PT Maju Jaya',at(2026,11,17,14)],
+  ]){const got=googleIntent(text,now);assert.equal(got?.op,'add',text);assert.equal(got.title,title);assert.equal(got.at,time,text)}
+  for(const text of ['buat notulen rapat besok jam 3','atur meeting room di aplikasi','tambah tombol rapat di menu'])assert.notEqual(googleIntent(text,now)?.op,'add',text)
+  assert.equal(reminderIntent('ingatkan saya bayar listrik tanggal dua puluh lima jam 8 pagi',{now}).at,at(2026,11,25,8))
+})

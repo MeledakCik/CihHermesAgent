@@ -5,7 +5,7 @@ const {overview}=require('./programs.cjs')
 const toolkit=require('./toolkit.json')
 const kinds={agent:'Alur kerja agent',tools:'Tool bawaan',computer:'Komputer',remote:'Windows dan Chrome'}
 // Must match backend/lib/tools.ts.
-const max={tools:240,results:60,runs:30}
+const max={tools:240,results:200,runs:30}
 
 function addRun(s,kind,passed,total,at){
   if(!Object.hasOwn(kinds,kind)||!total)return

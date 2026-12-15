@@ -493,6 +493,1188 @@ export const catalog:CatalogTool[]=[
   }
  },
  {
+  "id": "council.run",
+  "title": "Mulai riset",
+  "risk": "read",
+  "description": "Mulai atau lihat riset: pertanyaan, sub-pertanyaan, syarat, dan batas panggilan web. Pakai sebelum riset dengan banyak sumber, bukan untuk satu fakta singkat.",
+  "example": "mulai riset: apakah pengingat SMS mengurangi pasien tidak hadir",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "start",
+      "show",
+      "list",
+      "switch",
+      "extend"
+     ],
+     "maxLength": 2000,
+     "description": "start, show, list, switch to another run, or extend the web-call cap."
+    },
+    "question": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "The core question in one sentence (start)."
+    },
+    "decision": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "What the user will do with the answer (start)."
+    },
+    "tier": {
+     "type": "string",
+     "enum": [
+      "quick",
+      "standard",
+      "deep"
+     ],
+     "maxLength": 2000,
+     "description": "quick: one narrow claim, 4 web calls. standard: bounded comparison. deep: decision with real stakes."
+    },
+    "sub_questions": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Answerable sub-questions; they become RQ1, RQ2... (start)."
+    },
+    "requirements": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Criteria the user set. Never add a criterion that a source proposed."
+    },
+    "web_call_cap": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000000,
+     "description": "Own cap (start) or the new, higher cap (extend)."
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "The unresolved claim that justifies more calls (extend)."
+    },
+    "run_id": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Run id such as R1. Omit to use this conversation's active run."
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.source",
+  "title": "Catat sumber",
+  "risk": "read",
+  "description": "Catat sumber di riset aktif dan cek apakah halamannya sudah dibuka. Halaman yang diambil dengan web_fetch terdeteksi sendiri.",
+  "example": "catat sumber T1 https://example.org/data Data resmi",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "Title of the page or document."
+    },
+    "url": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Final page URL, or a file path for a document the user supplied. Not a search-results URL."
+    },
+    "tier": {
+     "type": "string",
+     "enum": [
+      "T1",
+      "T2",
+      "T3",
+      "T4"
+     ],
+     "maxLength": 2000,
+     "description": "T1 original data, official docs, law, peer-reviewed. T2 major press, analysts, preprints with data. T3 trade press, vendor papers, expert blogs. T4 anonymous, SEO or data-free pages."
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "origin",
+      "analysis",
+      "summary",
+      "repost",
+      "unknown"
+     ],
+     "maxLength": 2000,
+     "description": "How the source relates to the data."
+    },
+    "origin_of": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Id of the logged source whose data this one repeats, for example S1."
+    },
+    "publisher": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Publisher or author."
+    },
+    "date": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Publication date."
+    },
+    "opened": {
+     "type": "boolean",
+     "description": "True only if you or the user really read it by another route, such as a browser or a local file."
+    },
+    "run_id": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Run id such as R1. Omit to use this conversation's active run."
+    }
+   },
+   "required": [
+    "title",
+    "url",
+    "tier"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.claim",
+  "title": "Catat klaim",
+  "risk": "read",
+  "description": "Catat, ubah, atau batalkan klaim di riset aktif, terikat ke sumber dan lokasi buktinya. Hasilnya jumlah sumber asal dan masalah yang perlu dibereskan.",
+  "example": "catat klaim RQ1 dari S1 di Tabel 2: angka tidak hadir turun ke 15%",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "claim": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "One checkable statement with value, unit, population and period."
+    },
+    "rq": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Sub-question it answers, for example RQ1."
+    },
+    "source_ids": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Logged source ids that support it, for example S1."
+    },
+    "locator": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Where the support is: page, section, table, row or timestamp."
+    },
+    "confidence": {
+     "type": "string",
+     "enum": [
+      "Very high",
+      "High",
+      "Moderate",
+      "Low",
+      "Speculative"
+     ],
+     "maxLength": 2000,
+     "description": "Label that matches the evidence."
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Why that label fits."
+    },
+    "pivotal": {
+     "type": "boolean",
+     "description": "True if the conclusion changes when this claim is wrong."
+    },
+    "counter_check": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "What you searched to disprove it, and the result."
+    },
+    "contradicted_by": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Conflicting evidence and the likely reason."
+    },
+    "claim_id": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Existing id such as C1 to update; omitted fields keep their value."
+    },
+    "drop": {
+     "type": "boolean",
+     "description": "True to drop claim_id."
+    },
+    "run_id": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Run id such as R1. Omit to use this conversation's active run."
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.ach",
+  "title": "Bandingkan dugaan",
+  "risk": "read",
+  "description": "Bandingkan beberapa dugaan terhadap bukti (Analysis of Competing Hypotheses). Hasilnya urutan dugaan, bukti penentu, dan bukti yang tidak membedakan apa pun.",
+  "example": "bandingkan dugaan permintaan turun | pelacakan rusak: pencarian datar = I C; tag dipindah = N C",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "hypotheses": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Two or more competing explanations."
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "item": {
+        "type": "string",
+        "maxLength": 2000,
+        "description": "The evidence, with its source id."
+       },
+       "ratings": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "C",
+          "I",
+          "N"
+         ],
+         "maxLength": 2000,
+         "description": "Consistent, Inconsistent or Neutral."
+        },
+        "maxItems": 60,
+        "description": "One rating per hypothesis, in the same order."
+       }
+      },
+      "required": [
+       "item",
+       "ratings"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 60,
+     "description": "One row per piece of evidence."
+    }
+   },
+   "required": [
+    "hypotheses",
+    "evidence"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.audit",
+  "title": "Audit riset",
+  "risk": "read",
+  "description": "Periksa riset aktif sebelum dikirim: pertanyaan tanpa jawaban, sumber yang belum dibuka, keyakinan berlebihan, dan tautan di draf yang belum dicatat.",
+  "example": "audit riset",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "report": {
+     "type": "string",
+     "maxLength": 200000,
+     "description": "Draft report text."
+    },
+    "report_path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "Path to a .md, .txt, .html or .tex draft in this project instead of 'report'."
+    },
+    "unresolved_rqs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Sub-questions you will openly report as unresolved, for example RQ3."
+    },
+    "run_id": {
+     "type": "string",
+     "maxLength": 12,
+     "description": "Run id such as R1. Omit to use this conversation's active run."
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.merge",
+  "title": "Gabungkan riset",
+  "risk": "read",
+  "description": "Gabungkan paket riset dari dua AI atau lebih. Klaim yang sama dihitung per sumber asal, jadi satu rilis yang dikutip tiga kali tetap satu bukti.",
+  "example": "gabungkan riset hasil-a.json dan hasil-b.json",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "packets": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     },
+     "maxItems": 20,
+     "description": "Research packets as objects with producer, findings (rq, claim, confidence, source_ids), sources (id, url, origin_of), contradictions and gaps."
+    },
+    "paths": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Paths to .json packets in this project."
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.checkpoint",
+  "title": "Progres tugas",
+  "risk": "read",
+  "description": "Simpan atau baca ringkasan progres tugas panjang supaya bisa dilanjutkan setelah kuota habis atau pindah sesi. Menyimpan lagi mengganti isi sebelumnya.",
+  "example": "simpan progres kasir: halaman kasir dengan struk; lanjut: kerjakan struk",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "save",
+      "read",
+      "list"
+     ],
+     "maxLength": 2000,
+     "description": "save, read or list."
+    },
+    "name": {
+     "type": "string",
+     "maxLength": 80,
+     "description": "Short task name, for example kasir-offline."
+    },
+    "goal": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "The outcome the user asked for (save)."
+    },
+    "verified": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Results you checked, each with its evidence."
+    },
+    "pending": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Work not done yet."
+    },
+    "unverified": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "maxItems": 60,
+     "description": "Actions whose effect is unknown, such as a request that timed out."
+    },
+    "next": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "The first unmet check on resume."
+    },
+    "complete": {
+     "type": "boolean",
+     "description": "True instead of 'next' when everything is verified."
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.note",
+  "title": "Fakta proyek",
+  "risk": "write",
+  "description": "Simpan fakta singkat proyek yang terikat ke satu file. Saat dibaca lagi, hasilnya memberi tahu apakah file itu sudah berubah.",
+  "example": "ikat fakta tarif-ppn ke kasir.py: tarif PPN diatur lewat konstanta PPN",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "remember",
+      "recall",
+      "forget"
+     ],
+     "maxLength": 2000,
+     "description": "remember, recall or forget."
+    },
+    "key": {
+     "type": "string",
+     "maxLength": 100,
+     "description": "Name of the fact. Omit on recall to list keys."
+    },
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "Evidence file in this project (remember)."
+    },
+    "note": {
+     "type": "string",
+     "maxLength": 800,
+     "description": "The fact, up to 800 characters. No credentials or customer data (remember)."
+    },
+    "after": {
+     "type": "string",
+     "maxLength": 100,
+     "description": "List keys after this one (recall)."
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.reference",
+  "title": "Panduan council",
+  "risk": "read",
+  "description": "Cari dan baca satu bagian panduan council: riset, migrasi, desain web, Android, infrastruktur, keamanan, pengujian, dan penulisan. Kata kuncinya bahasa Inggris.",
+  "example": "cari panduan stopping rules research",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "search",
+      "outline",
+      "read"
+     ],
+     "maxLength": 2000,
+     "description": "search, outline of one document, or read."
+    },
+    "query": {
+     "type": "string",
+     "maxLength": 200,
+     "description": "English keywords (search)."
+    },
+    "document": {
+     "type": "string",
+     "maxLength": 200,
+     "description": "Document name from search, or a Part id such as r5 (outline, read)."
+    },
+    "heading": {
+     "type": "string",
+     "maxLength": 300,
+     "description": "Heading to read; omit to read from the top."
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000000,
+     "description": "Continue from next_offset."
+    },
+    "max_chars": {
+     "type": "integer",
+     "minimum": 200,
+     "maximum": 1000000000,
+     "description": "Characters to return, default 6000."
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.skill",
+  "title": "Audit plugin",
+  "risk": "read",
+  "description": "Pindai folder plugin atau skill di proyek untuk pola berbahaya sebelum dipasang. Hanya membaca, lalu memberi skor dan temuan per baris.",
+  "example": "audit plugin plugins/contoh",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "Folder inside this project, for example plugins/contoh."
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.prose",
+  "title": "Cek gaya tulisan",
+  "risk": "read",
+  "description": "Tandai frasa khas AI, kalimat basa-basi, dan irama monoton di draf bahasa Indonesia atau Inggris.",
+  "example": "cek gaya tulisan: Di era digital, aplikasi kami sangat cepat.",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string",
+     "maxLength": 60000,
+     "description": "The draft."
+    },
+    "language": {
+     "type": "string",
+     "enum": [
+      "id",
+      "en"
+     ],
+     "maxLength": 2000,
+     "description": "Language of the draft."
+    },
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "A text file in this project instead of 'text'."
+    }
+   },
+   "required": [
+    "language"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.contrast",
+  "title": "Cek kontras warna",
+  "risk": "read",
+  "description": "Hitung kontras pasangan warna menurut WCAG 2.2 AA.",
+  "example": "cek kontras #777777 di #FFFFFF",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pairs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "foreground": {
+        "type": "string",
+        "maxLength": 12,
+        "description": "Hex color; #RRGGBBAA is blended onto the background."
+       },
+       "background": {
+        "type": "string",
+        "maxLength": 12,
+        "description": "Opaque hex color."
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "text",
+         "large_text",
+         "ui"
+        ],
+        "maxLength": 2000,
+        "description": "text 4.5:1, large_text 3:1, ui 3:1."
+       }
+      },
+      "required": [
+       "foreground",
+       "background"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 60,
+     "description": "Color pairs."
+    }
+   },
+   "required": [
+    "pairs"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "council.rate",
+  "title": "Bandingkan rasio",
+  "risk": "read",
+  "description": "Bandingkan dua proporsi: persentase, selisih dengan rentang 95%, dan perubahan relatif. Satuan yang berbeda tidak dibandingkan.",
+  "example": "bandingkan rasio 200/1000 dengan 150/1000 janji temu",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "a_events": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000000,
+     "description": "Cases in the baseline group."
+    },
+    "a_total": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000000,
+     "description": "Size of the baseline group."
+    },
+    "a_unit": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "What one unit of the total is, for example appointment."
+    },
+    "a_label": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Name of the baseline."
+    },
+    "b_events": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000000,
+     "description": "Cases in the comparison group."
+    },
+    "b_total": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000000,
+     "description": "Size of the comparison group."
+    },
+    "b_unit": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "What one unit of the total is."
+    },
+    "b_label": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "Name of the comparison."
+    },
+    "independent_samples": {
+     "type": "boolean",
+     "description": "True if no unit appears in both groups."
+    }
+   },
+   "required": [
+    "a_events",
+    "a_total",
+    "a_unit",
+    "b_events",
+    "b_total",
+    "b_unit"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "guru.nilai",
+  "title": "Rekap nilai",
+  "risk": "read",
+  "description": "Guru: rekap nilai siswa dari file CSV atau Excel. Hasilnya rata-rata, median, ketuntasan KKM, nilai tertinggi, dan daftar remedial.",
+  "example": "rekap nilai nilai-kelas.csv kkm 75",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "File .csv atau .xlsx di proyek, judul kolom di baris pertama."
+    },
+    "kkm": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "kolom": {
+     "type": "string",
+     "maxLength": 80,
+     "description": "Satu kolom nilai saja. Kosongkan untuk semua."
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "guru.soal",
+  "title": "Analisis butir soal",
+  "risk": "read",
+  "description": "Guru: hitung tingkat kesukaran, daya beda, dan reliabilitas KR-20 dari jawaban siswa.",
+  "example": "analisis soal jawaban.csv kunci ABCDA",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "File .csv atau .xlsx di proyek, judul kolom di baris pertama. Satu kolom per soal, isi 1/0 atau huruf A-E."
+    },
+    "kunci": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "Kunci jawaban A-E berurutan bila isi kolom berupa huruf."
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "guru.kelompok",
+  "title": "Bagi kelompok",
+  "risk": "read",
+  "description": "Guru: bagi siswa ke beberapa kelompok secara acak dan merata.",
+  "example": "bagi 2 kelompok: Ani, Budi, Cici, Dedi",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "jumlah": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100,
+     "description": "Jumlah kelompok."
+    },
+    "nama": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "maxItems": 200,
+     "description": "Daftar nama."
+    },
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "File .csv atau .xlsx di proyek, judul kolom di baris pertama."
+    }
+   },
+   "required": [
+    "jumlah"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "data.ringkas",
+  "title": "Ringkas data",
+  "risk": "read",
+  "description": "Analis: ringkas tabel CSV atau Excel. Hasilnya jenis kolom, jumlah, rata-rata, median, data kosong, baris kembar, dan pencilan.",
+  "example": "ringkas data penjualan.csv",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "File .csv atau .xlsx di proyek, judul kolom di baris pertama."
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "it.subnet",
+  "title": "Hitung subnet",
+  "risk": "read",
+  "description": "IT: hitung network, netmask, broadcast, dan rentang host dari alamat IPv4 CIDR.",
+  "example": "hitung subnet 192.168.1.10/26",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "cidr": {
+     "type": "string",
+     "maxLength": 20
+    }
+   },
+   "required": [
+    "cidr"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "it.cron",
+  "title": "Cek jadwal cron",
+  "risk": "read",
+  "description": "IT: tampilkan lima waktu jalan berikutnya dari jadwal cron lima bagian.",
+  "example": "cek cron 30 7 * * 1-5",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "jadwal": {
+     "type": "string",
+     "maxLength": 100
+    }
+   },
+   "required": [
+    "jadwal"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "it.regex",
+  "title": "Uji regex",
+  "risk": "read",
+  "description": "IT: uji pola regex JavaScript ke sebuah teks. Hasilnya posisi, teks yang cocok, dan grupnya.",
+  "example": "uji regex /\\d+/ di teks: pesanan 12 dan 30",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pola": {
+     "type": "string",
+     "maxLength": 500,
+     "minLength": 1
+    },
+    "teks": {
+     "type": "string",
+     "maxLength": 20000
+    },
+    "flag": {
+     "type": "string",
+     "maxLength": 4,
+     "description": "Gabungan i, m, s, u."
+    }
+   },
+   "required": [
+    "pola",
+    "teks"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "it.ubah",
+  "title": "Ubah format teks",
+  "risk": "read",
+  "description": "IT: Base64, URL encoding, SHA-256, rapikan JSON, timestamp Unix, atau buat UUID.",
+  "example": "encode base64 halo dunia",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "aksi": {
+     "type": "string",
+     "maxLength": 12,
+     "enum": [
+      "base64",
+      "dari-base64",
+      "url",
+      "dari-url",
+      "sha256",
+      "json",
+      "waktu",
+      "uuid"
+     ]
+    },
+    "teks": {
+     "type": "string",
+     "maxLength": 20000
+    }
+   },
+   "required": [
+    "aksi"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "it.log",
+  "title": "Ringkas log",
+  "risk": "read",
+  "description": "IT: kelompokkan error dan peringatan yang sama di satu file log, dengan jumlah dan nomor barisnya.",
+  "example": "cek log server.log",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "File log di proyek, paling besar 512 KB."
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "uang.cicilan",
+  "title": "Hitung cicilan",
+  "risk": "read",
+  "description": "Keuangan: hitung cicilan pinjaman, total bunga, dan sisa pokok dengan bunga anuitas atau flat.",
+  "example": "hitung cicilan 100 juta bunga 12% 24 bulan",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pokok": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 1000000000000000,
+     "description": "Jumlah pinjaman dalam rupiah."
+    },
+    "bunga": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 200,
+     "description": "Persen per tahun."
+    },
+    "bulan": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 600
+    },
+    "jenis": {
+     "type": "string",
+     "maxLength": 10,
+     "enum": [
+      "anuitas",
+      "flat"
+     ]
+    }
+   },
+   "required": [
+    "pokok",
+    "bunga",
+    "bulan"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "uang.harga",
+  "title": "Harga jual",
+  "risk": "read",
+  "description": "Usaha: hitung harga jual, margin, markup, dan titik balik modal.",
+  "example": "hitung harga jual modal 10.000 margin 20%",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "modal": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1000000000000000,
+     "description": "Modal per unit."
+    },
+    "margin": {
+     "type": "number",
+     "minimum": -1000,
+     "maximum": 99.9,
+     "description": "Persen dari harga jual."
+    },
+    "jual": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1000000000000000,
+     "description": "Harga jual per unit, pengganti margin."
+    },
+    "biaya": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1000000000000000,
+     "description": "Biaya tetap untuk menghitung balik modal."
+    }
+   },
+   "required": [
+    "modal"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "uang.terbilang",
+  "title": "Terbilang",
+  "risk": "read",
+  "description": "Keuangan: tulis nominal rupiah dengan huruf untuk kuitansi atau surat.",
+  "example": "terbilang 1.250.000",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "angka": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 999999999999999
+    }
+   },
+   "required": [
+    "angka"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "kantor.tanggal",
+  "title": "Hari kerja",
+  "risk": "read",
+  "description": "Kantor: hitung selisih hari dan hari kerja antara dua tanggal, atau tanggal jatuh tempo setelah sekian hari kerja.",
+  "example": "hitung hari kerja 2026-12-01 sampai 2026-12-31",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "dari": {
+     "type": "string",
+     "maxLength": 10,
+     "description": "YYYY-MM-DD"
+    },
+    "sampai": {
+     "type": "string",
+     "maxLength": 10,
+     "description": "YYYY-MM-DD"
+    },
+    "hari": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5000,
+     "description": "Jumlah hari kerja, pengganti sampai."
+    },
+    "libur": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 10
+     },
+     "maxItems": 200,
+     "description": "Tanggal libur YYYY-MM-DD."
+    }
+   },
+   "required": [
+    "dari"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "ukur.ubah",
+  "title": "Konversi satuan",
+  "risk": "read",
+  "description": "Teknik: konversi panjang, berat, luas, volume, waktu, kecepatan, tekanan, energi, data, dan suhu.",
+  "example": "konversi 5 km ke m",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nilai": {
+     "type": "number",
+     "minimum": -1000000000000000,
+     "maximum": 1000000000000000
+    },
+    "dari": {
+     "type": "string",
+     "maxLength": 12
+    },
+    "ke": {
+     "type": "string",
+     "maxLength": 12
+    }
+   },
+   "required": [
+    "nilai",
+    "dari",
+    "ke"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "riset.sampel",
+  "title": "Ukuran sampel",
+  "risk": "read",
+  "description": "Peneliti dan mahasiswa: hitung jumlah responden dengan rumus Cochran dan Slovin.",
+  "example": "hitung sampel populasi 1000 galat 5%",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "populasi": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000000000
+    },
+    "galat": {
+     "type": "number",
+     "minimum": 0.1,
+     "maximum": 50,
+     "description": "Persen, biasanya 5."
+    },
+    "yakin": {
+     "type": "integer",
+     "minimum": 90,
+     "maximum": 99,
+     "description": "90, 95, atau 99."
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "tulis.statistik",
+  "title": "Statistik tulisan",
+  "risk": "read",
+  "description": "Penulis: hitung kata, kalimat, waktu baca, panjang kalimat, dan kata tersering.",
+  "example": "statistik tulisan: Ini kalimat pertama. Ini kalimat kedua.",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "teks": {
+     "type": "string",
+     "maxLength": 60000
+    },
+    "path": {
+     "type": "string",
+     "maxLength": 400,
+     "description": "File teks di proyek, pengganti teks."
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
   "id": "git.status",
   "title": "Status Git",
   "risk": "read",

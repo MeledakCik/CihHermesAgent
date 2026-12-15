@@ -9,18 +9,27 @@ const {protectedFile}=require('./workspace-tools.cjs')
 const {scan}=require('./project-scan.cjs')
 const {cleanLine,execute}=require('./agent-terminal.cjs')
 const tools=new Map(catalog.map(tool=>[tool.id,tool]))
+const council=require('./council.cjs')
+const workTools=require('./work-tools.cjs')
 const limit=512*1024
 
 // Every call is checked against the published schema, whoever makes it.
 function validArgs(id,args){
   const schema=tools.get(id)?.schema
-  if(!schema||!args||typeof args!=='object'||Array.isArray(args))return false
-  if(Object.keys(args).some(key=>!Object.hasOwn(schema.properties,key))||(schema.required||[]).some(key=>args[key]===undefined))return false
-  return Object.entries(args).every(([key,value])=>{
-    const rule=schema.properties[key]
-    if(rule.type==='integer')return Number.isSafeInteger(value)&&value>=(rule.minimum??-Infinity)&&value<=(rule.maximum??Infinity)
-    return typeof value==='string'&&value.length>=(rule.minLength||0)&&value.length<=rule.maxLength&&!value.includes('\0')&&(!rule.pattern||new RegExp(rule.pattern).test(value))
-  })
+  return !!schema&&matches(schema,args)
+}
+function matches(rule,value){
+  if(rule.type==='integer')return Number.isSafeInteger(value)&&value>=(rule.minimum??-Infinity)&&value<=(rule.maximum??Infinity)
+  if(rule.type==='number')return Number.isFinite(value)&&value>=(rule.minimum??-Infinity)&&value<=(rule.maximum??Infinity)
+  if(rule.type==='boolean')return typeof value==='boolean'
+  if(rule.type==='array')return Array.isArray(value)&&value.length<=rule.maxItems&&value.every(item=>matches(rule.items,item))
+  if(rule.type==='object'){
+    if(!value||typeof value!=='object'||Array.isArray(value))return false
+    // Free-form records, such as a research packet, are checked by their own tool.
+    if(!rule.properties)return JSON.stringify(value).length<=200000
+    return !Object.keys(value).some(key=>!Object.hasOwn(rule.properties,key))&&!(rule.required||[]).some(key=>value[key]===undefined)&&Object.entries(value).every(([key,item])=>matches(rule.properties[key],item))
+  }
+  return typeof value==='string'&&value.length>=(rule.minLength||0)&&value.length<=rule.maxLength&&!value.includes('\0')&&(!rule.enum||rule.enum.includes(value))&&(!rule.pattern||new RegExp(rule.pattern).test(value))
 }
 // Only files inside the project, never through a link, and never secret or generated files.
 async function locate(folder,name,create=false){
@@ -255,7 +264,8 @@ const run={
     }))
   }
 }
-Object.assign(run,require('./dev-tools.cjs')({locate,readText,denied,masked,publicUrl}))
+const devTools=require('./dev-tools.cjs')
+Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}))
 const todoText=rows=>rows.length?rows.map((row,i)=>(i+1)+'. '+(row.done?'[selesai] ':'[ ] ')+row.text).join('\n'):'Belum ada todo di proyek ini.'
 
 // One entry point for chat, practice and MCP. The result of each run is recorded, never its arguments or output.
@@ -272,6 +282,7 @@ async function call(id,args,ctx){
     const result=await run[id](args,{valid:()=>true,...ctx})
     skipped=result?.denied===true
     ok=true
+    if(tool.risk==='web')await council.observe(id,args,String(result),ctx.learning).catch(()=>{})
     return String(result)
   }finally{
     if(!ctx.signal.aborted&&!skipped)await ctx.learning?.recordStep?.(id,ok,Date.now()-started,ctx.source||'chat').catch(()=>{})
@@ -309,10 +320,12 @@ function parse(value){
   if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang dipakai)?|port apa (?:saja )?yang dipakai)$/i.test(line))return {id:'port.list',args:{}}
   if((m=/^(?:cari|search) (?:di|lewat) (?:web|internet|google):? ([^\r\n]{2,200})$/i.exec(text)))return {id:'web.search',args:{query:m[1]}}
   if((m=/^(?:ambil|fetch) (?:halaman|teks|isi)?(?: dari)? ?(https:\/\/\S+)$/i.exec(text)))return {id:'web.fetch',args:{url:m[1]}}
+  return council.parse(text,line)||workTools.parse(text,line)
 }
 const describe=()=>'Tool bawaan. Ketik contohnya di chat.\n\n'+catalog.map(tool=>'- **'+tool.title+'** · `'+tool.example+'`'+(['write','run'].includes(tool.risk)?' · minta izin dulu':'')).join('\n')
 function render(id,text){
   const tool=tools.get(id)
+  if(id.startsWith('council.')&&!/^Dibatalkan/.test(text))return '**'+tool.title+'**\n\n'+council.render(id,text)
   if(/^(?:File \*\*|Isi \*\*|Commit \*\*|Branch |Catatan |Keputusan |Dibatalkan)/.test(text))return text
   const fence='`'.repeat(Math.max(3,...[...text.matchAll(/`+/g)].map(m=>m[0].length+1)))
   return '**'+tool.title+'**\n\n'+fence+'\n'+text+'\n'+fence
@@ -321,11 +334,12 @@ function render(id,text){
 // The same tools, run on a throwaway project. Web tools are left out because they need the network.
 async function practice(signal,activity=()=>{},learning){
   const {fixture}=require('./agent-lab.cjs')
-  let todos=[]
+  let todos=[],ledger=council.empty()
   const results=[]
   await fixture(signal,async({folder})=>{
     const ctx={folder,signal,agent:true,valid:()=>true,ask:async()=>true,timeout:20000,
-      learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos}}}
+      learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos},council:async fn=>fn(ledger)}}
+    const data=text=>JSON.parse(text)
     const cases=[
       ['file.write',{path:'catatan/uji.md',content:'satu\ndua\n'},async()=>await fs.readFile(path.join(folder,'catatan','uji.md'),'utf8')==='satu\ndua\n'],
       ['file.edit',{path:'catatan/uji.md',old:'dua',new:'tiga'},async()=>await fs.readFile(path.join(folder,'catatan','uji.md'),'utf8')==='satu\ntiga\n'],
@@ -340,6 +354,38 @@ async function practice(signal,activity=()=>{},learning){
       ['todo.add',{text:'periksa hasil'},text=>text==='1. [ ] periksa hasil'],
       ['todo.done',{number:1},text=>text.includes('[selesai]')],
       ['todo.list',{},text=>text.includes('periksa hasil')],
+      ['council.run',{action:'start',question:'Berapa angka tidak hadir?',tier:'quick'},text=>data(text).run_id==='R1'],
+      ['council.source',{title:'Buletin',url:'https://example.org/data',tier:'T1',role:'origin',opened:true},text=>data(text).source_id==='S1'],
+      ['council.claim',{claim:'Turun dari 20% ke 15%',rq:'RQ1',source_ids:['S1'],locator:'Tabel 2',confidence:'High'},text=>data(text).claim_id==='C1'],
+      ['council.audit',{report:'Lihat https://example.net/lain'},text=>data(text).verdict==='fail'&&data(text).blocking===1],
+      ['council.ach',{hypotheses:['A','B'],evidence:[{item:'x',ratings:['I','C']}]},text=>data(text).least_inconsistent.join()==='B'],
+      ['council.merge',{packets:['satu','dua'].map(producer=>({producer,findings:[{rq:'RQ1',claim:'Naik 2,5%',confidence:'High',source_ids:['S1']}],sources:[{id:'S1',url:'https://example.org/data'}]}))},text=>data(text).claim_groups[0].signal.startsWith('same origin')],
+      ['council.checkpoint',{action:'save',name:'uji',goal:'Selesai',next:'Lanjut'},text=>data(text).saved==='uji'],
+      ['council.note',{action:'remember',key:'uji',path:'catatan/pindah.md',note:'Baris kedua berisi tiga.'}],
+      ['council.note',{action:'recall',key:'uji'},text=>data(text).status==='anchor-unchanged'],
+      ['council.reference',{action:'search',query:'stopping rules research'},text=>data(text).matches[0].heading==='A2. Stopping Rules'],
+      ['council.skill',{path:'catatan'},text=>data(text).ship===false&&!text.includes('AKIA')],
+      ['council.prose',{text:'Di era digital, aplikasi ini sangat cepat.',language:'id'},text=>data(text).hit_count===2],
+      ['council.contrast',{pairs:[{foreground:'#777777',background:'#FFFFFF'}]},text=>data(text).pairs[0].ratio===4.478],
+      ['council.rate',{a_events:200,a_total:1000,a_unit:'janji',b_events:150,b_total:1000,b_unit:'janji'},text=>data(text).difference_b_minus_a_pct_points===-5],
+      ['file.write',{path:'data/nilai.csv',content:'Nama;Jawaban 1;Jawaban 2;Nilai\nAni;1;1;90\nBudi;1;0;70\nCici;1;0;80\nDedi;0;0;60\n'}],
+      ['file.write',{path:'data/server.log',content:'10:01 ERROR db 12 gagal\n10:02 ERROR db 13 gagal\n10:03 INFO siap\n'}],
+      ['guru.nilai',{path:'data/nilai.csv',kkm:75,kolom:'Nilai'},text=>text.includes('Rata-rata 75 ')&&text.includes('remedial (2): Dedi 60, Budi 70')],
+      ['guru.soal',{path:'data/nilai.csv'},text=>text.includes('Jawaban 1 · kesukaran 0,75 (mudah)')],
+      ['guru.kelompok',{jumlah:2,nama:['A','B','C','D']},text=>text.includes('Kelompok 2: ')],
+      ['data.ringkas',{path:'data/nilai.csv'},text=>text.includes('Nilai: jumlah 300')],
+      ['it.subnet',{cidr:'192.168.1.70/26'},text=>text.includes('Broadcast: 192.168.1.127')],
+      ['it.cron',{jadwal:'30 7 * * 1-5'},text=>(text.match(/07[.:]30/g)||[]).length===5],
+      ['it.regex',{pola:'\\d+',teks:'12 dan 30'},text=>text.startsWith('2 cocok')],
+      ['it.ubah',{aksi:'base64',teks:'halo'},text=>text==='aGFsbw=='],
+      ['it.log',{path:'data/server.log'},text=>text.includes('Error 2x (baris 1 sampai 2)')],
+      ['uang.cicilan',{pokok:100000000,bunga:12,bulan:24},text=>text.includes('Rp4.707.347')],
+      ['uang.harga',{modal:10000,margin:20},text=>text.includes('harga jual Rp12.500')],
+      ['uang.terbilang',{angka:1250000},text=>text.endsWith('Satu juta dua ratus lima puluh ribu rupiah')],
+      ['kantor.tanggal',{dari:'2026-12-01',sampai:'2026-12-31'},text=>text.includes('Hari kerja: 23')],
+      ['ukur.ubah',{nilai:100,dari:'c',ke:'f'},text=>text.endsWith('= 212 f')],
+      ['riset.sampel',{populasi:1000},text=>text.includes('278 responden')&&text.includes('Slovin: 286')],
+      ['tulis.statistik',{teks:'Satu dua tiga. Empat lima.'},text=>text.startsWith('5 kata')],
       ...(process.platform==='win32'?[['shell.run',{command:'Write-Output siap'},text=>text==='Kode 0\nsiap']]:[])
     ]
     for(const [id,args,check] of cases){

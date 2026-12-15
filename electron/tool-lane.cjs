@@ -8,7 +8,7 @@ const {tasks}=require('./workspace-tools.cjs')
 const {setTimeout:sleep}=require('node:timers/promises')
 
 const lanes=['groq','gemini','openai','deepseek','mistral','xai']
-const work=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|npm|terminal|perintah|jalankan|edit|ubah|ganti|perbaiki|pindah(?:kan)?|simpan|catat(?:an)?|todo|git|commit|push|diff|branch|build|tes|test|uji|lint|port|situs|website|fungsi|komponen)\b/i
+const work=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|npm|terminal|perintah|jalankan|edit|ubah|ganti|perbaiki|pindah(?:kan)?|simpan|catat(?:an)?|todo|git|commit|push|diff|branch|build|tes|test|uji|lint|port|situs|website|fungsi|komponen|council|klaim|kontras|rasio|dugaan|hipotesis|plugin|progres|gaya tulisan|kkm|remedial|butir soal|subnet|cidr|cron|regex|base64|uuid|timestamp|log|csv|xlsx|cicilan|angsuran|harga jual|margin|terbilang|hari kerja|jatuh tempo|konversi|ukuran sampel|slovin|jumlah kata)\b/i
 // Screen, browser and long building jobs stay with the agent runtime.
 const runtimeOnly=/\b(?:klik|ketik|layar|screenshot|browser|tab|chrome|mcp|buka|install|pasang|deploy|hapus|aplikasi)\b/i
 const big=/\b(?:migrasi|arsitektur|refactor|bangun|riset|audit|analisis|implementasi|semua file|seluruh)\b/i
@@ -26,6 +26,32 @@ const groups=[
   [/\bport\b|\bserver lokal\b/i,['port.list']],
   [/\b(?:todo|tugas)\b/i,['todo.list','todo.add','todo.done']],
   [/\b(?:catat(?:an)?|ingat|simpan|keputusan)\b/i,['note.save']],
+  [/\b(?:kkm|remedial|rekap nilai|nilai (?:siswa|kelas|ujian|ulangan))\b/i,['guru.nilai']],
+  [/\b(?:butir soal|daya beda|tingkat kesukaran|analisis soal)\b/i,['guru.soal']],
+  [/\bkelompok\b/i,['guru.kelompok']],
+  [/\b(?:csv|xlsx|excel|tabel|data)\b/i,['data.ringkas']],
+  [/\b(?:subnet|cidr|netmask)\b/i,['it.subnet']],
+  [/\bcron\b/i,['it.cron']],
+  [/\bregex\b/i,['it.regex']],
+  [/\b(?:base64|encode|decode|sha256|hash|uuid|timestamp|json)\b/i,['it.ubah']],
+  [/\blog\b/i,['it.log']],
+  [/\b(?:cicilan|angsuran|kredit|pinjaman|kpr)\b/i,['uang.cicilan']],
+  [/\b(?:harga jual|margin|markup|balik modal|bep)\b/i,['uang.harga']],
+  [/\b(?:terbilang|kuitansi)\b/i,['uang.terbilang']],
+  [/\b(?:hari kerja|jatuh tempo|selisih hari)\b/i,['kantor.tanggal']],
+  [/\b(?:konversi|satuan)\b/i,['ukur.ubah']],
+  [/\b(?:sampel|slovin|responden)\b/i,['riset.sampel']],
+  [/\b(?:jumlah kata|waktu baca|tulisan|artikel)\b/i,['tulis.statistik']],
+  [/\b(?:council|riset|klaim)\b/i,['council.run','council.source','council.claim','council.audit','council.reference','web.search','web.fetch']],
+  [/\b(?:dugaan|hipotesis)\b/i,['council.ach']],
+  [/\bgabung(?:kan)?\b[^\n]*\briset\b|\bpaket riset\b/i,['council.merge']],
+  [/\b(?:progres|checkpoint)\b/i,['council.checkpoint']],
+  [/\bfakta\b/i,['council.note']],
+  [/\b(?:kontras|aksesibilitas)\b/i,['council.contrast']],
+  [/\b(?:rasio|persentase|proporsi)\b/i,['council.rate']],
+  [/\b(?:tulisan|draf|paragraf)\b/i,['council.prose']],
+  [/\b(?:plugin|skill)\b/i,['council.skill']],
+  [/\b(?:panduan|pedoman)\b/i,['council.reference']],
   [/https:\/\/|\b(?:web|internet|google|situs|website|dokumentasi|docs)\b/i,['web.search','web.fetch','site.check']]
 ]
 const known=new Map([...catalog.map(tool=>[tool.id,tool]),...['git.status','git.log','project.scripts'].map(id=>[id,{id,title:tasks[id][0],risk:'read',description:tasks[id][0]+' di proyek ini.',schema:{type:'object',properties:{}}}])])

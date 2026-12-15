@@ -17,6 +17,7 @@ const terms=require('./knowledge-terms.json')
 const {requestText}=require('./privacy.cjs')
 const {createConsent,version:policyVersion}=require('./consent.cjs')
 const toolSync=require('./tool-sync.cjs')
+const council=require('./council.cjs')
 
 // A small local observation window keeps one old success from dominating newer outcomes.
 function performanceOf(row){
@@ -131,7 +132,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         if(op==='forgetJob'&&value===scope){delete s.job;return}
         if(op==='resetAdaptive'&&value===scope){s.adaptive=[];s.plans=[];s.trials=[];s.runs=[];s.agentLab=[];s.reused=0;s.saved=0;s.repairs=0;s.rollbacks=0;s.routes=[];if(s.knowledge){s.knowledge.outcomes={};s.knowledge.routes={}}s.wipe=true;return}
         if(op==='resetTools'&&value===scope){library?.clear(scope);return}
-        if(op==='forgetMemory'&&value===scope){s.memory={};s.notes=[];delete s.knowledge;delete s.examples;s.wipe=true;syncMemory.changed(s,now());return}
+        if(op==='forgetMemory'&&value===scope){s.memory={};s.notes=[];delete s.council;delete s.knowledge;delete s.examples;s.wipe=true;syncMemory.changed(s,now());return}
         if(['enabled','cloud','autoRead','useMemory','shareMemory','mcpTools'].includes(op) && typeof value==='boolean'){
           s[op]=value
           if(op==='shareMemory'&&value&&!s.stamp&&(s.memory?.recent?.length||s.memory?.traits?.length))syncMemory.changed(s,now())
@@ -376,6 +377,13 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       async toolsOff(){return (await load()).toolsOff||[]},
       todos:async()=>(await load()).todos||[],
       editTodos:fn=>change(s=>{fn(s.todos??=[]);return s.todos}),
+      // Research ledgers, saved progress and file-bound facts. They stay encrypted on this device and are never synced.
+      council:fn=>change(s=>{
+        if(!s.enabled)throw Error('Aktifkan Training dan memori proyek terlebih dahulu.')
+        const draft=structuredClone(s.council||council.empty()),result=fn(draft)
+        s.council=draft
+        return structuredClone(result)
+      }),
       notes:async()=>{const s=await load();return s.enabled&&s.useMemory!==false?s.notes||[]:null},
       editNotes:fn=>change(s=>{
         if(!s.enabled||s.useMemory===false)throw Error('Memori nonaktif.')

@@ -3,7 +3,7 @@ import { catalog } from './catalog.js'
 import { privateText } from './privacy.js'
 
 // Keep the limits in step with electron/tool-sync.cjs.
-const max={tools:240,results:60,runs:30,removed:200}
+const max={tools:240,results:200,runs:30,removed:200}
 export type SavedTool={id:string,kind:'program'|'workflow',name:string,source:string,version:number,uses:number,passed:number,failed:number,last:number,active:boolean,
   definition:{program?:Record<string,string>,steps?:string[]}}
 export type ToolResult={tool:string,runs:number,passed:number,last:number}

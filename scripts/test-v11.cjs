@@ -20,7 +20,7 @@ test('the model download is pinned to Hugging Face and rejects a file that does 
   assert.match(result.error,/rusak atau tidak cocok/)
   assert.ok(seen[0].startsWith('https://huggingface.co/onnx-community/whisper-base/resolve/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c/'))
   await assert.rejects(fs.access(voice.folder))
-  const moved=createVoice({root,fetcher:async url=>({ok:true,status:200,url:'https://evil.example/x',body:body(1)})})
+  const moved=createVoice({root,fetcher:async()=>({ok:true,status:200,url:'https://evil.example/x',body:body(1)})})
   assert.match((await moved.fetchModel()).error,/alamat yang tidak dikenal/)
   assert.equal(voice.state().size,TOTAL)
 })

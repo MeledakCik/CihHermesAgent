@@ -8,7 +8,7 @@ const { createHash } = require('node:crypto')
 if (!process.versions.electron) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cikharmes-workbench-'))
   try {
-    for (const phase of process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume']) {
+    for (const phase of process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume']) {
       const run = require('node:child_process').spawnSync(require('electron'), [__filename, ...process.argv.slice(2)], {
         stdio:'inherit', timeout:process.argv.includes('--live-lms')||phase==='native'?230000:140000, env:{...process.env, CIKHARMES_TEST_PHASE:phase, CIKHARMES_TEST_ROOT:tmp, CIKHARMES_WORKSPACE:path.join(tmp,'Proyek A')},
       })
@@ -33,7 +33,7 @@ if (!process.versions.electron) {
   app.setAsDefaultProtocolClient = () => true
   app.setLoginItemSettings = () => {}
   dialog.showOpenDialog = async () => ({canceled:false,filePaths:[second]})
-  if(['operator','activity','native','planner','chrome-lms','web','studio-resume'].includes(process.env.CIKHARMES_TEST_PHASE)){
+  if(['operator','activity','native','planner','chrome-lms','web','studio-resume','voice'].includes(process.env.CIKHARMES_TEST_PHASE)){
     const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
     require('./exercise-operator.cjs').mockProviders(root)
   }
@@ -98,6 +98,9 @@ if (!process.versions.electron) {
     }
     if(process.env.CIKHARMES_TEST_PHASE==='activity'){
       return require('./exercise-operator.cjs').testActivity({js,send,win,until,first,delay})
+    }
+    if(process.env.CIKHARMES_TEST_PHASE==='voice'){
+      return require('./exercise-voice.cjs')({app,BrowserWindow,js,until})
     }
     if(process.env.CIKHARMES_TEST_PHASE==='quick'){
       return require('./exercise-quick.cjs')({BrowserWindow,js,until,send})

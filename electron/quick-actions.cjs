@@ -28,14 +28,14 @@ function quickIntent(text,{loose=false}={}){
   if((m=test('(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin|kurangi|kurangin|turn down)\\s+'+sound+amount+'|'+sound+'\\s+(?:turun|down|-)'+amount)))return {op:'volume',mode:'down',value:step(m[1]??m[2])}
   if(test('(?:mute|bisukan|bisuin|senyapkan|diamkan|matikan suara|matiin suara)(?:\\s+(?:volume|suara|pc|komputer|laptop|windows))?'))return {op:'volume',mode:'mute'}
   if(test('unmute|(?:nyalakan|nyalain|hidupkan|aktifkan) suara|bunyikan(?: lagi)?'))return {op:'volume',mode:'unmute'}
-  if(test('(?:(?:cek|lihat)\\s+'+sound+'|berapa\\s+'+sound+'|'+sound+'\\s+(?:sekarang\\s+)?berapa)(?:\\s+(?:sekarang|saat ini))?'))return {op:'volume',mode:'get'}
+  if(test('(?:(?:cek|check|lihat)\\s+'+sound+'|berapa\\s+'+sound+'|'+sound+'\\s+(?:sekarang\\s+)?berapa)(?:\\s+(?:sekarang|saat ini))?'))return {op:'volume',mode:'get'}
   if((m=test('(?:(?:atur|set|ubah|jadikan)\\s+)?'+light+'(?:\\s+(?:ke|jadi|menjadi|di|to))?\\s+'+percent)))return {op:'brightness',mode:'set',value:level(m[1])}
   if((m=test('(?:(?:naikkan|naikin|tambah|tambahkan)\\s+'+light+'|(?:terangkan|terangin|perterang)\\s+layar|'+light+'\\s+(?:naik|up|\\+))'+amount)))return {op:'brightness',mode:'up',value:step(m[1])}
   if((m=test('(?:(?:turunkan|turunin|kurangi|kurangin)\\s+'+light+'|(?:redupkan|redupin|gelapkan|gelapin)(?:\\s+layar)?|'+light+'\\s+(?:turun|down|-))'+amount)))return {op:'brightness',mode:'down',value:step(m[1])}
   if(test('(?:cek|lihat|berapa)\\s+'+light+'(?:\\s+(?:sekarang|saat ini))?|'+light+'\\s+(?:sekarang\\s+)?berapa'))return {op:'brightness',mode:'get'}
   if(test('(?:matikan|matiin|nonaktifkan|putuskan|turn off)\\s+'+wifi+'|'+wifi+'\\s+(?:off|mati|matikan)'))return {op:'wifi',mode:'off'}
   if(test('(?:nyalakan|nyalain|hidupkan|idupin|aktifkan|turn on)\\s+'+wifi+'|'+wifi+'\\s+(?:on|nyala|nyalakan)'))return {op:'wifi',mode:'on'}
-  if(test('(?:cek|lihat|status)\\s+'+wifi+'|'+wifi+'\\s+(?:status|apa|nyambung(?: ke (?:mana|apa))?|tersambung(?: ke mana)?|konek(?: ke mana)?)'))return {op:'wifi',mode:'status'}
+  if(test('(?:cek|check|lihat|status)\\s+'+wifi+'|'+wifi+'\\s+(?:status|apa|nyambung(?: ke (?:mana|apa))?|tersambung(?: ke mana)?|konek(?: ke mana)?)'))return {op:'wifi',mode:'status'}
   if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
   if(test('(?:stop|hentikan|setop)\\s+'+media))return {op:'media',key:'stop'}
   if(test('(?:next|skip)(?:\\s+'+media+')?|(?:lewati|ganti)\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+(?:berikut(?:nya)?|selanjutnya)'))return {op:'media',key:'next'}

@@ -14,7 +14,11 @@ const groqModels={
   pro:['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b'],
 }
 // Only these models are known to accept the setting. Others would refuse the whole request.
-const effortFor=(provider,model,mode)=>provider==='groq'&&/^openai\/gpt-oss-/.test(model)?({flash:'low',pro:'high'})[mode]||'':''
+// Thinking is paid for as output, so pro only thinks long about questions that need it.
+const effortFor=(provider,model,mode,kind='deep')=>provider==='groq'&&/^openai\/gpt-oss-/.test(model)?({flash:'low',pro:kind==='deep'?'high':'medium'})[mode]||'':''
+// Asks for the real token count at the end of a stream. Mistral sends it by itself and refuses the setting.
+const counted=provider=>provider==='mistral'?{}:{stream_options:{include_usage:true}}
+const usageOf=row=>row.usage||row.x_groq?.usage
 // A sensible fast model when the user has not picked one. Other providers need the user's own choice.
 function pick(provider,ids,mode=''){
   if(provider==='gemini'){
@@ -57,7 +61,7 @@ async function* events(body){
   }
 }
 // Streams one answer. When the provider stops at its length limit, the same answer is continued.
-async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},request=fetch,idle=45000}){
+async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},meter,request=fetch,idle=45000}){
   const source=sources[provider]
   let text=''
   for(let round=0;round<3;round++){
@@ -66,16 +70,17 @@ async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},req
     const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(Error('timed out')),idle)}
     const messages=[{role:'user',content:prompt}]
     if(round)messages.push({role:'assistant',content:text},{role:'user',content:'Lanjutkan tepat dari kata terakhir. Jangan mengulang dan jangan memberi pengantar.'})
-    let finish
+    let finish,usage
     const before=text.length
     alive()
     try{
       const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
-        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true,...(effort?{reasoning_effort:effort}:{})})})
+        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true,...counted(provider),...(effort?{reasoning_effort:effort}:{})})})
       if(!response.ok)throw Error('HTTP '+response.status+' '+(await response.text().catch(()=>'')).slice(0,600))
       for await(const row of events(response.body)){
         alive()
         if(row.error)throw Error('error '+(row.error.code||'')+' '+String(row.error.message||'').slice(0,600))
+        usage=usageOf(row)||usage
         const choice=row.choices?.[0]
         const part=choice?.delta?.content
         if(typeof part==='string'&&part){text+=part;onText(part)}
@@ -84,10 +89,13 @@ async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},req
     }catch(error){
       signal.throwIfAborted()
       throw Object.assign(Error(stop.signal.aborted?'timed out':/^(?:HTTP|error) /.test(error.message)?error.message:'network error '+error.message),{text})
-    }finally{clearTimeout(timer)}
+    }finally{
+      clearTimeout(timer)
+      if(meter&&!meter.exact(usage)&&text.length>before)meter.guess(messages.reduce((n,m)=>n+m.content.length,0)+text.length-before)
+    }
     if(!finish)throw Object.assign(Error('stream disconnected'),{text})
-    if(finish!=='length'||text.length===before)return {text,finish}
+    if(finish!=='length'||text.length===before||meter?.over)return {text,finish}
   }
   return {text,finish:'length'}
 }
-module.exports={ask,spare,events,fits,pick,modelFor,effortFor,lanes}
+module.exports={ask,spare,events,counted,usageOf,fits,pick,modelFor,effortFor,lanes}

@@ -1,7 +1,8 @@
 // Small project tasks for models behind an API key. The model picks from the built-in tools and this app runs them,
 // so nothing waits for a full agent runtime. Writing, running and sending still ask the person with the usual card.
 const {sources}=require('./model-sources.cjs')
-const {events}=require('./fast-lane.cjs')
+const {events,counted,usageOf}=require('./fast-lane.cjs')
+const {estimate}=require('./token-meter.cjs')
 const {auditText}=require('./security.cjs')
 const {catalog}=require('./toolkit.cjs')
 const {tasks}=require('./workspace-tools.cjs')
@@ -118,19 +119,20 @@ function trim(messages,max){
   }
 }
 
-async function round({source,key,body,signal,request,idle,onText}){
+async function round({source,provider,key,body,signal,request,idle,onText,meter}){
   const stop=new AbortController()
-  let timer,text='',finish
+  let timer,text='',finish,usage
   const calls=[]
   const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(Error('timed out')),idle)}
   alive()
   try{
     const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
-      headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify(body)})
+      headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({...body,...counted(provider)})})
     if(!response.ok)throw Object.assign(Error('HTTP '+response.status+' '+(await response.text().catch(()=>'')).slice(0,600)),{status:response.status,wait:Number(response.headers?.get?.('retry-after'))||0})
     for await(const row of events(response.body)){
       alive()
       if(row.error)throw Object.assign(Error('error '+(row.error.code||'')+' '+String(row.error.message||'').slice(0,600)),{status:400})
+      usage=usageOf(row)||usage
       const choice=row.choices?.[0]
       const part=choice?.delta?.content
       if(typeof part==='string'&&part){text+=part;onText(part)}
@@ -148,26 +150,33 @@ async function round({source,key,body,signal,request,idle,onText}){
   }catch(error){
     signal.throwIfAborted()
     throw Object.assign(Error(stop.signal.aborted?'timed out':error.status?error.message:'network error '+error.message),{text,status:error.status,wait:error.wait})
-  }finally{clearTimeout(timer)}
+  }finally{
+    clearTimeout(timer)
+    if(meter&&!meter.exact(usage)&&(text||calls.length))meter.guess(size(body.messages)+JSON.stringify(body.tools).length+text.length+JSON.stringify(calls).length)
+  }
   if(!finish)throw Object.assign(Error('stream disconnected'),{text})
   return {text,finish,calls:calls.filter(Boolean).map((call,i)=>({...call,id:call.id||'call_'+i}))}
 }
 
 // perform(id,args) runs one tool and returns its text. steps is the most tool calls one task may make.
-async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,onText=()=>{},request=fetch,idle=60000,max=36000,wait=sleep}){
+async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,onText=()=>{},meter,request=fetch,idle=60000,max=20000,wait=sleep}){
   const offered=choose(asked,{agent,off})
   const tools=offered.map(tool=>({type:'function',function:{name:apiName(tool.id),description:tool.description,parameters:tool.schema}}))
   const messages=[{role:'system',content:rules(agent)+hint(asked,offered)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
-  let count=0,all=''
+  let count=0,all='',told=false
   const answer=part=>{all+=part;onText(part)}
   for(let turn=0,retries=0;;){
     trim(messages,max)
-    const last=count>=steps||turn>=25
+    // Every step sends the conversation again. When the next one would not fit, the model answers with what it has.
+    const next=meter&&turn?estimate(size(messages)+JSON.stringify(tools).length)+600:0
+    const full=!!meter&&turn>0&&next>=meter.left
+    if(full&&!told){told=true;messages.push({role:'user',content:'Batas token permintaan ini hampir habis. Jawab sekarang dengan hasil yang sudah ada, dan sebutkan bagian yang belum selesai.'})}
+    const last=count>=steps||turn>=25||told
     let reply
     try{
-      reply=await round({source:sources[provider],key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:last?'none':'auto',stream:true}})
+      reply=await round({source:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:last?'none':'auto',stream:true}})
     }catch(error){
       const detail=error.message
       // A per-minute limit passes by itself. A spent daily quota is reported to the person.
@@ -184,9 +193,9 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     turn++
     if(!reply.calls.length||last){
       if(!reply.text.trim())throw Object.assign(Error('Model berhenti tanpa jawaban setelah '+count+' langkah.'),{text:all,count})
-      if(reply.finish==='length'&&turn<25){
+      if(reply.finish==='length'&&turn<25&&!meter?.over){
         messages.push({role:'assistant',content:reply.text},{role:'user',content:'Lanjutkan tepat dari kata terakhir. Jangan mengulang dan jangan memberi pengantar.'})
-        const rest=await round({source:sources[provider],key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:'none',stream:true}}).catch(error=>{throw Object.assign(error,{text:all,count})})
+        const rest=await round({source:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:'none',stream:true}}).catch(error=>{throw Object.assign(error,{text:all,count})})
         return {text:reply.text+rest.text,count}
       }
       return {text:reply.text,count}

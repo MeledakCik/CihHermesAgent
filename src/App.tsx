@@ -16,6 +16,7 @@ import { ProjectSync } from './ProjectSync'
 import { AppHealth, UpdateNotice } from './AppHealth'
 import { MemorySettings } from './MemorySettings'
 import { AppSelect, type SelectOption } from './AppSelect'
+import { TokenUsage } from './TokenUsage'
 import { ModelSettings } from './ModelSettings'
 import { TrainingInvite } from './Privacy'
 import {OperationView,type LocalOperation} from './OperationView'
@@ -1326,13 +1327,9 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
         <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Persetujuan aksi sensitif</b><p>Aksi pembayaran, hapus, upload, deploy, shell berisiko, dan remote tinggi membutuhkan konfirmasi eksplisit.</p></div></div>
         <div className="provider-settings-row background-setting-row"><div><b>Wajib approve</b><span>Tugas sensitif berhenti sampai Anda menulis persetujuan atau konfirmasi pada alur aman.</span></div><label className="toggle"><input type="checkbox" checked readOnly /><span /></label></div>
       </section>
-      <section className="settings-card usage-card">
-        <div className="settings-card-heading"><div className="settings-icon blue"><Activity size={17} /></div><div><b>Penggunaan model</b><p>Estimasi lokal dan limit akun yang disediakan provider. Nilai provider resmi adalah sumber utama.</p></div></div>
-        <div className="provider-refresh-row usage-reset-row"><button className="secondary-button" onClick={() => void window.hermes.resetUsage().then(() => window.location.reload())}>Reset statistik lokal</button><span>Estimasi dihitung dari panjang prompt dan jawaban, bukan angka tagihan provider resmi.</span></div>
-        {usage.length ? <div className="usage-list">{usage.map(row => <div key={row.provider} className="usage-row"><div><b>{row.provider}</b><span>{row.requests} permintaan · ~{row.estimatedTokens.toLocaleString('id-ID')} token</span></div><div className="usage-meter"><span style={{width:`${row.limitTokens ? Math.min(100, row.estimatedTokens / row.limitTokens * 100) : 8}%`}} /></div><small>{row.limitTokens ? `${row.estimatedTokens.toLocaleString('id-ID')} / ${row.limitTokens.toLocaleString('id-ID')}` : 'Limit resmi belum tersedia'}</small></div>)}</div> : <div className="connection-message">Belum ada penggunaan tercatat.</div>}
-      </section>
 
       </>}
+      <TokenUsage initial={usage} settings={settings} onPersist={onPersist} />
       <ModelSettings advanced={advanced} settings={settings} providers={providers} codexModels={codexModels} modelCatalog={modelCatalog} localModels={localModels} onPersist={onPersist} onRefresh={onRefreshProviders} refreshing={refreshingProviders}/>
       {advanced&&<>{securitySnapshot && <section className="settings-card security-card">
         <div className="settings-card-heading"><div className="settings-icon blue"><ShieldCheck size={17} /></div><div><b>Keamanan aplikasi</b><p>Status integritas runtime lokal dan binding perangkat.</p></div></div>
@@ -1343,7 +1340,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
       <section className="settings-card budget-card">
         <div className="settings-card-heading"><div className="settings-icon blue"><Activity size={17} /></div><div><b>Mode pintar & pembatasan</b><p>Gunakan cache dan lesson dulu; berhenti aman saat limit tercapai.</p></div></div>
         <div className="provider-settings-row background-setting-row"><div><b>Mode pintar</b><span>Routing otomatis ke tugas lokal, tool reusable, atau model.</span></div><label className="toggle"><input type="checkbox" checked={settings.smartMode} onChange={() => onPersist({smartMode:!settings.smartMode})}/><span /></label></div>
-        <div className="budget-grid"><label>Turn maks.<input type="number" min="1" max="100" value={settings.maxTurns} onChange={event=>void onPersist({maxTurns:Number(event.target.value)||30})}/></label><label>Tool-call maks.<input type="number" min="1" max="200" value={settings.maxToolCalls} onChange={event=>void onPersist({maxToolCalls:Number(event.target.value)||40})}/></label><label>Estimasi token maks.<input type="number" min="1000" max="1000000" value={settings.budgetTokens} onChange={event=>void onPersist({budgetTokens:Number(event.target.value)||120000})}/></label><label>Durasi maks. menit<input type="number" min="1" max="1440" value={settings.budgetMinutes} onChange={event=>void onPersist({budgetMinutes:Number(event.target.value)||90})}/></label></div>
+        <div className="budget-grid"><label>Turn maks.<input type="number" min="1" max="100" value={settings.maxTurns} onChange={event=>void onPersist({maxTurns:Number(event.target.value)||30})}/></label><label>Tool-call maks.<input type="number" min="1" max="200" value={settings.maxToolCalls} onChange={event=>void onPersist({maxToolCalls:Number(event.target.value)||40})}/></label><label>Durasi maks. menit<input type="number" min="1" max="1440" value={settings.budgetMinutes} onChange={event=>void onPersist({budgetMinutes:Number(event.target.value)||90})}/></label></div>
       </section>
 
       </>}

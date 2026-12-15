@@ -82,16 +82,19 @@ type HermesSettings = {
   maxTurns: number
   maxToolCalls: number
   budgetTokens: number
+  dailyTokens: number
   budgetMinutes: number
   selectedSkill: string | null
   mcpServers: HermesMcpServer[]
 }
+type TokenUsageView = { used:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
+
 type HermesBootstrap = {
   settings: HermesSettings
   codexModels: { slug: string; displayName: string; description: string; efforts:string[] }[]
   modelCatalog: { id: string; name: string; description: string; kind: 'account' | 'api-key' | 'local' | 'default'; provider: string; authenticated: boolean | null; apiKeyRequired: boolean; recommended?: boolean }[]
   localModels: { id: string; name: string; runtime: string; available: boolean }[]
-  usage: { provider:string; requests:number; estimatedTokens:number; limitTokens:number|null; limitReset:string|null }[]
+  usage: TokenUsageView
   providers: {
     codex: { available: boolean; authenticated: boolean | null; command: string }
     hermes: { available: boolean; authenticated: boolean | null; command: string }
@@ -178,6 +181,7 @@ interface Window {
     listCheckpoints: (requestId?:string) => Promise<unknown[]>
     latestCheckpoint: (requestId?:string) => Promise<unknown|null>
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
+    usageView: () => Promise<TokenUsageView>
     resetUsage: () => Promise<boolean>
     workspaceTools(action:"files"):Promise<ProjectFile[]>
     workspaceTools(action:"file",value:string):Promise<string>

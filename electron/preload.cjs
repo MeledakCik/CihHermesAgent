@@ -67,6 +67,21 @@ contextBridge.exposeInMainWorld('hermes', {
   },
   quickReply:(id,state,text)=>ipcRenderer.invoke('quick:reply',safeId(id),safeString(state,10),safeString(text,20000)),
   quickStatus:()=>ipcRenderer.invoke('quick:status'),
+  voiceState:()=>ipcRenderer.invoke('voice:state'),
+  voiceDownload:()=>ipcRenderer.invoke('voice:download'),
+  voiceRemove:()=>ipcRenderer.invoke('voice:remove'),
+  voiceSpeak:text=>ipcRenderer.invoke('voice:speak',safeString(text,20000)),
+  voiceStop:()=>ipcRenderer.invoke('voice:stop'),
+  voiceIndonesian:()=>ipcRenderer.invoke('voice:indonesian'),
+  voiceSpeechSettings:()=>ipcRenderer.invoke('voice:speech-settings'),
+  voiceResult:(id,stage,text)=>ipcRenderer.invoke('voice:result',safeId(id),safeString(stage,10),safeString(text,2000)),
+  onVoice:fn=>{
+    const state=(_,value)=>fn({type:'state',state:value})
+    const listen=(_,value)=>{if(safeId(value?.id))fn({type:'listen',id:value.id})}
+    ipcRenderer.on('voice:state',state)
+    ipcRenderer.on('voice:listen',listen)
+    return ()=>{ipcRenderer.removeListener('voice:state',state);ipcRenderer.removeListener('voice:listen',listen)}
+  },
   exportAnswer:(format,text)=>ipcRenderer.invoke('studio:export',format,text),
   trainingPanel:(op='view',value)=>ipcRenderer.invoke('training:panel',safeString(op,20),typeof value==='boolean'?value:safeString(value,80)),
   privateIntent: (text, history) => ipcRenderer.invoke('private:intent', text, history),

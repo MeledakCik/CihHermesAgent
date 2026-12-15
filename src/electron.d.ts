@@ -69,6 +69,8 @@ type HermesSettings = {
   sandbox: 'docker' | 'local'
   startAtLogin: boolean
   closeToTray: boolean
+  voiceSpeak: boolean
+  wakeWord: boolean
   quickShortcut: 'Alt+Space' | 'Control+Alt+Space' | 'Control+Shift+Space' | 'off'
   smartMode: boolean
   maxTurns: number
@@ -97,6 +99,7 @@ type HermesBootstrap = {
 type Operation={kind:'terminal'|'browser'|'desktop'|'model';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
 type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}
 
+type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed'}
 type UpdateState={status:'unsupported'|'idle'|'checking'|'current'|'downloading'|'ready'|'failed';version:string;percent:number}
 
 interface Window {
@@ -184,6 +187,15 @@ interface Window {
     onQuickAsk:(fn:(request:{id:string;text:string})=>void)=>()=>void
     quickReply:(id:string,state:'working'|'answer'|'error'|'open'|'attention',text:string)=>Promise<boolean>
     quickStatus:()=>Promise<{shortcut:string;active:boolean}>
+    voiceState:()=>Promise<VoiceState>
+    voiceDownload:()=>Promise<VoiceState>
+    voiceRemove:()=>Promise<VoiceState>
+    voiceSpeak:(text:string)=>Promise<boolean>
+    voiceStop:()=>Promise<boolean>
+    voiceIndonesian:()=>Promise<boolean>
+    voiceSpeechSettings:()=>Promise<boolean>
+    voiceResult:(id:string,stage:'thinking'|'heard'|'error',text:string)=>Promise<boolean>
+    onVoice:(fn:(event:{type:'state';state:VoiceState}|{type:'listen';id:string})=>void)=>()=>void
     updateState:()=>Promise<UpdateState>
     checkUpdate:()=>Promise<UpdateState>
     installUpdate:()=>Promise<void>

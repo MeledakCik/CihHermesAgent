@@ -30,6 +30,7 @@ import './workbench.css'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
 import {flushSync} from 'react-dom'
+import {listen} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
 type Page = 'chat' | 'skills' | 'mcp' | 'settings'
@@ -56,18 +57,6 @@ const providerLabels: Record<ProviderKey, string> = { codex: 'Codex CLI', hermes
 const hermesModelLabels: Record<HermesSettings['hermesProvider'], string> = {
   default: 'Hermes · model default', nous: 'Nous Portal · satu langganan', 'openai-codex': 'Codex · ChatGPT',
   anthropic: 'Claude', gemini: 'Gemini', deepseek: 'DeepSeek', custom: 'Endpoint khusus',
-}
-
-type SpeechResult = ArrayLike<{ transcript: string }> & { isFinal: boolean }
-type SpeechRecognizer = {
-  lang: string
-  continuous: boolean
-  interimResults: boolean
-  onresult: ((event: { resultIndex: number; results: ArrayLike<SpeechResult> }) => void) | null
-  onerror: ((event: { error: string }) => void) | null
-  onend: (() => void) | null
-  start: () => void
-  stop: () => void
 }
 
 function AppMark(){
@@ -320,6 +309,12 @@ function App() {
   const quickFresh = useRef('')
   const [quickPrompt,setQuickPrompt]=useState<{id:string;text:string}|null>(null)
   useEffect(() => window.hermes.onQuickAsk(request => setQuickPrompt(request)), [])
+  // The mini bar and the wake word ask this window to listen, because the microphone permission lives here.
+  useEffect(() => window.hermes.onVoice(event => {
+    if (event.type !== 'listen') return
+    const session = listen(undefined, stage => { if (stage === 'thinking') void window.hermes.voiceResult(event.id, 'thinking', '') })
+    session.result.then(text => window.hermes.voiceResult(event.id, 'heard', text), error => window.hermes.voiceResult(event.id, 'error', error instanceof Error ? error.message : ''))
+  }), [])
   useEffect(() => {
     if (!quickPrompt || !boot) return
     const {id,text}=quickPrompt
@@ -846,69 +841,47 @@ function ChatPage(props: {
   ]
   const [listening, setListening] = useState(false)
   const [voiceNotice, setVoiceNotice] = useState('')
-  const recognitionRef = useRef<SpeechRecognizer | null>(null)
+  const recognitionRef = useRef<{ stop: () => void } | null>(null)
   const draftRef = useRef(draft)
   useEffect(() => { draftRef.current = draft }, [draft])
 
   useEffect(() => () => {
     recognitionRef.current?.stop()
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    void window.hermes.voiceStop()
   }, [])
 
   useEffect(()=>{
-    const stop=(e:KeyboardEvent)=>{if(e.key==='Escape'){window.speechSynthesis?.cancel();recognitionRef.current?.stop()}}
+    const stop=(e:KeyboardEvent)=>{if(e.key==='Escape'){void window.hermes.voiceStop();recognitionRef.current?.stop()}}
     document.addEventListener('keydown',stop)
     return ()=>document.removeEventListener('keydown',stop)
   },[])
-  const toggleDictation = () => {
-    window.speechSynthesis?.cancel()
-    if (listening) {
-      recognitionRef.current?.stop()
-      setListening(false)
-      return
-    }
-    const voiceWindow = window as unknown as { SpeechRecognition?: new () => SpeechRecognizer; webkitSpeechRecognition?: new () => SpeechRecognizer }
-    const SpeechRecognitionApi = voiceWindow.SpeechRecognition || voiceWindow.webkitSpeechRecognition
-    if (!SpeechRecognitionApi) {
-      setVoiceNotice('Dikte suara tidak tersedia di runtime ini. Coba Win + H untuk voice typing Windows.')
-      return
-    }
-    const recognition = new SpeechRecognitionApi()
-    recognition.lang = 'id-ID'
-    recognition.continuous = true
-    recognition.interimResults = false
-    recognition.onresult = (event) => {
-      const transcript = Array.from({ length: event.results.length }, (_, index) => event.results[index])
-        .slice(event.resultIndex)
-        .filter((result) => result?.isFinal)
-        .map((result) => result?.[0]?.transcript.trim())
-        .filter(Boolean)
-        .join(' ')
-      if (!transcript) return
-      if(/^(?:hentikan dikte|berhenti mendengarkan)[.!]?$/i.test(transcript)){recognition.stop();setVoiceNotice('Dikte dihentikan.');return}
+  // Dictation uses the same Whisper model as the mini bar. Audio never leaves this PC.
+  const toggleDictation = async () => {
+    void window.hermes.voiceStop()
+    if (listening) { recognitionRef.current?.stop(); return }
+    const state = await window.hermes.voiceState().catch(() => null)
+    if (state?.model !== 'ready') { setVoiceNotice('Nyalakan suara dulu di Pengaturan, bagian Suara. Model suara diunduh sekali, lalu jalan di PC ini.'); return }
+    const session = listen(undefined, stage => setVoiceNotice(stage === 'listening' ? 'Mendengarkan… berhenti sendiri setelah jeda.' : 'Mengenali suara…'))
+    recognitionRef.current = session
+    setListening(true)
+    try {
+      const heard = await session.result
       const base = draftRef.current.trimEnd()
-      const next = `${base}${base ? ' ' : ''}${transcript}`
+      const next = base + (base ? ' ' : '') + heard
       draftRef.current = next
       props.onDraft(next)
       setVoiceNotice('')
-    }
-    recognition.onerror = (event) => setVoiceNotice(event.error === 'not-allowed' ? 'Izin mikrofon ditolak. Aktifkan mikrofon untuk CikHarmes di pengaturan Windows.' : `Dikte berhenti (${event.error}). Coba Win + H untuk menggunakan dikte Windows.`)
-    recognition.onend = () => { recognitionRef.current = null; setListening(false) }
-    recognitionRef.current = recognition
-    setVoiceNotice('Dikte memakai layanan pengenalan suara browser dan memerlukan koneksi internet.')
-    try { recognition.start(); setListening(true) } catch {
+      inputRef.current?.focus()
+    } catch (error) {
+      setVoiceNotice(error instanceof Error ? error.message : 'Suara tidak dikenali.')
+    } finally {
       recognitionRef.current = null
       setListening(false)
-      setVoiceNotice('Mikrofon belum siap. Periksa izin mikrofon Windows lalu coba lagi.')
     }
   }
 
   const speakMessage = (text: string) => {
-    if (!('speechSynthesis' in window)) { setVoiceNotice('Suara perangkat belum tersedia.'); return }
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(toSpeechText(text))
-    utterance.lang = 'id-ID'
-    window.speechSynthesis.speak(utterance)
+    void window.hermes.voiceSpeak(toSpeechText(text)).catch(() => setVoiceNotice('Suara Windows belum tersedia.'))
   }
 
   const previousPrompt=messages.at(-2)?.role==='user'?messages.at(-2)?.text:''
@@ -1027,7 +1000,7 @@ function ChatPage(props: {
               <AppSelect className={"skill-quick"+(settings.selectedSkill && settings.selectedSkill!=="auto"?" picked":"")} value={settings.selectedSkill === null ? "" : settings.selectedSkill ?? "auto"} options={skillOptions} onChange={selectedSkill=>void props.onPersist({selectedSkill})} ariaLabel="Pilih skill" icon={Plus} searchable searchPlaceholder="Cari skill…" />
               <ModelMenu settings={settings} providers={providers} codexModels={props.codexModels} localModels={props.localModels} modelCatalog={props.modelCatalog} onPersist={props.onPersist} configure={()=>props.onPage("settings")}/>
               <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>
-              <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Dikte suara bahasa Indonesia · perlu izin mikrofon dan koneksi internet" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={toggleDictation} disabled={Boolean(activeChat)}><Mic size={15} /></button>
+              <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Bicara · dikenali di PC ini dengan Whisper" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={()=>void toggleDictation()} disabled={Boolean(activeChat)}><Mic size={15} /></button>
               <button className={`mode-pill ${settings.mode === 'agent' ? 'agent-mode' : ''}`} title={settings.mode === 'agent' ? 'Izinkan perubahan workspace sesuai tugas' : 'File workspace tetap hanya-baca; browser dan desktop tersedia untuk tugas yang diminta'} onClick={() => props.onPersist({ mode: settings.mode === 'plan' ? 'agent' : 'plan' })}><span className="mode-indicator" />{settings.mode === 'agent' ? 'Agent' : 'Rencana'}<ChevronDown size={12} /></button>
               {activeChat ? <button className="send-button stop-button" onClick={props.onCancel} aria-label="Hentikan agent"><Square size={15} fill="currentColor" /></button> : <button className="send-button" onClick={sendFromComposer} disabled={reading||!draft.trim()} aria-label="Kirim pesan"><ArrowUp size={19} /></button>}
             </div>
@@ -1226,6 +1199,41 @@ function QuickShortcut({value,onChange}:{value:HermesSettings['quickShortcut'];o
     <AppSelect className="shortcut-select" ariaLabel="Shortcut tanya cepat" value={value} options={shortcutOptions} onChange={next=>void onChange(next as HermesSettings['quickShortcut'])}/></div>
 }
 
+const megabytes=(bytes:number)=>Math.round(bytes/1e6)+' MB'
+function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(patch:Partial<HermesSettings>)=>Promise<boolean>}){
+  const [state,setState]=useState<VoiceState|null>(null)
+  const [indonesian,setIndonesian]=useState<boolean|null>(null)
+  const [note,setNote]=useState('')
+  useEffect(()=>{
+    let live=true
+    void window.hermes.voiceState().then(value=>{if(live)setState(value)}).catch(()=>{})
+    void window.hermes.voiceIndonesian().then(value=>{if(live)setIndonesian(value)}).catch(()=>{})
+    const off=window.hermes.onVoice(event=>{if(event.type==='state'&&live)setState(event.state)})
+    return ()=>{live=false;off()}
+  },[])
+  const ready=state?.model==='ready'
+  const download=()=>{setNote('');void window.hermes.voiceDownload().then(value=>{setState(value);if(value.error)setNote(value.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
+  const remove=()=>{if(!window.confirm('Hapus model suara dari PC ini? Fitur suara mati sampai model diunduh lagi.'))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
+  const wake=state?.wake==='listening'?'Sedang mendengarkan “Hai Cik”.'
+    :state?.wake==='unsupported'?'Pengenal suara Windows tidak tersedia di PC ini.'
+    :state?.wake==='no-microphone'?'Mikrofon tidak ditemukan.'
+    :state?.wake==='failed'?'Pendengar berhenti. Matikan lalu nyalakan lagi.'
+    :'Ucapkan “Hai Cik” (dilafalkan “hey chick”) untuk membuka bar dan langsung bicara. Hanya kata itu yang dicari, di PC ini, tanpa rekaman.'
+  return <section className="settings-card">
+    <div className="settings-card-heading"><div className="settings-icon blue"><Mic size={17} /></div><div><b>Suara</b><p>Bicara ke CikHarmes lewat tombol mikrofon di bar tanya cepat atau di chat. Suaramu dikenali di PC ini dengan Whisper dan tidak dikirim ke mana pun.</p></div></div>
+    <div className="provider-settings-row background-setting-row"><div><b>Model suara (Whisper)</b><span>{ready?'Siap dipakai. Tersimpan di PC ini.'
+      :state?.model==='downloading'?'Mengunduh… '+Math.round((state.progress||0)*100)+'% dari '+megabytes(state.size)
+      :'Diunduh sekali dari Hugging Face, sekitar '+megabytes(state?.size||137000000)+'.'}</span></div>
+      {ready?<button className="secondary-button" onClick={remove}>Hapus model</button>:<button className="secondary-button" disabled={state?.model==='downloading'} onClick={download}>{state?.model==='downloading'?'Mengunduh…':'Unduh model suara'}</button>}</div>
+    {note&&<div className="connection-message">{note}</div>}
+    <div className="provider-settings-row background-setting-row"><div><b>Bacakan jawaban</b><span>{indonesian===false?'Belum ada suara Bahasa Indonesia di Windows, jadi jawaban dibacakan dengan logat Inggris.':'Saat kamu bertanya dengan suara, jawabannya dibacakan.'}</span></div>
+      <label className="toggle"><input type="checkbox" checked={settings.voiceSpeak} onChange={()=>void onPersist({voiceSpeak:!settings.voiceSpeak})}/><span/></label></div>
+    {indonesian===false&&<div className="provider-refresh-row"><button className="secondary-button" onClick={()=>void window.hermes.voiceSpeechSettings()}>Pasang suara Indonesia</button><span>Di Pengaturan Windows, pilih Tambahkan suara lalu Bahasa Indonesia. Setelah itu buka ulang CikHarmes.</span></div>}
+    <div className="provider-settings-row background-setting-row"><div><b>Panggil dengan “Hai Cik”</b><span className={state?.wake&&!['off','listening'].includes(state.wake)?'shortcut-warning':undefined}>{ready?wake:'Unduh model suara dulu.'}</span></div>
+      <label className="toggle"><input type="checkbox" disabled={!ready} checked={settings.wakeWord} onChange={()=>void onPersist({wakeWord:!settings.wakeWord})}/><span/></label></div>
+  </section>
+}
+
 function SettingsPage({ advanced, changeMode, initialTraining, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
   advanced:boolean
   changeMode:(next:boolean)=>void
@@ -1402,6 +1410,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
       <QuickShortcut value={settings.quickShortcut} onChange={quickShortcut => onPersist({ quickShortcut })}/>
       <div className="provider-settings-row background-setting-row"><div><b>Tutup ke system tray</b><span>Tombol X menyembunyikan jendela ke tray dekat jam, jadi tanya cepat tetap siap. Pilih Keluar di menu tray untuk benar-benar menutup.</span></div><label className="toggle"><input type="checkbox" checked={settings.closeToTray} onChange={() => onPersist({ closeToTray: !settings.closeToTray })} /><span /></label></div>
     </section>
+    <VoiceSettings settings={settings} onPersist={onPersist}/>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Mode agent</b><p>Rencana menjaga file workspace tetap hanya-baca. Browser dan desktop tetap tersedia untuk tugas yang Anda minta.</p></div></div>
       <div className="mode-choice-row">

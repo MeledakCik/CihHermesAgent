@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### CikHarmes 0.10.0
+
+- **Bicara ke CikHarmes.** Tekan tombol mikrofon di bar tanya cepat atau di chat, lalu bicara. Rekaman berhenti sendiri setelah jeda. Suara dikenali di PC ini dengan Whisper (model diunduh sekali dari Pengaturan, bagian Suara, sekitar 137 MB) dan tidak dikirim ke mana pun.
+- **Jawaban dibacakan.** Kalau kamu bertanya dengan suara, jawabannya dibacakan dengan suara Windows. Untuk logat Indonesia, pasang suara Bahasa Indonesia di Pengaturan Windows.
+- **Panggil dengan “Hai Cik”.** Opsional dan mati sejak awal. Pengenal suara offline milik Windows hanya mencari kata itu, tanpa merekam.
+
 ### CikHarmes 0.9.0
 
 - **Tanya cepat dari mana saja.** Tekan **Alt+Spasi** untuk membuka bar kecil di atas layar. Ketik pertanyaan, lalu jawabannya muncul di bar itu dan tersimpan sebagai chat biasa. Shortcut bisa diganti atau dimatikan di Pengaturan, Berjalan di latar belakang.

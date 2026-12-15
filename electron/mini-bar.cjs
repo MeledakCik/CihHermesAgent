@@ -9,7 +9,7 @@ const WIDTH=640
 function createMiniBar({submit,openMain,icon}){
   const file=path.join(__dirname,'mini.html')
   const address=pathToFileURL(file).href
-  let win,loaded,bound='',wanted='Alt+Space',last={state:'idle',at:0},working=false
+  let win,loaded,bound='',wanted='Alt+Space',last={state:'idle',at:0},working=false,listener=()=>{}
   const trusted=event=>win&&!win.isDestroyed()&&event.sender===win.webContents&&event.senderFrame?.url===address
   function build(){
     if(win&&!win.isDestroyed())return win
@@ -43,11 +43,11 @@ function createMiniBar({submit,openMain,icon}){
   function hide(){if(win&&!win.isDestroyed())win.hide()}
   function toggle(){if(win&&!win.isDestroyed()&&win.isVisible()&&win.isFocused())hide();else void show()}
   function reply(state){
-    if(!['working','answer','error'].includes(state.state))return
-    working=state.state==='working'
+    if(!['working','listening','answer','error'].includes(state.state))return
+    working=['working','listening'].includes(state.state)
     last={...state,at:Date.now()}
     if(win&&!win.isDestroyed())win.webContents.send('mini:state',state)
-    if(state.state!=='working'&&(!win||win.isDestroyed()||!win.isVisible())&&Notification.isSupported()){
+    if(!working&&(!win||win.isDestroyed()||!win.isVisible())&&Notification.isSupported()){
       const body=String(state.text||'').replace(/[*_`#>]/g,'').replace(/\s+/g,' ').trim().slice(0,180)
       const note=new Notification({title:state.state==='error'?'CikHarmes belum bisa menjawab':'Jawaban CikHarmes',body:body||'Jawaban siap.',silent:false,...(icon?{icon}:{})})
       note.on('click',()=>void show())
@@ -65,12 +65,13 @@ function createMiniBar({submit,openMain,icon}){
     return {shortcut:wanted,active:ok}
   }
   function status(){return {shortcut:wanted,active:wanted==='off'||Boolean(bound)}}
-  ipcMain.handle('mini:submit',async(event,text)=>{
+  ipcMain.on('mini:listen',event=>{if(trusted(event)&&!working)listener()})
+  ipcMain.handle('mini:submit',async(event,text,spoken)=>{
     if(!trusted(event))throw Error('Pemanggil tidak dipercaya.')
     if(typeof text!=='string'||!text.trim()||text.length>2000)return {state:'error',text:'Tulis pertanyaan atau perintah dulu.'}
     if(working)return {state:'error',text:'Tunggu jawaban sebelumnya selesai dulu.'}
     try{
-      const result=await submit(text.trim())
+      const result=await submit(text.trim(),spoken===true)
       if(result.state!=='working')last={...result,at:Date.now()}
       working=result.state==='working'
       return result
@@ -91,6 +92,8 @@ function createMiniBar({submit,openMain,icon}){
   build()
   return {
     show,hide,toggle,reply,bind,status,
+    onListen(fn){listener=fn},
+    heard(text){working=false;if(win&&!win.isDestroyed())win.webContents.send('mini:heard',text)},
     visible:()=>Boolean(win&&!win.isDestroyed()&&win.isVisible()),
     dispose(){if(bound)globalShortcut.unregister(bound);bound='';if(win&&!win.isDestroyed())win.destroy()},
   }

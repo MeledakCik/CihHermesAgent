@@ -1,0 +1,86 @@
+// Records one spoken request from the microphone and turns it into text on this PC.
+let worker: Worker | null = null
+const waiting = new Map<string, { resolve: (text: string) => void; reject: (error: Error) => void }>()
+
+function engine() {
+  if (worker) return worker
+  worker = new Worker(new URL('./voice-worker.ts', import.meta.url), { type: 'module' })
+  worker.onmessage = (event: MessageEvent<{ id: string; text?: string; error?: string }>) => {
+    const job = waiting.get(event.data.id)
+    if (!job) return
+    waiting.delete(event.data.id)
+    if (event.data.error) job.reject(new Error(event.data.error))
+    else job.resolve(event.data.text || '')
+  }
+  worker.onerror = () => {
+    for (const job of waiting.values()) job.reject(new Error('Mesin suara berhenti. Coba lagi.'))
+    waiting.clear()
+    worker?.terminate()
+    worker = null
+  }
+  return worker
+}
+
+function ask(audio?: Float32Array) {
+  const id = crypto.randomUUID()
+  return new Promise<string>((resolve, reject) => {
+    waiting.set(id, { resolve, reject })
+    engine().postMessage({ id, audio, warm: !audio }, audio ? [audio.buffer] : [])
+  })
+}
+
+export const warmVoice = () => ask().then(() => true)
+export function stopVoiceEngine() { worker?.terminate(); worker = null }
+
+type Listening = { stop: () => void; result: Promise<string> }
+// Stops by itself after a short pause once speech was heard, or after 15 seconds.
+export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'listening' | 'thinking') => void): Listening {
+  let finish = () => {}
+  const result = (async () => {
+    let stream: MediaStream
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }) }
+    catch { throw new Error('Mikrofon tidak bisa dipakai. Izinkan mikrofon untuk aplikasi desktop di Pengaturan Windows, Privasi, Mikrofon.') }
+    const context = new AudioContext({ sampleRate: 16000 })
+    const source = context.createMediaStreamSource(stream)
+    const analyser = context.createAnalyser()
+    analyser.fftSize = 1024
+    source.connect(analyser)
+    const recorder = new MediaRecorder(stream)
+    const chunks: Blob[] = []
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
+    const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve() })
+    recorder.start(250)
+    onStage?.('listening')
+    const samples = new Float32Array(analyser.fftSize)
+    const started = Date.now()
+    let heard = 0, quietSince = 0
+    await new Promise<void>(resolve => {
+      finish = resolve
+      const tick = () => {
+        if (recorder.state !== 'recording') return resolve()
+        analyser.getFloatTimeDomainData(samples)
+        let sum = 0
+        for (const value of samples) sum += value * value
+        const level = Math.sqrt(sum / samples.length)
+        onLevel?.(Math.min(1, level * 12))
+        const now = Date.now()
+        if (level > 0.02) { heard = heard || now; quietSince = 0 } else if (heard && !quietSince) quietSince = now
+        if (now - started > 15000 || (heard && quietSince && now - quietSince > 1200) || (!heard && now - started > 6000)) return resolve()
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    if (recorder.state === 'recording') recorder.stop()
+    await stopped
+    for (const track of stream.getTracks()) track.stop()
+    if (!heard) { await context.close(); throw new Error('Tidak terdengar suara. Coba bicara lebih dekat ke mikrofon.') }
+    onStage?.('thinking')
+    const decoded = await context.decodeAudioData(await new Blob(chunks, { type: recorder.mimeType }).arrayBuffer())
+    await context.close()
+    const audio = decoded.getChannelData(0).slice()
+    const text = (await ask(audio)).replace(/^[\s.,!?-]+|[\s]+$/g, '')
+    if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) throw new Error('Suaranya belum jelas. Coba ulangi.')
+    return text
+  })()
+  return { stop: () => finish(), result }
+}

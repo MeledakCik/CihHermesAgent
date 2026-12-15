@@ -10,6 +10,7 @@ export default defineConfig(({mode,command}) => {
   const api = cloudApiBase(env.VITE_CIKHARMES_API_URL,command === 'serve')
   return {
   base: './',
+  worker: { format: 'es' },
   define:{ __APP_VERSION__:JSON.stringify(metadata.version) },
   plugins: [react(),{name:'desktop-theme',enforce:'pre',transform:legacyPalette}, {name:'cloud-api-origin', transformIndexHtml(html) {
     return html.replace('https://*.vercel.app', api.startsWith('https://') ? new URL(api).origin : '')

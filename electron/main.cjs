@@ -1,4 +1,6 @@
-const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, Tray, Menu, nativeImage } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, Tray, Menu, nativeImage, protocol } = require('electron')
+// Whisper model files are served to the app window from this PC only.
+protocol.registerSchemesAsPrivileged([{ scheme: 'cikvoice', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
 const fs = require('node:fs/promises')
 const fsSync = require('node:fs')
 const path = require('node:path')
@@ -178,6 +180,8 @@ const defaultSettings = () => ({
   startAtLogin: false,
   closeToTray: true,
   quickShortcut: 'Alt+Space',
+  voiceSpeak: true,
+  wakeWord: false,
   backgroundVersion: 1,
   selectedSkill: 'auto',
   mcpServers: [],
@@ -572,6 +576,8 @@ async function loadSettings() {
     // 0.9.0 keeps the app in the tray by default, so the mini bar and quick actions stay ready. Switching it off is kept.
     if (settingsCache.backgroundVersion !== 1) { settingsCache.closeToTray = true; settingsCache.backgroundVersion = 1 }
     settingsCache.closeToTray = Boolean(settingsCache.closeToTray)
+    settingsCache.voiceSpeak = settingsCache.voiceSpeak !== false
+    settingsCache.wakeWord = Boolean(settingsCache.wakeWord)
     if (!require('./mini-bar.cjs').shortcuts.includes(settingsCache.quickShortcut)) settingsCache.quickShortcut = 'Alt+Space'
     settingsCache.smartMode = settingsCache.smartMode !== false
     for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',120000,1000,1000000],['budgetMinutes',90,1,1440]]) {
@@ -618,6 +624,8 @@ async function saveSettings(next) {
   candidate.closeToTray = Boolean(candidate.closeToTray)
   if (!require('./mini-bar.cjs').shortcuts.includes(candidate.quickShortcut)) candidate.quickShortcut = 'Alt+Space'
   candidate.backgroundVersion = 1
+  candidate.voiceSpeak = candidate.voiceSpeak !== false
+  candidate.wakeWord = Boolean(candidate.wakeWord)
   candidate.trayHint = Boolean(candidate.trayHint)
   candidate.smartMode = candidate.smartMode !== false
   for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',120000,1000,1000000],['budgetMinutes',90,1,1440]]) {
@@ -646,6 +654,7 @@ async function saveSettings(next) {
   settingsCache = candidate
   applyStartupSettings(candidate)
   if (miniBar && current.quickShortcut !== candidate.quickShortcut) { miniBar.bind(candidate.quickShortcut); refreshTrayMenu() }
+  applyWakeWord()
   return settingsCache
 }
 
@@ -2392,20 +2401,20 @@ function setupQuickAsk(shortcut) {
   miniBar = require('./mini-bar.cjs').createMiniBar({
     icon: path.join(__dirname, 'tray.png'),
     openMain: showMain,
-    submit: async text => {
+    submit: async (text, spoken) => {
       const action = quickIntent(text, { loose: true })
       if (action) {
         const answer = await runQuick(action, {
           beforeCapture: async () => { miniBar.hide(); await new Promise(resolve => setTimeout(resolve, 250)) },
           afterCapture: () => void miniBar.show(),
         })
-        if (answer) return { state: 'answer', text: answer }
+        if (answer) { if (spoken) speakAnswer(answer); return { state: 'answer', text: answer } }
       }
       const contents = mainWindow?.webContents
       if (!contents || contents.isDestroyed() || contents.isCrashed()) return { state: 'error', text: 'Jendela CikHarmes belum siap. Buka aplikasi lalu coba lagi.' }
       const id = randomUUID()
       clearTimeout(quickAsk?.timer)
-      quickAsk = { id, acked: false, timer: setTimeout(() => {
+      quickAsk = { id, spoken, acked: false, timer: setTimeout(() => {
         if (quickAsk?.id !== id || quickAsk.acked) return
         quickAsk = null
         miniBar.reply({ state: 'error', text: 'CikHarmes belum siap menjawab. Buka aplikasi lalu coba lagi.' })
@@ -2419,15 +2428,72 @@ function setupQuickAsk(shortcut) {
     const value = typeof text === 'string' ? text : ''
     if (state === 'attention') { quickAsk.acked = true; showMain(); miniBar.reply({ state: 'working', text: value.slice(0, 200) }); return true }
     if (state === 'working') { quickAsk.acked = true; miniBar.reply({ state, text: value.slice(0, 200) || 'Sedang berpikir…' }); return true }
-    clearTimeout(quickAsk.timer); quickAsk = null
+    clearTimeout(quickAsk.timer)
+    const spoken = quickAsk.spoken
+    quickAsk = null
+    if (spoken && state === 'answer') speakAnswer(value)
     if (state === 'open') { showMain(); miniBar.reply({ state: 'answer', text: value.slice(0, 400) || 'Lanjutkan di jendela CikHarmes.' }); return true }
     miniBar.reply({ state, text: value.slice(0, 20000) })
     return true
   })
   trustedLocalHandler('quick:status', () => miniBar.status())
+  setupVoice()
   miniBar.bind(shortcut)
   ensureTray()
   refreshTrayMenu()
+}
+
+// Voice: the main window records and runs Whisper; the mini bar shows what is happening.
+let voice, wake, voiceAsk = null, wakeState = 'off'
+function voiceSnapshot() { return { ...voice.state(), wake: wakeState } }
+function sendVoiceState() {
+  const contents = mainWindow?.webContents
+  if (contents && !contents.isDestroyed() && !contents.isCrashed()) contents.send('voice:state', voiceSnapshot())
+}
+function speakAnswer(text) { if (settingsCache?.voiceSpeak !== false) void voice?.speak(text) }
+function applyWakeWord() {
+  if (!wake) return
+  if (settingsCache?.wakeWord && voice.state().model === 'ready') wake.start()
+  else wake.stop()
+}
+function listenFromMini() {
+  const contents = mainWindow?.webContents
+  if (voice.state().model !== 'ready') return miniBar.reply({ state: 'error', text: 'Suara belum aktif. Buka Pengaturan, Suara, lalu unduh model suara.' })
+  if (!contents || contents.isDestroyed() || contents.isCrashed()) return miniBar.reply({ state: 'error', text: 'Jendela CikHarmes belum siap.' })
+  if (voiceAsk) return
+  voice.stop()
+  const id = randomUUID()
+  voiceAsk = { id, timer: setTimeout(() => { if (voiceAsk?.id === id) { voiceAsk = null; miniBar.reply({ state: 'error', text: 'Mikrofon tidak menjawab. Coba lagi.' }) } }, 60000) }
+  miniBar.reply({ state: 'listening', text: 'Mendengarkan…' })
+  contents.send('voice:listen', { id })
+}
+function setupVoice() {
+  voice = require('./voice.cjs').createVoice({ root: app.getPath('userData'), notify: () => { sendVoiceState(); applyWakeWord() } })
+  protocol.handle('cikvoice', request => voice.serve(request))
+  wake = require('./voice.cjs').createWakeListener({
+    exe: require('./native-control.cjs').bin('CikListen'),
+    onWake: () => { if (voiceAsk || quickAsk) return; void miniBar.show().then(listenFromMini) },
+    onState: state => { wakeState = state.wake; sendVoiceState(); refreshTrayMenu() },
+  })
+  miniBar.onListen(listenFromMini)
+  trustedLocalHandler('voice:state', () => voiceSnapshot())
+  trustedLocalHandler('voice:download', () => voice.fetchModel().then(voiceSnapshot))
+  trustedLocalHandler('voice:remove', async () => { wake.stop(); await voice.removeModel(); return voiceSnapshot() })
+  trustedLocalHandler('voice:speak', text => typeof text === 'string' ? voice.speak(text.slice(0, 20000)) : false)
+  trustedLocalHandler('voice:stop', () => { voice.stop(); return true })
+  trustedLocalHandler('voice:indonesian', () => voice.indonesianVoice())
+  trustedLocalHandler('voice:speech-settings', () => shell.openExternal('ms-settings:speech').then(() => true))
+  trustedLocalHandler('voice:result', (id, stage, text) => {
+    if (!voiceAsk || id !== voiceAsk.id || !['thinking', 'heard', 'error'].includes(stage)) return false
+    const value = typeof text === 'string' ? text.slice(0, 2000) : ''
+    if (stage === 'thinking') { miniBar.reply({ state: 'listening', text: 'Mengenali suara…' }); return true }
+    clearTimeout(voiceAsk.timer); voiceAsk = null
+    if (stage === 'error') miniBar.reply({ state: 'error', text: value || 'Suara tidak dikenali.' })
+    else miniBar.heard(value)
+    return true
+  })
+  app.once('will-quit', () => { wake.stop(); voice.stop() })
+  applyWakeWord()
 }
 
 function showMain() {
@@ -2444,7 +2510,7 @@ function shortcutLabel() {
 function refreshTrayMenu() {
   if (!tray) return
   const shortcut = shortcutLabel()
-  tray.setToolTip(APP_NAME + (shortcut ? ' · ' + shortcut + ' untuk tanya cepat' : ''))
+  tray.setToolTip(APP_NAME + (shortcut ? ' · ' + shortcut + ' untuk tanya cepat' : '') + (wakeState === 'listening' ? ' · mendengarkan “Hai Cik”' : ''))
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Buka CikHarmes Agent', click: showMain },
     { label: 'Tanya cepat', accelerator: miniBar?.status().active && shortcut ? shortcut.replace('Ctrl', 'Control') : undefined, registerAccelerator: false, click: () => void miniBar?.show() },

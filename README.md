@@ -4,7 +4,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
-### Cik Hermes 0.15.0
+### Cik Hermes 0.16.0
 
 - **cik-flash-v1 dan cik-pro-v1**: model bawaan sekarang punya mode cepat dan mode teliti, dengan tabel perbandingan hasil tes di Pengaturan. Keduanya memilih model yang kamu sambungkan, bukan model latihan sendiri.
 - **Tool bawaan.** Baca, cari, tulis, dan ubah file, cari teks, jalankan perintah, cari di web, ambil halaman, dan daftar todo. Ditambah tool kerja harian: isi folder, kerangka kode, cek rahasia, diff, commit dan push Git, skrip npm, cek situs, cek port, pindah file, dan catatan. Ketik `daftar tool` untuk melihat contohnya. Menulis file dan menjalankan perintah selalu minta izin dulu.

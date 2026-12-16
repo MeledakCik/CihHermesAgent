@@ -143,6 +143,29 @@ static partial class CikControls {
         return e.TryGetCurrentPattern(p,out value)?value as T:null;
     }
     static PropertyCondition TypeOf(ControlType t){return new PropertyCondition(AutomationElement.ControlTypeProperty,t);}
+    [StructLayout(LayoutKind.Sequential)] struct Basic{public IntPtr a,b,c,d,id,parent;}
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr p,int kind,ref Basic info,int size,out int done);
+    static int ParentOf(Process p){
+        var info=new Basic();int done;
+        try{return NtQueryInformationProcess(p.Handle,0,ref info,Marshal.SizeOf(info),out done)==0?info.parent.ToInt32():0;}catch(Exception){return 0;}
+    }
+    // WhatsApp and other apps built on WebView2 keep their content in a window of a helper process,
+    // which Windows does not show as part of the app's own window. Only a helper started by this very app counts.
+    static AutomationElement WebContent(AutomationElement root,int pid){
+        if(root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ClassNameProperty,"Microsoft.UI.Xaml.Controls.WebView2"))==null)return null;
+        AutomationElement best=null;double area=0;
+        EnumWindows((w,unused)=>{
+            try{
+                if(!IsWindowVisible(w)||ClassOf(w)!="Chrome_WidgetWin_1")return true;
+                int own;GetWindowThreadProcessId(w,out own);
+                using(var helper=Process.GetProcessById(own))if(!Eq(helper.ProcessName,"msedgewebview2")||ParentOf(helper)!=pid)return true;
+                var e=AutomationElement.FromHandle(w);var b=e.Current.BoundingRectangle;
+                if(!b.IsEmpty&&b.Width*b.Height>area){best=e;area=b.Width*b.Height;}
+            }catch(Exception){/* a window that just closed */}
+            return true;
+        },IntPtr.Zero);
+        return best;
+    }
     static Scope Open(IntPtr h){
         if(!IsWindowVisible(h)||IsIconic(h))return null;
         int pid;
@@ -173,6 +196,7 @@ static partial class CikControls {
                 s.url=uri.AbsoluteUri;s.host=uri.Authority;s.document=Id(doc);s.root=doc;
             }else{
                 if(Regex.IsMatch(s.root.Current.ClassName,@"Chrome_WidgetWin|MozillaWindow",RegexOptions.IgnoreCase)&&!Eq(q.app,"Code"))return null;
+                s.root=WebContent(s.root,pid)??s.root;
                 var tabs=s.root.FindAll(TreeScope.Descendants,TypeOf(ControlType.TabItem));
                 foreach(AutomationElement tab in tabs){
                     var selected=Pattern<SelectionItemPattern>(tab,SelectionItemPattern.Pattern);

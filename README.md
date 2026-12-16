@@ -6,7 +6,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ### Cik Hermes 0.21.0 (belum dirilis)
 
-- **Tidak perlu “pakai komputer:”.** Tulis biasa saja, misalnya “lihat siapa yang chat di WA”. Cik Hermes mencocokkan dari kalimat dan obrolan sebelumnya. Baca chat pribadi, membuka chat, dan mengirim pesan tetap minta izin. Aplikasi bank tidak dibuka. Belum dicoba di WhatsApp sungguhan.
+- **Tidak perlu “pakai komputer:”.** Tulis biasa saja, misalnya “lihat siapa yang chat di WA”. Cik Hermes mencocokkan dari kalimat dan obrolan sebelumnya. Baca chat pribadi, membuka chat, dan mengirim pesan tetap minta izin. Aplikasi bank tidak dibuka. Membaca daftar chat sudah dicoba di WhatsApp sungguhan, membalas belum.
 - **Website jadi link publik.** Tulis “publikasikan web ini” atau “buatkan website kopi lalu publikasikan”. Website tayang lewat akun Depup milikmu setelah kamu setuju. Belum dicoba dengan akun sungguhan.
 
 ### Cik Hermes 0.20.0 (belum dirilis)

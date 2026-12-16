@@ -95,7 +95,7 @@ function createHands(ctx){
   const unread=view=>{
     if(!intent.isChat(current,view.host))return ''
     const rows=view.items.filter(i=>i.kind==='item'&&/\b(?:\d+|beberapa)\s+(?:pesan\s+)?(?:yang\s+)?belum (?:di)?baca\b|\b\d+ unread\b/i.test(i.label))
-    return rows.length?'\nBertanda belum dibaca: '+rows.length+' chat, yaitu '+rows.map(i=>'['+numbers.get(i.key)+']').join(' ')+'. Chat lain tidak bertanda belum dibaca.':''
+    return rows.length?'\nBertanda belum dibaca: '+rows.length+' chat, yaitu '+rows.map(i=>'['+numbers.get(i.key)+']').join(' ')+'. Chat lain yang terlihat tidak bertanda belum dibaca. Chat di bawahnya baru terlihat setelah digulir, jadi sebut ini hitungan yang terlihat.':''
   }
   const full=view=>safe('Jendela: '+view.title+(view.host?' · '+view.host:'')+(view.text?'\nTulisan: '+view.text:'')+'\nElemen:\n'+(view.items.slice(0,110).map(line).join('\n')||'(tidak ada yang bisa dipakai)')+(view.items.length>110?'\n… '+(view.items.length-110)+' elemen lain. Gulir untuk melihatnya.':'')+unread(view))
   // Only what changed is sent after a step. That is what matters, and it keeps free plans within their limits.

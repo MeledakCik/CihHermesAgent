@@ -49,7 +49,7 @@ async function preview(theme,width,bar,layer){
   layer.setBounds({...layer.getBounds(),width,height})
   await delay(120)
   await js(layer,'document.querySelector("#pointer").style.transform="translate3d('+pos.x+'px,'+pos.y+'px,0)"')
-  await js(layer,'document.querySelector("#pointer").classList.add("target")')
+  await js(layer,'document.querySelector("#pointer").className="own"')
   await delay(450)
   assert.equal(await js(bar,'document.documentElement.scrollWidth===innerWidth && document.querySelector("strong").scrollWidth<=document.querySelector("strong").clientWidth'),true)
   const parts=[(await capture(layer)).toDataURL(),(await capture(bar)).toDataURL()]
@@ -85,14 +85,16 @@ async function run(){
   }
   const point={x:display.bounds.x+155,y:display.bounds.y+210}
   session.point('native',point)
-  await delay(90)
-  assert.equal(await js(layer,'document.querySelector(".target")?.style.transform'),'translate3d(155px, 210px, 0px)')
-  // The marker expires at 720 ms and the tracking loop refreshes every 32 ms.
-  // Poll for the next actual frame instead of sampling inside a refresh interval.
-  const deadline=Date.now()+1050
-  while(Date.now()<deadline&&await js(layer,'!!document.querySelector(".target")'))await delay(25)
-  assert.equal(await js(layer,'!!document.querySelector(".target")'),false)
-  console.log('PASS: non-focusable full display, marker position, return to cursor, rapid restart')
+  // The assistant's own cursor travels there and stays, whatever the person does with the mouse.
+  await delay(900)
+  const spot='document.querySelector(".own")?.style.transform'
+  assert.equal(await js(layer,spot),'translate3d(155px, 210px, 0px)')
+  session.point('native',{...point,x:point.x+600})
+  await delay(110)
+  if(!process.argv.includes('--reduced'))assert.notEqual(await js(layer,spot),'translate3d(755px, 210px, 0px)')
+  await delay(1000)
+  assert.equal(await js(layer,spot),'translate3d(755px, 210px, 0px)')
+  console.log('PASS: non-focusable full display, own cursor travels and stays, rapid restart')
   session.show('native','Membuka aplikasi','prepare')
   session.show('native','Menjalankan perintah','terminal')
   assert.equal(layer,frame())

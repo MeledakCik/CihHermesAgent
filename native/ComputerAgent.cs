@@ -108,7 +108,17 @@ static partial class CikControls {
         string text="";
         foreach(var w in words.Where(w=>!labels.Contains(w))){if(text.Length+w.Length>2600)break;text+=(text==""?"":" | ")+w;}
         return new{handle=s.handle.ToInt64(),title=Short(TitleOf(s.handle),90),host=s.host,text=text,
-            items=things.Select(t=>new{key=t.key,kind=t.kind,label=t.label,value=t.value,state=t.state,ask=t.ask}).ToArray()};
+            items=things.Select(t=>new{key=t.key,kind=t.kind,label=t.label,value=t.value,state=t.state,ask=t.ask,at=Place(s,t.node)}).ToArray()};
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Spot{public int X,Y;}
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Spot p);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
+    // Only for the cursor on the screen. It never reaches a model.
+    static object Place(Scope s,AutomationElement e){
+        var r=e.Cached.BoundingRectangle;
+        if(r.IsEmpty||Double.IsInfinity(r.Width)||Double.IsInfinity(r.Left)||r.Width<2||r.Height<2)return null;
+        var p=new Spot{X=(int)(r.Left+r.Width/2),Y=(int)(r.Top+r.Height/2)};
+        return new{x=p.X,y=p.Y,width=(int)r.Width,height=(int)r.Height,covered=GetAncestor(WindowFromPoint(p),2)!=GetAncestor(s.handle,2)};
     }
     // Chooses a line of a classic single-choice list in the background, and tells its window as a click would.
     static bool Choose(Scope s,AutomationElement item){

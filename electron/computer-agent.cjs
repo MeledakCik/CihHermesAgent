@@ -136,6 +136,13 @@ function createHands(ctx){
   const pick=n=>{const item=byNumber.get(n);if(!item||!seen)throw Error('Nomor '+n+' belum pernah ditampilkan. Pakai komputer_lihat.');return item}
   async function act(item,op,text,allow=false){
     if(!ctx.valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
+    // The cursor on the screen goes there first, so the person sees what is about to happen. Their own mouse stays free.
+    if(item?.at&&ctx.point){
+      await ctx.indicatorReady?.()
+      const ms=ctx.point({...item.at,text:op!=='klik',quiet:true},true)
+      if(ms)await delay(ms+40,undefined,{signal:ctx.signal})
+      ctx.press?.()
+    }
     const result=await call({action:'step',op,key:item?.key||'',label:item?.label||'',text:text||'',allow,host:current==='chrome'?host:''})
     if(result.error==='occupied')throw Error('Kolom sudah berisi. Kalau memang harus diganti, panggil lagi dengan ganti=true.')
     if(result.error)throw problem(result.error)

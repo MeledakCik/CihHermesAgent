@@ -4,8 +4,9 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
-### Cik Hermes 0.18.0
+### Cik Hermes 0.19.0
 
+- **Terlihat saat bekerja.** Tepi layar menyala biru dan Cik Hermes punya kursor sendiri yang bergerak ke tombol yang dipakai. Mouse kamu tetap bebas. Kursornya memudar kalau jendela tujuannya sedang tertutup jendela lain. Kalau Windows diatur tanpa animasi, kursornya langsung pindah.
 - **Bekerja sendiri di aplikasi.** Tulis tujuannya, misalnya `isi nama Budi dan pilih kota Garut di aplikasi Data Warga`, lalu Cik Hermes melihat jendelanya, memilih langkah, dan mengulang sampai selesai. Langkahnya tampil live dengan tombol Stop. Ia membaca isi jendela lewat Windows, bukan screenshot, dan tidak memakai mouse. Tiap aplikasi dan aksi penting minta izin dulu. Perlu API key yang mendukung tool atau otak lokal.
 - **Tutup dan kecilkan aplikasi** lewat `tutup paint` atau `kecilkan chrome`.
 - **cik-flash-v1 dan cik-pro-v1**: model bawaan sekarang punya mode cepat dan mode teliti, dengan tabel perbandingan hasil tes di Pengaturan. Keduanya memilih model yang kamu sambungkan, bukan model latihan sendiri.

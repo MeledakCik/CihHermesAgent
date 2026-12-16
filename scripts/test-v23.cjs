@@ -74,3 +74,20 @@ test('a long list of computer steps is kept with the chat without private names'
   assert.equal(rows.length,12);assert.equal(rows[0].label,'Klik')
   assert.equal(planner.cleanRows(Array.from({length:12},()=>({key:'openApp',state:'done'}))).length,0)
 })
+test('the cursor moves like a hand and ends exactly where it should',()=>{
+  const {humanPath,landing}=require('../electron/cursor-path.cjs')
+  for(let i=0;i<300;i++){
+    const to={x:Math.round(Math.random()*1900),y:Math.round(Math.random()*1000)},{ms,points}=humanPath({x:400,y:300},to)
+    assert.deepEqual(points.at(-1),[to.x,to.y]);assert.ok(ms<=680)
+    for(const [x,y] of points)assert.ok(x>-250&&y>-250&&x<2200&&y<1300)
+    const p=landing(to,{width:80,height:24});assert.ok(Math.abs(p.x-to.x)<=16&&Math.abs(p.y-to.y)<=5)
+  }
+})
+test('the cursor gets there before the step is sent, and positions stay out of what the model reads',async()=>{
+  const order=[],a=setup({items:[item('a','tombol','Cari',{at:{x:4321,y:8765,width:90,height:30,covered:false}})]})
+  const ctx={signal:AbortSignal.timeout(9000),valid:()=>true,activity(){},emit(){},open:async()=>true,where:'',ask:async()=>true,point:()=>{order.push('gerak');return 30},press:()=>order.push('tekan'),
+    link:q=>({close(){},inspect:async()=>{if(q.action==='apps')return {items:[],apps:['Form']};if(q.action==='step'){order.push('klik');return {sent:true,changed:true}}return {handle:'1',title:'Form',host:'',text:'',items:[item('a','tombol','Cari',{at:{x:4321,y:8765,width:90,height:30}})]}}})}
+  const hands=agent.createHands(ctx),text=await hands.perform('komputer.lihat',{app:'Form'})
+  assert.doesNotMatch(text,/4321|8765/);assert.equal(a.sent.length,0)
+  await hands.perform('komputer.klik',{nomor:1});assert.deepEqual(order,['gerak','tekan','klik'])
+})

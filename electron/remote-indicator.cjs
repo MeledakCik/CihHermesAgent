@@ -2,6 +2,7 @@ const path = require('node:path')
 const { BrowserWindow, screen, ipcMain, globalShortcut } = require('electron')
 
 const planner=require('./planner.cjs')
+const {humanPath,landing}=require('./cursor-path.cjs')
 const visualKinds = new Set(['desktop','browser','practice','observe','prepare'])
 const boundsKey = ({x,y,width,height}) => [x,y,width,height].join(',')
 const inside = ({x,y},r) => x>=r.x && x<r.x+r.width && y>=r.y && y<r.y+r.height
@@ -28,7 +29,7 @@ function surface(title,bounds,preload,interactive) {
 
 function createRemoteIndicator(stop,quitting=()=>false) {
   const tasks=new Map()
-  let control,layer,frameTimer,displayKey,previous
+  let control,layer,frameTimer,displayKey,previous,glided,spot
   const key='CommandOrControl+Shift+F12'
   let hotkey=false
   function arm(enabled){
@@ -42,26 +43,37 @@ function createRemoteIndicator(stop,quitting=()=>false) {
   function releaseLayer(){
     clearInterval(frameTimer)
     const old=layer
-    layer=previous=frameTimer=null
+    layer=previous=frameTimer=glided=spot=null
     if(old&&!old.win.isDestroyed())old.win.destroy()
   }
   function follow(){
     const task=current()
     if(!task||!layer?.ready||!control?.ready)return
     const target=task.target?.until>Date.now()?task.target:null
-    const point=target||screen.getCursorScreenPoint()
+    // After its first step the assistant has a cursor of its own, which stays where it was used last.
+    const own=!task.remoteSession&&task.last
+    const point=target||own||screen.getCursorScreenPoint()
     const display=screen.getDisplayNearestPoint(point)
     const key=display.id+':'+boundsKey(display.bounds)+':'+boundsKey(display.workArea)
     if(key!==displayKey){
       displayKey=key
       layer.win.setBounds(display.bounds)
       control.win.setBounds(controlBounds(display.workArea))
-      previous=null
+      previous=glided=spot=null
     }
     const x=point.x-display.bounds.x,y=point.y-display.bounds.y
     if(previous?.x===x&&previous.y===y&&previous.target===target)return
     previous={x,y,target}
-    layer.win.webContents.send('indicator:point',{x,y,target:!!target,box:target?.box})
+    const box=target?.box&&{x,y,...target.box}
+    if(!own)return layer.win.webContents.send('indicator:point',{x,y,box,hidden:!task.remoteSession})
+    layer.win.webContents.send('indicator:box',{box:own.quiet?undefined:box})
+    if(glided===own)return
+    glided=own
+    const mouse=screen.getCursorScreenPoint(),edge=display.bounds
+    const from=spot||(inside(mouse,edge)?{x:mouse.x-edge.x,y:mouse.y-edge.y}:{x:edge.width/2,y:edge.height/2}),to=landing({x,y},own.box)
+    const {ms,points}=humanPath(from,to,{width:own.box?Math.min(own.box.width,own.box.height):40})
+    spot=to;own.ms=ms
+    layer.win.webContents.send('indicator:glide',{path:points,ms,text:!!own.text,covered:!!own.covered})
   }
   function publish(){
     const task=current()
@@ -153,7 +165,7 @@ function createRemoteIndicator(stop,quitting=()=>false) {
       const remoteSession=kind==='prepare'||!!old?.remoteSession
       const visual=remoteSession||visualKinds.has(kind)
       tasks.delete(id)
-      tasks.set(id,{id,label,kind,targetApp,remoteSession,visual,paused:old?.paused,start:old?.start??Date.now(),target:visual?old?.target:null})
+      tasks.set(id,{id,label,kind,targetApp,remoteSession,visual,paused:old?.paused,start:old?.start??Date.now(),target:visual?old?.target:null,last:visual?old?.last:null})
       render()
     },
     async ready(id){
@@ -172,9 +184,13 @@ function createRemoteIndicator(stop,quitting=()=>false) {
         const ratio=physical&&process.platform==='win32'?screen.getDisplayNearestPoint(point).scaleFactor:1
         box={width:Math.min(2400,Math.round(position.width/ratio)),height:Math.min(1400,Math.round(position.height/ratio))}
       }
+      task.last={...point,box,text:position.text===true,covered:position.covered===true,quiet:position.quiet===true}
       task.target={...point,box,until:Date.now()+(position.preview?1600:720)}
       follow()
+      // How long the cursor needs to get there, for who wants to wait for it.
+      return task.last.ms||0
     },
+    press(id){if(current()?.id===id&&layer?.ready&&spot)layer.win.webContents.send('indicator:press')},
     hide(id){
       if(tasks.delete(id))render()
     }

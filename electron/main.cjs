@@ -1325,6 +1325,7 @@ function startChat(event, request) {
     }
     const controls={folder:workspace,learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
+      press:()=>remoteIndicator.press(requestId),
       indicatorReady:()=>remoteIndicator.ready(requestId),
       activity:(label,kind,targetApp,tracked)=>send('activity',label,kind,targetApp,tracked),agent:request.mode==='agent'&&settings.mode==='agent',
       timeout:Math.min(settings.budgetMinutes,15)*60000}
@@ -1380,7 +1381,7 @@ function startChat(event, request) {
           used=row.provider
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
-        },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,
+        },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
           open:name=>runQuick({op:'open',name}),
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{

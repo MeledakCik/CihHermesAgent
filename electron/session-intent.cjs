@@ -32,6 +32,8 @@ function sessionIntent(value, history = []) {
   if (reminderIntent(text) || personalIntent(text)) return null
   if (timelineIntent(text, history)) return null
   if (/\b(?:implement|debug|implementasi|desain|jelaskan|perbaiki|bikin|buatkan|buat|design|build|fix)\b.{0,50}\b(?:fitur|fungsi|halaman|dialog|komponen|kode|bug|page|component|form)\b/i.test(text)) return null
+  // “Cek ada pesan masuk” is about messages, not about signing in.
+  if (/\b(?:chat|pesan|dm|notif(?:ikasi)?|e-?mail|panggilan|telepon|wa)(?:ku)?\s+(?:(?:yang|baru|barusan)\s+)*masuk\b(?!\s+(?:akun|ke akun))/i.test(text)) return null
   const status = /\b(?:cek|check|periksa|status|sudah|masih|sudh|udah)\b/i.test(text)
   const logout = /\b(?:log\s*out|lgout|sign\s*out|keluar(?:kan)?)\b/i.test(text)
   const login = /\b(?:log\s*in|lgin|sign\s*in|masuk|autofill)\b/i.test(text)

@@ -200,4 +200,9 @@ async function runQuick(action,options={}){
   }
   return null
 }
-module.exports={quickIntent,runQuick,pickApp,clean,request}
+// Names in the Start menu, as far as they are known. The first call only starts reading them.
+function installed(){
+  if(process.platform==='win32')void startApps().catch(()=>{})
+  return (appCache?.apps||[]).map(app=>app?.Name).filter(Boolean)
+}
+module.exports={quickIntent,runQuick,pickApp,clean,request,installed}

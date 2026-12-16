@@ -27,7 +27,7 @@ const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
 const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
-const {quickIntent,runQuick}=require('./quick-actions.cjs')
+const {quickIntent,runQuick,installed:installedApps}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor}=require('./base-brain.cjs')
@@ -1387,7 +1387,7 @@ function startChat(event, request, {internal=false}={}) {
     // Work inside an app asks for that app, and again before anything that matters.
     // Work on the person's Android phone, over USB or Wireless debugging. It never touches this laptop's mouse.
     const phoneTask = !request.attachment && !builtin && !googleTask && phoneAgent.goal(request.prompt)
-    const computerTask = !request.attachment && !builtin && !googleTask && !phoneTask && computerAgent.goal(request.prompt)
+    const computerTask = !request.attachment && !builtin && !googleTask && !phoneTask && computerAgent.goal(request.prompt,{history:request.conversationHistory,installed:installedApps()})
     if (!builtin && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1997,7 +1997,7 @@ function startChat(event, request, {internal=false}={}) {
         return giveUp(await quotaMessage(quotas.accountOf(empty[0],account)))
       }
       if(!target&&cikMode==='base')throw new Error(!brainReady?'cik-base-v1 memakai otak lokal yang belum diunduh. Buka Pengaturan → Akun & model, lalu pilih Unduh di bagian Otak lokal.':
-        needsLocalInteraction?'cik-base-v1 belum bisa menjalankan tugas layar seperti ini. Awali dengan “pakai komputer:” dan sebutkan aplikasinya, atau pilih cik-flash-v1.':'Otak lokal belum bisa menjawab. Coba lagi, atau pilih cik-flash-v1.')
+        needsLocalInteraction?'cik-base-v1 belum bisa menjalankan tugas layar seperti ini. Sebutkan aplikasi dan yang mau dikerjakan, misalnya “lihat siapa yang chat di WA”, atau pilih cik-flash-v1.':'Otak lokal belum bisa menjawab. Coba lagi, atau pilih cik-flash-v1.')
       if(!target)throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model, lalu hubungkan ChatGPT (Codex) atau GitHub Copilot, atau simpan API key Claude, Gemini, atau provider lain.')
       if(attempt||target.id!=='codex')send('activity',cikHermes.label(target,cikMode)+' · '+router.labels[target.kind],'agent')
     }

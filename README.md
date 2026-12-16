@@ -8,6 +8,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 - **Tugas terjadwal.** Tulis “jadwalkan tiap hari jam 7 pagi: rangkum berita teknologi”. Cik Hermes menjalankannya sendiri dan hasilnya muncul sebagai notifikasi. Daftarnya ada di Pengaturan.
 - **8 tool baru.** Lihat dan hentikan program, jalankan JavaScript di folder proyek, cari chat lama, baca skill, ubah teks jadi suara, dan baca teks di gambar.
+- **Kontrol HP Android.** Sambungkan lewat kabel atau Wireless debugging di Pengaturan → HP, lalu tulis “pakai HP: buka WhatsApp”. Belum dicoba di HP sungguhan.
 - **Izin.** Kalau model sendiri yang mau membuat atau menghapus jadwal, atau mengirim cuplikan chat lama ke model online, kamu ditanya dulu.
 
 ### Cik Hermes 0.19.0

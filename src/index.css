@@ -610,3 +610,7 @@ body { min-width: 820px; }
 .google-steps summary { cursor: pointer; color: #ccdaec; }
 .google-steps ol { margin: 8px 0; padding-left: 18px; }
 .google-steps a { color: #8fb8f5; }
+
+.phone-wireless { display: grid; grid-template-columns: 1fr 120px auto; gap: 8px; margin-top: 10px; }
+.phone-wireless input { min-width: 0; padding: 8px 10px; border: 1px solid #2a333f; border-radius: 8px; background: #11161d; color: inherit; font: inherit; font-size: 12px; }
+.phone-wireless input:nth-of-type(3) { grid-column: 1 / 3; }

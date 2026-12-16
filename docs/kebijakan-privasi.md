@@ -55,6 +55,8 @@ Cik Hermes mengingat hal yang kamu ceritakan sendiri di chat, misalnya nama pang
 - Sandi, token, tautan, email, dan nomor panjang ditolak. Soal kesehatan, agama, keuangan, dan hubungan pribadi hanya disimpan kalau kamu memintanya dengan kata “ingat”.
 - Kamu bisa melihat, menghapus, atau mematikannya di Pengaturan, bagian Ingatan.
 
+**Kontrol HP** hanya berjalan saat kamu memintanya dan mengizinkannya untuk tugas itu. Cik Hermes membaca tulisan dan tombol di layar HP lewat adb, lalu mengirimnya ke model yang disebut di kartu izin. Dengan otak lokal, isi layar tetap di laptop. Aplikasi bank, dompet digital, dan sandi yang dikenali tidak dikendalikan. Alat adb diunduh dari Google setelah kamu setuju.
+
 **Tugas terjadwal** dan riwayat hasilnya disimpan terenkripsi di laptop saja, dan setiap hasil disimpan sebagai chat di laptop. Saat dijalankan, perintahnya dan hasil terakhir tugas itu diproses oleh model yang kamu pilih, seperti chat biasa.
 
 Kalau model online mau mencari di chat lamamu, Cik Hermes meminta izin dulu setiap kali, karena cuplikan yang cocok diproses oleh model itu.

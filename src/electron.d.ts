@@ -93,6 +93,8 @@ type HermesSettings = {
 type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
 
 type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
+type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'
+type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[] }
 type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string }
 
 type HermesBootstrap = {
@@ -189,6 +191,7 @@ interface Window {
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
     localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
+    phone: (op?: PhoneOp, first?: string, second?: string) => Promise<PhoneState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
     usageView: () => Promise<TokenUsageView>
     resetUsage: () => Promise<boolean>

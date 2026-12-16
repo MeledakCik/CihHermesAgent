@@ -191,6 +191,7 @@ contextBridge.exposeInMainWorld('hermes', {
   listSecurityAudit: () => ipcRenderer.invoke('security:audit-list'),
   google:(op='view')=>ipcRenderer.invoke('google:control',safeString(op,10)),
   localBrain:(op='view')=>ipcRenderer.invoke('brain:control',safeString(op,10)),
+  phone:(op='view',first='',second='')=>ipcRenderer.invoke('phone:control',safeString(op,10),safeString(first,80),safeString(second,6)),
   onLocalBrain:fn=>{
     const notify=(_,state)=>fn(state)
     ipcRenderer.on('brain:state',notify)

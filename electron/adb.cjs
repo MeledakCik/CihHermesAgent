@@ -1,0 +1,136 @@
+// Talks to an Android phone through Google's adb, over a USB cable or Wireless debugging.
+// Nothing is installed on the phone: adb only reads the screen's layout, takes pictures and sends taps and keys.
+const {execFile}=require('node:child_process')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+
+const exe=process.platform==='win32'?'adb.exe':'adb'
+const zip={win32:'windows',darwin:'darwin',linux:'linux'}[process.platform]||'windows'
+// Google's own download of platform-tools. It is only fetched after the person says yes.
+const download='https://dl.google.com/android/repository/platform-tools-latest-'+zip+'.zip'
+
+function candidates(dataDir){
+  const home=os.homedir(),list=[]
+  if(dataDir)list.push(path.join(dataDir,'platform-tools',exe))
+  for(const root of [process.env.ANDROID_HOME,process.env.ANDROID_SDK_ROOT,process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Android','Sdk'),path.join(home,'AppData','Local','Android','Sdk'),path.join(home,'Library','Android','sdk'),path.join(home,'Android','Sdk')])
+    if(root)list.push(path.join(root,'platform-tools',exe))
+  for(const dir of String(process.env.PATH||'').split(path.delimiter))if(dir)list.push(path.join(dir,exe))
+  return [...new Set(list)]
+}
+// The adb that is already on this laptop (Android Studio, PATH) or the one Cik Hermes downloaded.
+function locate(dataDir,exists=fs.existsSync){return candidates(dataDir).find(file=>exists(file))||''}
+
+function runner(file,{spawn=execFile}={}){
+  return (args,{signal,timeout=20000,binary=false}={})=>new Promise((resolve,reject)=>{
+    spawn(file,args,{signal,timeout,windowsHide:true,maxBuffer:32*1024*1024,encoding:binary?'buffer':'utf8'},(error,stdout,stderr)=>{
+      if(error){
+        const said=String(stderr||'').trim()||String(stdout||'').trim()
+        return reject(Object.assign(Error(said.slice(0,300)||error.message),{code:error.code}))
+      }
+      resolve(stdout)
+    })
+  })
+}
+
+// `adb devices -l` → [{serial,state,model,wireless}]
+function parseDevices(text){
+  return String(text).split(/\r?\n/).slice(1).map(line=>line.trim()).filter(Boolean).map(line=>{
+    const [serial,state,...rest]=line.split(/\s+/)
+    const info=Object.fromEntries(rest.map(part=>part.split(':')).filter(p=>p.length===2))
+    return {serial,state,model:(info.model||serial).replace(/_/g,' '),wireless:/:\d+$|_adb-tls-connect/.test(serial)}
+  }).filter(d=>d.serial&&d.state)
+}
+
+const address=/^(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}$/
+const quote=text=>"'"+String(text).replace(/'/g,"'\\''")+"'"
+// `input text` takes ASCII only. %s stands for a space there and nothing escapes it, so a piece always ends after a
+// percent sign. Short pieces also keep the phone's input from dropping letters.
+function typable(text){
+  const value=String(text)
+  if(/[^\x20-\x7E]/.test(value))return null
+  return (value.match(/[^%]{0,39}%|[^%]{1,40}/g)||[]).map(part=>part.replace(/ /g,'%s'))
+}
+const keys={kembali:'KEYCODE_BACK',back:'KEYCODE_BACK',beranda:'KEYCODE_HOME',home:'KEYCODE_HOME',terbaru:'KEYCODE_APP_SWITCH',recent:'KEYCODE_APP_SWITCH',enter:'KEYCODE_ENTER',hapus:'KEYCODE_DEL'}
+
+function createAdb({file,run=runner(file)}){
+  const adb=(args,opts)=>run(args,opts)
+  const on=serial=>['-s',serial]
+  return {
+    file,
+    version:opts=>adb(['version'],opts).then(t=>/version ([\d.]+)/.exec(t)?.[1]||''),
+    devices:async opts=>parseDevices(await adb(['devices','-l'],opts)),
+    async pair(host,code,opts){
+      if(!address.test(host))throw Error('Alamat pairing harus berbentuk 192.168.x.x:port, seperti yang muncul di HP.')
+      if(!/^\d{6}$/.test(String(code)))throw Error('Kode pairing berisi 6 angka.')
+      const said=await adb(['pair',host,String(code)],{...opts,timeout:30000})
+      if(!/success/i.test(said))throw Error(said.trim().slice(0,200)||'Pairing gagal.')
+      return said.trim()
+    },
+    async connect(host,opts){
+      if(!address.test(host))throw Error('Alamat harus berbentuk 192.168.x.x:port, dari layar Wireless debugging di HP.')
+      const said=await adb(['connect',host],{...opts,timeout:20000})
+      if(/unable|failed|cannot|refused/i.test(said))throw Error(said.trim().slice(0,200))
+      return said.trim()
+    },
+    disconnect:(host,opts)=>adb(['disconnect',host],opts),
+    shell:(serial,command,opts)=>adb([...on(serial),'shell',command],opts),
+    // The screen's layout as XML: every text, button and field with its place on the screen.
+    async layout(serial,opts){
+      let xml=String(await adb([...on(serial),'exec-out','uiautomator','dump','/dev/tty'],{...opts,timeout:25000}).catch(()=>''))
+      if(!xml.includes('<hierarchy')){
+        await adb([...on(serial),'shell','uiautomator dump /sdcard/cikhermes_ui.xml'],{...opts,timeout:25000})
+        xml=String(await adb([...on(serial),'exec-out','cat','/sdcard/cikhermes_ui.xml'],opts))
+        adb([...on(serial),'shell','rm -f /sdcard/cikhermes_ui.xml'],opts).catch(()=>{})
+      }
+      const start=xml.indexOf('<?xml')>=0?xml.indexOf('<?xml'):xml.indexOf('<hierarchy'),end=xml.lastIndexOf('</hierarchy>')
+      if(start<0||end<0)throw Error('Layar HP belum bisa dibaca. Pastikan HP tidak terkunci.')
+      return xml.slice(start,end+12)
+    },
+    screenshot:(serial,opts)=>adb([...on(serial),'exec-out','screencap','-p'],{...opts,binary:true,timeout:25000}),
+    async state(serial,opts){
+      const text=String(await adb([...on(serial),'shell','dumpsys window | grep -E "mCurrentFocus|mDreamingLockscreen|mShowingLockscreen|isStatusBarKeyguard|mAwake"'],opts).catch(()=>''))
+      const focus=/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)\/?([\w.$]*)/.exec(text)
+      return {pkg:focus?.[1]||'',awake:!/mAwake=false/.test(text),locked:/(?:mShowingLockscreen|isStatusBarKeyguard|mDreamingLockscreen)=true/.test(text)}
+    },
+    tap:(serial,x,y,opts)=>adb([...on(serial),'shell','input tap '+Math.round(x)+' '+Math.round(y)],opts),
+    hold:(serial,x,y,opts)=>adb([...on(serial),'shell','input swipe '+Math.round(x)+' '+Math.round(y)+' '+Math.round(x)+' '+Math.round(y)+' 700'],opts),
+    swipe:(serial,from,to,ms=300,opts)=>adb([...on(serial),'shell','input swipe '+[from.x,from.y,to.x,to.y].map(Math.round).join(' ')+' '+ms],opts),
+    async type(serial,text,opts){
+      const parts=typable(text)
+      if(!parts)throw Error('Teks ini punya huruf khusus atau emoji yang belum bisa diketik lewat kabel. Pakai huruf biasa saja.')
+      for(const part of parts)await adb([...on(serial),'shell','input text '+quote(part)],opts)
+    },
+    async key(serial,name,opts){if(!Object.hasOwn(keys,name))throw Error('Tombol HP tidak dikenal.');return adb([...on(serial),'shell','input keyevent '+keys[name]],opts)},
+    clear:(serial,count,opts)=>adb([...on(serial),'shell','input keyevent KEYCODE_MOVE_END'+' KEYCODE_DEL'.repeat(Math.min(400,count))],opts),
+    async packages(serial,opts){
+      const text=String(await adb([...on(serial),'shell','cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER'],opts).catch(()=>''))
+      const list=[...new Set([...text.matchAll(/^\s*([\w.]+)\/[\w.$]+\s*$/gm)].map(m=>m[1]))]
+      if(list.length)return list
+      return String(await adb([...on(serial),'shell','pm list packages'],opts)).split(/\r?\n/).map(l=>l.replace(/^package:/,'').trim()).filter(Boolean)
+    },
+    async launch(serial,pkg,opts){if(!/^[\w.]+$/.test(pkg))throw Error('Nama aplikasi tidak valid.');return adb([...on(serial),'shell','monkey -p '+pkg+' -c android.intent.category.LAUNCHER 1'],opts)},
+    intent:(serial,action,opts)=>adb([...on(serial),'shell','am start -a '+action],opts),
+    wake:(serial,opts)=>adb([...on(serial),'shell','input keyevent KEYCODE_WAKEUP'],opts),
+  }
+}
+
+// Downloads Google's platform-tools into the app's own folder. Windows uses its built-in unzip.
+async function install(dataDir,{request=fetch,signal,unzip}={}){
+  const target=path.join(dataDir,'platform-tools',exe)
+  if(fs.existsSync(target))return target
+  const response=await request(download,{signal})
+  if(!response.ok)throw Error('Unduhan adb gagal ('+response.status+').')
+  const archive=path.join(dataDir,'platform-tools.zip')
+  fs.mkdirSync(dataDir,{recursive:true})
+  fs.writeFileSync(archive,Buffer.from(await response.arrayBuffer()))
+  try{
+    await (unzip||(async(from,to)=>{
+      const literal=value=>"'"+String(value).replace(/'/g,"''")+"'"
+      const ps='Expand-Archive -LiteralPath '+literal(from)+' -DestinationPath '+literal(to)+' -Force'
+      await new Promise((resolve,reject)=>execFile(process.platform==='win32'?'powershell.exe':'unzip',process.platform==='win32'?['-NoProfile','-Command',ps]:['-o',from,'-d',to],{windowsHide:true,signal},e=>e?reject(e):resolve()))
+    }))(archive,dataDir)
+  }finally{fs.rmSync(archive,{force:true})}
+  if(!fs.existsSync(target))throw Error('adb tidak ditemukan setelah diunduh.')
+  return target
+}
+
+module.exports={createAdb,runner,locate,candidates,install,download,parseDevices,typable,keys,address}

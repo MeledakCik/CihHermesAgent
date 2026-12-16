@@ -49,6 +49,7 @@ const quotas=require('./quota.cjs')
 const fastLane=require('./fast-lane.cjs')
 const toolLane=require('./tool-lane.cjs')
 const computerAgent=require('./computer-agent.cjs')
+const phoneAgent=require('./phone-agent.cjs'),adbTools=require('./adb.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
 const copilotCli=require('./copilot-cli.cjs')
@@ -240,6 +241,20 @@ const scheduledJobs=createScheduledJobs({
   startsWithWindows:()=>!app.isPackaged||settingsCache?.startAtLogin===true,
   report:error=>recordProblem('main',error)})
 let localBrain
+// adb for phone use: the copy already on this laptop (Android Studio, PATH), or Google's platform-tools fetched after a yes.
+let phoneAdbFile=''
+function phoneAdb(){
+  phoneAdbFile=phoneAdbFile&&require('node:fs').existsSync(phoneAdbFile)?phoneAdbFile:adbTools.locate(app.getPath('userData'))
+  return phoneAdbFile?adbTools.createAdb({file:phoneAdbFile}):null
+}
+async function phoneBridge(askCard,signal){
+  const ready=phoneAdb()
+  if(ready)return ready
+  if(!await askCard({title:'Unduh adb dari Google?',info:'Untuk mengendalikan HP, Cik Hermes perlu adb (Android platform-tools, sekitar 15 MB) dari dl.google.com. Disimpan di folder data Cik Hermes.',button:'Unduh adb'}))
+    throw Object.assign(Error('Tanpa adb, Cik Hermes belum bisa mengendalikan HP. Kamu bisa mengunduhnya nanti di Pengaturan → HP.'),{refused:true})
+  phoneAdbFile=await adbTools.install(app.getPath('userData'),{signal})
+  return phoneAdb()
+}
 // Answers about the app itself. A newer copy is fetched at most once a day, after sign-in.
 let knowledge
 async function baseKnowledge(){
@@ -657,6 +672,7 @@ async function loadSettings() {
     if (!['default', 'copilot', 'codex', 'claude', 'gemini', 'deepseek', 'mistral', 'xai', 'groq', 'openai', 'openrouter', 'nous', 'local'].includes(settingsCache.modelProvider)) settingsCache.modelProvider = 'default'
     settingsCache.modelId = typeof settingsCache.modelId === 'string' ? settingsCache.modelId.slice(0,159) : ''
     settingsCache.localModel = typeof settingsCache.localModel === 'string' ? settingsCache.localModel.slice(0,159) : ''
+    settingsCache.phoneSerial = typeof settingsCache.phoneSerial === 'string' ? settingsCache.phoneSerial.slice(0,80) : ''
     settingsCache.apiKeys = settingsCache.apiKeys && typeof settingsCache.apiKeys === 'object' ? settingsCache.apiKeys : {}
     if (!['docker', 'local'].includes(settingsCache.sandbox)) settingsCache.sandbox = 'docker'
     settingsCache.startAtLogin = Boolean(settingsCache.startAtLogin)
@@ -1366,8 +1382,10 @@ function startChat(event, request, {internal=false}={}) {
     // Adding an event or sending a message has its own card with the full content.
     const googleTask = !request.attachment && !builtin && googleIntent(request.prompt)
     // Work inside an app asks for that app, and again before anything that matters.
-    const computerTask = !request.attachment && !builtin && !googleTask && computerAgent.goal(request.prompt)
-    if (!builtin && !googleTask && !computerTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
+    // Work on the person's Android phone, over USB or Wireless debugging. It never touches this laptop's mouse.
+    const phoneTask = !request.attachment && !builtin && !googleTask && phoneAgent.goal(request.prompt)
+    const computerTask = !request.attachment && !builtin && !googleTask && !phoneTask && computerAgent.goal(request.prompt)
+    if (!builtin && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
       send('error', 'Aksi sensitif terdeteksi (pembayaran, hapus, upload, deploy, atau perintah berisiko). Konfirmasi dengan menulis “approve” pada tugas baru sebelum dijalankan.')
@@ -1433,8 +1451,8 @@ function startChat(event, request, {internal=false}={}) {
       if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }
-    if(computerTask){
-      if(!controls.agent)throw Error('Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
+    if(computerTask||phoneTask){
+      if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
       const spent=await quotaStore.busy(),models=[]
       for(const id of [settings.modelProvider,...cikHermes.order.deep].filter((id,i,all)=>toolLane.lanes.includes(id)&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)){
         const key=settings.apiKeys[id],model=id===settings.modelProvider&&settings.modelId||await fastLane.modelFor(id,key,{mode:'pro'}).catch(()=>'')
@@ -1453,6 +1471,30 @@ function startChat(event, request, {internal=false}={}) {
       const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
       let used='',before=0
       const book=async()=>{if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      const waitFor=async card=>{
+        // The person may be working in another window.
+        send('activity','Menunggu izinmu di Cik Hermes','desktop')
+        if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
+        try{return await ask({...card,kind:'desktop'})}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.flashFrame(false)}
+      }
+      if(phoneTask){
+        const adb=await phoneBridge(waitFor,controller.signal)
+        send('provider','HP')
+        try{
+          const result=await phoneAgent.run({task:phoneTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+            used=row.provider
+            send('provider','HP · '+row.label)
+            send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
+          },ctx:{adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
+            emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
+            ask:waitFor}})
+          await outcome('phone.agent',true)
+          send('chunk',result.text);send('done');return
+        }catch(error){
+          if(!controller.signal.aborted)await outcome('phone.agent',false)
+          throw error
+        }finally{await book()}
+      }
       send('provider','Komputer')
       try{
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
@@ -3286,6 +3328,17 @@ app.whenReady().then(async () => {
     else if (op === 'cancel') return localBrain.cancel()
     else if (op === 'remove') return localBrain.remove()
     return localBrain.state()
+  })
+  // Settings → HP: which phones adb sees, pairing and connecting over Wireless debugging, and the phone to use.
+  trustedLocalHandler('phone:control', async (op, first, second) => {
+    const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : ''
+    if (op === 'install') { phoneAdbFile = await adbTools.install(app.getPath('userData')) }
+    const adb = phoneAdb()
+    if (adb && op === 'pair') await adb.pair(text(first, 40), text(second, 6))
+    if (adb && op === 'connect') await adb.connect(text(first, 40))
+    if (op === 'choose') await saveSettings({ phoneSerial: text(first, 80) })
+    const devices = adb ? await adb.devices().catch(() => []) : []
+    return { adb: !!adb, devices, chosen: (await loadSettings()).phoneSerial || '' }
   })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })

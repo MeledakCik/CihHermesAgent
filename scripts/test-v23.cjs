@@ -120,3 +120,8 @@ test('text search covers big logs and says which folders stay closed',async()=>{
     await assert.rejects(toolkit.call('text.search',{text:'x1',folder:'tidakada'},ctx),/tidak ditemukan/)
   }finally{fs.rmSync(folder,{recursive:true,force:true})}
 })
+test('asking for a website goes to a model that can write files',()=>{
+  const {fits}=require('../electron/fast-lane.cjs'),direct=text=>fits({provider:'groq',kind:'normal',text})
+  for(const text of ['buatkan website warung kopi','bikin landing page toko bunga','buatin situs portofolio','buat sebuah web kopi'])assert.equal(direct(text),false,text)
+  for(const text of ['apa itu website','buatkan puisi tentang kopi'])assert.equal(direct(text),true,text)
+})

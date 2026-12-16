@@ -2,7 +2,7 @@
 // start of a full agent runtime, which takes several seconds. Tasks that need tools still use the runtime.
 const {sources,list}=require('./model-sources.cjs')
 const lanes=['groq','gemini','openai','deepseek','mistral','xai','openrouter','local']
-const needsTools=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|terminal|perintah|jalankan|buka|klik|ketik|install|pasang|edit|ubah|perbaiki|hapus|simpan|buat(?:kan)? (?:app|aplikasi|web|halaman)|commit|deploy|build|tes|uji|screenshot|layar|browser|tab|mcp)\b/i
+const needsTools=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|terminal|perintah|jalankan|buka|klik|ketik|install|pasang|edit|ubah|perbaiki|hapus|simpan|(?:buat|bikin)(?:kan|in)? (?:(?:sebuah|satu) )?(?:app|aplikasi|web|website|situs|landing ?page|halaman)|commit|deploy|build|tes|uji|screenshot|layar|browser|tab|mcp)\b/i
 // An analysis that only needs a written answer also goes straight to the provider. The agent runtime adds about
 // 10,000 tokens to every request, more than free plans such as Groq's accept.
 const work=/\b(?:migrasi|arsitektur|implementasi|refactor|debug|aplikasi|riset|audit|bangun)\b/i

@@ -66,6 +66,21 @@ async function pick(dir){
 }
 const unbuilt=found=>found.next?'Proyek Next.js ini belum punya hasil statis. Tambahkan `output: "export"` di next.config, jalankan build, lalu publikasikan lagi. Fitur server tidak ikut jalan di link ini.'
   :'Website ini perlu di-build dulu. Ketik **jalankan skrip build**, lalu publikasikan lagi.'
+const unchanged='Belum ada file website yang berubah, jadi belum ada yang dipublikasikan. Kalau isinya sudah benar, ketik **publikasikan web ini**.'
+// When a visitor's copy last changed. Looks at any file of the site, because an edit often leaves index.html alone.
+async function changedAt({dir,at}){
+  const dirs=[dir]
+  let newest=at,seen=0
+  for(let i=0;i<dirs.length&&seen<4000;i++)for(const entry of await fs.readdir(dirs[i],{withFileTypes:true}).catch(()=>[])){
+    if(++seen>4000)break
+    if(entry.name.startsWith('.')||closed.test(entry.name))continue
+    const full=path.join(dirs[i],entry.name)
+    if(entry.isDirectory())dirs.push(full)
+    else if(entry.isFile())newest=Math.max(newest,(await fs.stat(full)).mtimeMs)
+  }
+  return newest
+}
+// since: only a website that changed after that moment, so an older one is never published in its place.
 async function findSite(folder,part,{since=0}={}){
   const root=await fs.realpath(folder)
   if(part){
@@ -77,25 +92,30 @@ async function findSite(folder,part,{since=0}={}){
     // A folder named as the build result is taken as it is.
     const found=output.includes(slash(rel))&&await indexOf(real)?{dir:real,built:true,at:(await indexOf(real)).mtimeMs,project:path.dirname(real)}:await pick(real)
     if(!found)fail('Belum ada index.html di folder “'+plain(part,80)+'”.')
-    if(found.build)fail(unbuilt(found))
+    if(found.build||since&&await staleBuild(found))fail(unbuilt(found))
+    if(since&&await changedAt(found)<since)fail(unchanged)
     return {...found,root}
   }
   const here=await pick(root)
-  if(here&&!here.build&&here.at>=since)return {...here,root}
   const others=[]
   let waiting=here?.build?here:null
+  if(!since&&here&&!here.build)return {...here,root}
   for(const entry of (await fs.readdir(root,{withFileTypes:true})).slice(0,300)){
     if(!entry.isDirectory()||entry.name.startsWith('.')||closed.test(entry.name))continue
     const found=await pick(path.join(root,entry.name)).catch(()=>null)
     if(found?.build)waiting??=found
-    else if(found&&found.at>=since)others.push(found)
+    else if(found&&since&&await staleBuild(found))waiting??=found
+    else if(found&&(!since||await changedAt(found)>=since))others.push(found)
   }
   if(others.length===1&&!here?.build)return {...others[0],root}
   if(others.length>1)fail('Ada beberapa website di proyek ini: '+few(others.map(row=>'**'+slash(path.relative(root,row.project))+'**'),8)+'. Sebutkan foldernya, misalnya “publikasikan folder '+slash(path.relative(root,others[0].project))+'”.')
-  // Nothing new since the given time: then any website in the project counts.
-  if(since&&(!here||here.build))return findSite(folder,part)
+  if(since&&here&&!here.build){
+    if(await staleBuild(here))fail(unbuilt(here))
+    // A new website in its own folder also changes the project around it, so that folder was looked at first.
+    if(await changedAt(here)>=since)return {...here,root}
+  }
   if(waiting)fail(unbuilt(waiting))
-  if(here)return {...here,root}
+  if(since&&here)fail(unchanged)
   fail('Belum ada website di proyek ini. Link publik butuh file index.html.')
 }
 async function walk(dir,signal){
@@ -234,6 +254,7 @@ function publishIntent(text){
   if(own&&!folder&&new RegExp('^'+put+'$').test(q)&&!/\b(?:depup|internet|publi[ck])\b/i.test(text))return null
   return {op:'publish',...(folder?{folder}:{}),...(name?{name}:{}),...(ttl?{hours:hours.find(h=>h>=ttl)||168}:{})}
 }
+// Saying where the result goes also keeps it from being answered as plain chat.
 // “Buatkan website kopi lalu publikasikan”: the model builds it, and the app publishes it afterwards with its own card.
 function splitPublish(text){
   if(typeof text!=='string'||text.length>20000)return null
@@ -242,7 +263,7 @@ function splitPublish(text){
   // “Jadwalkan …” and “ingatkan …” keep their whole sentence.
   if(!/^(?:buat|bikin|rancang|desain|ubah|perbaiki|ganti|tambah|update|perbarui|build|edit)\w*\b/.test(words(m[1])))return null
   const publish=publishIntent(m[2])||(new RegExp('^'+put+'$').test(words(m[2]))?{op:'publish'}:null)
-  return publish?.op==='publish'?{build:m[1].trim(),publish}:null
+  return publish?.op==='publish'?{build:m[1].trim().replace(/[.!]+$/,'')+'. Simpan hasilnya sebagai file di folder proyek ini.',publish}:null
 }
 
 function createPublisher({depup,read,write,request=globalThis.fetch}){
@@ -257,6 +278,7 @@ function createPublisher({depup,read,write,request=globalThis.fetch}){
     if(!await ask({kind:'model',title:'Sambungkan akun Depup?',info:'Browser akan membuka depup.cloud. Masuk di sana, lalu tekan Izinkan. Cukup sekali.',detail:'Cik Hermes hanya dipakai untuk mengelola website publikmu. Izinnya disimpan terenkripsi di laptop ini.',button:'Buka Depup'}))return false
     activity?.('Menunggu login Depup di browser','browser')
     await depup.connect({signal})
+    activity?.('Akun Depup tersambung','agent')
     return true
   }
   // A permission that ended is renewed in the same chat, once.

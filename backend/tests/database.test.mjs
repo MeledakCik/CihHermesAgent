@@ -35,7 +35,7 @@ test('migrations restore existing accounts and isolate data between signed-in us
   await setUser(alice)
   assert.deepEqual((await database.query('select display_name from public.portal_profiles')).rows, [{ display_name: 'Alice' }])
   // Everyone signed in can read the tool list. Only the project owner can change it.
-  assert.equal((await database.query('select id from public.tool_catalog where enabled')).rows.length, 65)
+  assert.equal((await database.query('select id from public.tool_catalog where enabled')).rows.length, 73)
   await assert.rejects(database.exec('update public.tool_catalog set enabled=false'), { code: '42501' })
   assert.equal((await database.query('select id from public.base_knowledge where enabled')).rows.length, 13)
   await assert.rejects(database.exec('update public.base_knowledge set enabled=false'), { code: '42501' })

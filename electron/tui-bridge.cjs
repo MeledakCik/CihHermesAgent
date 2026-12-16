@@ -8,14 +8,16 @@ const path=require('node:path')
 const {createHmac,randomBytes,randomUUID,timingSafeEqual}=require('node:crypto')
 
 const home=()=>path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),'CikHermes')
-const discoveryFile=()=>path.join(home(),'tui.json')
+const discoveryFile=()=>process.env.CIKHERMES_TUI_FILE||path.join(home(),'tui.json')
 const mac=(key,text)=>createHmac('sha256',key).update(text).digest('hex')
 const same=(a,b)=>typeof a==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
 
 function startTuiBridge({version,chat,status,conversations,jobs}){
   const key=randomBytes(32).toString('hex')
   const pipe=process.platform==='win32'?'\\\\.\\pipe\\cikhermes-tui-'+randomUUID():path.join(os.tmpdir(),'cikhermes-tui-'+randomUUID().slice(0,8)+'.sock')
+  const sockets=new Set()
   const server=net.createServer(socket=>{
+    sockets.add(socket)
     socket.setEncoding('utf8')
     socket.on('error',()=>{})
     const nonce=randomUUID()
@@ -67,18 +69,20 @@ function startTuiBridge({version,chat,status,conversations,jobs}){
         Promise.resolve().then(()=>fn(msg.params||{})).then(result=>write({id:msg.id,result:result??null}),error=>write({id:msg.id,error:String(error?.message||'Gagal.').slice(0,2000)}))
       }
     })
-    socket.on('close',()=>{clearTimeout(authTimer);for(const {run,asks} of runs.values()){asks.forEach(r=>r(false));run.cancel()}runs.clear()})
+    socket.on('close',()=>{sockets.delete(socket);clearTimeout(authTimer);for(const {run,asks} of runs.values()){asks.forEach(r=>r(false));run.cancel()}runs.clear()})
   })
   server.maxConnections=4
   server.on('error',()=>{})
   server.listen(pipe,()=>{
     try{
-      fs.mkdirSync(home(),{recursive:true})
+      fs.mkdirSync(path.dirname(discoveryFile()),{recursive:true})
       fs.writeFileSync(discoveryFile(),JSON.stringify({pipe,key,pid:process.pid,version}),{mode:0o600})
     }catch{}
   })
   const stop=()=>{
     server.close()
+    // Switching terminal access off also ends the terminals that are still connected.
+    for(const socket of sockets)socket.destroy()
     try{if(JSON.parse(fs.readFileSync(discoveryFile(),'utf8')).pid===process.pid)fs.rmSync(discoveryFile())}catch{}
   }
   return {stop}

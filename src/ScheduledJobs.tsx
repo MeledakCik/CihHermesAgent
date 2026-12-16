@@ -65,7 +65,7 @@ export function ScheduledJobs() {
         <label>Perintah<textarea ref={promptRef} rows={4} maxLength={2000} value={draft.prompt} placeholder="Contoh: Cari 5 berita terpenting tentang AI hari ini dan rangkum dengan sumbernya." onChange={e => setDraft({ ...draft, prompt: e.target.value })} /></label>
         <div className="scheduled-row">
           <label>Jadwal<input value={draft.when} maxLength={80} placeholder="tiap hari jam 07.00" onChange={e => setDraft({ ...draft, when: e.target.value })} /></label>
-          <label>Nama <i>(opsional)</i><input value={draft.name} maxLength={60} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+          <label><span>Nama <i>(opsional)</i></span><input value={draft.name} maxLength={60} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
         </div>
         <p className={'scheduled-preview ' + (preview ? preview.ok ? 'ok' : 'bad' : '')}>{preview ? preview.text : 'Contoh jadwal: tiap 2 jam · tiap senin jam 9 · hari kerja jam 8 · tiap tanggal 1 jam 8 · dalam 30 menit · 2026-12-31 20:00 · cron 0 9 * * 1-5'}</p>
         <details className="scheduled-more"><summary>Pilihan lain</summary>

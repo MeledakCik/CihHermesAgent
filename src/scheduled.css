@@ -22,7 +22,7 @@
 .scheduled-list { margin-top: 12px; }
 .scheduled-list li { align-items: flex-start; }
 .scheduled-list li.paused b { opacity: .7; }
-.scheduled-buttons { display: flex; gap: 2px; flex: 0 0 auto; }
+.scheduled-list li > .scheduled-buttons { display: flex; flex: 0 0 auto; gap: 2px; }
 .scheduled-buttons .icon-button:disabled { opacity: .4; cursor: default; }
 .scheduled-badge { margin-left: 8px; padding: 1px 6px; border-radius: 5px; font-style: normal; font-size: 10px; color: #191d23; background: #a1b4d1; vertical-align: 1px; }
 .scheduled-badge.muted { color: #c4cede; background: #2a333f; }

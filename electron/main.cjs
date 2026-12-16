@@ -339,6 +339,7 @@ const defaultSettings = () => ({
   mode: 'agent',
   sandbox: 'docker',
   startAtLogin: false,
+  terminalAccess: false,
   closeToTray: true,
   quickShortcut: 'Alt+Space',
   voiceSpeak: true,
@@ -676,6 +677,7 @@ async function loadSettings() {
     settingsCache.apiKeys = settingsCache.apiKeys && typeof settingsCache.apiKeys === 'object' ? settingsCache.apiKeys : {}
     if (!['docker', 'local'].includes(settingsCache.sandbox)) settingsCache.sandbox = 'docker'
     settingsCache.startAtLogin = Boolean(settingsCache.startAtLogin)
+    settingsCache.terminalAccess = settingsCache.terminalAccess === true
     // 0.9.0 keeps the app in the tray by default, so the mini bar and quick actions stay ready. Switching it off is kept.
     if (settingsCache.backgroundVersion !== 1) { settingsCache.closeToTray = true; settingsCache.backgroundVersion = 1 }
     settingsCache.closeToTray = Boolean(settingsCache.closeToTray)
@@ -728,6 +730,7 @@ async function saveSettings(next) {
   candidate.localModel = typeof candidate.localModel === 'string' ? candidate.localModel.trim().slice(0,159) : ''
   if (!['docker', 'local'].includes(candidate.sandbox)) candidate.sandbox = 'docker'
   candidate.startAtLogin = Boolean(candidate.startAtLogin)
+  candidate.terminalAccess = candidate.terminalAccess === true
   candidate.closeToTray = Boolean(candidate.closeToTray)
   if (!require('./mini-bar.cjs').shortcuts.includes(candidate.quickShortcut)) candidate.quickShortcut = 'Alt+Space'
   candidate.backgroundVersion = 1
@@ -2579,6 +2582,29 @@ async function deviceSummary() {
 }
 
 // Copilot's own CLI signs in with GitHub in the browser; Cik Hermes never sees the token.
+// Cik Hermes in the terminal: off until the person switches it on, because any program of the same
+// Windows account could use the pipe to read chats and start tasks.
+let tuiBridge,openTuiBridge
+async function terminalAccess(op){
+  if(op==='on'||op==='off'){
+    await saveSettings({terminalAccess:op==='on'})
+    if(op==='on')tuiBridge??=openTuiBridge()
+    else{tuiBridge?.stop();tuiBridge=undefined}
+  }
+  const node=findExecutable('node')
+  if(op==='open'){
+    if(!tuiBridge)throw Error('Aktifkan dulu akses dari terminal.')
+    if(!node)throw Error('Pasang Node.js 22 atau lebih baru dulu.')
+    const file=app.isPackaged?path.join(process.resourcesPath,'tui','cik.mjs'):path.join(__dirname,'..','tui','dist','cik.mjs')
+    if(!fsSync.existsSync(file))throw Error('Berkas terminal belum ada. Pasang ulang Cik Hermes.')
+    const terminal=spawn('powershell.exe',['-NoLogo','-NoExit','-Command','& $env:CIKHERMES_NODE $env:CIKHERMES_TUI'],{
+      detached:true,env:{...process.env,CIKHERMES_NODE:node,CIKHERMES_TUI:file},stdio:'ignore',windowsHide:false})
+    terminal.on('error',error=>console.error('Could not open the terminal:',error.message))
+    terminal.unref()
+  }
+  return {on:Boolean(tuiBridge),node:Boolean(node)}
+}
+
 function launchCopilotLogin() {
   const copilot = copilotCli.locate()
   const npmAvailable = Boolean(findExecutable('npm'))
@@ -3329,6 +3355,8 @@ app.whenReady().then(async () => {
     else if (op === 'remove') return localBrain.remove()
     return localBrain.state()
   })
+  // Settings → Terminal: the switch for the terminal UI and the button that opens it.
+  trustedLocalHandler('terminal:access', op => terminalAccess(op))
   // Settings → HP: which phones adb sees, pairing and connecting over Wireless debugging, and the phone to use.
   trustedLocalHandler('phone:control', async (op, first, second) => {
     const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -3512,8 +3540,8 @@ app.whenReady().then(async () => {
   app.once('will-quit', () => routines.stop())
   void reminders.start()
   void scheduledJobs.start()
-  // The terminal UI (npm run tui) reaches this app through a private pipe on this computer.
-  const tuiBridge=require('./tui-bridge.cjs').startTuiBridge({
+  // The terminal UI (tui/) reaches this app through a private pipe on this computer, only while it is switched on.
+  openTuiBridge=()=>require('./tui-bridge.cjs').startTuiBridge({
     version:app.getVersion(),
     chat:headlessChat,
     jobs:()=>scheduledJobs.view(),
@@ -3527,7 +3555,8 @@ app.whenReady().then(async () => {
       save:conversation=>serializeLocalStateWrite(()=>saveConversation(conversation)),
     },
   })
-  app.once('will-quit',()=>tuiBridge.stop())
+  if((await loadSettings()).terminalAccess)tuiBridge=openTuiBridge()
+  app.once('will-quit',()=>tuiBridge?.stop())
   // Timers stand still during sleep, so look at the clock as soon as the laptop wakes.
   require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick(); void scheduledJobs.tick() })
   app.once('will-quit', () => { reminders.stop(); scheduledJobs.stop(); toasts.dispose() })

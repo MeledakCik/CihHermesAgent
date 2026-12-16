@@ -6,6 +6,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ### Cik Hermes 0.20.0 (belum dirilis)
 
+- **Cik Hermes di terminal.** Aktifkan di Pengaturan → Cik Hermes di terminal, lalu tekan **Buka**. Model, akun, dan riwayatnya sama dengan aplikasi. Aksesnya mati sejak awal karena selama aktif, program lain di akun Windows yang sama juga bisa membaca chat dan memberi tugas. Perlu Node.js 22 atau lebih baru.
 - **Tugas terjadwal.** Tulis “jadwalkan tiap hari jam 7 pagi: rangkum berita teknologi”. Cik Hermes menjalankannya sendiri dan hasilnya muncul sebagai notifikasi. Daftarnya ada di Pengaturan.
 - **8 tool baru.** Lihat dan hentikan program, jalankan JavaScript di folder proyek, cari chat lama, baca skill, ubah teks jadi suara, dan baca teks di gambar.
 - **Kontrol HP Android.** Sambungkan lewat kabel atau Wireless debugging di Pengaturan → HP, lalu tulis “pakai HP: buka WhatsApp”. Belum dicoba di HP sungguhan.

@@ -20,6 +20,7 @@ import { AppSelect, type SelectOption } from './AppSelect'
 import { TokenUsage } from './TokenUsage'
 import { ModelSettings } from './ModelSettings'
 import { PhoneSettings } from './PhoneSettings'
+import { TerminalSettings } from './TerminalSettings'
 import { GoogleAccount } from './GoogleAccount'
 import { TrainingInvite } from './Privacy'
 import {OperationView,type LocalOperation} from './OperationView'
@@ -1349,6 +1350,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       <ModelSettings advanced={advanced} settings={settings} providers={providers} codexModels={codexModels} modelCatalog={modelCatalog} localModels={localModels} onPersist={onPersist} onRefresh={onRefreshProviders} refreshing={refreshingProviders}/>
       <GoogleAccount/>
       <PhoneSettings/>
+      <TerminalSettings/>
       {advanced&&<>{securitySnapshot && <section className="settings-card security-card">
         <div className="settings-card-heading"><div className="settings-icon blue"><ShieldCheck size={17} /></div><div><b>Keamanan aplikasi</b><p>Status integritas runtime lokal dan binding perangkat.</p></div></div>
         <div className="security-grid"><div><b>HWID binding</b><span>{securitySnapshot.hwid.slice(0,12)}••••</span></div><div><b>Integritas</b><span>{securitySnapshot.integrity}</span></div><div><b>Context isolation</b><span>{securitySnapshot.contextIsolation ? 'Aktif' : 'Tidak aktif'}</span></div><div><b>Sandbox</b><span>{securitySnapshot.sandbox ? 'Aktif' : 'Tidak aktif'}</span></div></div>

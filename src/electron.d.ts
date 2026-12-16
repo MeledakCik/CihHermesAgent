@@ -191,6 +191,7 @@ interface Window {
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
     localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
+    terminalAccess: (op?: 'view' | 'on' | 'off' | 'open') => Promise<{on: boolean; node: boolean}>
     phone: (op?: PhoneOp, first?: string, second?: string) => Promise<PhoneState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
     usageView: () => Promise<TokenUsageView>

@@ -38,3 +38,4 @@
 @media(prefers-reduced-motion:no-preference){.task-plan li[data-state=active] svg{animation:plan-spin 3s linear infinite}}
 @keyframes plan-spin{to{transform:rotate(360deg)}}
 @container(max-width:515px){.chat-column .launchpad{grid-template-columns:1fr;gap:0;margin-top:10px}.launchpad button{padding-block:7px}}
+.task-plan ol.computer-steps{max-height:232px;overflow-y:auto}

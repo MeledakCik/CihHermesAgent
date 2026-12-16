@@ -10,5 +10,5 @@ for(const file of ['CikControls','CikPractice','CikQuick','CikListen']){
   execFileSync(path.join(root,'csc.exe'),['/nologo','/optimize+','/platform:x64','/codepage:65001',file==='CikPractice'?'/target:winexe':'/target:exe',
     ...refs.map(r=>'/reference:'+path.join(root,r+'.dll')),'/out:'+path.join(out,file+'.exe'),
     path.resolve(__dirname,'../native',file+'.cs'),
-    ...(file==='CikControls'?['ChromeDashboard','ChromePage'].map(name=>path.resolve(__dirname,'../native/'+name+'.cs')):[])],{stdio:'inherit',windowsHide:true})
+    ...(file==='CikControls'?['ChromeDashboard','ChromePage','ComputerAgent'].map(name=>path.resolve(__dirname,'../native/'+name+'.cs')):[])],{stdio:'inherit',windowsHide:true})
 }

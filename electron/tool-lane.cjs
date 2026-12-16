@@ -181,15 +181,16 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
 }
 
 // perform(id,args) runs one tool and returns its text. steps is the most tool calls one task may make.
-async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
-  const offered=choose(asked,{agent,off})
+async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
+  // The computer agent brings its own tools and rules. There the same step can be needed more than once.
+  const offered=given||choose(asked,{agent,off})
   const tools=offered.map(tool=>({type:'function',function:{name:apiName(tool.id),description:tool.description,parameters:tool.schema}}))
-  const messages=[{role:'system',content:rules(agent)+hint(asked,offered)},{role:'user',content:prompt}]
+  const messages=[{role:'system',content:system||rules(agent)+hint(asked,offered)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
   let count=0,all='',told=false,closing=false
   const local=provider==='local'
-  if(local)steps=Math.min(steps,8)
+  if(local&&!given)steps=Math.min(steps,8)
   const answer=part=>{all+=part;onText(part)}
   for(let turn=0,retries=0;;){
     trim(messages,max)
@@ -197,7 +198,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     const next=meter&&turn?estimate(size(messages)+JSON.stringify(tools).length)+600:0
     const full=!!meter&&turn>0&&next>=meter.left
     if(full&&!told){told=true;messages.push({role:'user',content:'Batas token permintaan ini hampir habis. Jawab sekarang dengan hasil yang sudah ada, dan sebutkan bagian yang belum selesai.'})}
-    const last=count>=steps||turn>=25||told
+    const last=count>=steps||turn>=turns||told
     if(local&&last&&!told&&!closing){closing=true;messages.push({role:'user',content:'Jawab sekarang hanya dengan hasil tool di atas. Kalau hasilnya kosong atau kurang, katakan apa adanya.'})}
     let reply
     try{
@@ -215,7 +216,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
       }
       throw Object.assign(error,{text:all,count})
     }
-    turn++
+    turn++;if(given)retries=0
     if(!reply.calls.length||last){
       if(!reply.text.trim())throw Object.assign(Error('Model berhenti tanpa jawaban setelah '+count+' langkah.'),{text:all,count})
       if(reply.finish==='length'&&turn<25&&!meter?.over){
@@ -236,7 +237,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
         if(!tool)throw Error('Tool tidak tersedia.')
         if(count>=steps)throw Error('Batas langkah tercapai. Jawab dengan hasil yang sudah ada.')
         if(refused.has(same))throw Error('Pengguna sudah menolak langkah ini.')
-        if((seen.get(same)||0)>=(local?1:2)){if(local)count=steps;throw Error('Langkah yang sama sudah dijalankan. Pakai hasil sebelumnya.')}
+        if((seen.get(same)||0)>=(repeat||(local?1:2))){if(local&&!given)count=steps;throw Error('Langkah yang sama sudah dijalankan. Pakai hasil sebelumnya.')}
         let args
         try{args=JSON.parse(call.function.arguments||'{}')}catch{throw Error('Argumen harus berupa JSON.')}
         // Models often send null for an optional value.
@@ -259,4 +260,4 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     }
   }
 }
-module.exports={run,fits,only,isTask,wants,sum,choose,trim,unsupported}
+module.exports={lanes,run,fits,only,isTask,wants,sum,choose,trim,unsupported}

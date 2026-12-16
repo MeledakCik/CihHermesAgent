@@ -14,11 +14,13 @@ const labels={
   windowsType:'Isi kolom Windows',windowsClick:'Klik di Windows',windowsList:'Baca kontrol Windows',
   chromeType:'Isi kolom Chrome',chromeClick:'Klik di Chrome',chromeList:'Baca kontrol Chrome',
   chromeScroll:'Gulir halaman Chrome',windowsScroll:'Gulir jendela Windows',chromeTab:'Pilih tab Chrome',
+  komputerBuka:'Buka aplikasi',komputerLihat:'Lihat jendela',komputerKlik:'Klik',komputerKetik:'Isi kolom',komputerGulir:'Gulir',
   shopCreate:'Buat proyek toko sepatu',shopLaunch:'Jalankan pratinjau lokal',shopCheck:'Uji katalog dan keranjang'
 }
 const modes=new Set(['pending','active','done','stopped','failed'])
 function cleanRows(rows,closed=false){
-  if(!Array.isArray(rows)||rows.length<2||rows.length>6||rows.some(row=>!Object.hasOwn(labels,row?.key)||!modes.has(row.state)))return []
+  const computer=Array.isArray(rows)&&rows.length>0&&rows.every(row=>/^komputer/.test(row?.key))
+  if(!Array.isArray(rows)||!computer&&(rows.length<2||rows.length>6)||rows.length>40||rows.some(row=>!Object.hasOwn(labels,row?.key)||!modes.has(row.state)))return []
   return rows.map(({key,state,explicit})=>({key,label:labels[key],state:closed&&state==='active'?'stopped':state,...(explicit===true?{explicit:true}:{})}))
 }
 function local(key){return {kind:'local',key}}

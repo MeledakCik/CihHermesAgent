@@ -1003,7 +1003,7 @@ function ChatPage(props: {
                 <AgentActivity status={message.status} kind={message.activityKind} />
                 {message.activityKind && ['browser','desktop','terminal'].includes(message.activityKind) && <button className="stop-live" onClick={props.onCancel}><Square size={10} fill="currentColor"/>Hentikan</button>}
               </div>}
-              {message.trace?.length?<ActivityTrail rows={message.trace} latest={message===messages.at(-1)} onTraining={props.onTraining}/>:!message.status && !message.plan?.length && Boolean(message.steps?.length) && <details className="work-steps"><summary><Activity size={13}/>{message.steps?.length} langkah <ChevronDown size={12}/></summary><ol>{message.steps?.map((step,i) => <li key={i}>{step}</li>)}</ol></details>}
+              {message.trace?.length&&!message.plan?.some(row=>row.key.startsWith('komputer'))?<ActivityTrail rows={message.trace} latest={message===messages.at(-1)} onTraining={props.onTraining}/>:!message.status && !message.plan?.length && Boolean(message.steps?.length) && <details className="work-steps"><summary><Activity size={13}/>{message.steps?.length} langkah <ChevronDown size={12}/></summary><ol>{message.steps?.map((step,i) => <li key={i}>{step}</li>)}</ol></details>}
               {props.operation?.id===message.id&&<OperationView key={props.operation.token||message.id} task={props.operation} onClose={props.closeOperation}
                 onPick={draft||activeChat?undefined:command=>{
                   pendingPick.current=command

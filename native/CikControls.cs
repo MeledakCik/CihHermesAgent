@@ -18,6 +18,10 @@ sealed class Query {
     public string fixtureUrl {get;set;}
     public string action {get;set;}
     public string label {get;set;}
+    public string key {get;set;}
+    public string op {get;set;}
+    public string text {get;set;}
+    public bool allow {get;set;}
 }
 sealed class Scope {
     public IntPtr handle;
@@ -367,6 +371,11 @@ static partial class CikControls {
         }
         if(q!=null&&q.action=="apps"){Reply(new{apps=Taskbar(false).Select(w=>w.Value).Distinct().Take(40).ToArray()});return;}
         if(q!=null&&q.action=="front"&&Regex.IsMatch(q.app??"",@"^[\p{L}0-9 ._-]{1,64}$")){Switch();return;}
+        if(q!=null&&new[]{"look","step","manage"}.Contains(q.action)&&Regex.IsMatch(q.app??"",@"^[\p{L}0-9 ._-]{1,64}$")){
+            if(blocked.IsMatch(q.app)&&q.action!="manage"){Reply(new{error="blocked"});return;}
+            if(q.action=="look")Look();else if(q.action=="step")Step();else Manage();
+            return;
+        }
         if(q==null||!Regex.IsMatch(q.app,@"^[\p{L}0-9 ._-]{1,64}$")||!new[]{"list","type","click","scroll","tab"}.Contains(q.action))throw new ArgumentException();
         if(blocked.IsMatch(q.app)){Reply(new{error="blocked"});return;}
         var windows=Windows();

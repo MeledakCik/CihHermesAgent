@@ -262,4 +262,4 @@ async function runNative(intent,ctx){
     throw error
   }finally{channel?.close()}
 }
-module.exports={openApps,bringForward,nativeIntent,stepIn,runNative,bin,focusDashboard,chromePage}
+module.exports={connect,destination,openApps,bringForward,nativeIntent,stepIn,runNative,bin,focusDashboard,chromePage}

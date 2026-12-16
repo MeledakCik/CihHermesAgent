@@ -13,7 +13,8 @@ static class LatihanForm {
         y+=38;
         var list=new ListBox{AccessibleName="Kota",Left=20,Top=y,Width=180,Height=90};list.Items.AddRange(new object[]{"Bandung","Cimahi","Garut"});list.SelectedIndexChanged+=(s,e)=>say("Kota",""+list.SelectedItem);f.Controls.Add(list);
         int x=230;
-        Action<string,string> button=(text,id)=>{var b=new Button{Text=text,Left=x,Top=y,Width=170,Height=30};b.Click+=(s,e)=>say("klik",id);f.Controls.Add(b);y+=34;};
+        var total=new Label{Left=20,Top=y+100,Width=200};f.Controls.Add(total);
+        Action<string,string> button=(text,id)=>{var b=new Button{Text=text,Left=x,Top=y,Width=170,Height=30};b.Click+=(s,e)=>{say("klik",id);if(id=="hitung")total.Text="Total biaya: Rp45.000";};f.Controls.Add(b);y+=34;};
         int top=y;button("Hitung total biaya","hitung");button("Lanjut","lanjut1");button("Hapus data","hapus");
         x=410;y=top;button("Periksa data","periksa");button("Lanjut","lanjut2");
         y+=45;var off=new Button{Text="Proses",Left=230,Top=y,Width=170,Height=30,Enabled=false};f.Controls.Add(off);

@@ -46,6 +46,7 @@ const cikHermes=require('./cik-hermes.cjs')
 const quotas=require('./quota.cjs')
 const fastLane=require('./fast-lane.cjs')
 const toolLane=require('./tool-lane.cjs')
+const computerAgent=require('./computer-agent.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
 const copilotCli=require('./copilot-cli.cjs')
@@ -66,6 +67,7 @@ const { createToolRegistry } = require('./tool-registry.cjs')
 const { ensureDefaultSkills } = require('./skills-init.cjs')
 const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
+const { extractCredentialValues, redactCredentialText } = require('./redact.cjs')
 const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
 
@@ -455,30 +457,6 @@ function serializeLocalStateWrite(operation) {
 
 function validConversationId(id) {
   return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
-}
-
-function extractCredentialValues(text) {
-  const source = String(text || '')
-  const values = new Set()
-  for (const match of source.matchAll(/\b(?:password|passwd|pwd|pw|sandi|kata\s+sandi|otp)\b(?:\s*[:=]\s*|\s+)(?:"([^"]*)"|'([^']*)'|([^\s,;]+))/gi)) {
-    const value = match[1] ?? match[2] ?? match[3]
-    if (value && value.length >= 3) values.add(value)
-  }
-  for (const match of source.matchAll(/\b(?:username|user\s*name|nim|akun|login)\s+([^\s,;]+)(?=\s*[,;]|\s+(?:password|passwd|pwd|pw|sandi)\b)/gi)) {
-    if (match[1] && match[1].length >= 3) values.add(match[1])
-  }
-  return [...values]
-}
-
-function redactCredentialText(text, knownSecrets = []) {
-  let safe = String(text || '')
-  const secrets = [...new Set([...knownSecrets, ...extractCredentialValues(safe)])]
-    .filter((secret) => typeof secret === 'string' && secret.length >= 3)
-  for (const secret of secrets) safe = safe.split(secret).join('[disamarkan]')
-  safe = safe
-    .replace(/(\b(?:password|passwd|pwd|pw|sandi|kata\s+sandi)\b\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1[disamarkan]')
-    .replace(/(\b(?:username|user\s*name|nim|akun|login)\s+)[^\s,;]+(?=\s*[,;]|\s+(?:password|passwd|pwd|pw|sandi)\b)/gi, '$1[disamarkan]')
-  return safe
 }
 
 function sanitizeConversation(conversation) {
@@ -1310,7 +1288,9 @@ function startChat(event, request) {
     }
     // Adding an event or sending a message has its own card with the full content.
     const googleTask = !request.attachment && !builtin && googleIntent(request.prompt)
-    if (!builtin && !googleTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
+    // Work inside an app asks for that app, and again before anything that matters.
+    const computerTask = !request.attachment && !builtin && !googleTask && computerAgent.goal(request.prompt)
+    if (!builtin && !googleTask && !computerTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
       send('error', 'Aksi sensitif terdeteksi (pembayaran, hapus, upload, deploy, atau perintah berisiko). Konfirmasi dengan menulis “approve” pada tugas baru sebelum dijalankan.')
@@ -1368,6 +1348,53 @@ function startChat(event, request) {
     if(quick&&!(quick.op==='screenshot'&&visionIntent(request.prompt))){
       const text=await runQuick(quick)
       if(text)return respondLocal('Aksi cepat',text)
+    }
+    const windowTask=!attachment&&computerAgent.windowIntent(request.prompt)
+    if(windowTask){
+      if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
+      return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
+    }
+    if(computerTask){
+      if(!controls.agent)throw Error('Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
+      const spent=await quotaStore.busy(),models=[]
+      for(const id of [settings.modelProvider,...cikHermes.order.deep].filter((id,i,all)=>toolLane.lanes.includes(id)&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)){
+        const key=settings.apiKeys[id],model=id===settings.modelProvider&&settings.modelId||await fastLane.modelFor(id,key,{mode:'pro'}).catch(()=>'')
+        if(!model)continue
+        const row={provider:id,key,model,label:cikHermes.names[id],failed:error=>/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message)&&quotaStore.hit(id,error.message)}
+        models.push({...row,spare:error=>{const other=fastLane.spare(id,model,{message:error.message});return other&&{...row,model:other}}})
+      }
+      if(settings.modelProvider==='local')models.length=0
+      if(localBrain?.ready())models.push({provider:'local',label:'Otak lokal',use:task=>localBrain.use(task,controller.signal)})
+      const online=()=>models.some(row=>row.provider!=='local')
+      if(online()&&(await meter.check(settings.dailyTokens,4000)).over){
+        const brain=models.find(row=>row.provider==='local')
+        if(!brain)throw Error('Batas token untuk tugas hari ini tercapai. Hitungan mulai lagi besok, atau ubah batasnya di Pengaturan → Akun & model.')
+        models.length=0;models.push(brain)
+      }
+      const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
+      let used='',before=0
+      const book=async()=>{if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      send('provider','Komputer')
+      try{
+        const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+          used=row.provider
+          send('provider','Komputer · '+row.label)
+          send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
+        },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,
+          open:name=>runQuick({op:'open',name}),
+          emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
+          ask:async card=>{
+            // The person may be working in another window.
+            send('activity','Menunggu izinmu di Cik Hermes','desktop')
+            if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
+            try{return await ask(card)}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.flashFrame(false)}
+          }}})
+        await outcome('computer.agent',true)
+        send('chunk',result.text);send('done');return
+      }catch(error){
+        if(!controller.signal.aborted)await outcome('computer.agent',false)
+        throw error
+      }finally{await book()}
     }
     const basic=!attachment&&await baseAnswer(request.prompt,workspace)
     if(basic)return respondLocal('Cik Hermes lokal',basic)

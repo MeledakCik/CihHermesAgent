@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Check, CircleAlert, CircleDashed, ChevronDown, ArrowUpLeft, Pause, Play, Square, FolderSearch, MousePointer2, PanelsTopLeft, Globe2, TestTube2,Search} from 'lucide-react'
 import './planner.css'
 
@@ -21,9 +21,13 @@ const states={pending:'Menunggu',active:'Berjalan',done:'Selesai',failed:'Gagal'
 export function PlanView({rows,id,running,paused,hint}:{rows:PlanRow[];id?:string;running:boolean;paused?:boolean;hint?:string}){
   const [folded,fold]=useState<boolean>()
   const [note,notice]=useState('')
+  const list=useRef<HTMLOListElement>(null)
+  // The newest step stays in view while the work goes on.
+  useEffect(()=>{if(running&&list.current)list.current.scrollTop=list.current.scrollHeight},[rows.length,running])
   const done=rows.filter(row=>row.state==='done').length
   const open=!(folded??(!!id&&!running&&done===rows.length))
-  const title=running?paused?'Jeda sebelum langkah berikutnya':'Rencana kerja':done===rows.length?'Rencana selesai':rows.every(r=>r.state==='pending')?'Rencana siap':'Rencana terhenti'
+  const computer=rows.every(row=>row.key.startsWith('komputer'))
+  const title=computer?running?'Sedang bekerja di komputer':rows.some(r=>r.state==='stopped')?'Dihentikan':rows.at(-1)?.state==='failed'?'Berhenti di tengah':'Selesai di komputer':running?paused?'Jeda sebelum langkah berikutnya':'Rencana kerja':done===rows.length?'Rencana selesai':rows.every(r=>r.state==='pending')?'Rencana siap':'Rencana terhenti'
   async function toggle(){
     if(!id)return
     try{if(!await window.hermes.pausePlan(id,!paused))notice('Rencana sudah berakhir.')}
@@ -31,10 +35,10 @@ export function PlanView({rows,id,running,paused,hint}:{rows:PlanRow[];id?:strin
   }
   return <div className="task-plan">
     <div className="plan-title">
-      <button type="button" aria-expanded={open} onClick={()=>fold(open)}><ChevronDown size={14}/>{title}<small>{done}/{rows.length}</small></button>
+      <button type="button" aria-expanded={open} onClick={()=>fold(open)}><ChevronDown size={14}/>{title}<small>{computer?rows.length+' langkah':done+'/'+rows.length}</small></button>
       {id&&running&&(paused||rows.slice(1).some(row=>row.state==='pending'))&&<button className="pause-plan" type="button" onClick={()=>void toggle()} title="Jeda berlaku di antara langkah">{paused?<Play size={13}/>:<Pause size={13}/>}{paused?'Lanjut':'Jeda'}</button>}
     </div>
-    {open&&<ol>{rows.map(({key,state,label},i)=>{
+    {open&&<ol ref={list} className={computer?'computer-steps':undefined}>{rows.map(({key,state,label},i)=>{
       const shown=state==='active'&&!running?'stopped':state
       const Icon={done:Check,active:CircleDashed,pending:CircleDashed,failed:CircleAlert,stopped:Square}[shown]
       return <li key={i+key} data-state={shown}><Icon aria-label={states[shown]} size={14}/><span>{label}</span></li>

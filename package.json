@@ -1,7 +1,7 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.17.1",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
@@ -15,7 +15,7 @@
     "test:cloud": "node scripts/smoke-cloud.cjs",
     "test:security": "node scripts/smoke-security.cjs",
     "test:desktop": "node scripts/smoke-workbench.cjs",
-    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs scripts/test-v14.cjs scripts/test-v15.cjs scripts/test-v16.cjs scripts/test-v17.cjs scripts/test-v18.cjs scripts/test-v19.cjs scripts/test-v20.cjs scripts/test-v21.cjs scripts/test-v22.cjs",
+    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs scripts/test-v14.cjs scripts/test-v15.cjs scripts/test-v16.cjs scripts/test-v17.cjs scripts/test-v18.cjs scripts/test-v19.cjs scripts/test-v20.cjs scripts/test-v21.cjs scripts/test-v22.cjs scripts/test-v23.cjs",
     "test:activity": "node scripts/smoke-workbench.cjs --activity-only",
     "test:learning:live": "node scripts/smoke-workbench.cjs --live-learning",
     "test:planner": "node scripts/smoke-workbench.cjs --planner-only",
@@ -23,6 +23,7 @@
     "test:native-ui": "node scripts/smoke-workbench.cjs --native-only",
     "test:web": "node scripts/smoke-workbench.cjs --web-only",
     "test:quick": "node scripts/smoke-workbench.cjs --quick-only",
+    "test:computer": "node scripts/smoke-workbench.cjs --computer-only",
     "test:fallback": "node scripts/smoke-workbench.cjs --fallback-only",
     "test:routines": "node scripts/smoke-workbench.cjs --routines-only",
     "test:assistant": "node scripts/smoke-workbench.cjs --assistant-only",

@@ -75,3 +75,7 @@ test('unread chats are counted by the app, not by the model',async()=>{
   const a=setup('WhatsApp',[item('a','item','Rizky, 2 pesan belum dibaca'),item('b','item','Ibu, sudah makan')])
   assert.match(await a.hands.perform('komputer.lihat',{app:'WhatsApp'}),/Bertanda belum dibaca: 1 chat, yaitu \[1\]/)
 })
+test('reading a Chrome page stays with its own reader, unless the computer is asked for by name',()=>{
+  for(const text of ['Ringkas https://a.example:8444 di Chrome','cek tugas di https://a.example pakai Chrome yang sudah terbuka','cari "anggrek" di tab aktif Chrome','cek tugas di tab aktif Chrome','ringkas https://a.example dan https://b.example di Chrome','fokus chrome'])assert.equal(agent.goal(text),null,text)
+  for(const text of ['cari resep soto di chrome','pakai komputer: cek tugas di tab aktif Chrome','cek email baru di chrome'])assert.ok(agent.goal(text),text)
+})

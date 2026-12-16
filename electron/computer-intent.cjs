@@ -3,6 +3,8 @@
 // It only chooses the route. Opening, reading and pressing still ask for a yes in computer-agent.cjs.
 const {tidy}=require('./phrasing.cjs')
 const {quickIntent}=require('./quick-actions.cjs')
+const {webIntent}=require('./web-task.cjs')
+const {parseRemote}=require('./remote-actions.cjs')
 
 // [name, how people write it, kind, true when the word also means something else and needs “di …” before it]
 const list=[
@@ -69,6 +71,8 @@ function match(text,{installed=[],history=[]}={}){
   // “Buka spotify” and “putar lagu … di spotify” are done at once without a model.
   const quick=quickIntent(value)
   if(quick&&quick.op!=='open')return null
+  // Reading a page in Chrome has its own reader: faster, without a model, and it leaves protected pages alone.
+  if(webIntent(value,history)||parseRemote(value))return null
   const follow=followUp(value,history,installed)
   if(follow)return follow
   const q=tidy(value).replace(/[?!.\s]+$/,'')

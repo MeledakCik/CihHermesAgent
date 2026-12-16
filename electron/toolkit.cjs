@@ -1,4 +1,5 @@
 const fs=require('node:fs/promises')
+const {createReadStream}=require('node:fs')
 const path=require('node:path')
 const dns=require('node:dns/promises')
 const net=require('node:net')
@@ -64,6 +65,20 @@ async function readText(full){
   const text=data.toString('utf8')
   if(!Buffer.from(text).equals(data))throw Error('File ini tidak memakai teks UTF-8.')
   return text
+}
+// Reads a large text file line by line, so a long log never has to fit in memory. A very long line is searched in its first part.
+const searchLimit=200*1024*1024
+async function eachLine(full,visit,signal){
+  const input=createReadStream(full,{encoding:'utf8',signal})
+  let rest='',n=0
+  for await(const chunk of input){
+    if(chunk.includes('\0'))throw Error('File ini bukan teks.')
+    const lines=(rest+chunk).split(/\r?\n/)
+    rest=lines.pop()
+    for(const line of lines)visit(line,++n)
+    if(rest.length>1e6)rest=rest.slice(0,1e6)
+  }
+  if(rest)visit(rest,n+1)
 }
 function globRegex(pattern){
   const value=pattern.trim().replace(/\\/g,'/').replace(/^\.?\//,'')
@@ -192,27 +207,35 @@ const run={
   },
   async 'text.search'({text,folder:part},ctx){
     const base=part?part.trim().replace(/\\/g,'/').replace(/^\.?\/|\/$/g,''):''
-    const {names,partial}=await scan(ctx)
+    const {names,partial,closed}=await scan(ctx)
     const inside=names.filter(name=>!base||name===base||name.startsWith(base+'/'))
-    if(base&&!inside.length)throw Error('Folder “'+base+'” tidak ditemukan di proyek.')
-    const needle=text.toLowerCase(),rows=[]
-    let total=0,files=0,bytes=0
+    const shut=closed.filter(name=>!base||name===base||name.startsWith(base+'/')||base.startsWith(name+'/'))
+    if(base&&!inside.length)throw Error(shut.length?'Folder “'+base+'” tertutup untuk tool karena bisa berisi kunci atau kata sandi. Belum ada yang dicari di sana.':'Folder “'+base+'” tidak ditemukan di proyek.')
+    const needle=text.toLowerCase(),rows=[],unread=[]
+    let total=0,files=0,bytes=0,stopped=false
     for(const name of inside){
       ctx.signal.throwIfAborted()
       if(/\.(?:png|jpe?g|gif|ico|webp|pdf|zip|exe|dll|onnx|wav|mp[34]|woff2?|ttf|docx|xlsx|pptx|sqlite|map)$/i.test(name))continue
-      let body
-      try{body=await readText((await locate(ctx.folder,name)).full)}catch{continue}
-      bytes+=body.length
-      if(body.toLowerCase().includes(needle)){
-        files++
-        for(const [i,line] of body.split(/\r?\n/).entries())if(line.toLowerCase().includes(needle)){
-          total++
-          if(rows.length<100)rows.push(name+':'+(i+1)+'  '+cleanLine(line.trim().slice(0,220)))
-        }
+      if(bytes>searchLimit){stopped=true;break}
+      let found=0
+      const hit=(line,n)=>{
+        if(!line.toLowerCase().includes(needle))return
+        found++;total++
+        if(rows.length<100)rows.push(name+':'+n+'  '+cleanLine(line.trim().slice(0,220)))
       }
-      if(bytes>40_000_000)break
+      try{
+        const {full}=await locate(ctx.folder,name),{size}=await fs.stat(full)
+        if(size>searchLimit){unread.push(name);continue}
+        bytes+=size
+        if(size>limit)await eachLine(full,hit,ctx.signal)
+        else (await readText(full)).split(/\r?\n/).forEach((line,i)=>hit(line,i+1))
+      }catch{ctx.signal.throwIfAborted();unread.push(name)}
+      if(found)files++
     }
-    return total+' baris di '+files+' file'+(partial||bytes>40_000_000?' (pemindaian sebagian)':'')+'\n'+rows.join('\n')+(total>rows.length?'\n…':'')
+    const few=list=>list.slice(0,8).join(', ')+(list.length>8?', dan '+(list.length-8)+' lagi':'')
+    // What was left out is always said, so nobody takes "0 baris" for "not there".
+    const missed=[...(shut.length?['Folder tertutup, tidak dicari: '+few(shut)]:[]),...(unread.length?['File tidak terbaca, tidak dicari: '+few(unread)]:[]),...(partial||stopped?['Proyek terlalu besar, jadi hanya sebagian yang dicari.']:[])]
+    return total+' baris di '+files+' file'+(partial||stopped?' (pemindaian sebagian)':'')+'\n'+rows.join('\n')+(total>rows.length?'\n…':'')+(missed.length?'\n'+missed.join('\n'):'')
   },
   async 'file.write'({path:name,content},ctx){
     const file=await locate(ctx.folder,name,true)

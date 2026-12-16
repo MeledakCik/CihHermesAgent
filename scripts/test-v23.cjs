@@ -98,3 +98,25 @@ test('cik-base-v1 never leaves the laptop',()=>{
   assert.deepEqual(plan({mode:'base',text:'halo',ready,keys,brain:true}).map(r=>r.id),['local'])
   for(const extra of [{brain:false},{brain:true,skip:['local']},{brain:true,interaction:true}])assert.deepEqual(plan({mode:'base',text:'halo',ready,keys,...extra}),[])
 })
+test('text search covers big logs and says which folders stay closed',async()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),toolkit=require('../electron/toolkit.cjs')
+  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'cik-cari-'))
+  try{
+    for(const dir of ['logs','src','.cik','.git','node_modules'])fs.mkdirSync(path.join(folder,dir))
+    const lines=Array.from({length:20000},(_,i)=>'2026-12-16 INFO permintaan '+i+' selesai dalam 20 ms')
+    lines.splice(13377,0,'ANOMALI: disk penuh → simpul 7')
+    fs.writeFileSync(path.join(folder,'logs/besar.log'),lines.join('\r\n'))
+    fs.writeFileSync(path.join(folder,'src/auth.js'),'const a=process.env.TOKEN_ROTASI\n')
+    fs.writeFileSync(path.join(folder,'.cik/rahasia.cfg'),'TOKEN_ROTASI=mingguan\n')
+    fs.writeFileSync(path.join(folder,'.git/config'),'TOKEN_ROTASI\n')
+    fs.writeFileSync(path.join(folder,'src/lama.txt'),Buffer.from([0xe9,0x20,0x54]))
+    const ctx={folder,signal:new AbortController().signal,valid:()=>true,agent:true}
+    const log=await toolkit.call('text.search',{text:'anomali:'},ctx)
+    assert.match(log,/^1 baris di 1 file/);assert.match(log,/logs\/besar\.log:13378 {2}ANOMALI: disk penuh → simpul 7\n/)
+    const token=await toolkit.call('text.search',{text:'TOKEN_ROTASI'},ctx)
+    assert.match(token,/^1 baris/);assert.match(token,/Folder tertutup, tidak dicari: \.cik\n/);assert.match(token,/tidak terbaca, tidak dicari: src\/lama\.txt/)
+    assert.doesNotMatch(token,/mingguan|\.git|node_modules/)
+    await assert.rejects(toolkit.call('text.search',{text:'x1',folder:'.cik'},ctx),/tertutup/)
+    await assert.rejects(toolkit.call('text.search',{text:'x1',folder:'tidakada'},ctx),/tidak ditemukan/)
+  }finally{fs.rmSync(folder,{recursive:true,force:true})}
+})

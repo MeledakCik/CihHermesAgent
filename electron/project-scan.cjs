@@ -28,7 +28,7 @@ function query(text){
 // Read directory entries only. Skip links, generated/vendor directories and private names.
 async function scan({folder,signal,valid},limits={}){
   const root=await fs.realpath(folder)
-  const dirs=[''],names=[]
+  const dirs=[''],names=[],closed=[]
   const max=limits.entries||12000,maxDepth=limits.depth||12
   let visited=0,skipped=0
   for(let i=0;i<dirs.length;i++){
@@ -40,10 +40,14 @@ async function scan({folder,signal,valid},limits={}){
       if(stat.isSymbolicLink()||!stat.isDirectory()||await fs.realpath(dir)!==dir){skipped++;continue}
       const entries=await fs.opendir(dir)
       for await(const entry of entries){
-        if(++visited>max)return {names,partial:true,skipped,folders:i}
+        if(++visited>max)return {names,partial:true,skipped,closed,folders:i}
         if(!(visited%128)){await yieldTurn();signal.throwIfAborted();if(!valid())throw Error('Sesi berubah.')}
-        if(protectedFile(entry.name)||entry.isSymbolicLink())continue
         const name=rel?rel+'/'+entry.name:entry.name
+        if(protectedFile(entry.name)||entry.isSymbolicLink()){
+          // Folders that stay closed are named, so an answer never claims to have covered them. Tool caches are not news.
+          if(entry.isDirectory()&&!/^(?:\.git|node_modules)$/i.test(entry.name)&&closed.length<50)closed.push(name.split('/').map(part=>clean(part,{filename:true})).join('/'))
+          continue
+        }
         if(entry.isDirectory()){
           if(/^(?:coverage|__pycache__|target|venv|bower_components|out)$/i.test(entry.name))continue
           if(name.split('/').length>maxDepth||dirs.length>=800){skipped++;continue}
@@ -55,6 +59,6 @@ async function scan({folder,signal,valid},limits={}){
       skipped++
     }
   }
-  return {names,partial:skipped>0,skipped,folders:dirs.length-1}
+  return {names,partial:skipped>0,skipped,closed,folders:dirs.length-1}
 }
 module.exports={scan,query}

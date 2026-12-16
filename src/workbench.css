@@ -60,6 +60,10 @@
 .model-popover .star { margin-right:3px; color:#afb7c4; opacity:0; }
 .model-item:hover .star,.model-item:focus-within .star,.model-item .star[aria-pressed=true] { opacity:1; }
 .model-item .star:hover,.model-item .star[aria-pressed=true] { color:#ffd284; }
+.model-back { display:flex; justify-content:space-between; gap:8px; padding:8px 8px 0; }
+.model-back b { font-weight:600; }
+.model-back button:last-child:not(:first-child) { color:#a9b2c0; font-size:12px; }
+.model-back button:hover:not(:disabled) { background:#30343b; }
 .model-popover .configure { color:#bcc8da; width:100%; justify-content:flex-start; padding:11px 16px; border-radius:0; border-top:1px solid #ffffff12; font-size:12px; }
 .dock-toggle { color:#a6b0c1; }
 .dock-toggle:hover,.dock-toggle[aria-expanded=true],.workspace-panel button[aria-pressed=true] { color:#bad4ff; background:#293549; }

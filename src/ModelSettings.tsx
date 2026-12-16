@@ -15,6 +15,7 @@ const cikModes=[
   {id:'flash',name:'cik-flash-v1',about:'Cepat. Pertanyaan biasa dijawab oleh model tercepat yang tersambung. Tugas proyek yang panjang tetap memakai agent lengkap.'},
   {id:'pro',name:'cik-pro-v1',about:'Lebih teliti. Selalu mulai dari model terkuat yang tersambung dan memberinya waktu berpikir lebih lama.'},
 ] as const
+const base={id:'base',name:'cik-base-v1',about:'Selalu memakai otak lokal di laptop ini, tanpa kuota. Isi chat tidak dikirim ke penyedia model. Lebih lambat dan kurang teliti dibanding cik-pro-v1.'} as const
 const keyed=['claude','gemini','openai','deepseek','mistral','xai','groq','openrouter'] as const
 export function ModelSettings({settings:s,providers,codexModels,modelCatalog,localModels,onPersist,onRefresh,refreshing}:Props){
   const [drafts,setDrafts]=useState<Record<string,string>>({})
@@ -36,7 +37,7 @@ export function ModelSettings({settings:s,providers,codexModels,modelCatalog,loc
   const localReady=hermes&&localModels.some(m=>m.available)
   const chosen=s.modelId||(s.localModel==='local-auto'?'':s.localModel)||s.hermesModel
   const cik=s.provider==='auto'?s.cikMode:undefined
-  const current=cik?cikModes.find(m=>m.id===cik)?.name:s.provider==='copilot'?'GitHub Copilot'+(s.modelId?' · '+s.modelId:''):s.provider==='codex'?'Codex · '+(codexModels.find(m=>m.slug===s.codexModel)?.displayName||'model bawaan'):(s.modelProvider==='default'?'Hermes':name(s.modelProvider))+(chosen?' · '+chosen:'')
+  const current=cik?[...cikModes,base].find(m=>m.id===cik)?.name:s.provider==='copilot'?'GitHub Copilot'+(s.modelId?' · '+s.modelId:''):s.provider==='codex'?'Codex · '+(codexModels.find(m=>m.slug===s.codexModel)?.displayName||'model bawaan'):(s.modelProvider==='default'?'Hermes':name(s.modelProvider))+(chosen?' · '+chosen:'')
   async function pick(id:Id,patch:Partial<HermesSettings>={}){
     setNotice(undefined)
     if(await onPersist({modelProvider:id,...patch}))if(keyed.some(k=>k===id)&&!patch.modelId)void load(id)
@@ -74,14 +75,14 @@ export function ModelSettings({settings:s,providers,codexModels,modelCatalog,loc
   return <section className="settings-card model-catalog-card">
     <div className="settings-card-heading"><div className="settings-icon blue"><Sparkles size={17}/></div><div><b>Model AI</b><p>Sedang dipakai: {current}</p></div>
       <button type="button" className="icon-button model-refresh" aria-label="Periksa ulang model" disabled={refreshing} onClick={()=>void onRefresh()}><RefreshCw size={15}/></button></div>
-    {cikModes.map(m=><div className="model-default-row" key={m.id}><div><b>{m.name}</b><span>{m.about}</span></div>
+    {[...cikModes,base].map(m=><div className="model-default-row" key={m.id}><div><b>{m.name}</b><span>{m.about}</span></div>
       <button type="button" className={cik===m.id?'primary-button':'secondary-button'} disabled={cik===m.id} onClick={()=>void onPersist({modelProvider:'default',modelId:'',cikMode:m.id})}>{cik===m.id?'Dipakai':'Pilih'}</button></div>)}
     <div className="cik-compare"><table><caption>Hasil tes {benchmark.date}, {benchmark.questions} soal hitungan dan logika, dua putaran lewat Groq</caption>
       <thead><tr><td/>{cikModes.map(m=><th scope="col" key={m.id}>{m.name}</th>)}</tr></thead>
       <tbody><tr><th scope="row">Jawaban benar</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].correct} dari {benchmark.answers}</td>)}</tr>
         <tr><th scope="row">Waktu jawab, nilai tengah</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].seconds.toLocaleString('id-ID')} detik</td>)}</tr>
         <tr><th scope="row">Model yang menjawab</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].model}</td>)}</tr></tbody></table>
-      <p>Keduanya bukan model latihan sendiri. Mode ini memilih model yang kamu sambungkan, jadi hasilnya berubah sesuai model itu, dan pindah ke model lain minta izin dulu sekali.</p></div>
+      <p>Flash dan pro bukan model latihan sendiri. Mode ini memilih model yang kamu sambungkan, jadi hasilnya berubah sesuai model itu, dan pindah ke model lain minta izin dulu sekali.</p></div>
     <LocalBrain autoFallback={s.autoFallback} onPersist={onPersist}/>
     {accounts.map(row=><div className="model-entry" key={row.id}><div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>
       {row.id==='copilot'&&<button type="button" className="secondary-button" onClick={()=>void window.hermes.connectCopilot().then(r=>setCopilotNote(r.message)).catch(()=>setCopilotNote('Terminal login Copilot belum bisa dibuka.'))}>Hubungkan</button>}{button(row)}</div>

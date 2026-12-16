@@ -91,3 +91,10 @@ test('the cursor gets there before the step is sent, and positions stay out of w
   assert.doesNotMatch(text,/4321|8765/);assert.equal(a.sent.length,0)
   await hands.perform('komputer.klik',{nomor:1});assert.deepEqual(order,['gerak','tekan','klik'])
 })
+test('cik-base-v1 never leaves the laptop',()=>{
+  const {plan,modeOf}=require('../electron/cik-hermes.cjs')
+  const ready={codex:{available:true,authenticated:true},hermes:{available:true}},keys=['groq','gemini']
+  assert.equal(modeOf('base'),'base')
+  assert.deepEqual(plan({mode:'base',text:'halo',ready,keys,brain:true}).map(r=>r.id),['local'])
+  for(const extra of [{brain:false},{brain:true,skip:['local']},{brain:true,interaction:true}])assert.deepEqual(plan({mode:'base',text:'halo',ready,keys,...extra}),[])
+})

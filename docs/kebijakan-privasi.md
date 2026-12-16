@@ -65,6 +65,8 @@ Model bawaan **Cik Hermes** bukan model terpisah. Untuk tiap permintaan, Cik Her
 
 **Bekerja di aplikasi.** Kalau kamu menyuruh Cik Hermes menyelesaikan tugas di sebuah aplikasi atau halaman Chrome, ia membaca tulisan, tombol, dan isi kolom di jendela itu setelah kamu mengizinkannya. Isi itu dikirim ke penyedia model yang namanya tertulis di kartu izin, atau tetap di laptop kalau yang dipakai otak lokal. Kalau jatah satu penyedia habis di tengah tugas, pekerjaan dilanjutkan oleh otak lokal, atau oleh penyedia lain yang sudah kamu sambungkan setelah kamu mengizinkannya lagi. Tidak ada screenshot yang diambil. Jendela yang menampilkan sandi tidak dibaca, dan teks yang diketik tidak ikut ditulis di daftar langkah.
 
+Kalau kamu memilih **cik-base-v1**, permintaan hanya dijawab otak lokal dan tidak dialihkan ke penyedia model lain. Pertanyaan soal hal terbaru tetap dicari di web seperti dijelaskan di bawah.
+
 **Otak lokal** adalah model kecil yang hanya diunduh kalau kamu memintanya. Mesinnya diunduh dari GitHub dan modelnya dari Hugging Face, dan keduanya menerima alamat IP seperti unduhan biasa. Setelah itu model berjalan di laptopmu dan permintaannya tidak dikirim ke mana pun. Pencarian web tetap berjalan seperti dijelaskan di bawah.
 
 Pertanyaan sederhana seperti jam, hitungan, kondisi laptop, dan proyek yang sedang dibuka dijawab di laptop tanpa model. Untuk proyek yang dibuka, aplikasi membaca judul jendela editor kode saja, dan hanya saat kamu bertanya.

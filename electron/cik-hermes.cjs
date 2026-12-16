@@ -15,7 +15,8 @@ const order={
 }
 // Two ways to use the same connected providers. Flash takes the quickest one whenever a direct answer is enough.
 // Pro always takes the strongest one and lets it think longer. Neither is a model of its own.
-const modes={flash:'cik-flash-v1',pro:'cik-pro-v1'}
+// Base only uses the model downloaded to this laptop, and never hands a request to a provider.
+const modes={flash:'cik-flash-v1',pro:'cik-pro-v1',base:'cik-base-v1'}
 const modeOf=value=>Object.hasOwn(modes,value)?value:'flash'
 // Hermes providers that need a model id chosen by the user before they can answer.
 const needsModel=['openai','local']
@@ -41,6 +42,7 @@ function targets({ready={},keys=[],local=false,brain=false,nous=false,model={}})
 // direct: the request can be answered without the full agent runtime.
 function plan({text='',interaction=false,skip=[],mode='',direct=false,...state}){
   const kind=classify(text)
+  if(mode==='base')return state.brain&&!interaction&&!skip.includes('local')?[{id:'local',runtime:'hermes',modelProvider:'local',label:names.local,kind}]:[]
   const list=targets(state)
   const rank=kind==='visual'||interaction?kind:mode==='pro'?'deep':mode==='flash'&&direct?'light':kind
   let ids=order[rank].filter(id=>list[id]&&!skip.includes(id))

@@ -35,7 +35,9 @@ module.exports=async function({win,js,until,send,first}){
   }
   win.show()
   await click('.options-trigger')
-  await js('Array.from(document.querySelectorAll(".model-item [role=option]")).find(b=>b.innerText.trim()==="Default Hermes").click()')
+  await js('document.querySelector("[data-key=\\"open/hermes\\"]").click()')
+  await until(()=>js('!!document.querySelector("[data-key=\\"hermes/default\\"]")'),'Hermes list')
+  await js('document.querySelector("[data-key=\\"hermes/default\\"]").click()')
   await until(()=>js('document.querySelector(".options-trigger").innerText==="Default Hermes"'),'Hermes')
   await click('.thinking-select button')
   await js('Array.from(document.querySelectorAll(".thinking-select [role=option]")).find(b=>b.innerText==="Ultra").click()')

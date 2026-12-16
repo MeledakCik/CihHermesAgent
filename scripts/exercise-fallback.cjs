@@ -8,12 +8,13 @@ const os=require('node:os')
 const path=require('node:path')
 const {calls,turns}=require('./exercise-operator.cjs')
 const real=process.env.CIKHARMES_BRAIN_ROOT
-const asked=[]
+const asked=[],used=[]
 let groq=413,base
 const answer=(response,text)=>{response.writeHead(200,{'content-type':'text/event-stream'});response.end('data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')}
 const server=http.createServer((request,response)=>{
-  request.resume().on('end',()=>{
-    if(request.url.endsWith('/models'))return response.end(JSON.stringify({data:[{id:'openai/gpt-oss-120b'},{id:'openai/gpt-oss-20b'}]}))
+  let raw='';request.on('data',d=>{raw+=d}).on('end',()=>{
+    if(request.url.endsWith('/models'))return response.end(JSON.stringify({data:[{id:'openai/gpt-oss-120b'},{id:'openai/gpt-oss-20b'},{id:'whisper-large-v3'},{id:'qwen/qwen3-32b'}]}))
+    try{used.push(JSON.parse(raw).model)}catch{/* not a chat */}
     asked.push(request.url.split('/')[1])
     if(request.url.startsWith('/lokal'))return answer(response,'Ini jawaban dari laptop.')
     if(groq===200)return answer(response,'Ini jawaban dari Groq.')
@@ -56,6 +57,26 @@ async function run({win,js,until,send,delay}){
     const third=await send('ceritakan tentang ikan dalam satu kalimat')
     console.log('third:',third.slice(0,300))
     if(!real)assert.match(third,/jawaban dari laptop/)
+    win.webContents.reload();await delay(1500);await until(()=>js('!!document.querySelector(".options-trigger")'),'reloaded')
+    // The model menu: one provider opens into its own models, and the Cik group stays apart.
+    const option=key=>'document.querySelector("[data-key=\\"'+key+'\\"]")',label=()=>js('document.querySelector(".options-trigger").innerText')
+    await js('document.querySelector(".options-trigger").click()');await until(()=>js('!!'+option('open/groq')),'model menu')
+    const menu=await js('document.querySelector(".choice-scroll").innerText')
+    for(const name of ['Cik · modelmu','cik-flash-v1','cik-pro-v1','cik-base-v1','Pilih dari penyedia','Groq','Belum tersambung'])assert.ok(menu.toLowerCase().includes(name.toLowerCase()),name)
+    await shot('menu')
+    await js(option('open/groq')+'.click()');await until(()=>js('!!'+option('provider/groq/openai/gpt-oss-20b')),'Groq models')
+    assert.equal(await js('!!'+option('provider/groq/whisper-large-v3')),false,'models that cannot chat are left out');await shot('groq')
+    await js(option('provider/groq/openai/gpt-oss-20b')+'.click()');await until(async()=>await label()==='openai/gpt-oss-20b','chosen Groq model')
+    groq=200
+    assert.match(await send('ceritakan tentang kuda dalam satu kalimat'),/jawaban dari Groq/);assert.equal(used.at(-1),'openai/gpt-oss-20b')
+    const before=asked.length
+    await js('document.querySelector(".options-trigger").click()');await until(()=>js('!!'+option('auto/base')),'menu again')
+    await js(option('auto/base')+'.click()');await until(async()=>await label()==='cik-base-v1','Cik base')
+    const own=await send('ceritakan tentang rusa dalam satu kalimat')
+    if(!real)assert.match(own,/jawaban dari laptop/)
+    assert.ok(asked.slice(before).every(name=>name==='lokal'),'cik-base stays on the laptop')
+    assert.ok((await js('document.body.innerText')).includes('cik-base-v1 · Model lokal'),'the answer names the laptop model')
+    console.log('PASS: a Groq model chosen from its own list answers, cik-base-v1 only uses the laptop')
     await js('(()=>{[...document.querySelectorAll("button")].find(e=>e.innerText.trim().startsWith("Pengaturan"))?.click()})()');await delay(700)
     await js('(()=>{[...document.querySelectorAll("button,[role=tab]")].find(e=>e.innerText.trim().startsWith("Akun & model"))?.click()})()');await delay(900)
     const text=await js('document.body.innerText')

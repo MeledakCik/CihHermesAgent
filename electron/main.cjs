@@ -1221,8 +1221,47 @@ async function runPractice(session,id,mode,activity){
   }finally{practiceRun=null}
 }
 
-function startChat(event, request) {
-  assertTrustedAuthRenderer(event)
+// Runs a chat with no window: the terminal UI and scheduled jobs use it. Events go to onEvent.
+// Without onAsk every approval card is declined at once, since nobody is there to answer it.
+function headlessChat(request,{onEvent,onAsk}={}){
+  const sender=new (require('node:events').EventEmitter)()
+  let closed=false,text='',provider='',error=''
+  sender.mainFrame={}
+  sender.isDestroyed=()=>closed
+  const answer=(token,allow)=>decide({sender,senderFrame:sender.mainFrame},id,token,allow)
+  let finish
+  const done=new Promise(resolve=>{finish=resolve})
+  sender.send=(channel,event)=>{
+    if(closed||channel!=='chat:event'||!event)return
+    if(event.type==='chunk')text+=event.text||''
+    else if(event.type==='provider')provider=event.text||''
+    else if(event.type==='error')error=event.text||'Gagal.'
+    try{onEvent?.(event)}catch{}
+    if(event.type==='operation'&&event.data?.token){
+      if(onAsk)Promise.resolve().then(()=>onAsk(event.data)).then(allow=>{if(typeof allow==='boolean')answer(event.data.token,allow)},()=>answer(event.data.token,false))
+      else setTimeout(()=>answer(event.data.token,false))
+    }
+    if(event.type==='done'||event.type==='error'){
+      setTimeout(()=>finish({text,provider,error}),event.type==='error'?50:0)
+    }
+  }
+  const id=request.id||randomUUID()
+  const close=()=>{if(!closed){closed=true;sender.emit('destroyed')}}
+  done.then(close)
+  const start=loadSettings().then(settings=>startChat({sender,senderFrame:sender.mainFrame},{
+    id,prompt:String(request.prompt||'').slice(0,80000),
+    conversationHistory:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-96):[],
+    provider:settings.provider,mode:request.mode||settings.mode,skillId:settings.selectedSkill||null,
+    workspacePath:request.workspacePath||settings.workspacePath,
+    mcpServerIds:(settings.mcpServers||[]).filter(server=>server.enabled).map(server=>server.id),
+    sandbox:settings.sandbox,
+  },{internal:true}))
+  start.catch(err=>{error=err?.message||'Gagal memulai agent.';try{onEvent?.({id,type:'error',text:error})}catch{};finish({text,provider,error})})
+  return {id,done,decide:answer,cancel:()=>cancelRun(id),close}
+}
+
+function startChat(event, request, {internal=false}={}) {
+  if(!internal)assertTrustedAuthRenderer(event)
   if(practiceRun)throw Error('Tunggu latihan komputer selesai atau hentikan latihan.')
   quietPractice?.abort()
   const fullHistory=Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-96):[]
@@ -1364,7 +1403,7 @@ function startChat(event, request) {
         const row={provider:id,key,model,label:cikHermes.names[id],failed:error=>/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message)&&quotaStore.hit(id,error.message)}
         models.push({...row,spare:error=>{const other=fastLane.spare(id,model,{message:error.message});return other&&{...row,model:other}}})
       }
-      if(settings.modelProvider==='local')models.length=0
+      if(settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base')models.length=0
       if(localBrain?.ready())models.push({provider:'local',label:'Otak lokal',use:task=>localBrain.use(task,controller.signal)})
       const online=()=>models.some(row=>row.provider!=='local')
       if(online()&&(await meter.check(settings.dailyTokens,4000)).over){
@@ -1873,6 +1912,8 @@ function startChat(event, request) {
         send('provider','Cik Hermes')
         return giveUp(await quotaMessage(quotas.accountOf(empty[0],account)))
       }
+      if(!target&&cikMode==='base')throw new Error(!brainReady?'cik-base-v1 memakai otak lokal yang belum diunduh. Buka Pengaturan → Akun & model, lalu pilih Unduh di bagian Otak lokal.':
+        needsLocalInteraction?'cik-base-v1 belum bisa menjalankan tugas layar seperti ini. Awali dengan “pakai komputer:” dan sebutkan aplikasinya, atau pilih cik-flash-v1.':'Otak lokal belum bisa menjawab. Coba lagi, atau pilih cik-flash-v1.')
       if(!target)throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model, lalu hubungkan ChatGPT (Codex) atau GitHub Copilot, atau simpan API key Claude, Gemini, atau provider lain.')
       if(attempt||target.id!=='codex')send('activity',cikHermes.label(target,cikMode)+' · '+router.labels[target.kind],'agent')
     }
@@ -3351,6 +3392,21 @@ app.whenReady().then(async () => {
   void routines.begin()
   app.once('will-quit', () => routines.stop())
   void reminders.start()
+  // The terminal UI (npm run tui) reaches this app through a private pipe on this computer.
+  const tuiBridge=require('./tui-bridge.cjs').startTuiBridge({
+    version:app.getVersion(),
+    chat:headlessChat,
+    status:async()=>{
+      const settings=await loadSettings()
+      return {version:app.getVersion(),provider:settings.provider,modelProvider:settings.modelProvider,modelId:settings.modelId,cikMode:settings.cikMode,mode:settings.mode,workspacePath:settings.workspacePath,signedIn:Boolean(trainingAuth.owner),busy:activeRuns.size}
+    },
+    conversations:{
+      list:()=>serializeLocalStateWrite(listConversations),
+      load:id=>serializeLocalStateWrite(()=>loadConversation(id)),
+      save:conversation=>serializeLocalStateWrite(()=>saveConversation(conversation)),
+    },
+  })
+  app.once('will-quit',()=>tuiBridge.stop())
   // Timers stand still during sleep, so look at the clock as soon as the laptop wakes.
   require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick() })
   app.once('will-quit', () => { reminders.stop(); toasts.dispose() })

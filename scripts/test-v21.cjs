@@ -87,3 +87,11 @@ test('meetings are added on the day that was said, with names as typed',()=>{
   for(const text of ['buat notulen rapat besok jam 3','atur meeting room di aplikasi','tambah tombol rapat di menu'])assert.notEqual(googleIntent(text,now)?.op,'add',text)
   assert.equal(reminderIntent('ingatkan saya bayar listrik tanggal dua puluh lima jam 8 pagi',{now}).at,at(2026,11,25,8))
 })
+test('the laptop model does not start without enough free memory',async t=>{
+  const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os')
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'cik-ram-'));t.after(()=>fs.rm(root,{recursive:true,force:true}))
+  await fs.mkdir(path.join(root,'local-brain','e'),{recursive:true})
+  await fs.writeFile(path.join(root,'local-brain','e','llama-server.exe'),'x');await fs.writeFile(path.join(root,'local-brain','m.gguf'),'0123456789')
+  const brain=require('../electron/local-brain.cjs').createLocalBrain({root,engine:{name:'e'},model:{name:'m',file:'m.gguf',size:10},free:()=>12,launch:()=>assert.fail('started')})
+  await assert.rejects(brain.use(async()=>{}),/RAM kosong kurang/)
+})

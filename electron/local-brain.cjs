@@ -5,20 +5,21 @@ const path=require('node:path')
 const fs=require('node:fs/promises')
 const fsSync=require('node:fs')
 const net=require('node:net')
+const os=require('node:os')
 const {createHash,randomBytes}=require('node:crypto')
 const {spawn}=require('node:child_process')
 const {once}=require('node:events')
 
 const ENGINE={name:'llama-b13335',file:'engine.zip',size:0,sha256:'fa8d292503cb37e6962828649550eeef45418c5ebb31a8503a1fef11199174cf',
   url:'https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-win-vulkan-x64.zip'}
-const MODEL={name:'Qwen3.5 2B',file:'Qwen3.5-2B-Q4_K_M.gguf',size:1280835840,sha256:'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
-  url:'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf'}
+const MODEL={name:'Qwen3.5 4B',file:'Qwen3.5-4B-Q4_K_M.gguf',size:2740937888,sha256:'00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+  url:'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf'}
 const HOSTS=/^(?:github\.com|[a-z0-9-]+\.githubusercontent\.com|huggingface\.co|[a-z0-9-]+\.huggingface\.co|[a-z0-9.-]+\.hf\.co)$/i
 const IDLE=10*60000
 const room=out=>new Promise(resolve=>{const go=()=>{out.off('drain',go);out.off('close',go);resolve()};out.once('drain',go);out.once('close',go)})
 const freePort=()=>new Promise((resolve,reject)=>{const server=net.createServer();server.once('error',reject);server.listen(0,'127.0.0.1',()=>{const {port}=server.address();server.close(()=>resolve(port))})})
 
-function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,launch=spawn,idle=IDLE,patience=90000}){
+function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,launch=spawn,idle=IDLE,patience=90000,free=os.freemem}){
   const folder=path.join(root,'local-brain'),engineDir=path.join(folder,engine.name)
   const exe=path.join(engineDir,'llama-server.exe'),weights=path.join(folder,model.file)
   let download=null,controller,progress=0,failure='',running=null,timer,users=0
@@ -92,7 +93,7 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
   function stop(){clearTimeout(timer);const old=running;running=null;old?.then(r=>r.child.kill()).catch(()=>{})}
   async function boot(gpu,signal){
     const port=await freePort(),key=randomBytes(24).toString('hex')
-    const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--temp','0.1','--n-gpu-layers',gpu?'99':'0'],
+    const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--temp','0.1','--repeat-penalty','1.1','--n-gpu-layers',gpu?'99':'0'],
       {cwd:engineDir,windowsHide:true,stdio:'ignore',env:{...process.env,LLAMA_API_KEY:key}})
     let gone=false
     child.once('error',()=>{gone=true});child.once('exit',()=>{gone=true})
@@ -110,6 +111,8 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
   // Holds the server open while an answer is written. It stops after ten quiet minutes to give the memory back.
   async function use(task,signal){
     if(!ready())throw Error('Otak lokal belum diunduh.')
+    // Starting it with too little memory would slow the whole laptop down.
+    if(!running&&free()<model.size*1.4)throw Error('RAM kosong kurang untuk otak lokal, perlu sekitar '+Math.ceil(model.size*1.4/1e9)+' GB. Tutup beberapa aplikasi, lalu coba lagi.')
     users++;clearTimeout(timer)
     try{
       running??=boot(true,signal).catch(()=>{signal?.throwIfAborted();return boot(false,signal)}).catch(error=>{running=null;throw error})

@@ -14,7 +14,7 @@ export function LocalBrain({ autoFallback, onPersist }: { autoFallback: boolean;
   const text = !brain ? 'Memeriksa…'
     : brain.state === 'ready' ? brain.name + ' siap. Dipakai kalau model lain tidak bisa menjawab.'
       : brain.state === 'downloading' ? 'Mengunduh ' + Math.round(brain.progress * 100) + '% dari ' + gigabytes(brain.size)
-        : 'Cadangan tanpa internet dan tanpa kuota. Opsional, unduh ' + gigabytes(brain.size) + ' sekali, perlu sekitar 2 GB RAM saat dipakai.'
+        : 'Cadangan tanpa internet dan tanpa kuota. Opsional, unduh ' + gigabytes(brain.size) + ' sekali, perlu sekitar 4 GB RAM kosong saat dipakai.'
   return <>
     <div className="model-entry"><div className="model-provider-row"><div><b>Pindah model otomatis</b><span>Kalau kuota satu model habis, permintaan dilanjutkan oleh model lain yang kamu sambungkan.</span></div>
       <label className="toggle"><input type="checkbox" aria-label="Pindah model otomatis" checked={autoFallback} onChange={() => void onPersist({ autoFallback: !autoFallback })} /><span /></label></div></div>

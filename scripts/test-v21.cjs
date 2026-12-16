@@ -20,7 +20,7 @@ test('dates and clocks elsewhere are worked out on the laptop',()=>{
   assert.equal(clockIntent('5 hari apa saja yang libur'),null)
 })
 test('weather questions are understood, stories and science are not',()=>{
-  const ask=text=>routineIntent(text,now)
+  const ask=text=>routineIntent(text,{now})
   assert.deepEqual(ask('apakah besok akan hujan'),{op:'weather',day:1,span:1,city:''})
   assert.equal(ask('bagaimana cuaca minggu ini').span,7)
   assert.equal(ask('apakah hari jumat akan hujan').day,2)

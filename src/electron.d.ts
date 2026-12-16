@@ -1,3 +1,5 @@
+type ScheduledRun={at:number;status:'ok'|'silent'|'failed'|'stopped'|'missed'|'interrupted';label:string;when:string;text:string;ms?:number;manual?:boolean;provider?:string}
+type ScheduledView={jobs:{id:string;name:string;prompt:string;when:string;whenInput:string;schedule:{kind:'once'|'rule'|'cron'};enabled:boolean;next:number|null;nextText:string;times:number|null;done:number;catchUp:boolean;useLast:boolean;from:string|null;running:boolean;queued:boolean;last:{at:number;status:string}|null}[];runs:Record<string,ScheduledRun[]>}
 type StudioAttachment={name:string;text?:string;png?:Uint8Array}
 type StudioData={scope:string;feedback:string;enabled:boolean;notes:{id:string;text:string;time:number}[];rows:{id:string;kind:string;title:string;due:number;finished?:number;retries:number;state:'waiting'|'running'|'paused'|'failed'|'done';step:number;created:number;report?:{details:string[];next:string};error?:string}[]
   tools:{name:string;summary:string;id:string;uses:number;version:number;canRollback:boolean;history:{version:number;summary:string;passed:number;failures:number;last:number;ms:number}[]}[]}
@@ -207,6 +209,11 @@ interface Window {
     onQuickAsk:(fn:(request:{id:string;text:string})=>void)=>()=>void
     quickReply:(id:string,state:'working'|'answer'|'error'|'open'|'attention',text:string)=>Promise<boolean>
     reminders:(op?:'view'|'remove',id?:string)=>Promise<{id:string;kind:'alarm'|'timer'|'reminder';title:string;when:string;at:number}[]>
+    scheduledJobs:(op?:'view'|'add'|'update'|'pause'|'resume'|'remove'|'run'|'cancel',id?:string,value?:{name:string;prompt:string;when:string;times:number|null;catchUp:boolean;useLast:boolean;from:string|null})=>Promise<ScheduledView>
+    scheduledTemplates:()=>Promise<{id:string;title:string;schedule:string;prompt:string;slot?:{name:string;label:string;example:string}}[]>
+    schedulePreview:(text:string)=>Promise<{ok:boolean;text:string}>
+    onScheduleChanged:(fn:()=>void)=>()=>void
+    onScheduleOpen:(fn:(value:{conversation:string;job:string})=>void)=>()=>void
     personal:(op?:'view'|'remove'|'clear'|'enable',value?:string|boolean)=>Promise<{enabled:boolean;rows:{id:string;label:string;text:string;time:number}[]}>
     quickStatus:()=>Promise<{shortcut:string;active:boolean}>
     voiceState:()=>Promise<VoiceState>

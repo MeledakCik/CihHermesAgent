@@ -11,6 +11,7 @@ const {cleanLine,execute}=require('./agent-terminal.cjs')
 const tools=new Map(catalog.map(tool=>[tool.id,tool]))
 const council=require('./council.cjs')
 const workTools=require('./work-tools.cjs')
+const hermesTools=require('./hermes-tools.cjs')
 const limit=512*1024
 
 // Every call is checked against the published schema, whoever makes it.
@@ -273,7 +274,7 @@ const run={
   }
 }
 const devTools=require('./dev-tools.cjs')
-Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}))
+Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}),hermesTools({locate,readText,denied}))
 const todoText=rows=>rows.length?rows.map((row,i)=>(i+1)+'. '+(row.done?'[selesai] ':'[ ] ')+row.text).join('\n'):'Belum ada todo di proyek ini.'
 
 // One entry point for chat, practice and MCP. The result of each run is recorded, never its arguments or output.
@@ -330,7 +331,7 @@ function parse(value){
   if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang dipakai)?|port apa (?:saja )?yang dipakai)$/i.test(line))return {id:'port.list',args:{}}
   if((m=/^(?:cari|search) (?:di|lewat) (?:web|internet|google):? ([^\r\n]{2,200})$/i.exec(text)))return {id:'web.search',args:{query:m[1]}}
   if((m=/^(?:ambil|fetch) (?:halaman|teks|isi)?(?: dari)? ?(https:\/\/\S+)$/i.exec(text)))return {id:'web.fetch',args:{url:m[1]}}
-  return council.parse(text,line)||workTools.parse(text,line)
+  return council.parse(text,line)||workTools.parse(text,line)||hermesTools.parse(text,line)
 }
 const describe=()=>'Tool bawaan. Ketik contohnya di chat.\n\n'+catalog.map(tool=>'- **'+tool.title+'** · `'+tool.example+'`'+(['write','run'].includes(tool.risk)?' · minta izin dulu':'')).join('\n')
 function render(id,text){
@@ -348,7 +349,7 @@ async function practice(signal,activity=()=>{},learning){
   const results=[]
   await fixture(signal,async({folder})=>{
     const ctx={folder,signal,agent:true,valid:()=>true,ask:async()=>true,timeout:20000,
-      learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos},council:async fn=>fn(ledger)}}
+      learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos},council:async fn=>fn(ledger)},chats:async()=>[{title:'Chat uji',updatedAt:Date.now(),messages:[{role:'user',text:'Simpan kunci latihan di catatan.'}]}]}
     const data=text=>JSON.parse(text)
     const cases=[
       ['file.write',{path:'catatan/uji.md',content:'satu\ndua\n'},async()=>await fs.readFile(path.join(folder,'catatan','uji.md'),'utf8')==='satu\ndua\n'],
@@ -396,6 +397,15 @@ async function practice(signal,activity=()=>{},learning){
       ['ukur.ubah',{nilai:100,dari:'c',ke:'f'},text=>text.endsWith('= 212 f')],
       ['riset.sampel',{populasi:1000},text=>text.includes('278 responden')&&text.includes('Slovin: 286')],
       ['tulis.statistik',{teks:'Satu dua tiga. Empat lima.'},text=>text.startsWith('5 kata')],
+      ['file.write',{path:'skills/uji/SKILL.md',content:'---\nname: uji\ndescription: Skill latihan.\n---\n# Uji\nLangkah satu.\n'}],
+      ['skill.daftar',{},text=>text.includes('- uji: Skill latihan.')],
+      ['skill.lihat',{nama:'uji'},text=>text.includes('Langkah satu.')],
+      ['chat.cari',{kata:'kunci latihan'},text=>text.startsWith('1 pesan cocok')&&text.includes('Chat uji')],
+      ...(process.platform==='win32'?[
+        ['proses.daftar',{jumlah:5},text=>/proses berjalan · RAM bebas/.test(text)&&(text.match(/^- /gm)||[]).length===5],
+        ['kode.jalankan',{kode:"require('fs').writeFileSync('hasil.txt','ok');console.log(6*7)"},async text=>text==='42'&&await fs.readFile(path.join(folder,'hasil.txt'),'utf8')==='ok'],
+        ['suara.buat',{teks:'Halo, ini uji suara.',path:'suara/uji.wav'},async text=>text.startsWith('File suara suara/uji.wav')&&(await fs.stat(path.join(folder,'suara','uji.wav'))).size>1000],
+      ]:[]),
       ...(process.platform==='win32'?[['shell.run',{command:'Write-Output siap'},text=>text==='Kode 0\nsiap']]:[])
     ]
     for(const [id,args,check] of cases){

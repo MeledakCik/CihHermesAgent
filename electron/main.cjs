@@ -34,6 +34,8 @@ const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor}=require('./base-
 const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
+const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
+const {modelConsent}=require('./tool-consent.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
@@ -204,6 +206,39 @@ const routines=createRoutines({
   report:error=>recordProblem('main',error)})
 // Kept here because a notification that is garbage collected stops answering clicks.
 const briefNotes=[]
+// Scheduled tasks run a prompt by themselves, without the window, through the same chat path as a typed question.
+// Their list and history stay encrypted on this laptop; each answer is also saved as a chat so it can be continued.
+const scheduledJobs=createScheduledJobs({
+  read:()=>readLocalJson(localFile('scheduled-jobs.secure'),{jobs:[]}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('scheduled-jobs.secure'),value)),
+  run:(job,{prompt,signal,onActivity})=>{
+    if(sessionIntent(job.prompt))return Promise.resolve({error:'Login, logout, atau cek akun tidak bisa dijadwalkan. Pakai Sesi privat.'})
+    const chat=headlessChat({prompt,scheduled:true},{onEvent:event=>{if(['chunk','activity','status','trace','plan','provider'].includes(event.type))onActivity()}})
+    const stopped=new Promise(resolve=>signal.addEventListener('abort',()=>{chat.cancel();setTimeout(()=>resolve({text:''}),3000)},{once:true}))
+    return Promise.race([chat.done,stopped]).finally(()=>chat.close())
+  },
+  notify:(job,row)=>{
+    void (async()=>{
+      let conversation=''
+      if(row.status==='ok'){
+        conversation=randomUUID()
+        const settings=await loadSettings()
+        await serializeLocalStateWrite(()=>saveConversation({id:conversation,title:'Terjadwal · '+job.name,workspacePath:settings.workspacePath,messages:[
+          {id:randomUUID(),role:'user',text:job.prompt},{id:randomUUID(),role:'assistant',text:row.text,provider:row.provider||'Tugas terjadwal'}]})).catch(error=>{conversation='';recordProblem('main',error)})
+        const contents=mainWindow?.webContents
+        if(conversation&&contents&&!contents.isDestroyed())contents.send('schedule:changed')
+      }
+      const {Notification}=require('electron')
+      if(!Notification.isSupported())return
+      const title=(row.status==='ok'?'':row.status==='stopped'?'Dihentikan · ':'Gagal · ')+job.name
+      const note=new Notification({title:title.slice(0,80),body:row.text.replace(/\*\*/g,'').replace(/\n+/g,'\n').slice(0,400)})
+      note.on('click',()=>{showMain();mainWindow?.webContents.send('schedule:open',{conversation,job:job.id})})
+      briefNotes.splice(0,briefNotes.length>=5?1:0,note);note.show()
+    })().catch(error=>recordProblem('main',error))
+  },
+  changed:()=>{const contents=mainWindow?.webContents;if(contents&&!contents.isDestroyed())contents.send('schedule:changed')},
+  startsWithWindows:()=>!app.isPackaged||settingsCache?.startAtLogin===true,
+  report:error=>recordProblem('main',error)})
 let localBrain
 // Answers about the app itself. A newer copy is fetched at most once a day, after sign-in.
 let knowledge
@@ -1255,6 +1290,7 @@ function headlessChat(request,{onEvent,onAsk}={}){
     workspacePath:request.workspacePath||settings.workspacePath,
     mcpServerIds:(settings.mcpServers||[]).filter(server=>server.enabled).map(server=>server.id),
     sandbox:settings.sandbox,
+    scheduled:request.scheduled===true,
   },{internal:true}))
   start.catch(err=>{error=err?.message||'Gagal memulai agent.';try{onEvent?.({id,type:'error',text:error})}catch{};finish({text,provider,error})})
   return {id,done,decide:answer,cancel:()=>cancelRun(id),close}
@@ -1266,7 +1302,7 @@ function startChat(event, request, {internal=false}={}) {
   quietPractice?.abort()
   const fullHistory=Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-96):[]
   request={...request,conversationHistory:fullHistory.slice(-12)}
-  if (privateSessions.busy || sessionIntent(request.prompt, request.conversationHistory)) throw new Error('Gunakan Sesi privat untuk login, logout, atau memeriksa akun.')
+  if (privateSessions.busy || (!(internal && request.scheduled) && sessionIntent(request.prompt, request.conversationHistory))) throw new Error('Gunakan Sesi privat untuk login, logout, atau memeriksa akun.')
   const extendedHistory=fullHistory
   const requestId = request.id || randomUUID()
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) throw new Error('ID sesi tidak valid.')
@@ -1319,6 +1355,8 @@ function startChat(event, request, {internal=false}={}) {
       if (reminder) return answer('Pengingat',reminder)
       const routine = routineIntent(request.prompt)
       if (routine) return answer('Rutinitas',await routines.run(routine))
+      const scheduled = await scheduledJobs.handle(request.prompt)
+      if (scheduled) return answer('Tugas terjadwal',scheduled)
       const read = googleIntent(request.prompt)
       if (read && ['agenda','mail','remove'].includes(read.op)) return answer('Google',await googleWork.run(read))
       const own = read ? null : await personal.handle(request.prompt)
@@ -1363,6 +1401,7 @@ function startChat(event, request, {internal=false}={}) {
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
     const controls={folder:workspace,learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
+      chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),
       indicatorReady:()=>remoteIndicator.ready(requestId),
@@ -2206,7 +2245,10 @@ function startChat(event, request, {internal=false}={}) {
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
               started=true
               toolCallCount++
+              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})
+              if(card&&!await ask(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
               if(reminderTools.some(tool=>tool.id===id))return reminders.tool(id,args)
+              if(scheduledTools.some(tool=>tool.id===id))return scheduledJobs.tool(id,args)
               if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
               const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
               try{
@@ -2861,6 +2903,8 @@ function setupQuickAsk(shortcut) {
       const routine = routineIntent(text), read = !routine && googleIntent(text)
       const planned = routine ? await routines.run(routine) : read && ['agenda', 'mail', 'remove'].includes(read.op) ? await googleWork.run(read) : null
       if (planned) { if (spoken) speakAnswer(planned); return { state: 'answer', text: planned } }
+      const scheduled = await scheduledJobs.handle(text)
+      if (scheduled) { if (spoken) speakAnswer(scheduled); return { state: 'answer', text: scheduled } }
       const basic = await baseAnswer(text, settingsCache?.workspacePath)
       if (basic) { if (spoken) speakAnswer(basic); return { state: 'answer', text: basic } }
       const action = await quickFor(text, { loose: true })
@@ -3376,6 +3420,23 @@ app.whenReady().then(async () => {
     onOpen: showMain,
   })
   trustedLocalHandler('reminders:view', async (op, id) => { if (op === 'remove') await reminders.remove([id]); return reminders.view() })
+  trustedLocalHandler('schedule:op', async (op, id, value) => {
+    if (op === 'templates') return scheduledTemplates
+    if (op === 'preview') return scheduledJobs.preview(value)
+    if (op === 'add' || op === 'update') {
+      const found = scheduledJobs.preview(value?.when)
+      if (!found.ok) throw new Error(found.text)
+      const fields = { prompt: value?.prompt, name: value?.name, schedule: found.schedule, times: value?.times || null, catchUp: value?.catchUp !== false, useLast: value?.useLast !== false, from: value?.from || null }
+      if (op === 'add') await scheduledJobs.add({ ...fields, times: fields.times || undefined })
+      else await scheduledJobs.update(id, fields)
+    }
+    else if (op === 'pause') await scheduledJobs.pause(id)
+    else if (op === 'resume') await scheduledJobs.resume(id)
+    else if (op === 'remove') await scheduledJobs.remove([id])
+    else if (op === 'run') await scheduledJobs.runNow(id)
+    else if (op === 'cancel') scheduledJobs.cancel(id)
+    return scheduledJobs.view()
+  })
   trustedLocalHandler('personal:view', async (op, value) => {
     if (op === 'remove') await personal.remove([value])
     else if (op === 'clear') await personal.remove((await personal.view()).rows.map(row => row.id))
@@ -3397,10 +3458,12 @@ app.whenReady().then(async () => {
   void routines.begin()
   app.once('will-quit', () => routines.stop())
   void reminders.start()
+  void scheduledJobs.start()
   // The terminal UI (npm run tui) reaches this app through a private pipe on this computer.
   const tuiBridge=require('./tui-bridge.cjs').startTuiBridge({
     version:app.getVersion(),
     chat:headlessChat,
+    jobs:()=>scheduledJobs.view(),
     status:async()=>{
       const settings=await loadSettings()
       return {version:app.getVersion(),provider:settings.provider,modelProvider:settings.modelProvider,modelId:settings.modelId,cikMode:settings.cikMode,mode:settings.mode,workspacePath:settings.workspacePath,signedIn:Boolean(trainingAuth.owner),busy:activeRuns.size}
@@ -3413,8 +3476,8 @@ app.whenReady().then(async () => {
   })
   app.once('will-quit',()=>tuiBridge.stop())
   // Timers stand still during sleep, so look at the clock as soon as the laptop wakes.
-  require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick() })
-  app.once('will-quit', () => { reminders.stop(); toasts.dispose() })
+  require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick(); void scheduledJobs.tick() })
+  app.once('will-quit', () => { reminders.stop(); scheduledJobs.stop(); toasts.dispose() })
   app.once('will-quit',()=>miniBar?.dispose())
   await createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

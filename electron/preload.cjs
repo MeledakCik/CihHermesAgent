@@ -67,6 +67,23 @@ contextBridge.exposeInMainWorld('hermes', {
   },
   quickReply:(id,state,text)=>ipcRenderer.invoke('quick:reply',safeId(id),safeString(state,10),safeString(text,20000)),
   reminders:(op='view',id='')=>ipcRenderer.invoke('reminders:view',safeString(op,10),safeString(id,40)),
+  scheduledJobs:(op='view',id='',value)=>{
+    const fields=value&&typeof value==='object'?{name:safeString(value.name,60),prompt:safeString(value.prompt,2000),when:safeString(value.when,80),
+      times:Number.isInteger(value.times)&&value.times>0&&value.times<1000?value.times:null,catchUp:value.catchUp!==false,useLast:value.useLast!==false,from:safeString(value.from||'',40)}:undefined
+    return ipcRenderer.invoke('schedule:op',safeString(op,10),safeString(id,40),fields)
+  },
+  scheduledTemplates:()=>ipcRenderer.invoke('schedule:op','templates'),
+  schedulePreview:text=>ipcRenderer.invoke('schedule:op','preview','',safeString(text,80)),
+  onScheduleChanged:fn=>{
+    const changed=()=>fn()
+    ipcRenderer.on('schedule:changed',changed)
+    return ()=>ipcRenderer.removeListener('schedule:changed',changed)
+  },
+  onScheduleOpen:fn=>{
+    const open=(_,value)=>fn({conversation:safeId(value?.conversation)?value.conversation:'',job:typeof value?.job==='string'?safeString(value.job,40):''})
+    ipcRenderer.on('schedule:open',open)
+    return ()=>ipcRenderer.removeListener('schedule:open',open)
+  },
   personal:(op='view',value='')=>ipcRenderer.invoke('personal:view',safeString(op,10),typeof value==='boolean'?value:safeString(value,40)),
   quickStatus:()=>ipcRenderer.invoke('quick:status'),
   voiceState:()=>ipcRenderer.invoke('voice:state'),

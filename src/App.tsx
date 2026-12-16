@@ -15,6 +15,7 @@ import { Training } from './Training'
 import { ProjectSync } from './ProjectSync'
 import { AppHealth, UpdateNotice } from './AppHealth'
 import { MemorySettings } from './MemorySettings'
+import { ScheduledJobs } from './ScheduledJobs'
 import { AppSelect, type SelectOption } from './AppSelect'
 import { TokenUsage } from './TokenUsage'
 import { ModelSettings } from './ModelSettings'
@@ -179,6 +180,7 @@ function providerStatusText(provider: HermesBootstrap['providers'][ProviderKey])
 function App() {
   const [page, setPage] = useState<Page>('chat')
   const [trainingShortcut,showTraining] = useState(false)
+  const [scheduleShortcut,showSchedule] = useState(0)
   useEffect(()=>{if(page!=='settings')showTraining(false)},[page])
   const [revealPage,revealPanel]=useState<PanelRequest>({view:'web'})
   const [panelOpen,setPanelOpen] = useState(false)
@@ -320,6 +322,14 @@ function App() {
   const quickFresh = useRef('')
   const [quickPrompt,setQuickPrompt]=useState<{id:string;text:string}|null>(null)
   useEffect(() => window.hermes.onQuickAsk(request => setQuickPrompt(request)), [])
+  // A scheduled task's answer is saved as a chat. Its notification opens that chat, or the list when it failed.
+  const openScheduled = useRef<(value:{conversation:string;job:string})=>void>(()=>{})
+  openScheduled.current = value => {
+    if (value.conversation) void window.hermes.listConversations().then(list => { setConversations(list); void openConversation(value.conversation) })
+    else { showSchedule(Date.now()); setPage('settings') }
+  }
+  useEffect(() => window.hermes.onScheduleOpen(value => openScheduled.current(value)), [])
+  useEffect(() => window.hermes.onScheduleChanged(() => void window.hermes.listConversations().then(setConversations).catch(() => {})), [])
   // The mini bar and the wake word ask this window to listen, because the microphone permission lives here.
   useEffect(() => window.hermes.onVoice(event => {
     if (event.type !== 'listen') return
@@ -797,7 +807,7 @@ function App() {
           onAdd={() => setShowAddServer(true)}
           onRemove={(server) => persist({ mcpServers: settings.mcpServers.filter((entry) => entry.id !== server.id) })}
         />}
-        {page === 'settings' && <SettingsPage advanced={ui.advanced} changeMode={ui.changeMode} initialTraining={trainingShortcut} settings={settings} providers={boot.providers} docker={boot.docker} usage={boot.usage} codexModels={boot.codexModels} modelCatalog={boot.modelCatalog} localModels={boot.localModels} onPersist={persist} onChooseFolder={window.hermes.chooseFolder} onRefreshProviders={refreshProviders} refreshingProviders={refreshingProviders} providerRefreshError={providerRefreshError} onConnectCodex={window.hermes.connectCodex} onConnectHermes={window.hermes.connectHermes} onConnectHermesCodex={window.hermes.connectHermesCodex} onConnectPortal={window.hermes.connectPortal} onOpenDocker={window.hermes.openDockerDesktop} onInstallComputerUse={window.hermes.installComputerUse} onInstallBrowser={window.hermes.installBrowser} onOpenClaude={window.hermes.openClaudeWeb} onOpenGoogleInfo={window.hermes.openGoogleInfo} workspaceMemory={workspaceMemory} onMemoryChange={setWorkspaceMemory} onSaveMemory={saveWorkspaceMemory} memorySaving={memorySaving} memoryNotice={memoryNotice} />}
+        {page === 'settings' && <SettingsPage advanced={ui.advanced} changeMode={ui.changeMode} initialTraining={trainingShortcut} initialSchedule={scheduleShortcut} settings={settings} providers={boot.providers} docker={boot.docker} usage={boot.usage} codexModels={boot.codexModels} modelCatalog={boot.modelCatalog} localModels={boot.localModels} onPersist={persist} onChooseFolder={window.hermes.chooseFolder} onRefreshProviders={refreshProviders} refreshingProviders={refreshingProviders} providerRefreshError={providerRefreshError} onConnectCodex={window.hermes.connectCodex} onConnectHermes={window.hermes.connectHermes} onConnectHermesCodex={window.hermes.connectHermesCodex} onConnectPortal={window.hermes.connectPortal} onOpenDocker={window.hermes.openDockerDesktop} onInstallComputerUse={window.hermes.installComputerUse} onInstallBrowser={window.hermes.installBrowser} onOpenClaude={window.hermes.openClaudeWeb} onOpenGoogleInfo={window.hermes.openGoogleInfo} workspaceMemory={workspaceMemory} onMemoryChange={setWorkspaceMemory} onSaveMemory={saveWorkspaceMemory} memorySaving={memorySaving} memoryNotice={memoryNotice} />}
       </main>
 
       {privateDraft && <PrivateSession draft={privateDraft}
@@ -1268,10 +1278,11 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
   </section>
 }
 
-function SettingsPage({ advanced, changeMode, initialTraining, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
+function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
   advanced:boolean
   changeMode:(next:boolean)=>void
   initialTraining: boolean
+  initialSchedule: number
   settings: HermesSettings
   providers: HermesBootstrap['providers']
   docker: HermesBootstrap['docker']
@@ -1313,7 +1324,8 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
     void window.hermes.listSecurityAudit().then(setSecurityAudit).catch(()=>{})
     void window.hermes.listCheckpoints().then(rows => setCheckpoints(rows as {id:string;ts:number;state:string;status:string}[])).catch(()=>{})
   }, [])
-  const [tab,setTab] = useState(initialTraining?'Training':'Akun & model')
+  const [tab,setTab] = useState(initialTraining?'Training':initialSchedule?'Tugas terjadwal':'Akun & model')
+  useEffect(()=>{if(initialSchedule)setTab('Tugas terjadwal')},[initialSchedule])
 
 
   const changeFolder = async (field: 'workspacePath' | 'skillRoot') => {
@@ -1321,7 +1333,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
     if (folder) await onPersist({ [field]: folder })
   }
   return <div className="secondary-page settings-page">
-    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced||tab==='Training'?['Training']:[]),'Ingatan','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
+    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced||tab==='Training'?['Training']:[]),'Ingatan','Tugas terjadwal','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
     {tab==='Akun & model' && <>
       <CloudAccountCard />
       <ProjectSync key={settings.workspacePath}/>
@@ -1365,6 +1377,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, settings, provide
       </details>
     </>}
     {tab==='Ingatan' && <MemorySettings/>}
+    {tab==='Tugas terjadwal' && <ScheduledJobs/>}
     {tab==='Proyek' && <>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon"><FolderOpen size={17} /></div><div><b>Workspace agent</b><p>Folder utama yang dapat dibaca agent pada sesi baru.</p></div></div>

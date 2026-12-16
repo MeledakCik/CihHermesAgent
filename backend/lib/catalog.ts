@@ -1675,6 +1675,197 @@ export const catalog:CatalogTool[]=[
   }
  },
  {
+  "id": "proses.daftar",
+  "title": "Daftar program berjalan",
+  "risk": "read",
+  "description": "Tampilkan program yang sedang berjalan di laptop, diurutkan menurut RAM atau CPU, beserta RAM bebas.",
+  "example": "program apa yang paling berat sekarang",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "urut": {
+     "type": "string",
+     "maxLength": 3,
+     "enum": [
+      "ram",
+      "cpu"
+     ]
+    },
+    "jumlah": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "proses.hentikan",
+  "title": "Hentikan program",
+  "risk": "run",
+  "description": "Tutup satu program yang macet atau berat memakai nama atau PID, setelah pengguna setuju. Windows, antivirus, dan Cik Hermes sendiri tidak bisa dihentikan.",
+  "example": "hentikan program notepad",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nama": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80,
+     "pattern": "^[\\w .()+-]+$"
+    },
+    "pid": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 2147483647
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "kode.jalankan",
+  "title": "Jalankan kode JavaScript",
+  "risk": "run",
+  "description": "Jalankan potongan JavaScript di sandbox Node setelah pengguna setuju. Hanya bisa membaca dan menulis folder proyek, tidak bisa menjalankan program lain, batas 15 detik. Tampilkan hasil dengan console.log.",
+  "example": "jalankan js: console.log(2**10)",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "kode": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 6000
+    }
+   },
+   "required": [
+    "kode"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "chat.cari",
+  "title": "Cari chat lama",
+  "risk": "read",
+  "description": "Cari kata atau kalimat di riwayat chat yang tersimpan di laptop ini. Hasilnya judul chat, tanggal, dan cuplikan pesan.",
+  "example": "cari di chat lama: turso",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "kata": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 200
+    },
+    "jumlah": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 20
+    }
+   },
+   "required": [
+    "kata"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "skill.daftar",
+  "title": "Daftar skill",
+  "risk": "read",
+  "description": "Daftar skill (file SKILL.md) di proyek beserta ringkasannya, dari folder .agents/skills, .claude/skills, dan skills.",
+  "example": "daftar skill",
+  "schema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "skill.lihat",
+  "title": "Buka skill",
+  "risk": "read",
+  "description": "Baca isi lengkap satu skill proyek memakai namanya, supaya langkah-langkahnya bisa diikuti.",
+  "example": "lihat skill checkpoint",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nama": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    }
+   },
+   "required": [
+    "nama"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "suara.buat",
+  "title": "Ubah teks jadi suara",
+  "risk": "write",
+  "description": "Bacakan teks dengan suara Windows lalu simpan sebagai file .wav di proyek, setelah pengguna setuju.",
+  "example": "jadikan suara: selamat pagi semuanya",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "teks": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 5000
+    },
+    "path": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 260,
+     "pattern": "\\.wav$"
+    },
+    "bahasa": {
+     "type": "string",
+     "maxLength": 2,
+     "enum": [
+      "id",
+      "en"
+     ]
+    },
+    "kecepatan": {
+     "type": "integer",
+     "minimum": -5,
+     "maximum": 5
+    }
+   },
+   "required": [
+    "teks"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "gambar.baca",
+  "title": "Baca teks di gambar",
+  "risk": "read",
+  "description": "Baca tulisan di file gambar proyek (png, jpg, bmp, gif, tif) dengan OCR bawaan Windows, tanpa mengirim gambar ke internet.",
+  "example": "baca teks di gambar struk.png",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 260
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "id": "git.status",
   "title": "Status Git",
   "risk": "read",

@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.20.0 (belum dirilis)
+
+- **Tugas terjadwal.** Tulis “jadwalkan tiap hari jam 7 pagi: rangkum berita teknologi”. Cik Hermes menjalankannya sendiri dan hasilnya muncul sebagai notifikasi. Daftarnya ada di Pengaturan.
+- **8 tool baru.** Lihat dan hentikan program, jalankan JavaScript di folder proyek, cari chat lama, baca skill, ubah teks jadi suara, dan baca teks di gambar.
+- **Izin.** Kalau model sendiri yang mau membuat atau menghapus jadwal, atau mengirim cuplikan chat lama ke model online, kamu ditanya dulu.
+
 ### Cik Hermes 0.19.0
 
 - **Pilih model per penyedia.** Buka menu model, pilih penyedia seperti Groq, lalu pilih salah satu modelnya. Daftarnya diambil langsung dari penyedia. Grup **Cik** tetap terpisah di atas.

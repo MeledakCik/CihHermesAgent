@@ -193,7 +193,7 @@ module.exports=({locate,readText,denied,masked,publicUrl})=>{
       const ms=Date.now()-started
       await response.body?.cancel()
       const next=response.headers.get('location'),type=response.headers.get('content-type')
-      return target.host+' · kode '+response.status+(response.ok?' (normal)':response.status<400?' (dialihkan)':' (bermasalah)')+' · '+ms+' ms'+(type?'\nJenis: '+type.slice(0,80):'')+(next?'\nKe: '+new URL(next,target).host:'')
+      return target.host+' · kode '+response.status+(response.ok?' (normal)':response.status<400?' (dialihkan)':[401,403,429].includes(response.status)?' (situsnya hidup, tapi menolak pengecekan otomatis)':' (bermasalah)')+' · '+ms+' ms'+(type?'\nJenis: '+type.slice(0,80):'')+(next?'\nKe: '+new URL(next,target).host:'')
     },
     async 'port.list'(_,{signal,exec:run=exec}){
       if(process.platform!=='win32')throw Error('Tool ini hanya tersedia di Windows.')

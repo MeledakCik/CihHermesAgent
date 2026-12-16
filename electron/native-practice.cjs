@@ -16,8 +16,9 @@ async function chromeBinary(){
   }
   throw Error('Chrome belum ditemukan di perangkat ini.')
 }
-async function fixture(chrome,signal){
+async function fixture(chrome,signal,body=''){
   const token='/'+randomUUID()
+  const seen=[]
   let ready=false,pass=false,child,server,profile,url='',error=false
   const close=async()=>{
     if(child?.pid&&child.exitCode===null&&child.signalCode===null){
@@ -37,9 +38,9 @@ async function fixture(chrome,signal){
       profile=await fs.mkdtemp(path.join(os.tmpdir(),'cikharmes-practice-'))
       server=http.createServer((req,res)=>{
         if(req.url!==token||req.headers.host!==new URL(url).host){res.writeHead(404);return res.end()}
-        if(req.method==='POST'){pass=true;return res.end('ok')}
+        if(req.method==='POST'){pass=true;seen.push(decodeURIComponent(String(req.headers['x-event']||'')));return res.end('ok')}
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'})
-        res.end(page.replace('<main>','<main style="min-height:165vh">').replace('<title>','<meta name="google" content="notranslate"><title>'));ready=true
+        res.end((body||page).replace('<main>','<main style="min-height:165vh">').replace('<title>','<meta name="google" content="notranslate"><title>'));ready=true
       })
       await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve))
       url='http://127.0.0.1:'+server.address().port+token
@@ -54,7 +55,7 @@ async function fixture(chrome,signal){
     for(let n=0;n<100&&!ready&&!error&&child.exitCode===null;n++)await delay(120,undefined,{signal})
     if(!ready||!child.pid||error||child.exitCode!==null)throw Error('Jendela latihan tidak siap.')
     await delay(chrome?1100:450,undefined,{signal})
-    return {pid:child.pid,url,passed:()=>pass,close}
+    return {pid:child.pid,url,seen,passed:()=>pass,close}
   }catch(e){await close();throw e}
 }
 async function practiceNative(signal,activity,order=['windows','chrome'],point){

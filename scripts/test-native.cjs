@@ -75,7 +75,7 @@ test('no click replay on changed identity or missing evidence',options,async()=>
   ctx.result={error:'changed'}
   await assert.rejects(runNative(intent,ctx),/berubah/)
   ctx.result={sent:true,verified:false}
-  assert.match(await runNative(intent,ctx),/tidak diulang/)
+  assert.match(await runNative(intent,ctx),/Jadi tidak kuulang/)
   assert.deepEqual(writes,['click','click'])
   assert.deepEqual(outcomes,[['chromeClick',false],['chromeClick',false]])
 })

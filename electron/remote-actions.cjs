@@ -1,7 +1,8 @@
 const {probe,focusChromeSite}=require('./private-session.cjs')
 const {webAddress}=require('./browser-panel.cjs')
 const {tidy}=require('./phrasing.cjs')
-const known='(?:google )?chrome|(?:ms|microsoft )?edge|firefox|vs code|visual studio code|notepad|word|excel|powerpoint|spotify|discord|figma|explorer'
+const {openApps,bringForward}=require('./native-control.cjs')
+const known='(?:google )?chrome|(?:ms|microsoft )?edge|firefox|vs code|visual studio code|notepad|word|excel|powerpoint|spotify|discord|figma|explorer|file explorer|paint|kalkulator|calculator|whatsapp|telegram|zoom|(?:microsoft )?teams|vlc|obs studio|blender|photoshop|canva|android studio|pengaturan|settings|cik hermes'
 
 // Only explicit user commands reach this path. Recipes never get a focus or navigation primitive.
 function parseRemote(prompt){
@@ -58,6 +59,16 @@ async function runRemote(action,{browser,workspace,signal,activity,check=probe,u
   }
   if(['apps','focus','buttons'].includes(action.op)){
     activity('Memeriksa jendela Windows','desktop')
+    if(check===probe&&action.op==='apps'){
+      const open=await openApps(signal)
+      return open.length?'Aplikasi yang terbuka\n\n'+open.slice().sort((a,b)=>a.localeCompare(b)).map(s=>'- '+s).join('\n'):'Tidak ada jendela aplikasi yang terdeteksi.'
+    }
+    if(check===probe&&action.op==='focus'){
+      const own={'explorer':'explorer','file explorer':'explorer','edge':'msedge','cik hermes':'CikHarmes Agent','settings':'pengaturan','calculator':'kalkulator'}[action.target.toLowerCase()]
+      await indicatorReady?.()
+      signal.throwIfAborted()
+      return 'Jendela '+await bringForward(own||action.target,signal)+' sekarang di depan.'
+    }
     const raw=await check({kind:'app',address:''},'list',signal)
     signal.throwIfAborted()
     let list

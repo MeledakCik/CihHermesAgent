@@ -2,6 +2,7 @@
 const polite=/^(?:(?:tolong|coba|mohon|silakan|bisa|boleh|bantu|please)\s+)+/i
 const particle=/\s+(?:dong|ya|yah|deh|sih|nih|aja|kak|bro)(?=[\s.?!]*$)/i
 const verbs=[
+  [/^(?:ketikin|tulisin)\s/i,'ketik '],
   [/^(?:pencet(?:in|kan)?|tap|klikin|klikkan|tekankan)\s/i,'klik '],
   [/^(?:liat(?:in)?|lihatin|lihatkan|kasih liat|kasih lihat|tampilin|tunjukin|cekin)\s/i,'lihat '],
   [/^(?:geser|gulirkan|scrollin|skrol)\s(?=(?:ke\s+)?(?:atas|bawah|awal|akhir)\b)/i,'gulir '],

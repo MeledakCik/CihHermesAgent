@@ -6,7 +6,7 @@ const {split,quoteError}=require('./command-parts.cjs')
 const {focusChromeSite}=require('./private-session.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
 const bin=name=>path.join(__dirname.replace(/app\.asar(?=[\\/]|$)/,'app.asar.unpacked'),'native',name+'.exe')
-const aliases=new Map([['google chrome','chrome'],['vs code','Code'],['visual studio code','Code'],['microsoft word','WINWORD'],['word','WINWORD'],['kalkulator','CalculatorApp'],['calculator','CalculatorApp']])
+const aliases=new Map([['google chrome','chrome'],['vs code','Code'],['visual studio code','Code'],['microsoft word','WINWORD'],['word','WINWORD'],['kalkulator','CalculatorApp'],['paint','mspaint'],['excel','EXCEL'],['microsoft excel','EXCEL'],['powerpoint','POWERPNT'],['calculator','CalculatorApp']])
 const unquote=s=>s?.trim().replace(/^["“](.*)["”]$/u,'$1')||''
 const help='Coba “lihat kontrol di Chrome”, “klik tombol Detail di Chrome”, atau “ketik "Halo" di kolom Catatan di Chrome”.'
 function destination(raw){
@@ -17,8 +17,17 @@ function destination(raw){
   if(!app||parts[2]&&Number(parts[2])===0||parts[3]&&app!=='chrome')return null
   return {app,hwnd:Number(parts[2])||0,host:parts[3]?.toLowerCase()||''}
 }
-function nativeIntent(text){
+// “Centang X” and “pilih X” are clicks, “isi kolom K dengan V” is typing. “Pilih” is also everyday speech,
+// so it only counts when a window is named in so many words.
+function plain(text){
   const q=lead(text)
+  const fill=/^isi(?:kan)?\s+(kolom|kotak|field)\s+(.{1,96}?)\s+(?:dengan|pakai|pake)\s+(.+)\s+(?:di|pada)\s+(.{1,155})$/i.exec(q)
+  if(fill)return 'ketik '+(/^["“]/.test(fill[3])?fill[3]:fill[3].includes('"')?fill[3]:'"'+fill[3]+'"')+' di '+fill[1]+' '+fill[2]+' di '+fill[4]
+  if(/^centang\s+.+\s(?:di|pada)\s/i.test(q)||/^pilih\s+(?!tab\b).+\s(?:di|pada)\s+(?:(?:aplikasi|jendela|app)\s+\S|(?:google )?chrome\b)/i.test(q))return q.replace(/^\S+/,'klik')
+  return q
+}
+function nativeIntent(text){
+  const q=plain(text)
   const point=/^(?:tunjukkan|temukan|sorot|tandai)\s+(tombol|kolom)\s+(.{1,96}?)\s+di\s+(.{1,155}?)\s*[.?!]?$/i.exec(q)
   if(point){
     const dest=destination(point[3])
@@ -60,6 +69,18 @@ function nativeIntent(text){
   if(/\b(?:password|sandi|otp|pin|api[_ -]?key|bearer|token|secret|private key|cvv|verification code)\b|sk-[a-z0-9_-]{12,}/i.test(label+' '+content+' '+dest.app))return {error:'Gunakan Sesi privat untuk data autentikasi.'}
   return {...dest,action,content,label}
 }
+// “Buka notepad lalu ketik halo”: a step without an app belongs to the app named before it, or after it.
+function stepIn(text,app){
+  const q=lead(text),typing=/^(?:ketik(?:kan)?|tulis(?:kan)?)\s/i.test(q)
+  const press=/^(?:centang|pilih)\s+(?!tab\b)/i.test(q)?q.replace(/^\S+/,'klik'):q
+  const own=nativeIntent(press),known=destination(app)
+  if(!known||!/^(?:klik|tekan|ketik(?:kan)?|tulis(?:kan)?|gulir|scroll|isi(?:kan)?\s+(?:kolom|kotak|field))\s/i.test(press))return own
+  if(own&&!own.error&&(!typing||own.app===known.app||own.label))return own
+  if(own?.error&&/Sesi privat/.test(own.error))return own
+  const body=trailing(press).replace(/[.?!]$/,'')
+  const content=/^(?:ketik(?:kan)?|tulis(?:kan)?)\s+([^"“”]+)$/i.exec(body)
+  return nativeIntent((content&&!/\s(?:kolom|kotak|field)\s/i.test(body)?'ketik "'+content[1]+'"':body)+' di '+app)
+}
 const errors={
   foreground:'Jendela belum bisa ditampilkan di depan. Aktifkan jendelanya, lalu coba lagi.',
   tab:'Tab tidak ditemukan. Pilih nomor tab yang terlihat dari kiri.',
@@ -70,6 +91,7 @@ const errors={
   blocked:'Aplikasi ini tidak tersedia untuk kontrol langsung.',
   changed:'Jendela, tab, atau kontrol berubah. Periksa kembali target sebelum melanjutkan.',
   control:'Kontrol belum terlihat atau tidak mendukung aksesibilitas. Coba “lihat kontrol di Chrome” atau sebutkan aplikasi tujuan.',
+  unsafe:'Tombol itu termasuk yang berisiko, misalnya hapus, kirim, simpan, atau bayar. Aku tidak menekannya, jadi klik sendiri kalau memang mau.',
   duplicate:'Ada lebih dari satu kontrol yang cocok. Pilih nama kolom yang unik.',
   occupied:'Kolom sudah berisi teks. Isinya tidak diubah.',
   timeout:'Kontrol Windows tidak merespons. Periksa jendela sebelum mencoba lagi.',
@@ -126,6 +148,15 @@ async function focusDashboard(signal){
     return response.state?response:{state:'unavailable'}
   }finally{channel.close()}
 }
+// The open apps by the name people know, and bringing one of them to the front.
+async function openApps(signal,link=connect){
+  const channel=link({app:'',action:'apps'},signal)
+  try{const result=await channel.inspect();signal.throwIfAborted();if(!Array.isArray(result.apps))throw Error('Daftar jendela Windows tidak tersedia.');return result.apps}finally{channel.close()}
+}
+async function bringForward(name,signal,link=connect){
+  const channel=link({app:destination(name)?.app||name,action:'front'},signal)
+  try{const result=await channel.inspect();signal.throwIfAborted();if(result.error)throw Error(result.error==='missing'?'Aplikasi '+name+' belum terbuka. Ketik “buka '+name+'” untuk membukanya.':message(result.error));return result.label}finally{channel.close()}
+}
 async function runNative(intent,ctx){
   const {agent,signal,activity,update,ask,outcome,fixture}=ctx
   if(intent.error)throw Error(intent.error)
@@ -137,6 +168,8 @@ async function runNative(intent,ctx){
   const metric=action==='list'?'controls':(chrome?'chrome':'windows')+action[0].toUpperCase()+action.slice(1)
   const query={app,hwnd,host,action,label,...(fixture?{fixturePid:fixture.pid,fixtureUrl:fixture.url}: {})}
   let channel,sent=false
+  // A window that has just opened is replaced once more while the app starts.
+  if(intent.opening)await delay(1500,undefined,{signal})
   try{
     if(chrome&&host&&!hwnd&&!fixture&&host.includes('.')&&!/^127\./.test(host)){
       activity('Memilih tab '+host,'browser','Chrome')
@@ -145,7 +178,8 @@ async function runNative(intent,ctx){
     }
     activity('Memeriksa kontrol di '+target,'desktop',target)
     let info
-    for(let i=0;i<(fixture?12:3);i++){
+    // An app that was opened a moment ago may still be drawing its window.
+    for(let i=0;i<(fixture||intent.opening?14:3);i++){
       signal.throwIfAborted()
       channel=(ctx.connect||connect)(query,signal)
       info=await channel.inspect()
@@ -218,7 +252,7 @@ async function runNative(intent,ctx){
     if(!result.sent)throw Error(message(result.error))
     const verified=result.verified===true
     await outcome(metric,verified)
-    if(!verified){ctx.halt?.();return 'Tindakan sudah dicoba sekali. Perubahan belum terverifikasi, jadi tidak diulang.'}
+    if(!verified){ctx.halt?.();return 'Tindakan sudah dilakukan sekali di '+target+', tapi perubahannya tidak terlihat di layar. Jadi tidak kuulang, cek dulu hasilnya.'}
     if(action==='tab'){ctx.targets?.delete(app);return 'Tab '+label+' aktif di Chrome.'}
     if(action==='scroll')return 'Posisi gulir di '+target+' berubah ke '+label+'.'
     return type?'Teks terverifikasi di '+target+'. Enter tidak ditekan.':'Klik dilakukan sekali di '+target+'. Perubahan tampilan terverifikasi.'
@@ -228,4 +262,4 @@ async function runNative(intent,ctx){
     throw error
   }finally{channel?.close()}
 }
-module.exports={nativeIntent,runNative,bin,focusDashboard,chromePage}
+module.exports={openApps,bringForward,nativeIntent,stepIn,runNative,bin,focusDashboard,chromePage}

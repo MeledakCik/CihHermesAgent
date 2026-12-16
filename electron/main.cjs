@@ -1527,6 +1527,10 @@ function startChat(event, request) {
             if(['design.audit','browser.summary'].includes(step.key))await revealBrowser()
             const data=await localTools.workflow([step.key],{...run,browser:workBrowser,screen:require('electron').screen})
             text=localTools.render(data)
+          }else if(step.kind==='open'){
+            if(!controls.agent)throw Error('Pilih mode Agent untuk membuka aplikasi.')
+            text=await runQuick(step.open,{})
+            if(!text)throw Error('Aplikasi '+step.open.name+' belum ditemukan di laptop ini.')
           }else if(step.kind==='native')text=await runNative(step.native,run)
           else if(step.kind==='script')text=await runTask(step.command,run)
           else if(step.kind==='remote'){

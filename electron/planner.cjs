@@ -1,6 +1,7 @@
 const jobs=require('./jobs.cjs')
 const tools=require('./workspace-tools.cjs')
-const {nativeIntent}=require('./native-control.cjs')
+const {nativeIntent,stepIn}=require('./native-control.cjs')
+const {quickIntent}=require('./quick-actions.cjs')
 const {terminalIntent}=require('./agent-terminal.cjs')
 const {parseRemote}=require('./remote-actions.cjs')
 const {split,quoteError}=require('./command-parts.cjs')
@@ -8,7 +9,7 @@ const labels={
   ...Object.fromEntries(Object.entries(tools.tasks).map(([key,[label]])=>[key,label])),
   test:'Uji proyek',check:'Periksa kode',build:'Build proyek',lint:'Periksa lint',typecheck:'Periksa tipe',
   'test:all':'Jalankan semua tes','test:unit':'Jalankan tes unit',
-  apps:'Daftar jendela',focus:'Fokuskan aplikasi',activity:'Periksa jendela aktif',
+  openApp:'Buka aplikasi',apps:'Daftar jendela',focus:'Fokuskan aplikasi',activity:'Periksa jendela aktif',
   list:'Daftar tab kerja',select:'Pilih tab kerja',scroll:'Gulir Browser kerja',
   windowsType:'Isi kolom Windows',windowsClick:'Klik di Windows',windowsList:'Baca kontrol Windows',
   chromeType:'Isi kolom Chrome',chromeClick:'Klik di Chrome',chromeList:'Baca kontrol Chrome',
@@ -21,8 +22,11 @@ function cleanRows(rows,closed=false){
   return rows.map(({key,state,explicit})=>({key,label:labels[key],state:closed&&state==='active'?'stopped':state,...(explicit===true?{explicit:true}:{})}))
 }
 function local(key){return {kind:'local',key}}
-function step(text){
-  const native=nativeIntent(text)
+function step(text,app='',opening=false){
+  const open=quickIntent(text)
+  if(open?.op==='open')return {kind:'open',key:'openApp',open}
+  const native=stepIn(text,app)
+  if(native&&opening)native.opening=true
   if(native){
     if(native.error)return {error:native.error}
     return {kind:'native',key:(native.app==='chrome'?'chrome':'windows')+native.action[0].toUpperCase()+native.action.slice(1),native}
@@ -38,7 +42,7 @@ const malformed='Ada langkah yang belum dikenali. Gunakan dua hingga enam perint
 function planIntent(value){
   const text=String(value||'').trim().replace(/^(?:(?:tolong|coba|silakan)\s+)+/i,'')
   const explicit=/^(?:rencana|jalankan langkah|planner)\s*:\s*/i
-  const privateInput=/(?:^|[\s;,→])(?:ketik(?:kan)?\b|isi kolom|tulis(?:kan)?\s+["“])/i.test(text)
+  const privateInput=/(?:^|[\s;,→])(?:ketik(?:kan|in)?\b|tulisin\b|isi(?:kan)? (?:kolom|kotak|field)|tulis(?:kan)?\s+["“])/i.test(text)
   if(text.length>6000)return explicit.test(text)||privateInput?{error:malformed,masked:privateInput}:null
   const body=text.replace(explicit,'').replace(/[.!?]$/,'')
   if(/^(?:cek|analisis|periksa|lihat|tinjau) (?:kesiapan|kondisi|struktur) (?:proyek|project)(?: ini)?$/i.test(body))
@@ -48,7 +52,7 @@ function planIntent(value){
   if(/^(?:cek|audit|tinjau) (?:desain|tampilan) (?:halaman|web)(?: ini| aktif)?$/i.test(body))
     return {steps:['browser.summary','design.audit'].map(local)}
   if(/^(?:uji|tes|siapkan) (?:proyek|project)(?: ini)? (?:sebelum rilis|untuk rilis|sampai build)$/i.test(body))
-    return {steps:['periksa proyek','uji proyek','build proyek'].map(step)}
+    return {steps:['periksa proyek','uji proyek','build proyek'].map(text=>step(text))}
   if(/^(?:buat(?:kan)?|bikin(?:kan)?) (?:contoh |demo )?(?:web(?:site)?|situs) toko sepatu(?: modern)?(?: (?:sampai|hingga) (?:bisa )?(?:dijalankan|jalan|running|di-?preview|preview|dipratinjau))?$/i.test(body))
     return {steps:['shopCreate','shopLaunch','shopCheck','design.audit'].map(key=>key==='design.audit'?local(key):{key,kind:'shop'})}
   if(!explicit.test(text)&&!/(?:\b(?:lalu|kemudian|terus|setelah itu|dan lanjutkan dengan)\b|;|→)/i.test(body))return null
@@ -56,10 +60,18 @@ function planIntent(value){
   const parts=split(body)
   if(!parts)return explicit.test(text)||privateInput||/^(?:lihat kontrol|klik|tekan|cek cli|jalankan|npm|daftar file)\b/i.test(body)?{error:quoteError,masked:privateInput}:null
   if(parts.length===1&&!explicit.test(text))return null
-  const first=step(parts[0])
+  const opens=parts.map(part=>{const open=quickIntent(part);return open?.op==='open'?open.name:''})
+  const named=parts.map((part,i)=>{
+    const before=opens.slice(0,i+1).filter(Boolean).pop()
+    if(before)return before
+    // The app may be named once, at the end: “klik tujuh lalu klik kali di kalkulator”.
+    const own=parts.slice(i).map(p=>/\b(?:di|pada)\s+(?:(?:aplikasi|jendela|app)\s+)?(?!(?:kolom|kotak|field|tombol)\b)([\p{L}\d _.-]{2,40})$/iu.exec(p.replace(/[.?!]$/,''))?.[1]).find(Boolean)
+    return own||''
+  })
+  const first=step(parts[0],named[0])
   if(!first&&!explicit.test(text)&&!privateInput&&!parts.slice(1).some(p=>nativeIntent(p)?.action==='type'))return null
   if(parts.length<2||parts.length>6)return {error:malformed,masked:privateInput}
-  const steps=parts.map(step)
+  const steps=parts.map((part,i)=>step(part,named[i],!!opens[i-1]))
   const masked=privateInput||steps.some(s=>s?.native?.action==='type')
   if(steps.some(s=>!s||s.error||!Object.hasOwn(labels,s.key)))return {error:steps.find(s=>s?.error)?.error||malformed,masked}
   if(steps.some((s,i)=>s.native?.action==='tab'&&steps.slice(i+1).some(next=>next.native?.app==='chrome'&&['type','click'].includes(next.native.action))))

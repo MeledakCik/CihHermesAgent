@@ -333,7 +333,7 @@ function parse(text,line){
   if((m=is('terbilang '+amount))&&money(m[1])>=0)return {id:'uang.terbilang',args:{angka:money(m[1])}}
   if((m=is('hitung hari kerja (\\d{4}-\\d{2}-\\d{2}) sampai (\\d{4}-\\d{2}-\\d{2})')))return {id:'kantor.tanggal',args:{dari:m[1],sampai:m[2]}}
   if((m=is('(\\d{1,4}) hari kerja setelah (\\d{4}-\\d{2}-\\d{2})'))&&+m[1])return {id:'kantor.tanggal',args:{dari:m[2],hari:+m[1]}}
-  if((m=is('(?:konversi|ubah satuan) (-?\\d+(?:[.,]\\d+)?) ?([a-z°/²³23]{1,12}) ke ([a-z°/²³23]{1,12})')))return {id:'ukur.ubah',args:{nilai:decimal(m[1]),dari:m[2],ke:m[3]}}
+  if((m=is('(?:konversi|ubah satuan) (-?\\d+(?:[.,]\\d+)?) ?([a-z°/²³23]{1,12}(?: (?:persegi|kubik|per [a-z]{1,9}))?) ke ([a-z°/²³23]{1,12}(?: (?:persegi|kubik|per [a-z]{1,9}))?)')))return {id:'ukur.ubah',args:{nilai:decimal(m[1]),dari:m[2].includes(' ')?unitName(m[2]):m[2],ke:m[3].includes(' ')?unitName(m[3]):m[3]}}
   if((m=is('hitung sampel populasi ([\\d.]{1,12})(?: (?:galat|error) (\\d{1,2}(?:[.,]\\d+)?)%)?'))&&+m[1].replace(/\./g,''))return {id:'riset.sampel',args:{populasi:+m[1].replace(/\./g,''),...(m[2]?{galat:decimal(m[2])}:{})}}
   if((m=is('statistik tulisan ("[^"\\n]+"|\\S+\\.(?:md|txt))',text)))return {id:'tulis.statistik',args:{path:unquote(m[1])}}
   if((m=/^statistik tulisan: ?([\s\S]+)$/i.exec(text)))return {id:'tulis.statistik',args:{teks:m[1]}}

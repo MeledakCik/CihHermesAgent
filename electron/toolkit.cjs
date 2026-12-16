@@ -104,12 +104,20 @@ function privateAddress(address){
   const [a,b]=address.split('.').map(Number)
   return a===0||a===10||a===127||a>=224||a===100&&b>=64&&b<128||a===169&&b===254||a===172&&b>=16&&b<32||a===192&&(b===168||b===0)||a===198&&(b===18||b===19)
 }
+// A slow connection is not a missing site: try once more, then say what is really wrong.
+async function findHost(host,lookup){
+  // Windows also says “not found” when its name server never answers, but only after a long wait.
+  const started=Date.now()
+  const busy=error=>Date.now()-started>4000||['EAI_AGAIN','ETIMEOUT','ETIMEDOUT','ESERVFAIL','ECONNREFUSED'].includes(error?.code)
+  try{return await lookup(host,{all:true}).catch(error=>{if(!busy(error))throw error;return lookup(host,{all:true})})}
+  catch(error){throw Error(busy(error)?'Internet di laptop ini sedang tersendat, jadi alamat '+host+' belum bisa dicari. Coba lagi sebentar.':'Situs tidak ditemukan. Cek ejaannya, atau koneksi internet laptop ini.')}
+}
 async function publicUrl(value,lookup){
   let url
   try{url=new URL(value)}catch{throw Error('Masukkan alamat HTTPS lengkap.')}
   if(url.protocol!=='https:'||url.username||url.password||url.port&&url.port!=='443')throw Error('Hanya halaman HTTPS publik tanpa login yang dapat diambil.')
   const host=url.hostname.replace(/^\[|\]$/g,'')
-  const list=net.isIP(host)?[{address:host}]:await lookup(host,{all:true}).catch(()=>{throw Error('Situs tidak ditemukan.')})
+  const list=net.isIP(host)?[{address:host}]:await findHost(host,lookup)
   if(!list.length||list.some(row=>privateAddress(row.address)))throw Error('Alamat jaringan lokal tidak dapat diambil.')
   return url
 }
@@ -306,7 +314,7 @@ function parse(value){
   if((m=/^(?:cari (?:teks|kode)|grep) (["“][^"”\n]{2,200}["”]|\S{2,200})(?: di (?:folder )?([\w./\\-]+))?$/i.exec(text))){
     if(!/^(?:layar|chrome|browser|halaman|tab|web)$/i.test(m[2]||''))return {id:'text.search',args:{text:unquote(m[1]),...(m[2]&&!/^(?:proyek|project)$/i.test(m[2])?{folder:m[2]}:{})}}
   }
-  if((m=/^(?:tulis|buat) file ("[^"\n]+"|[^\s:]+)(?::| dengan isi:?| isi:?)\s?([\s\S]+)$/i.exec(text)))return {id:'file.write',args:{path:unquote(m[1]),content:m[2].endsWith('\n')?m[2]:m[2]+'\n'}}
+  if((m=/^(?:tulis|buat) file ("[^"\n]+"|(?:[a-z]:[\\/])?[^\s:]+)(?::| dengan isi:?| isi:?)\s?([\s\S]+)$/i.exec(text)))return {id:'file.write',args:{path:unquote(m[1]),content:m[2].endsWith('\n')?m[2]:m[2]+'\n'}}
   if((m=/^ganti (["“])([\s\S]+?)["”] (?:jadi|menjadi|dengan) ["“]([\s\S]*?)["”] di (?:file )?("[^"\n]+"|\S+)$/i.exec(text)))return {id:'file.edit',args:{path:unquote(m[4]),old:m[2],new:m[3]}}
   if((m=/^(?:jalankan|run) (?:perintah|command):? ([^\r\n]+)$/i.exec(text)))return {id:'shell.run',args:{command:m[1].replace(/^`(.*)`$/,'$1')}}
   if((m=/^(?:(?:daftar |lihat )?isi folder|lihat folder) ("[^"\n]+"|[\w./\\-]+)$/i.exec(line))&&!/^ini$/i.test(m[1]))return {id:'file.list',args:{folder:unquote(m[1])}}

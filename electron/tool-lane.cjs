@@ -8,6 +8,7 @@ const {catalog}=require('./toolkit.cjs')
 const {tasks}=require('./workspace-tools.cjs')
 const {tools:reminders}=require('./reminders.cjs')
 const {tools:scheduled}=require('./scheduled-jobs.cjs')
+const {tools:publishing}=require('./site-publish.cjs')
 const {setTimeout:sleep}=require('node:timers/promises')
 
 const lanes=['groq','gemini','openai','deepseek','mistral','xai']
@@ -49,6 +50,7 @@ const needs=[
   [/\b(?:ingat|inget)(?:kan|in)\b|\b(?:pengingat|reminder|alarm)\b/i,['pengingat.buat','pengingat.daftar','pengingat.hapus']],
   // A scheduled run itself never gets these: it must not make new schedules.
   [/^(?!\[Tugas terjadwal)[\s\S]*\b(?:tugas (?:terjadwal|otomatis)|jadwal(?:kan|in)|cron ?job|scheduled task)\b/i,['jadwal.buat','jadwal.daftar','jadwal.hapus','jadwal.jalankan']],
+  [/\b(?:publikasi\w*|publish|tayang(?:kan|in)|terbit(?:kan|in)|deploy|link publi[ck]|url publi[ck]|depup)\b/i,['situs.terbitkan','situs.daftar','situs.hapus']],
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],
@@ -103,7 +105,7 @@ const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=
   const short=['light','normal'].includes(kind)&&text.length<=900||kind==='deep'&&text.length<300&&(!big.test(text)||path.test(text))
   return short&&!system.test(text)&&(wants(text)||work.test(text))
 }
-const known=new Map([...[...catalog,...reminders,...scheduled].map(tool=>[tool.id,tool]),...['git.status','git.log','project.scripts'].map(id=>[id,{id,title:tasks[id][0],risk:'read',description:tasks[id][0]+' di proyek ini.',schema:{type:'object',properties:{}}}])])
+const known=new Map([...[...catalog,...reminders,...scheduled,...publishing].map(tool=>[tool.id,tool]),...['git.status','git.log','project.scripts'].map(id=>[id,{id,title:tasks[id][0],risk:'read',description:tasks[id][0]+' di proyek ini.',schema:{type:'object',properties:{}}}])])
 const general=['project.scripts','script.run','shell.run','file.edit','file.write','git.status']
 function choose(text,{agent,off=[]}){
   const matched=[...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)

@@ -36,6 +36,8 @@ const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
 const {modelConsent}=require('./tool-consent.cjs')
+const {createDepup}=require('./depup-account.cjs')
+const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
@@ -182,6 +184,14 @@ const google=createGoogle({
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('google.secure'),value)),
   open:url=>shell.openExternal(url)})
 const googleWork=createGoogleWork({google})
+// Websites go on a public link through the person's own Depup account.
+const depup=createDepup({
+  read:()=>readLocalJson(localFile('depup.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('depup.secure'),value)),
+  open:url=>shell.openExternal(url)})
+const publisher=createPublisher({depup,
+  read:()=>readLocalJson(localFile('published-sites.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('published-sites.secure'),value))})
 const ifGoogle=(need,task)=>async signal=>(await google.status())[need]?task(signal):null
 const routines=createRoutines({
   read:()=>readLocalJson(localFile('routines.secure'),{}),
@@ -1335,9 +1345,12 @@ function startChat(event, request, {internal=false}={}) {
     return writes
   }
   chatCheckpoints.set(requestId,checkpoint)
-  let trace,localActivity
+  let trace,localActivity,publishAfter,publishControls
   const send = (type, text = '', activityKind, targetApp, tracked=false) => {
     if (cancelledRuns.has(requestId)) return
+    // “Buatkan website lalu publikasikan”: the answer stays open until the website is online or refused.
+    if (publishAfter && type === 'done') { publishAfter.ready = true; return }
+    if (type === 'error') publishAfter = null
     if(localActivity&&['activity','error','done'].includes(type)){
       localActivity(type==='error'?'failed':'ok')
       localActivity=null
@@ -1364,8 +1377,15 @@ function startChat(event, request, {internal=false}={}) {
     const promptAudit = auditText(request.prompt)
     // A built-in tool asks with its own card before it writes or runs anything.
     const builtin = !request.attachment && toolkit.parse(request.prompt)
+    // Publishing has its own card, so it needs no “approve” first.
+    const publishTask = !request.attachment && !builtin && publishIntent(request.prompt)
+    const split = !builtin && !publishTask && request.mode === 'agent' && settings.mode === 'agent' && splitPublish(request.prompt)
+    if (split) {
+      publishAfter = { ...split.publish, since: Date.now() }
+      request.prompt = split.build
+    }
     // Answered here before the checks for models, so “ingetin bayar listrik” is a reminder and not a payment.
-    if (!request.attachment && !builtin) {
+    if (!request.attachment && !builtin && !publishTask) {
       const answer = async (source, text) => {
         await checkpoint('started','task_received')
         send('provider',source);send('chunk',text);send('done')
@@ -1383,12 +1403,12 @@ function startChat(event, request, {internal=false}={}) {
       if (own?.saved) send('activity','Diingat · ' + own.saved,'agent')
     }
     // Adding an event or sending a message has its own card with the full content.
-    const googleTask = !request.attachment && !builtin && googleIntent(request.prompt)
+    const googleTask = !request.attachment && !builtin && !publishTask && googleIntent(request.prompt)
     // Work inside an app asks for that app, and again before anything that matters.
     // Work on the person's Android phone, over USB or Wireless debugging. It never touches this laptop's mouse.
-    const phoneTask = !request.attachment && !builtin && !googleTask && phoneAgent.goal(request.prompt)
-    const computerTask = !request.attachment && !builtin && !googleTask && !phoneTask && computerAgent.goal(request.prompt,{history:request.conversationHistory,installed:installedApps()})
-    if (!builtin && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
+    const phoneTask = !request.attachment && !builtin && !publishTask && !googleTask && phoneAgent.goal(request.prompt)
+    const computerTask = !request.attachment && !builtin && !publishTask && !googleTask && !phoneTask && computerAgent.goal(request.prompt,{history:request.conversationHistory,installed:installedApps()})
+    if (!builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
       send('error', 'Aksi sensitif terdeteksi (pembayaran, hapus, upload, deploy, atau perintah berisiko). Konfirmasi dengan menulis “approve” pada tugas baru sebelum dijalankan.')
@@ -1428,6 +1448,7 @@ function startChat(event, request, {internal=false}={}) {
       indicatorReady:()=>remoteIndicator.ready(requestId),
       activity:(label,kind,targetApp,tracked)=>send('activity',label,kind,targetApp,tracked),agent:request.mode==='agent'&&settings.mode==='agent',
       timeout:Math.min(settings.budgetMinutes,15)*60000}
+    publishControls=controls
     if(!request.attachment&&/^\s*(?:latihan|latih|uji|training) (?:agent|agen)(?: lokal)?[.!]?\s*$/i.test(request.prompt)){
       send('provider','Latihan agent')
       const text=await runPractice(learning,requestId,'agent',label=>send('activity',label,'agent'))
@@ -1442,6 +1463,7 @@ function startChat(event, request, {internal=false}={}) {
       const text=await toolkit.call(builtin.id,builtin.args,{...controls,browser:workBrowser,revealBrowser:()=>revealBrowser(true),off:await learning.toolsOff()})
       send('chunk',toolkit.render(builtin.id,text));send('done');return
     }
+    if(publishTask)return respondLocal('Depup',await publisher.run(publishTask,controls))
     if(googleTask)return respondLocal('Google',await googleWork.run(googleTask,controls))
     const attachment=request.attachment
     const quick=!attachment&&await quickFor(request.prompt)
@@ -2294,6 +2316,7 @@ function startChat(event, request, {internal=false}={}) {
               if(card&&!await ask(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
               if(reminderTools.some(tool=>tool.id===id))return reminders.tool(id,args)
               if(scheduledTools.some(tool=>tool.id===id))return scheduledJobs.tool(id,args)
+              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,controls)
               if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
               const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
               try{
@@ -2516,7 +2539,19 @@ function startChat(event, request, {internal=false}={}) {
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)
     await fs.rm(runtimeDirectory, { recursive: true, force: true }).catch(() => {})
     }
-  })()
+  })().then(async () => {
+    const todo = publishAfter
+    publishAfter = null
+    if (!todo?.ready || cancelledRuns.has(requestId)) return
+    // Answered before any work started, so there is nothing to publish.
+    if (!publishControls) return send('done')
+    const text = await publisher.run(todo, publishControls).catch(error => {
+      publishControls.signal.throwIfAborted()
+      return 'Website belum dipublikasikan. ' + error.message
+    })
+    send('chunk', '\n\n' + text)
+    send('done')
+  })
 
   childTask.catch(async (error) => {
     if(!cancelledRuns.has(requestId) && onToolFailure)await onToolFailure().catch(()=>{})
@@ -3523,6 +3558,12 @@ app.whenReady().then(async () => {
     else if (op === 'clear') await personal.remove((await personal.view()).rows.map(row => row.id))
     else if (op === 'enable') await personal.enable(value)
     return personal.view()
+  })
+  trustedLocalHandler('depup:control', async op => {
+    if (op === 'connect') { const state = await depup.connect(); showMain(); return state }
+    if (op === 'disconnect') return depup.disconnect()
+    if (op === 'cancel') depup.cancel()
+    return depup.status()
   })
   trustedLocalHandler('google:control', async op => {
     if (op === 'import') {

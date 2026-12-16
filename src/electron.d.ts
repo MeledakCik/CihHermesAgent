@@ -92,6 +92,7 @@ type HermesSettings = {
 }
 type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
 
+type DepupState = { connected:boolean; expired:boolean; waiting:boolean }
 type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
 type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'
 type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[] }
@@ -189,6 +190,7 @@ interface Window {
     listCheckpoints: (requestId?:string) => Promise<unknown[]>
     latestCheckpoint: (requestId?:string) => Promise<unknown|null>
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
+    depup: (op?: 'view'|'connect'|'disconnect'|'cancel') => Promise<DepupState>
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
     localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
     terminalAccess: (op?: 'view' | 'on' | 'off' | 'open') => Promise<{on: boolean; node: boolean}>

@@ -57,6 +57,8 @@ Cik Hermes mengingat hal yang kamu ceritakan sendiri di chat, misalnya nama pang
 
 **Kontrol HP** hanya berjalan saat kamu memintanya dan mengizinkannya untuk tugas itu. Cik Hermes membaca tulisan dan tombol di layar HP lewat adb, lalu mengirimnya ke model yang disebut di kartu izin. Dengan otak lokal, isi layar tetap di laptop. Aplikasi bank, dompet digital, dan sandi yang dikenali tidak dikendalikan. Alat adb diunduh dari Google setelah kamu setuju.
 
+**Chat di aplikasi laptop**, misalnya WhatsApp, hanya dibaca setelah kamu menyetujui kartu untuk tugas itu. Nama dan isi pesan yang terlihat di jendela dikirim ke model yang disebut di kartu. Dengan otak lokal, isinya tetap di laptop. Membuka satu chat dan mengirim pesan ditanyakan lagi.
+
 **Tugas terjadwal** dan riwayat hasilnya disimpan terenkripsi di laptop saja, dan setiap hasil disimpan sebagai chat di laptop. Saat dijalankan, perintahnya dan hasil terakhir tugas itu diproses oleh model yang kamu pilih, seperti chat biasa.
 
 Kalau model online mau mencari di chat lamamu, Cik Hermes meminta izin dulu setiap kali, karena cuplikan yang cocok diproses oleh model itu.
@@ -92,6 +94,10 @@ Bagian ini mati sampai kamu menyambungkan akun Google sendiri di Pengaturan. Ini
 - Jawabannya tersimpan di riwayat chat terenkripsi di laptop, dan tidak ikut dikirim sebagai konteks ke model.
 - Menambah jadwal dan mengirim email selalu menampilkan isi lengkapnya dan menunggu persetujuanmu.
 - Izin dari Google disimpan terenkripsi di laptop. Tombol Putuskan menghapusnya dan mencabut izin di Google.
+
+## Website publik lewat Depup
+
+Kalau kamu minta website ditayangkan dan menyetujui kartunya, file website yang disebut di kartu dikirim ke akun Depup milikmu di depup.cloud. Siapa pun yang punya link bisa membukanya sampai waktunya habis atau kamu matikan. Cik Hermes mencari kunci akses rahasia di file itu dan membatalkan pengiriman kalau menemukannya, tapi pemeriksaan ini tidak bisa menjamin semuanya terdeteksi. Izin masuk Depup disimpan terenkripsi di laptop dan hanya dikirim ke depup.cloud.
 
 ## Cuaca dan rutinitas
 

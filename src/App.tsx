@@ -22,6 +22,7 @@ import { ModelSettings } from './ModelSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { TerminalSettings } from './TerminalSettings'
 import { GoogleAccount } from './GoogleAccount'
+import { DepupAccount } from './DepupAccount'
 import { TrainingInvite } from './Privacy'
 import {OperationView,type LocalOperation} from './OperationView'
 import {ActivityTrail} from './ActivityTrail'
@@ -1349,6 +1350,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       <TokenUsage initial={usage} settings={settings} onPersist={onPersist} />
       <ModelSettings advanced={advanced} settings={settings} providers={providers} codexModels={codexModels} modelCatalog={modelCatalog} localModels={localModels} onPersist={onPersist} onRefresh={onRefreshProviders} refreshing={refreshingProviders}/>
       <GoogleAccount/>
+      <DepupAccount/>
       <PhoneSettings/>
       <TerminalSettings/>
       {advanced&&<>{securitySnapshot && <section className="settings-card security-card">

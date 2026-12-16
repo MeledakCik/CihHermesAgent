@@ -36,7 +36,7 @@
     "preview": "vite preview",
     "build:catalog": "node scripts/build-catalog.mjs",
     "build:policy": "node scripts/build-policy.mjs",
-    "dist": "npm run build && npm run build:tui && electron-builder --win nsis --publish never",
+    "dist": "npm run build && npm run build:tui && node scripts/check-dist.cjs && electron-builder --win nsis --publish never",
     "dist:signed": "node scripts/dist-signed.cjs"
   },
   "main": "electron/main.cjs",

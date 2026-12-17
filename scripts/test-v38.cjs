@@ -87,3 +87,12 @@ test('chat names skip greetings and fillers',()=>{
   assert.equal(chatTitle(u('kamu tau nggak?')),'Kamu tau nggak?')
   assert.ok(chatTitle(u('halo',('ceritain sejarah singkat kerajaan majapahit dari awal berdiri sampai runtuh'))).length<=48)
 })
+test('every chat is kept and listed, and old first-message names get a topic name',()=>{
+  const main=fs.readFileSync(path.join(__dirname,'../electron/main.cjs'),'utf8')
+  assert.match(main,/\.sort\(\(a, b\) => b\.updatedAt - a\.updatedAt\)\n    \.slice\(0, 1000\)/)
+  assert.doesNotMatch(main.slice(main.indexOf('async function listConversations'),main.indexOf('async function loadConversation')),/slice\(0, 100\)/)
+  assert.match(main,/id, title: listTitle\(title, messages\)/)
+  const app=fs.readFileSync(path.join(__dirname,'../src/App.tsx'),'utf8')
+  assert.doesNotMatch(app,/updatedAt\)\.slice\(0, 100\)/)
+  assert.match(fs.readFileSync(path.join(__dirname,'../src/Sidebar.tsx'),'utf8'),/Lihat semua \(\{sorted\.length\}\)/)
+})

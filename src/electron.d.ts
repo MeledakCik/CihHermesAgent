@@ -36,7 +36,7 @@ type TrainingData = {
   rows: { id:string; changed:number; uses:number; attempts:number; passed:number; failures:number; source:string; revision:number; rolledBack:boolean; checked:boolean; decision:'pending'|'active'|'rejected'
     tool:{trigger:string;action:'research'|'timeline'|'read'|'catalog'|'skill'|'workflow';steps?:string[];topic?:string;skill?:string} }[]
 }
-type HermesConversation = { id: string; title: string; updatedAt: number; workspacePath: string; messageCount: number }
+type HermesConversation = { id: string; title: string; updatedAt: number; workspacePath: string; messageCount: number; files?: number }
 type PlanRow={key:string;label:string;state:'pending'|'active'|'done'|'stopped'|'failed';explicit?:boolean}
 type ActivityRow = {
   id:string;kind:'terminal'|'file'|'tool'|'browser'|'desktop'|'training';label:string;state:'running'|'ok'|'failed'|'stopped'

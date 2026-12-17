@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.40.0
+
+- Halaman **Semua chat** menampilkan setiap chat di perangkat ini. Ada pencarian (Ctrl+F), tab Semua / Proyek ini / Ada file, keterangan “Diperbarui …”, dan menu Buka atau Hapus. Bisa dibuka dari sidebar atau lewat “Lihat semua” di bawah Terbaru.
+- Perangkat sekarang menyimpan sampai 1.000 chat. Sebelumnya batasnya 100, dan chat paling lama terhapus sendiri.
+- Chat lama yang namanya masih kalimat pertama, seperti “yo”, sekarang memakai nama dari topiknya.
+
 ### Cik Hermes 0.39.0
 
 - Gambar yang dibuat Codex sekarang muncul langsung di chat dan tersimpan di folder `gambar-cik-hermes` dalam proyek. Klik gambarnya untuk membukanya, atau pilih “Lihat di folder”.

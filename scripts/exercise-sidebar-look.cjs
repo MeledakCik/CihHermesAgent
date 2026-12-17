@@ -16,7 +16,9 @@ module.exports=async function sidebarLook({win,js,until,send,delay}){
     const [x,y,w,h]=await js('(()=>{const r=document.querySelector(".sidebar").getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)})()')
     fs.writeFileSync(path.join(dir,tag+'-'+name+'.png'),(await win.webContents.capturePage({x,y,width:w,height:h})).toPNG())
   }
-  win.show();win.setSize(1280,860)
+  // Kept off the screen, also for previews, so a test never covers a game or other work.
+  win.setPosition(-5000,-5000);win.showInactive()
+  win.setSize(1280,860)
   const chat=async text=>{
     if(await js('document.querySelectorAll(".message").length>0'))await js('document.querySelector(".new-chat").click()')
     await until(()=>js('!document.querySelector(".message")'),'empty chat')
@@ -74,5 +76,28 @@ module.exports=async function sidebarLook({win,js,until,send,delay}){
     assert.equal(await js('(()=>{const s=document.querySelector(".sidebar");return s.scrollWidth<=s.clientWidth+1})()'),true)
     await shot('sempit')
   }
+  // Every chat is one click away on its own page, with search and an options menu.
+  win.setSize(1280,860);await delay(300)
+  await js('Array.from(document.querySelectorAll(".sb-nav button")).find(b=>b.innerText.includes("Semua chat")).click()')
+  await until(()=>js('!!document.querySelector(".lib")'),'library page')
+  const rows=await js('Array.from(document.querySelectorAll(".lib-open b")).map(b=>b.innerText)')
+  assert.ok(rows.length>=4,'all chats listed: '+rows.length)
+  assert.match(await js('document.querySelector(".lib-open span").innerText'),/^Diperbarui /)
+  const typeIn=text=>js('(()=>{const i=document.querySelector(".lib-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(i,'+JSON.stringify(text)+');i.dispatchEvent(new Event("input",{bubbles:true}));return true})()')
+  await typeIn('sepatu')
+  await until(()=>js('document.querySelectorAll(".lib-open").length===1'),'search narrows the list')
+  assert.match(await js('document.querySelector(".lib-open b").innerText'),/sepatu/i)
+  if(process.argv.includes('--preview')){
+    await typeIn('');await delay(200)
+    win.webContents.invalidate();await delay(500)
+    fs.writeFileSync(path.join(dir,tag+'-semua-chat.png'),(await win.webContents.capturePage()).toPNG())
+    await typeIn('sepatu');await delay(200)
+  }
+  await js('document.querySelector(".lib-more").click()')
+  await until(()=>js('!!document.querySelector(".lib-menu")'),'options menu')
+  assert.match(await js('document.querySelector(".lib-menu").innerText'),/Buka[\s\S]*Hapus/)
+  await js('document.querySelector(".lib-menu button").click()')
+  await until(()=>js('!document.querySelector(".lib")&&!!document.querySelector(".message")'),'Buka opens the chat')
+  console.log('PASS: every chat on its own page, search and menu work')
   console.log('PASS: sidebar look')
 }

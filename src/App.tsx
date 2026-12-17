@@ -37,6 +37,7 @@ import {Studio, ExportAnswer} from './Studio'
 import { PanelLeft, PanelRight, Pencil, RotateCw, Paperclip, ListChecks } from 'lucide-react'
 import './workbench.css'
 import {Sidebar} from './Sidebar'
+import {ChatLibrary} from './ChatLibrary'
 import {ConfirmHost,askConfirm} from './ConfirmDialog'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
@@ -44,7 +45,7 @@ import {flushSync} from 'react-dom'
 import {listen} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
-type Page = 'chat' | 'skills' | 'mcp' | 'settings'
+type Page = 'chat' | 'library' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
@@ -253,7 +254,7 @@ function App() {
   const saveBackground = (id:string,run:BackgroundRun,final=false) => {
     window.clearTimeout(run.timer)
     const write = () => void window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages})
-      .then(summary => setConversations(current => [summary, ...current.filter(item => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)))
+      .then(summary => setConversations(current => [summary, ...current.filter(item => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000)))
       .catch(() => {})
     if (final) { background.current.delete(id); setBackgroundTick(t => t + 1); write() }
     else run.timer = window.setTimeout(write, 1200)
@@ -351,7 +352,7 @@ function App() {
     if (!conversationWorkspace || !currentSessionId || !messages.length) return
     const save = () => {
       void window.hermes.saveConversation({ id: currentSessionId, workspacePath: conversationWorkspace, messages })
-        .then((summary) => setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)))
+        .then((summary) => setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000)))
         .catch((error) => setAppError(error instanceof Error ? error.message : 'Percakapan belum tersimpan.'))
     }
     if (!activeChatRef.current) { save(); return }
@@ -654,7 +655,7 @@ function App() {
       if(activeChatRef.current)return false
       if(chatToSave.current){
         const summary = await window.hermes.saveConversation(chatToSave.current)
-        setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100))
+        setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000))
       }
       return !activeChatRef.current
     } catch (error) {
@@ -772,6 +773,7 @@ function App() {
 
   const title = useMemo(() => ({
     chat: ['Ruang kerja', 'Percakapan dengan konteks skill dan MCP pilihan Anda'],
+    library: ['Semua chat', 'Setiap chat yang tersimpan di perangkat ini'],
     skills: ['Pustaka skill', `${skills.length} skill terdeteksi dari folder plugin`],
     mcp: ['Koneksi MCP', 'Kelola tools dan sumber data yang boleh dipakai agent'],
     settings: ['Pengaturan', 'Akun, model, folder proyek, dan izin komputer'],
@@ -834,7 +836,11 @@ function App() {
           </div>
         </header>
 
-        {page !== 'chat' && <div className="page-heading">
+        {page === 'library' && <ChatLibrary conversations={conversations} folder={settings.workspacePath} currentChat={currentSessionId||''}
+          running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]}
+          onOpen={chat=>void (async()=>{if(!sameFolder(chat.workspacePath,settings.workspacePath)&&!(await leaveChat()&&await persist({workspacePath:chat.workspacePath})))return;await openConversation(chat.id)})()}
+          onDelete={id=>void removeConversation(id)} onNewChat={()=>void newChat()}/>}
+        {page !== 'chat' && page !== 'library' && <div className="page-heading">
           <div><div className="eyebrow">KONFIGURASI RUANG KERJA</div><h1>{title[0]}</h1><p>{title[1]}</p></div>
         </div>}
 

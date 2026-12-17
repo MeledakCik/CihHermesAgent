@@ -575,6 +575,15 @@ function sanitizeConversationStore(store) {
   }
 }
 
+// Chats saved before 0.39 were named after their first message ("yo"). A name that still is exactly that message is
+// replaced by one from the chat's topic; a name the person chose stays.
+function listTitle(title, messages) {
+  const list = Array.isArray(messages) ? messages : []
+  const first = list.find(m => m?.role === 'user' && typeof m.text === 'string')
+  if (!first || String(title || '') !== redactCredentialText(first.text).replace(/\s+/g, ' ').trim().slice(0, 80)) return title
+  return require('./chat-title.cjs').chatTitle(list) || title
+}
+
 async function listConversations() {
   const store = await readLocalJson(conversationsFile(), { conversations: [] })
   const sanitized = sanitizeConversationStore(store)
@@ -582,9 +591,9 @@ async function listConversations() {
   return sanitized.value.conversations
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .map(({ id, title, updatedAt, workspacePath, messages }) => ({
-      id, title, updatedAt, workspacePath, messageCount: Array.isArray(messages) ? messages.length : 0,
+      id, title: listTitle(title, messages), updatedAt, workspacePath, messageCount: Array.isArray(messages) ? messages.length : 0,
+      files: Array.isArray(messages) ? new Set(messages.flatMap(m => Array.isArray(m?.outputs) ? m.outputs : [])).size : 0,
     }))
-    .slice(0, 100)
 }
 
 async function loadConversation(id) {
@@ -654,9 +663,9 @@ async function saveConversation(input) {
   }
   const conversations = [conversation, ...current.filter((entry) => entry.id !== input.id)]
     .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 100)
+    .slice(0, 1000)
   await writeLocalJson(conversationsFile(), { version: 1, conversations })
-  return { id: conversation.id, title: conversation.title, updatedAt: conversation.updatedAt, workspacePath: conversation.workspacePath, messageCount: messages.length }
+  return { id: conversation.id, title: conversation.title, updatedAt: conversation.updatedAt, workspacePath: conversation.workspacePath, messageCount: messages.length, files: new Set(messages.flatMap(m => m.outputs || [])).size }
 }
 
 async function deleteConversation(id) {

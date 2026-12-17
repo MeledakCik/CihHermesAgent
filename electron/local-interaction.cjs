@@ -8,6 +8,9 @@ const skill=/^\s*(?:(?:tolong|coba)\s+)*(?:buka|bukain)\s+skill\b/i
 function promptNeedsLocalInteraction(prompt) {
   const text = typeof prompt === 'string' ? prompt : ''
   if (command.test(text) || explains(text) || skill.test(text) || source.test(text)) return false
+  // “Jalankan dan tes”, “jalankan proyek ini”: running the project is a terminal job, as long as no window is named.
+  if (/\b(?:jalankan|jalanin|run|tes|test|uji)\b/i.test(text) && /\b(?:proyek|project|projek|tes|test|uji|skrip|script|server|build|kode|program(?:nya)? ini|hasil(?:nya)?)\b/i.test(text) &&
+    !/\b(?:browser|chrome|edge|firefox|whatsapp|wa|telegram|discord|excel|word|form(?:ulir)?|klik|ketik|login|masuk|halaman|situs|website)\b/i.test(text)) return false
   const action = /\b(?:open|buka|kunjungi|akses|login|log\s*in|masuk|klik|isi|ketik|kirim|balas|submit|jalankan|gunakan|kendalikan|remote)\b/i.test(text)
   const surface = /\b(?:browser|chrome|edge|firefox|lms|whatsapp|wa|website|web|situs|halaman|form(?:ulir)?|desktop|laptop|komputer|aplikasi)\b/i.test(text)
   const launch = /^(?:(?:tolong|coba|please)\s+)*(?:buka|open|jalankan)\s+\S/i.test(text)

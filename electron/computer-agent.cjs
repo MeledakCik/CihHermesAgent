@@ -341,7 +341,10 @@ function createHands(ctx){
   }
   // The app named in the request is looked at first, so the model starts from what is on the screen.
   async function start(task){
-    const q=tidy(task),named=intent.appOf(q)?.app||/\b(?:aplikasi|jendela)\s+([\p{L}\d][\p{L}\d ._-]{1,40})/iu.exec(q)?.[1]
+    const q=tidy(task)
+    // “Jalankan dan tes” names no app: the app from the last turns of this chat is meant.
+    const earlier=(ctx.history||[]).filter(t=>t?.role==='user'&&typeof t.text==='string').map(t=>intent.appOf(tidy(t.text))?.app).filter(Boolean).at(-1)
+    const named=intent.appOf(q)?.app||/\b(?:aplikasi|jendela)\s+([\p{L}\d][\p{L}\d ._-]{1,40})/iu.exec(q)?.[1]||earlier
     const open=await openApps(ctx.signal,link).catch(()=>[]),flat=value=>value.toLowerCase().replace(/[^\p{L}\d]/gu,'')
     const here=open.find(a=>flat(a).length>3&&flat(q).includes(flat(a))),app=here||named
     if(!app||!here&&!intent.appOf('di '+app))return ''
@@ -364,6 +367,8 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
     onModel(row)
     const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();return 'Belum terlihat: '+error.message})
     if(/^Dibatalkan/.test(first))return {text:'Oke, jendelanya tidak kusentuh.',count:0,model:row}
+    // The laptop's own model guesses an app when none is named, and then talks about it. Asking is better.
+    if(small&&!first)return {text:'Aplikasi mana yang mau dipakai? Sebutkan namanya, misalnya “jalankan tes di aplikasi Kalkulator”.'+(list.length?' Yang sedang terbuka: '+list.slice(0,8).join(', ')+'.':'')+' Kalau maksudnya menjalankan proyek, tulis saja “jalankan proyek ini”.',count:0,model:row}
     // A small model keeps looking when it can. It already has the window, so it only gets the tools that do something.
     const usable=row.provider==='local'&&/^Jendela:/.test(first)?tools.filter(t=>t.id!=='komputer.lihat'):tools
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
@@ -372,7 +377,9 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)
       hands.finish()
-      return {text:hands.truth(result.text),count:hands.rows.length,model:row}
+      // A small model tends to talk about “the user” at length. Two sentences are what the rules ask for.
+      const said=small?String(result.text||'').replace(/\s+/g,' ').trim().match(/[^.!?]+[.!?]*/g)?.slice(0,2).join('').trim()||'':result.text
+      return {text:hands.truth(said),count:hands.rows.length,model:row}
     }catch(error){
       ctx.signal.throwIfAborted()
       if(error.fatal)throw error

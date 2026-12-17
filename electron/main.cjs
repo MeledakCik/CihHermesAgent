@@ -1528,7 +1528,7 @@ function startChat(event, request, {internal=false}={}) {
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
-          open:name=>runQuick({op:'open',name}),
+          open:name=>runQuick({op:'open',name}),history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
             // The person may be working in another window.

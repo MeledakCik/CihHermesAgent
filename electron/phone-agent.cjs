@@ -35,7 +35,7 @@ const words={kalkulator:'calculator',calculator:'calculator',kamera:'camera',cam
 const actions={pengaturan:'android.settings.SETTINGS',settings:'android.settings.SETTINGS',setelan:'android.settings.SETTINGS',wifi:'android.settings.WIFI_SETTINGS','wi-fi':'android.settings.WIFI_SETTINGS',bluetooth:'android.settings.BLUETOOTH_SETTINGS'}
 
 // “Pakai HP: …”, “di HP …”, and an everyday order that names a phone app.
-const doing=/\b(?:buka|klik|pencet|tap|ketik|tulis|cari|kirim|putar|setel|atur|nyalakan|matikan|aktifkan|nonaktifkan|ganti|ubah|lihat|cek|scroll|gulir|foto|potret|ambil|balas|hapus|buat|bikin|tambah|isi|pilih|naikkan|turunkan|play|pause|lanjutkan|screenshot)\w*\b/i
+const doing=/\b(?:buka|klik|pencet|tap|ketik|tulis|cari|kirim|putar|setel|atur|nyala(?:kan|in)|mati(?:kan|in)|aktif(?:kan|in)|nonaktifkan|ganti|ubah|lihat|cek|scroll|gulir|foto|potret|ambil|balas|hapus|buat|bikin|tambah|isi|pilih|naikkan|turunkan|play|pause|lanjutkan|screenshot)\w*\b/i
 function goal(text){
   const value=String(text||'').trim()
   if(value.length<6||value.length>1500)return null
@@ -43,7 +43,7 @@ function goal(text){
   if(said)return {task:said[1].trim()}
   const q=tidy(value)
   if(/^(?:apa|apakah|kenapa|mengapa|bagaimana|gimana|cara|jelaskan|siapa|kapan)\b/i.test(q))return null
-  if(doing.test(q)&&/\b(?:di|lewat|pakai|pake|dari|ke)\s+(?:hp|handphone|ponsel|hape|android)(?:ku|ku| saya| aku)?\b/i.test(q))return {task:value}
+  if(doing.test(q)&&/\b(?:di|lewat|pakai|pake|dari|ke)\s+(?:hp|handphone|ponsel|hape|android)(?:ku| ku| saya| aku)?\b/i.test(q)||/^(?:screenshot|ss|screen ?shot|tangkap|rekam)\s+(?:layar\s+)?(?:hp|handphone|ponsel|hape)(?:ku| ku| saya| aku)?$/i.test(q))return {task:value}
   return null
 }
 

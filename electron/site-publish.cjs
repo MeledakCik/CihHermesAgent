@@ -234,6 +234,9 @@ function publishIntent(text){
   if(new RegExp('^(?:lihat |cek |tampilkan )?(?:daftar )?(?:web(?:site)?|situs|link)(?:ku)? (?:publik|public|online|depup|yang (?:lagi |sedang |sudah )?(?:tayang|online|aktif))$').test(q)||/^(?:lihat |cek )?daftar (?:web(?:site)?|situs) (?:di )?depup$/.test(q))return {op:'list'}
   if((m=/^(?:hapus|turun(?:kan|in)|mati(?:kan|in)|cabut) (?:web(?:site)?|situs|link) (?:publik|public|depup|online)(?: nomor)? (\d{1,2})$/.exec(q)))return {op:'remove',number:Number(m[1])}
   if(/^(?:sambung(?:kan|in)|hubung(?:kan|in))(?: ke)?(?: akun)? depup$/.test(q))return {op:'connect'}
+  // “Bikin proyek ini online dong, minta linknya”, “tayangin website ini biar bisa dibuka temenku”.
+  q=q.replace(/,? (?:biar|supaya|agar) (?:bisa )?(?:di(?:buka|lihat|liat|akses)|temen\w*|teman\w*|orang)\b.{0,40}$/,'').replace(/(?:,| terus| lalu| dan) ?(?:minta|kasih|kirim(?:in)?|mana) (?:link|url|alamat)(?:nya)?$/,'').replace(tail,'')
+  q=q.replace(new RegExp('^(?:bikin(?:in)?|buat(?:in|kan)?|jadi(?:in|kan)) ('+thing+'(?: (?:ini|itu|tadi|ku))?) (?:jadi )?(?:online|publik|tayang)$'),'publish $1')
   let ttl,name
   q=q.replace(/ (?:selama|untuk|buat) (\d{1,3}) (jam|hari)\b/,(all,n,unit)=>{ttl=Number(n)*(unit==='hari'?24:1);return ''})
   q=q.replace(/ (?:dengan nama|namanya|nama(?:kan)?(?: link)?(?:nya)?) ([a-z0-9][a-z0-9 -]{0,38})$/,(all,value)=>{name=value.trim().replace(/ +/g,'-');return ''})
@@ -246,7 +249,7 @@ function publishIntent(text){
     folder=at<0?clean:text.slice(at,at+clean.length)
     return ''
   })
-  const subject='(?: (?:(?:semua )?'+thing+')(?: (?:ini|itu|tadi|yang (?:tadi|barusan|baru)(?: dibuat)?|barusan|saya|aku|ku|statis))*)?'
+  const subject='(?: (?:(?:semua )?'+thing+')(?: (?:ini|itu|tadi|yang (?:tadi|barusan|baru)(?: (?:di)?(?:buat|bikin))?|barusan|saya|aku|ku|statis))*)?'
   const own=new RegExp('^'+put+subject+'$').test(q)||folder&&q===''
   const link=new RegExp('^(?:jadi(?:kan|in)|ubah|bikin(?:in|kan)?|buat(?:in|kan)?|kasih|minta|ganti)'+subject+'(?: (?:jadi|menjadi|ke|punya))? (?:link|url|alamat)(?: (?:yang )?(?:publik|public|online))(?:nya)?(?: (?:untuk|buat|dari)'+subject+')?$').test(q)
   if(!own&&!link)return null

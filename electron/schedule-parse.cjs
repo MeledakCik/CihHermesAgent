@@ -188,16 +188,16 @@ function parseSchedule(text,{now=new Date()}={}){
 
 // ---- what a chat message asks for ----
 const NOUN='(?:tugas\\s+(?:terjadwal|otomatis|rutin)|jadwal\\s+otomatis|cron(?:\\s*job)?|cronjob|scheduled\\s+tasks?|jobs?\\s+terjadwal)'
-const NOUNS='(?:'+NOUN+'(?:ku|nya)?|tugas\\s+terjadwal(?:ku|nya)?)'
+const NOUNS='(?:'+NOUN+'(?:\\s?(?:ku|nya))?|tugas\\s+terjadwal(?:\\s?(?:ku|nya))?)'
 // Words that start a task a model can do. Without one of these, “tiap senin jam 9 rapat” is not a task.
-const VERB='(?:rangkum(?:kan)?|ringkas(?:kan)?|cari(?:kan|in)?|cek|periksa|pantau|buat(?:kan|in)?|bikin(?:kan|in)?|tulis(?:kan|in)?|susun(?:kan)?|siapkan|analisis|analisa|bandingkan|terjemahkan|beri(?:kan)?|kasih|ajari|ajarkan|jelaskan|rekap|review|tinjau|kumpulkan|laporkan|sebutkan|hitung|prediksi|evaluasi|rencanakan|summarize|search|check|find|write|make|draft|monitor|review|list|give|tell)'
+const VERB='(?:rangkum(?:kan|in)?|ringkas(?:kan|in)?|cari(?:kan|in)?|cek|cekin|periksa|pantau(?:in)?|buat(?:kan|in)?|bikin(?:kan|in)?|tulis(?:kan|in)?|susun(?:kan)?|siapkan|analisis|analisa|bandingkan|terjemahkan|beri(?:kan)?|kasih|ajari|ajarkan|jelaskan|rekap(?:in)?|kabar(?:in|i)|review|tinjau|kumpulkan|laporkan|sebutkan|hitung|prediksi|evaluasi|rencanakan|summarize|search|check|find|write|make|draft|monitor|review|list|give|tell)'
 const cleanPrompt=text=>leftover(text).replace(/^(?:untuk|buat|supaya|agar|tolong|coba|lalu|dan|perintah(?:nya)?|isi(?:nya)?|yaitu|:)\s+/i,'').replace(/^:\s*/,'').trim()
 function scheduleIntent(text,{now=new Date()}={}){
   if(typeof text!=='string'||text.length>600||/[\r\n]/.test(text))return null
   const q=text.trim().replace(/[.!?]+$/,'').replace(/^(?:(?:hey|hai|halo|oke|ok|cik(?:\s?h[ae]rmes)?|tolong|coba|bisa|bantu|please|mohon)[,\s]+)+/i,'').trim()
   const lower=q.toLowerCase()
   let m
-  if(new RegExp('^(?:(?:lihat|daftar|cek|tampilkan|tunjukkan|list|show)\\s+)?(?:semua\\s+|daftar\\s+)?'+NOUNS+'(?:\\s+(?:aku|saya|yang\\s+aktif|apa\\s+saja|apa\\s+aja|yang\\s+ada))*$','i').test(lower)||/^(?:apa\s+saja|ada\s+apa\s+saja)\s+tugas\s+terjadwal(?:ku)?$/i.test(lower))return {op:'list'}
+  if(new RegExp('^(?:(?:lihat|liat|daftar|cek|tampilkan|tunjukkan|list|show)\\s+)?(?:semua\\s+|daftar\\s+)?'+NOUNS+'(?:\\s+(?:aku|saya|yang\\s+aktif|apa\\s+saja|apa\\s+aja|yang\\s+ada))*$','i').test(lower)||/^(?:apa\s+saja|ada\s+apa\s+saja)\s+tugas\s+terjadwal(?:ku)?$/i.test(lower))return {op:'list'}
   if((m=new RegExp('^(hapus|buang|batalkan|batalin|jeda|pause|hentikan\\s+sementara|lanjutkan|aktifkan\\s+lagi|resume|jalankan|jalanin|run|riwayat|hasil(?:\\s+terakhir)?)\\s+'+NOUNS+'\\s+(?:nomor\\s+|no\\.?\\s*)?(\\d{1,2}|.{2,60}?)(\\s+sekarang)?$','i').exec(q))){
     const verb=m[1].toLowerCase()
     const op=/^(?:hapus|buang|batal)/.test(verb)?'remove':/^(?:jeda|pause|hentikan)/.test(verb)?'pause':/^(?:lanjutkan|aktifkan|resume)/.test(verb)?'resume':/^(?:jalan|run)/.test(verb)?'run':'runs'

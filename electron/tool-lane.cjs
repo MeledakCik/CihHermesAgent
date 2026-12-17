@@ -9,6 +9,7 @@ const {tasks}=require('./workspace-tools.cjs')
 const {tools:reminders}=require('./reminders.cjs')
 const {tools:scheduled}=require('./scheduled-jobs.cjs')
 const {tools:publishing}=require('./site-publish.cjs')
+const {laptopTools}=require('./laptop-intent.cjs')
 const {setTimeout:sleep}=require('node:timers/promises')
 
 const lanes=['groq','gemini','openai','deepseek','mistral','xai']
@@ -19,17 +20,17 @@ const system=/\b(?:buka|install|pasang|deploy|hapus(?! (?:baris|kata|kalimat|bag
 const big=/\b(?:migrasi|arsitektur|refactor|bangun|riset|audit|analisis|implementasi|semua file|seluruh)\b/i
 const unsupported=new Set()
 
-const path=/(?:^|[\s"'`(])[\w./\\-]*\w\.(?:md|txt|csv|tsv|xlsx|json|ya?ml|toml|ini|env|log|html?|css|scss|[cm]?[jt]sx?|vue|py|java|kt|go|rs|rb|php|cs|cpp|c|h|sql|sh|ps1|bat|properties|gradle|kts|example|patch|sln)(?=$|[\s"'`),.:;?!])/i
+const path=/(?:^|[\s"'`(])[\w./\\-]*\w\.(?:md|txt|csv|tsv|xlsx|json|ya?ml|toml|ini|env|log|docx?|pptx?|pdf|xls|png|jpe?g|gif|bmp|svg|webp|zip|rar|wav|mp[34]|ahk|html?|css|scss|[cm]?[jt]sx?|vue|py|java|kt|go|rs|rb|php|cs|cpp|c|h|sql|sh|ps1|bat|lock|xml|properties|gradle|kts|example|patch|sln)(?=$|[\s"'`),.:;?!])/i
 const project=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|fungsi|komponen)(?:nya)?\b/i
 const units='kilometer|km|meter|sentimeter|cm|mm|mil|mile|inci|inch|kaki|feet|yard|kilogram|kg|kilo|kuintal|pound|gram|ons|pon|lbs?|ton|liter|galon|ml|celcius|celsius|fahrenheit|kelvin|hektar|hektare|acre|m2|km2|psi|bar|pascal|joule|kalori|kwh|kb|mb|gb|tb|byte|knot|mph'
 const measure=new RegExp('\\d\\s*(?:derajat\\s+)?('+units+')\\b[\\s\\S]*\\b(?!\\1\\b)(?:'+units+')\\b|\\b(?:suhu|derajat)\\b[^\\n]*\\d[^\\n]*\\b(?:'+units+')\\b','i')
 const number=/\d/
 // Sums and conversions. They need nothing from the project, and a model that works them out itself is often wrong.
 const sums=[
-  [text=>number.test(text)&&/\b(?:cicilan|nyicil|angsuran|kredit|pinjaman|kpr)(?:nya)?\b/i.test(text),['uang.cicilan']],
+  [text=>number.test(text)&&/\b(?:cicilan|nyicil|angsuran|kredit|pinjaman|pinjem|pinjam|kpr|tenor|bulanan)(?:nya)?\b/i.test(text),['uang.cicilan']],
   [text=>number.test(text)&&/\b(?:harga jual|margin|markup|balik modal|bep|modal(?:nya)?|hpp|untung(?:nya)?|laba)\b/i.test(text),['uang.harga']],
   [text=>number.test(text)&&/\b(?:terbilang|kuitansi|kwitansi)\b|\b(?:jadi|dengan|pakai|dalam|ke) huruf\b/i.test(text),['uang.terbilang']],
-  [text=>number.test(text)&&/\b(?:hari kerja|jatuh tempo|selisih hari|(?:ada |selisih )?berapa hari)\b/i.test(text),['kantor.tanggal']],
+  [text=>number.test(text)&&/\b(?:hari kerja|jatuh tempo|selisih hari|(?:ada |selisih )?berapa hari|(?:hari|minggu|bulan) (?:dari (?:sekarang|hari ini)|lagi|setelah|sebelum)\b.{0,40}\btanggal (?:berapa|brp))\b/i.test(text),['kantor.tanggal']],
   [text=>number.test(text)&&(/\b(?:konversi(?:kan)?|satuan)\b/i.test(text)||measure.test(text)),['ukur.ubah']],
   [text=>number.test(text)&&/\b(?:sampel|populasi|slovin|cochran|responden)(?:nya)?\b/i.test(text),['riset.sampel']],
   [text=>/\b(?:subnet|cidr|netmask)\b|\b\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}\b/i.test(text),['it.subnet']],
@@ -39,17 +40,25 @@ const sums=[
   [text=>number.test(text)&&/\bkelompok\b/i.test(text),['guru.kelompok']],
   [text=>/\b(?:kontras|wcag|aksesibilitas)\b/i.test(text),['council.contrast']],
   [text=>number.test(text)&&/\b(?:rasio|persentase|proporsi)\b/i.test(text)||/\d+ dari \d+[\s\S]*\d+ dari \d+/i.test(text),['council.rate']],
+  [text=>laptopTools(text).length>0,[]],
 ]
 // Work that needs something read or changed on this laptop or on the web. A direct answer would be a guess.
 const needs=[
-  [/\b(?:git|commit|push|diff|branch)\b/i,['git.status','git.log','git.changes','git.show','git.commit','git.push']],
-  [/\bport\b(?: lokal)?[^\n]*(?:\d{2,5}|\b(?:pakai|dipakai|kepakai|jalan|terbuka)\b)|\bserver lokal\b/i,['port.list']],
-  [/\btodo\b/i,['todo.list','todo.add','todo.done']],
-  [/\b(?:rahasia|api key|kunci|sandi)\b[^\n]*\b(?:bocor|kode|proyek|repo)\b/i,['code.secrets']],
+  [/\b(?:git|commit|push|diff|branch|origin)\b|\b(?:udah|sudah|habis|abis|baru) (?:aku |saya |gue )?(?:di)?ubah\b/i,['git.status','git.log','git.changes','git.show','git.commit','git.push']],
+  [/\bport\b(?: lokal)?[^\n]*(?:\d{2,5}|\b(?:pakai|dipakai|dipake|kepakai|kepake|jalan|terbuka|bentrok|berapa)\b)|\bserver lokal\b|\b(?:server|service)\b[^\n]*\blocalhost\b/i,['port.list']],
+  [/\btodo\b|\b(?:kerjaan|pekerjaan|tugas)(?:ku|nya)?\b[^\n]*\b(?:proyek|project)\b|\b(?:catat|tambah(?:in|kan)?|masuk(?:in|kan)) (?:ke )?(?:daftar )?tugas\b|\btugas (?:nomor )?\d+ (?:selesai|beres|kelar|udah)\b/i,['todo.list','todo.add','todo.done']],
+  [/\b(?:rahasia|api key|kunci|sandi)\b[^\n]*\b(?:bocor|nyangkut|ketinggalan|kode|proyek|repo)\b|\b(?:password|token|credential|kredensial)\b[^\n]*\b(?:nyangkut|ketinggalan|bocor|repo|di kode)\b/i,['code.secrets']],
+  [/\b(?:catat|simpan|simpen)(?:kan|in)?\s+(?:sebuah\s+)?(?:keputusan|catatan|pelajaran)\b/i,['note.save']],
+  [/\b(?:kita|dulu|waktu itu|kemarin)\b[^\n]*\b(?:sepakat\w*|putus(?:kan|in)|diputus(?:kan|in)|keputusan)\b|\bkeputusan (?:kita|proyek|soal|tentang)\b/i,['note.find']],
+  [/^\s*(?:(?:tolong|coba|jalankan|jalanin|run)\s+)*(?:php artisan|composer|pip3? install|npx|python3? |docker |ping )\S/i,['shell.run']],
+  [/\bping \S+\.\w+/i,['shell.run']],
   [/\b(?:jumlah kata|berapa kata|waktu baca)\b/i,['tulis.statistik']],
   [/\b(?:ingat|inget)(?:kan|in)\b|\b(?:pengingat|reminder|alarm)\b/i,['pengingat.buat','pengingat.daftar','pengingat.hapus']],
+  [/\bjangan lupa\b[^\n]*\b(?:nanti|besok|lusa|jam \d|pukul|pagi|siang|sore|malam|senin|selasa|rabu|kamis|jumat|sabtu)\b/i,['pengingat.buat','pengingat.daftar']],
   // A scheduled run itself never gets these: it must not make new schedules.
   [/^(?!\[Tugas terjadwal)[\s\S]*\b(?:tugas (?:terjadwal|otomatis)|jadwal(?:kan|in)|cron ?job|scheduled task)\b/i,['jadwal.buat','jadwal.daftar','jadwal.hapus','jadwal.jalankan']],
+  [/^(?!\[Tugas terjadwal)(?=[\s\S]*\b(?:setiap|tiap) (?:hari|pagi|siang|sore|malam|minggu|senin|selasa|rabu|kamis|jumat|sabtu|bulan)\b)[\s\S]*\b(?:kasih|kasi|kirim\w*|bikin\w*|buat(?:kan|in)|rangkum\w*|ringkas\w*|summary|cek|cekin|bantu\w*|laporan|update)\b/i,['jadwal.buat','jadwal.daftar']],
+  [/\b(?:web(?:site)?|situs|project|proyek|halaman)(?: ?(?:ini|ku|nya))?\b[^\n]*\bbisa (?:di(?:buka|akses|lihat)|kebuka)\b[^\n]*\b(?:orang|siapa|publi[ck]|global|internet|mana (?:aja|saja)|temen|teman|hp)\b/i,['situs.terbitkan','situs.daftar']],
   [/\b(?:publikasi\w*|publish|tayang(?:kan|in)|terbit(?:kan|in)|deploy|link publi[ck]|url publi[ck]|depup)\b/i,['situs.terbitkan','situs.daftar','situs.hapus']],
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
@@ -57,15 +66,15 @@ const needs=[
   [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['text.search','code.outline','file.read']],
   [/\btugas\b[^\n]*\b(?:terbuka|belum (?:selesai|beres|kelar)|tersisa)\b/i,['todo.list']],
   [/\btypecheck\b|\bjalan(?:kan|in)\b[^\n]*\b(?:tes|test|lint|build|skrip|script)\b/i,['project.scripts','script.run']],
-  [/\b(?:situs|website|web|[\w-]+\.(?:com|id|net|org|io|dev|app))\b[^\n]*\b(?:hidup|mati|down|online|jalan|bisa diakses|up)\b/i,['site.check']],
+  [/\b(?:situs|website|web|[\w-]+\.(?:com|id|net|org|io|dev|app|cloud|co|me|site|store|tech|xyz|my|online))\b[^\n]*\b(?:hidup|mati|down|online|jalan|bisa diakses|up)\b/i,['site.check']],
   [/\berror\b[^\n]*\blogs?\b|\blogs?\b[^\n]*\berror\b|\blogs? (?:terakhir|terbaru)\b/i,['it.log','file.find']],
   [/\bversi\b[^\n]*\b(?:laptop|terpasang|punyaku|di sini)/i,['shell.run']],
   [/\b(?:rilis|versi)\b[^\n]*\b(?:terbaru|terkini)\b/i,['web.search','web.fetch']],
 ]
 // Free plans count every token, so only the tools that suit the request are described to the model.
 const groups=[
-  [/\b(?:edit(?:in)?|ubah(?:in)?|ganti(?:in|kan)?|hapus(?:in)?|perbaiki|tulis|buat(?:kan|in)?|bikin(?:in)?|tambah(?:kan|in)?|pindah(?:kan|in)?|rapi(?:kan|in)|perbarui|update|fix)\b/i,['file.edit','file.write','file.move']],
-  [/\b(?:perubahan|berubah|riwayat|terakhir|siapa)\b/i,['git.status','git.log','git.changes','git.show']],
+  [/\b(?:edit(?:in)?|ubah(?:in)?|ganti(?:in|kan)?|rename|taruh|salin|benerin|betulin|buang|hapus(?:in)?|perbaiki|tulis|buat(?:kan|in)?|bikin(?:in)?|tambah(?:kan|in)?|pindah(?:kan|in)?|rapi(?:kan|in)|perbarui|update|fix)\b/i,['file.edit','file.write','file.move']],
+  [/\b(?:perubahan|berubah|diubah|riwayat|terakhir|siapa)\b/i,['git.status','git.log','git.changes','git.show']],
   [/\b(?:tes|test|uji|build|lint|typecheck|skrip|script|npm|jalan(?:kan|in)|perintah|terminal|perbaiki|fix|cek|periksa)\b/i,['project.scripts','script.run','shell.run']],
   [/\b(?:rahasia|api key|kunci|bocor|keamanan|aman)\b/i,['code.secrets']],
   [/\btugas\b/i,['todo.list','todo.add','todo.done']],
@@ -100,7 +109,7 @@ const isTask=text=>wants(text)||!concept(text)&&[work,system,big,screen].some(ru
 const small=['groq','local']
 const only=({provider,model='',isolated,interaction=false})=>small.includes(provider)&&!isolated&&!interaction&&!unsupported.has(provider+'|'+model)
 const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=>{
-  if(!lanes.includes(provider)||isolated||servers||interaction||screen.test(text)||unsupported.has(provider+'|'+model))return false
+  if(!lanes.includes(provider)||isolated||servers||interaction||screen.test(text)&&!laptopTools(text).length||unsupported.has(provider+'|'+model))return false
   if(sum(text)&&text.length<=900)return true
   const short=['light','normal'].includes(kind)&&text.length<=900||kind==='deep'&&text.length<300&&(!big.test(text)||path.test(text))
   return short&&!system.test(text)&&(wants(text)||work.test(text))
@@ -110,7 +119,8 @@ const general=['project.scripts','script.run','shell.run','file.edit','file.writ
 function choose(text,{agent,off=[]}){
   const matched=[...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
-  const ids=new Set([...path.test(text)||project.test(text)||!matched.length||!sum(text)?files:[],...matched,...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
+  const own=laptopTools(text)
+  const ids=new Set([...own,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched,...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
   return [...ids].map(id=>known.get(id)).filter(tool=>!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id)))
 }
 const apiName=id=>id.replace('.','_')

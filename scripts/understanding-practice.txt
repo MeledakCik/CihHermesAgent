@@ -1,0 +1,187 @@
+# Latihan pemahaman perintah, 2026-12-17. Bahan: aplikasi dan jenis file yang ada di laptop, tanpa nama file atau data pribadi.
+# tujuan | kalimat. Tanda / berarti salah satu boleh. "obrolan" = dijawab langsung, tanpa kartu izin dan tanpa membuka apa pun.
+proses.daftar | laptopku kok berat banget, apa yang makan ram?
+proses.daftar | program apa aja yang lagi jalan sekarang
+proses.daftar | cpu ku 100% gara2 siapa sih
+proses.daftar | kipas laptop bunyi kenceng, cek apa yang bikin berat
+proses.daftar | ram kepake berapa sama chrome
+proses.hentikan | matiin paksa android studio, ngehang
+proses.hentikan | capcut nya not responding, tolong kill
+proses.hentikan | hentikan proses node yang nyangkut
+proses.hentikan | roblox studio macet, tutup paksa dong
+chat.cari | dulu kita pernah ngobrolin soal turso di chat mana ya
+chat.cari | cari di riwayat chat waktu aku nanya tentang plc
+chat.cari | kemarin kamu kasih resep nasi goreng, cariin lagi dong
+chat.cari | obrolan kita yang bahas packet tracer tolong dicari
+gambar.baca | baca tulisan di struk.jpeg
+gambar.baca | ambil teks dari foto catatan.png dong
+gambar.baca | ekstrak teks dari gambar error.png
+gambar.baca | di screenshot login.png itu tulisannya apa
+suara.buat | bikin voice over dari teks ini: selamat datang di toko kami
+suara.buat | jadiin suara kalimat berikut: pesanan anda sudah siap
+suara.buat | tolong ubah tulisan ini ke audio wav: halo semuanya
+skill.daftar | skill apa aja yang ada di proyek ini
+skill.daftar | liat daftar skill yang kepasang dong
+skill.lihat | buka skill web-ui-design, isinya apa
+kode.jalankan | jalanin kode js ini: console.log([3,1,2].sort())
+kode.jalankan | eksekusi javascript berikut dan kasih hasilnya: console.log(7*6)
+file.read | isi package.json apa aja
+file.read | coba baca composer.json, laravel versi berapa
+file.read | di .env.example ada variabel apa aja
+file.read | liat isi script autofarm.ahk
+file.find/file.list | ada file ahk nggak di folder ini
+file.find/file.list | file docx apa aja yang ada di sini
+file.find/file.list | cari file yang namanya ada kata laporan
+file.find/file.list | di folder src isinya apa aja
+text.search | variabel DB_HOST dipake di file mana aja
+text.search | di kode ini yang manggil fetch ada di mana
+text.search | cari tulisan "Segera hadir" di proyek
+code.outline/file.read | fungsi apa aja yang ada di app.js
+file.edit/file.read | ganti warna tombol di style.css jadi biru
+file.edit/file.read | di index.html judulnya ganti jadi Toko Bu Rina
+file.edit/file.read | hapus baris console.log di main.js
+file.edit/file.read | tambahin komentar di atas fungsi hitung di nilai.php
+file.write | bikinin file README.md buat proyek ini
+file.write | buatkan script macro.ahk yang pencet spasi tiap 2 detik
+file.move | rename laporan-fix.docx jadi laporan-final.docx
+file.move | pindahin foto.png ke folder assets
+git.status/git.changes | ada yang belum ke commit nggak
+git.status/git.changes | file apa aja yang udah aku ubah hari ini di proyek
+git.log | commit terakhir isinya apa
+git.log | siapa yang terakhir ngubah kode ini
+git.commit | commit perubahan ini dengan pesan perbaiki login
+git.push | push ke github dong
+port.list | port 3306 dipake siapa ya, xampp gabisa start
+port.list | apache ga mau nyala, port 80 kepakai apa
+port.list | server apa aja yang lagi jalan di localhost
+script.run/project.scripts/shell.run | jalanin npm run build
+script.run/project.scripts/shell.run | coba tes proyek ini lulus semua nggak
+script.run/project.scripts/shell.run | jalankan php artisan migrate
+shell.run | versi node di laptop ini berapa
+shell.run | python yang kepasang versi berapa ya
+shell.run | cek php udah keinstall belum
+shell.run | ping google.com dari terminal
+todo.list | kerjaanku di proyek ini yang belum kelar apa aja
+todo.add | tambahin todo: benerin halaman checkout
+todo.add | masukin ke daftar tugas proyek: rapikan navbar
+todo.done | todo nomor 3 udah beres
+note.save | catat keputusan: database pakai mysql 8
+note.find | kita dulu sepakat pakai warna apa buat tombol
+code.secrets | ada api key yang ketinggalan di kode nggak
+code.secrets | cek dong proyek ini aman buat di push, ada password nyangkut ga
+data.ringkas | rata-rata penjualan di penjualan.csv berapa
+data.ringkas | rangkum isi tabel stok.xlsx
+it.log | error paling banyak di laravel.log apa
+it.log | liat log terakhir, kenapa errornya
+it.subnet | 172.16.5.0/27 host pertama sama terakhirnya berapa
+it.subnet | buat lab packet tracer, butuh 50 host enaknya prefix berapa, jaringan 192.168.1.0/24
+it.cron | cron */15 8-17 * * 1-5 itu jalannya kapan
+it.ubah | encode base64 kata rahasia123
+it.ubah | hash sha256 dari halo
+it.ubah | 1765929600 itu timestamp tanggal berapa
+uang.cicilan | nyicil laptop 9 juta 12 bulan bunga 1,5% sebulan jadinya berapa
+uang.cicilan | kalo pinjem 50jt tenor 3 tahun bunga 11% per taun, bulanannya?
+uang.harga | beli kaos 45rb mau untung 30%, jual berapa
+uang.harga | biaya tetap 3 juta, jual 15 ribu modal 9 ribu, berapa porsi biar balik modal
+uang.terbilang | 1.250.000 dalam huruf
+kantor.tanggal | 45 hari dari sekarang tanggal berapa
+kantor.tanggal | berapa hari lagi ke 17 agustus 2027
+ukur.ubah | 27 inch itu berapa cm
+ukur.ubah | 4 bar ke psi berapa
+ukur.ubah | 500 gb berapa mb
+riset.sampel | populasi 340 siswa, error 5%, sampelnya berapa orang
+guru.kelompok | acak nama ini jadi 3 kelompok: Ani, Budi, Cici, Dodi, Eko, Fani
+guru.nilai | nilai.xlsx siapa yang remedial, kkm 70
+tulis.statistik | skripsi bab1.txt udah berapa kata
+council.contrast | teks abu #888888 di atas putih kebaca nggak menurut wcag
+site.check | depup.cloud lagi down ga
+site.check | cek website unikom.ac.id bisa diakses nggak
+web.search/web | harga rtx 4060 sekarang berapa di indonesia
+web.search/web | kurs dollar hari ini
+web.search/web | jadwal timnas indonesia main kapan
+web.search/web | update terbaru point blank apa aja
+web.search/web | cariin di internet cara setting kinco plc ke laptop
+depup | tayangin website ini biar bisa dibuka temenku
+depup | bikin proyek ini online dong, minta linknya
+pengingat | ingetin 20 menit lagi angkat jemuran
+pengingat | besok jam 8 pagi ingetin ngumpulin laporan praktikum
+pengingat | tiap jumat jam 11 ingetin siap2 jumatan
+pengingat | alarm jam setengah 6 pagi
+pengingat | kasih tau aku kalo udah jam 9 malem
+pengingat | hapus pengingat yang tadi
+jadwal | tiap pagi jam 7 rangkumin berita teknologi buat aku
+jadwal | setiap senin jam 9 cek website depup.cloud masih hidup atau enggak
+jadwal | liat tugas terjadwal ku
+rutinitas | besok hujan ga di bandung
+rutinitas | perlu bawa jas hujan ga sore ini
+google | ada acara apa aku besok
+google | kirim email ke dosen izin ga masuk
+ingatan | inget ya aku alergi udang
+ingatan | namaku sekarang panggil Val aja
+ingatan | kamu inget apa aja tentang aku
+aksi cepat | gedein suaranya dikit
+aksi cepat | volume 30
+aksi cepat | mute dulu bentar
+aksi cepat | layarnya kegelapan, terangin dong
+aksi cepat | skip lagunya
+aksi cepat | pause musiknya
+aksi cepat | ss layar dong
+aksi cepat | bukain xampp
+aksi cepat | buka packet tracer
+aksi cepat | jalanin obs
+aksi cepat | buka steam dong mau mabar
+aksi cepat | puterin lagu sheila on 7
+aksi cepat | kunci laptop, mau keluar bentar
+aksi cepat | wifi nyambung ke mana sekarang
+jendela | tutup spotify
+jendela | kecilin chrome dong
+jendela | close discord
+komputer | liat di wa ada yang chat ga
+komputer | siapa yang ngirim pesan di telegram barusan
+komputer | bales chat terakhir di wa bilang otw
+komputer | cek discord ada yang mention aku ga
+komputer | hitung 45 x 12 di kalkulator
+komputer | di spotify like lagu yang lagi diputer
+komputer | nyalain apache di xampp
+komputer | mulai rekam di obs
+komputer | connect ke database di sqlyog
+komputer | di word bikin judul bab 1 pendahuluan rata tengah
+komputer | centang semua to do hari ini di microsoft to do
+hp | buka tiktok di hp
+hp | di hp ku matiin bluetooth
+hp | screenshot layar hp
+dasar | sekarang jam berapa
+dasar | tanggal berapa hari ini
+dasar | 12% dari 350 ribu berapa
+dasar | (45+55)*3 berapa
+dasar | batre laptop tinggal berapa
+dasar | sisa penyimpanan laptop berapa
+dasar | ram laptopku berapa giga
+dasar | proyek apa yang lagi kebuka
+obrolan | halo cik
+obrolan | makasih ya, mantap
+obrolan | capek banget abis ngerjain laporan
+obrolan | jelasin cara restart service mysql di windows
+obrolan | kenapa upload file di laravel suka gagal
+obrolan | apa itu payment gateway
+obrolan | cara hapus akun instagram permanen gimana
+obrolan | bedanya delete sama truncate di sql apa
+obrolan | cara deploy laravel ke hosting gratis
+obrolan | gimana cara format flashdisk yang write protected
+obrolan | buatin caption jualan kaos buat ig
+obrolan | tulisin pesan wa buat izin telat ke bos
+obrolan | bikinin pantun ulang tahun
+obrolan | ladder diagram plc buat lampu lalu lintas konsepnya gimana
+obrolan | jelasin bedanya plc sama mikrokontroler
+obrolan | perbedaan vlan sama subnet apa
+obrolan | translate ke inggris: tolong kirim filenya hari ini
+obrolan | hero apa yang bagus buat pemula di magic chess
+obrolan | fps point blank drop terus, biasanya kenapa
+obrolan | gimana cara connect kinco ke komputer lewat kabel serial
+obrolan | apa bedanya react sama vue
+obrolan | enaknya makan siang apa ya hari ini
+obrolan | tips biar ga ngantuk pas kuliah
+obrolan | kapan indonesia merdeka
+obrolan | jelaskan apa itu cron job
+obrolan | kenapa chrome makan ram banyak
+obrolan | bikin judul skripsi tentang iot pertanian

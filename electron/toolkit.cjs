@@ -330,9 +330,9 @@ function parse(value){
   let m
   const line=text.replace(/[.!?]+$/,'')
   if(/^(?:daftar tool|tool bawaan|tool apa saja|lihat tool bawaan)$/i.test(line))return {id:'list'}
-  if(/^(?:daftar|lihat|cek) todo$/i.test(line))return {id:'todo.list',args:{}}
-  if((m=/^(?:tambah|catat|buat) todo:? (\S[\s\S]{1,199})$/i.exec(text))&&!m[1].includes('\n'))return {id:'todo.add',args:{text:m[1]}}
-  if((m=/^(?:todo (\d{1,3}) (?:selesai|beres)|selesai(?:kan)? todo (\d{1,3}))$/i.exec(line)))return {id:'todo.done',args:{number:Number(m[1]||m[2])}}
+  if(/^(?:daftar|lihat|liat(?:in)?|cek) todo(?:(?: proyek)?| ?list)$/i.test(line))return {id:'todo.list',args:{}}
+  if((m=/^(?:(?:tambah|masuk)(?:in|kan)?|catat|buat) (?:ke )?(?:todo|daftar tugas(?: proyek)?):? (\S[\s\S]{1,199})$/i.exec(text))&&!m[1].includes('\n'))return {id:'todo.add',args:{text:m[1]}}
+  if((m=/^(?:todo (?:nomor )?(\d{1,3}) (?:(?:sudah|udah) )?(?:selesai|beres|kelar)|(?:selesai(?:kan)?|tandai) (?:todo|tugas) (\d{1,3})(?: selesai)?)$/i.exec(line)))return {id:'todo.done',args:{number:Number(m[1]||m[2])}}
   if((m=/^(?:baca|tampilkan isi) file ("[^"\n]+"|\S+)(?: baris (\d{1,6})(?:\s*(?:-|–|sampai)\s*(\d{1,6}))?)?$/i.exec(line)))return {id:'file.read',args:{path:unquote(m[1]),...(m[2]?{from:Number(m[2]),to:Number(m[3]||m[2])}:{})}}
   if((m=/^cari file (?:bernama )?("[^"\n]+"|[\w.*?/\\-]+)$/i.exec(text)))return {id:'file.find',args:{pattern:unquote(m[1])}}
   if((m=/^(?:cari (?:teks|kode)|grep) (["“][^"”\n]{2,200}["”]|\S{2,200})(?: di (?:folder )?([\w./\\-]+))?$/i.exec(text))){

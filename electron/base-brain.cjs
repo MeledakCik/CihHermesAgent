@@ -1,7 +1,9 @@
 // Plain questions this app answers by itself, with or without a model: the time, sums, the state of this laptop and
 // which projects are open. Nothing here leaves the laptop.
 const os=require('node:os')
+const path=require('node:path')
 const fs=require('node:fs/promises')
+const {execFile}=require('node:child_process')
 const {clean,request}=require('./quick-actions.cjs')
 const {clockIntent,answerClock,spoken}=require('./clock.cjs')
 const editors={code:'VS Code','code - insiders':'VS Code Insiders',cursor:'Cursor',windsurf:'Windsurf',vscodium:'VSCodium',devenv:'Visual Studio',idea64:'IntelliJ IDEA',studio64:'Android Studio',
@@ -25,6 +27,13 @@ function knowledgeFor(text,entries=bundled){
   const has=word=>new RegExp('(?:^|[^a-z0-9])(?:me|di|ter|ny)?'+word.trim()+'(?:kan|in|nya|ku)?(?=$|[^a-z0-9])').test(q)
   return entries.find(e=>e.keys.every(group=>group.split('|').some(has)))||null
 }
+// “Batre laptop tinggal berapa”, “ram laptopku berapa giga”, “sisa ruang disk c berapa”, “spek laptopku apa”.
+const own='(?: (?:(?:di )?(?:laptop|pc|komputer)(?: ?(?:ku|saya|aku|gue|ini))?|ku|ini|disk|[cd]|disk [cd]|drive [cd]))*',left='(?: (?:tinggal|sisa(?:nya)?|masih|ada|kosong(?:nya)?|sekarang|sih|banyak|cukup|total(?:nya)?))*'
+const state=new RegExp('^(?:cek |lihat |liat )?(?:sisa )?(?:(?:laptop|pc|komputer)(?: ini|ku)? )?(?:kapasitas )?(?:batre|baterai|baterainya|batrenya|ram|memori|penyimpanan|storage|ruang|disk|ssd|harddisk|hardisk)'+own+left+'(?: (?:berapa(?: (?:persen|giga|gb))?|brp|banyak (?:ga|gak|nggak)|cukup (?:ga|gak|nggak)|ga|gak|nggak))+$|^(?:spek|spesifikasi)(?:nya)?'+own+'(?: (?:apa|gimana|berapa))?(?: (?:aja|saja))?$')
+// Looser words for the same question: “liat dulu sisa simpanannya di laptop ini”, “gimana kondisi penyimpanan dan ramnya”.
+const part='(?:(?:batre|baterai|batrai|ram|memori|penyimpanan|simpanan|storage|disk|ssd|hard ?disk|ruang (?:disk|kosong|penyimpanan))(?:nya|ku)?)'
+const condition=new RegExp('\\b(?:sisa|kondisi|status|keadaan)\\s+(?:(?:dari|ruang)\\s+)?'+part+'\\b|\\b'+part+'\\s+(?:(?:laptop|pc|komputer)(?:ku|nya)?\\s+)?(?:(?:masih|tinggal|sisa|kosong|lagi|yang|ke|di)\\s*)*(?:berapa|cukup|banyak|dipakai|dipake|kepakai|kepake)\\b|\\bberapa\\s+(?:sisa\\s+)?'+part+'\\b')
+const elsewhere=/\b(?:hapus|bersih\w*|kosongin|kosongkan|cara|kenapa|mengapa|kode|file|server|hosting|database|hp|ponsel|iphone|android|aplikasi|program|proses|siapa|makan|boros|rekomendasi|beli|ideal|standar|butuh|minimal)\b/
 function baseIntent(text){
   if(typeof text!=='string'||text.length>160||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/\?+/g,'').trim()
@@ -33,14 +42,15 @@ function baseIntent(text){
   const sum=/^(?:(?:berapa|hitung(?:kan|in)?|hasil(?: dari)?)\s+)?([-\d\s.,+*/x×÷:()^%]+)(?:\s*(?:=|berapa))?$/.exec(q)
   if(sum&&/\d\s*[+*/x×÷:^%-]\s*[(\d-]/.test(sum[1])&&!/^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$|^\d{1,2}:\d{2}$/.test(sum[1].trim())&&calculate(sum[1])!==null)return {op:'sum',text:sum[1].trim()}
   // “Berapa tujuh kali delapan”, “15 persen dari 200 ribu”.
-  const said=spoken(request(text)).replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
+  const said=spoken(request(text)).replace(/^(?:(?:(?:aku|saya|gue|gw)\s+)?(?:mau|pengen|pengin)\s+(?=hitung|tahu|tau|\d)|gimana kalau\s+|kalau\s+)/,'').replace(/^(?:tahu|tau)\s+/,'').replace(/\s+(?:bro|ga|gak|nggak)$/,'').replace(/\s+itu(?= (?:hasilnya|jadi)? ?berapa$)/,'').replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
   const part=/^([\d.,]+)\s*(?:%|persen)\s+(?:dari\s+)?([\d.,]+)$/.exec(said)
   const worded=part?part[2]+'*'+part[1]+'/100':said.replace(/\s+(?:di)?(?:tambah(?:kan)?|plus)(?: dengan)?\s+/g,' + ').replace(/\s+(?:di)?(?:kurang(?:i|kan)?|minus)(?: dengan)?\s+/g,' - ').replace(/\s+(?:di)?kali(?:kan)?(?: dengan)?\s+/g,' * ').replace(/\s+(?:di)?(?:bagi|per)(?: dengan)?\s+/g,' / ')
   if(worded!==q&&/^[\d.,]+(?:\s*[-+*/]\s*[\d.,]+)+$/.test(worded)&&calculate(worded)!==null)return {op:'sum',text:worded}
+  if(q.length<90&&condition.test(q)&&!elsewhere.test(q))return {op:'pc'}
   if(acts.test(q))return null
   const pc=/\b(?:pc|komputer|laptop|windows)(?: ?(?:ku|saya|aku|gue|ini))?\b/
   if(/\b(?:pro[jy]ek|project|vs ?code|visual studio|cursor|editor)/.test(q)&&opened.test(q)&&asks.test(q)&&(pc.test(q)||/\b(?:vs ?code|visual studio|cursor|editor)/.test(q)||/\b(?:lagi|sedang|yang) (?:di ?)?(?:buka|aktif|terbuka|kebuka|dikerja)/.test(q)))return {op:'projects'}
-  if(/^(?:(?:cek|lihat|info|spek|spesifikasi|status|kondisi)\s+)+(?:pc|komputer|laptop)(?: ?(?:ku|saya|aku|ini))?$/.test(q)||/^(?:(?:cek|lihat|sisa|berapa(?: sisa)?|info)\s+)+(?:ram|memori|penyimpanan|disk|storage|baterai|batre)(?: (?:pc|komputer|laptop))?(?: ?(?:ku|saya|ini))?$/.test(q))return {op:'pc'}
+  if(/^(?:(?:cek|lihat|info|spek|spesifikasi|status|kondisi)\s+)+(?:pc|komputer|laptop)(?: ?(?:ku|saya|aku|ini))?$/.test(q)||/^(?:(?:cek|lihat|sisa|berapa(?: sisa)?|info)\s+)+(?:ram|memori|penyimpanan|disk|storage|baterai|batre)(?: (?:pc|komputer|laptop))?(?: ?(?:ku|saya|ini))?$/.test(q)||state.test(q))return {op:'pc'}
   return null
 }
 // Indonesian style: a dot groups thousands and a comma starts decimals. “1.5” is still read as one and a half.
@@ -76,6 +86,16 @@ function projectOf({app,title}){
   return {editor:name,project:plain(project),file:!jet&&parts.length>1?plain(parts[0].replace(/^[●*]\s*/,'')):''}
 }
 const size=bytes=>(bytes/1073741824).toLocaleString('id-ID',{maximumFractionDigits:1})+' GB'
+// Windows keeps the battery level. A desktop computer has none, and then nothing is said about it.
+function readBattery({run=execFile}={}){
+  const shell=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
+  return new Promise(resolve=>run(shell,['-NoProfile','-NonInteractive','-Command','Get-CimInstance Win32_Battery | Select-Object -First 1 EstimatedChargeRemaining,BatteryStatus | ConvertTo-Json -Compress'],{windowsHide:true,timeout:8000},(error,stdout)=>{
+    try{
+      const row=error?null:JSON.parse(stdout),level=Number(row?.EstimatedChargeRemaining)
+      resolve(row&&row.EstimatedChargeRemaining!==null&&Number.isFinite(level)?{level:Math.min(100,level),charging:[2,6,7,8,9].includes(row.BatteryStatus)}:null)
+    }catch{resolve(null)}
+  }))
+}
 async function answerBase(intent,{windows,current='',now=new Date(),battery=async()=>null}={}){
   if(['zone','day','which','shift'].includes(intent.op))return answerClock(intent,now)
   if(intent.op==='time')return 'Sekarang jam **'+now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'**.'
@@ -95,4 +115,4 @@ async function answerBase(intent,{windows,current='',now=new Date(),battery=asyn
   }
 }
 const still='Tanpa model pun aku tetap bisa pasang pengingat, atur volume dan aplikasi, cek proyek yang terbuka, berhitung, dan menjalankan tool bawaan (ketik **daftar tool**).'
-module.exports={mergeKnowledge,knowledgeFor,baseIntent,answerBase,calculate,projectOf,still}
+module.exports={readBattery,mergeKnowledge,knowledgeFor,baseIntent,answerBase,calculate,projectOf,still}

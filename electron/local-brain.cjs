@@ -19,7 +19,7 @@ const IDLE=10*60000
 const room=out=>new Promise(resolve=>{const go=()=>{out.off('drain',go);out.off('close',go);resolve()};out.once('drain',go);out.once('close',go)})
 const freePort=()=>new Promise((resolve,reject)=>{const server=net.createServer();server.once('error',reject);server.listen(0,'127.0.0.1',()=>{const {port}=server.address();server.close(()=>resolve(port))})})
 
-function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,launch=spawn,idle=IDLE,patience=90000,free=os.freemem}){
+function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,launch=spawn,idle=IDLE,patience=90000,free=os.freemem,graphics=true}){
   const folder=path.join(root,'local-brain'),engineDir=path.join(folder,engine.name)
   const exe=path.join(engineDir,'llama-server.exe'),weights=path.join(folder,model.file)
   let download=null,controller,progress=0,failure='',running=null,timer,users=0
@@ -91,6 +91,8 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
     return download
   }
   function stop(){clearTimeout(timer);const old=running;running=null;old?.then(r=>r.child.kill()).catch(()=>{})}
+  // The graphics driver can drop the model halfway, for example while a game starts. Every later answer would fail too.
+  const lost=error=>/DeviceLost|vk::|decode\(\) failed|OutOfDeviceMemory/i.test(String(error?.message))
   async function boot(gpu,signal){
     const port=await freePort(),key=randomBytes(24).toString('hex')
     const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--temp','0.1','--repeat-penalty','1.1','--n-gpu-layers',gpu?'99':'0'],
@@ -115,8 +117,19 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
     if(!running&&free()<model.size*1.4)throw Error('RAM kosong kurang untuk otak lokal, perlu sekitar '+Math.ceil(model.size*1.4/1e9)+' GB. Tutup beberapa aplikasi, lalu coba lagi.')
     users++;clearTimeout(timer)
     try{
-      running??=boot(true,signal).catch(()=>{signal?.throwIfAborted();return boot(false,signal)}).catch(error=>{running=null;throw error})
-      return await task(await running)
+      const start=()=>(graphics?boot(true,signal).catch(()=>{signal?.throwIfAborted();return boot(false,signal)}):boot(false,signal)).catch(error=>{running=null;throw error})
+      running??=start()
+      const mine=await running
+      try{return await task(mine)}
+      catch(error){
+        if(!graphics||!lost(error))throw error
+        graphics=false
+        mine.child.kill();running=null
+        // Nothing was shown or done yet, so the same request can run again on the processor.
+        if(error.text||error.count||signal?.aborted)throw error
+        running=start()
+        return await task(await running)
+      }
     }finally{if(!--users){timer=setTimeout(stop,idle);timer.unref?.()}}
   }
   return {state,ready,download:fetchAll,use,stop,

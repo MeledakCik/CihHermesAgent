@@ -5,6 +5,7 @@ const {tidy}=require('./phrasing.cjs')
 const {quickIntent}=require('./quick-actions.cjs')
 const {webIntent}=require('./web-task.cjs')
 const {parseRemote}=require('./remote-actions.cjs')
+const {laptopTools}=require('./laptop-intent.cjs')
 
 // [name, how people write it, kind, true when the word also means something else and needs “di …” before it]
 const list=[
@@ -15,7 +16,7 @@ const list=[
   ['Word','(?:microsoft |ms )?word','',true],['Excel','(?:microsoft |ms )?excel'],['PowerPoint','(?:microsoft |ms )?power ?point|ppt'],['OneNote','one ?note','private'],
   ['Google Chrome','(?:google )?chrome'],['Figma','figma'],['VS Code','vs ?code|visual studio code'],['VLC','vlc'],['OBS Studio','obs(?: studio)?'],['Blender','blender','',true],['Photoshop','photoshop'],['Canva','canva'],
   ['CapCut','cap ?cut'],['Postman','postman'],['Docker Desktop','docker desktop'],['Android Studio','android studio'],['Foto','foto|photos','private',true],['Kamera','kamera|camera','',true],
-  ['Pemutar Media','pemutar media|media player'],['Winamp','winamp'],['TikTok','tik ?tok'],['Netflix','netflix'],['SQLyog','sqlyog'],['Sublime Text','sublime(?: text)?','',true],['Cisco Packet Tracer','(?:cisco )?packet tracer'],
+  ['Pemutar Media','pemutar media|media player'],['Winamp','winamp'],['TikTok','tik ?tok'],['Netflix','netflix'],['SQLyog','sqlyog'],['XAMPP Control Panel','xampp(?: control panel)?'],['Roblox Studio','roblox(?: studio)?'],['Oracle VirtualBox','virtual ?box'],['Kinco DTools','kinco dtools'],['Apache NetBeans','net ?beans'],['AnyDesk','any ?desk'],['Sublime Text','sublime(?: text)?','',true],['Cisco Packet Tracer','(?:cisco )?packet tracer'],
 ].map(([name,words,kind='',vague=false])=>({name,kind,vague,words}))
 const place='(?:di(?: dalam)?|pada|pakai|pake|lewat|via|dengan|dari|ke|buka(?:in)?)'
 const find=row=>new RegExp((row.vague?'(?:\\b(?:'+place+'|library|akun)\\s+(?:aplikasi\\s+|app\\s+)?|\\baplikasi\\s+)':'(?:^|[^\\p{L}\\d])')+'(?:'+row.words+')(?:\\s?(?:ku|mu|nya))?(?![\\p{L}\\d+.-]*[\\p{L}\\d+])'+(row.vague?'|\\b(?:'+row.words+')\\s(?:aku|saya|gue|gw)\\b':''),'iu')
@@ -36,9 +37,10 @@ const writing=/^(?:kalimat|ide|kata-?kata|caption|nama)\b|^(?:(?:buat|bikin|tuli
 const file=/\b[\w-]+\.(?:md|txt|csv|xlsx?|docx?|pptx?|json|[cm]?[jt]sx?|py|php|html?|css|log|pdf)\b/i
 
 const looking='lihat|liat(?:in)?|lihatin|cek(?:in)?|check|periksa|baca(?:in|kan)?|tampil(?:kan|in)|tunjuk(?:kan|in)|cari(?:in|kan)?|rangkum(?:in|kan)?|ringkas(?:in|kan)?|sebut(?:in|kan)|daftar(?:in|kan)?|buka(?:in)?|pantau|hitung(?:in|kan)?|intip'
-const acting='balas(?:in|kan)?|bales(?:in)?|kirim(?:in|kan)?|chat(?:in)?|dm|reply|klik|pencet|pilih(?:in|kan)?|ketik(?:in|kan)?|tulis(?:in|kan)?|isi(?:in|kan)?|tambah(?:in|kan)?|masukk?(?:in|an|kan)|hapus(?:in|kan)?|ubah|ganti(?:in)?|atur(?:in)?|setel(?:in)?|set|pasang(?:in)?|centang(?:in)?|tandai(?:n)?|buat(?:in|kan)?|bikin(?:in|kan)?|putar(?:in)?|puter(?:in)?|nyala(?:kan|in)|mati(?:kan|in)|aktifkan|nonaktifkan|mulai|stop|jeda|rekam|pindah(?:in|kan)?|salin|copy|gulir|scroll|simpan|arsip(?:kan|in)?|pin|mute|senyapkan|gambar(?:in|kan)?|jumlah(?:in|kan)|kali(?:in|kan)|bagi(?:in|kan)|kurangi|rename|ekspor|export|impor|import|skip|undang|selesaikan|selesain|kerjakan|kerjain|lanjutkan|lanjutin'
+const acting='connect|konek(?:in|kan)?|sambung(?:in|kan)?|balas(?:in|kan)?|bales(?:in)?|kirim(?:in|kan)?|chat(?:in)?|dm|reply|klik|pencet|pilih(?:in|kan)?|ketik(?:in|kan)?|tulis(?:in|kan)?|isi(?:in|kan)?|tambah(?:in|kan)?|masukk?(?:in|an|kan)|hapus(?:in|kan)?|ubah|ganti(?:in)?|atur(?:in)?|setel(?:in)?|set|pasang(?:in)?|centang(?:in)?|tandai(?:n)?|buat(?:in|kan)?|bikin(?:in|kan)?|putar(?:in)?|puter(?:in)?|nyala(?:kan|in)|mati(?:kan|in)|aktifkan|nonaktifkan|mulai|stop|jeda|rekam|pindah(?:in|kan)?|salin|copy|gulir|scroll|simpan|arsip(?:kan|in)?|pin|mute|senyapkan|gambar(?:in|kan)?|jumlah(?:in|kan)|kali(?:in|kan)|bagi(?:in|kan)|kurangi|rename|ekspor|export|impor|import|skip|undang|selesaikan|selesain|kerjakan|kerjain|lanjutkan|lanjutin'
 const command=new RegExp('(?:^|\\b(?:lalu|terus|trus|dan|abis itu|kemudian|buat|untuk|bisa|mau|minta|yuk|dong|tolong|coba)\\s+)(?:'+looking+'|'+acting+')\\b','i')
 // Everyday speech makes a verb out of nearly any word: “kabarin”, “warnain”, “besarkan”.
+// “Connect ke database di sqlyog”
 const everyday=/^(?!(?:mungkin|yakin|main|lain|kemarin|bukan|akan|makan|ikan|kan|sedangkan|bahkan|silakan|kemungkinan|mesin|admin|kawin|angin|dingin|izin|rajin|ingin|pengin)\b)\p{L}{3,}(?:in|kan)(?![\p{L}\d])/iu
 // Facts about the app itself are general knowledge.
 const general=/\b(?:kepanjangan(?:nya)?|pengguna(?:nya)?|di dunia|(?:dibuat|rilis|berdiri) (?:tahun|kapan)|(?:punya|milik|buatan) siapa|shortcut|tombol pintas|berita|sejarah|saham|enak(?:nya)?|biasanya|sebaiknya|mending|cari ?tahu|down|fitur(?:nya)?|versi (?:terbaru|baru)|aman (?:gak|nggak|ga|tidak)|bisa (?:dipakai|dipake|buat|untuk))\b/i
@@ -73,6 +75,8 @@ function match(text,{installed=[],history=[]}={}){
   if(quick&&quick.op!=='open')return null
   // Reading a page in Chrome has its own reader: faster, without a model, and it leaves protected pages alone.
   if(webIntent(value,history)||parseRemote(value))return null
+  // What uses the memory, or a program that hangs, has its own tool.
+  if(laptopTools(value).length||/\bport\s+\d{2,5}\b/i.test(value))return null
   const follow=followUp(value,history,installed)
   if(follow)return follow
   const q=tidy(value).replace(/[?!.\s]+$/,'')
@@ -85,7 +89,7 @@ function match(text,{installed=[],history=[]}={}){
   const found=appOf(ask,installed)
   // “Buatkan tabel di Word” is work in Word. “Tulis pesan buat dosen” is a text for the chat here.
   const inside=found&&found.kind!=='chat'&&new RegExp('\\b(?:di|pakai|pake)\\s','i').test(ask)
-  if(building.test(ask.replace(/\b(?:ekspor|export)\s+pro(?:yek|ject)\b/i,''))||writing.test(ask)&&!inside||file.test(ask))return null
+  if(building.test((found?.app==='SQLyog'?ask.replace(/\bdatabase\b/gi,' '):ask).replace(/\b(?:ekspor|export)\s+pro(?:yek|ject)\b/i,''))||writing.test(ask)&&!inside||file.test(ask))return null
   if(found&&!found.typed){
     const bare=/^(?:buka(?:in)?|jalankan|open|tutup|keluar dari|kecilkan|kecilin|minimize)\s+(?:aplikasi\s+)?\S+(?:\s\S+)?$/i.test(ask)
     if(bare)return null

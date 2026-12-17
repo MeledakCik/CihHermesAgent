@@ -1,8 +1,9 @@
 const { lessonCommand } = require('./project-lessons.cjs')
+const { explains } = require('./phrasing.cjs')
 const taskWords = new Set('coba tolong dong ya yuk aku saya apakah apa ada cek check lihat baca periksa tampilkan tugas tenggat deadline linimasa lms kuliah yang sudah udah masih login masuk baru hari ini besok belum di dan kapan aja saja sekarang'.split(' '))
 function hasCredentials(text) {
   return /\b(?:pass(?:word|wd)|pwd|pw|sandi|otp|user\s*(?:name|pw)|nim)\s*[:=]/i.test(text) ||
-    /\b(?:pass(?:word|wd)|pwd|pw|sandi|user\s*pw)\s+(?!manager\b|reset\b)\S+/i.test(text)
+    /\b(?:pass(?:word|wd)|pwd|pw|sandi|user\s*pw)\s+(?!(?:manager|reset|nyangkut|bocor|ketinggalan|hardcode\w*|yang|apa)\b)\S+/i.test(text)
 }
 
 function timelineIntent(value, history = []) {
@@ -34,6 +35,15 @@ function sessionIntent(value, history = []) {
   if (/\b(?:implement|debug|implementasi|desain|jelaskan|perbaiki|bikin|buatkan|buat|design|build|fix)\b.{0,50}\b(?:fitur|fungsi|halaman|dialog|komponen|kode|bug|page|component|form)\b/i.test(text)) return null
   // “Cek ada pesan masuk” is about messages, not about signing in.
   if (/\b(?:chat|pesan|dm|notif(?:ikasi)?|e-?mail|panggilan|telepon|wa)(?:ku)?\s+(?:(?:yang|baru|barusan)\s+)*masuk\b(?!\s+(?:akun|ke akun))/i.test(text)) return null
+  // A question, a commit message and a file called login.png are not about signing in either.
+  if (explains(text) || /^\s*(?:git\s+)?commit\b/i.test(text)) return null
+  if (/\b(?:login|logout|signin)\.[a-z]{2,5}\b/i.test(text) && !/\b(?:login|log\s+in|logout|masuk|keluar)\b(?!\.)/i.test(text)) return null
+  // “Keluar” and “masuk” are everyday words: “mau keluar bentar”, “izin ga masuk”. They need an account next to them.
+  if (!/\b(?:log\s*in|lgin|sign\s*in|log\s*out|lgout|sign\s*out|autofill|sesi|session)\b/i.test(text)) {
+    const daily = /\b(?:ga|gak|nggak|enggak|tidak|izin|jam|mau|baru)\s+(?:masuk|keluar)\b(?!\s+(?:ke\s+)?(?:akun|gmail|google|lms|email))|\b(?:masuk|keluar)\s+(?:kerja|kantor|kuliah|kelas|sekolah|rumah|kota|angin|akal|sebentar|bentar|dulu|mode|bios|ke (?:mode|bios|folder|daftar|grup))\b/i.test(text)
+    const account = /\b(?:akun\w*|account|gmail|google|lms|situs|web(?:site)?|aplikasi|app|portal|classroom|github|e-?mail|instagram|facebook|dashboard|chrome|browser)\b|\b[\w-]+\.[a-z]{2,}\b/i.test(text)
+    if (daily || !account && text.trim().split(/\s+/).length > 4) return null
+  }
   const status = /\b(?:cek|check|periksa|status|sudah|masih|sudh|udah)\b/i.test(text)
   const logout = /\b(?:log\s*out|lgout|sign\s*out|keluar(?:kan)?)\b/i.test(text)
   const login = /\b(?:log\s*in|lgin|sign\s*in|masuk|autofill)\b/i.test(text)

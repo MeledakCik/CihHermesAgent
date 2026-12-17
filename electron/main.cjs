@@ -27,6 +27,7 @@ const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
 const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
+const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
@@ -286,7 +287,7 @@ async function baseKnowledge(){
 async function baseAnswer(text,workspace=''){
   const intent=baseIntent(text)
   if(!intent)return knowledgeFor(text,await baseKnowledge())?.answer||null
-  return answerBase(intent,{current:workspace&&path.basename(workspace),
+  return answerBase(intent,{battery:require('./base-brain.cjs').readBattery,current:workspace&&path.basename(workspace),
     windows:async()=>{
       const out=await new Promise((resolve,reject)=>execFile(require('./native-control.cjs').bin('CikQuick'),['editors'],{windowsHide:true,timeout:8000},(error,stdout)=>error?reject(Error('Jendela yang terbuka tidak dapat dibaca.')):resolve(stdout)))
       return JSON.parse(out).windows
@@ -1182,14 +1183,6 @@ function chooseRelevantSkill(prompt, skills) {
     if (score > bestScore) { best = skill; bestScore = score }
   }
   return bestScore >= 2 ? best : null
-}
-
-function promptNeedsLocalInteraction(prompt) {
-  const text = typeof prompt === 'string' ? prompt : ''
-  const action = /\b(?:open|buka|kunjungi|akses|login|log\s*in|masuk|klik|isi|ketik|kirim|balas|submit|jalankan|gunakan|kendalikan|remote)\b/i.test(text)
-  const surface = /\b(?:browser|chrome|edge|firefox|lms|whatsapp|wa|website|web|situs|halaman|form(?:ulir)?|desktop|laptop|komputer|aplikasi)\b/i.test(text)
-  const launch = /^(?:(?:tolong|coba|please)\s+)*(?:buka|open|jalankan)\s+\S/i.test(text)
-  return action && (surface || launch || /https?:\/\//i.test(text))
 }
 
 function promptNeedsWorkspaceEdits(prompt) {

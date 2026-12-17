@@ -2,6 +2,7 @@ const os = require('node:os')
 const crypto = require('node:crypto')
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const { explains } = require('./phrasing.cjs')
 
 function deviceBinding() {
   const source = [process.platform, os.hostname(), os.machine?.() || '', os.totalmem().toString()].join('|')
@@ -23,8 +24,15 @@ function auditText(text) {
   return { fatal:matches.length >= 2, suspicious:matches.length > 0, signals:matches }
 }
 
+// “Perbaiki halaman checkout” and “tombol bayar” name a part of an app, and “hapus baris … di main.js” is an edit of a file.
+const part=/\b(?:halaman|fitur|fungsi|tombol|form|formulir|komponen|modul|menu|endpoint|route|tabel|kolom|page|button|kode|class)\s+(?:untuk\s+|buat\s+)?(?:payment|checkout|upload|delete|restart|publish|deploy|bayar|unggah|hapus)\b/gi
+const edit=/\bhapus(?:kan)?\s+(?:(?:semua|satu)\s+)?(?:baris|kata|kalimat|paragraf|import|komentar|spasi|console\.log)\b(?=[^\n]*\.[a-z]{1,5}\b)/gi
+// “Gambar yang tadi aku upload” tells which one is meant.
+const past=/\byang\s+(?:(?:tadi|barusan|kemarin|sudah|udah)\s+)*(?:(?:aku|saya|gue|gw|ku)\s*)(?:(?:tadi|barusan|kemarin|sudah|udah)\s+)*(?:upload|unggah|kirim file|publish|deploy)\b/gi
 function requiresApproval(text) {
-  const value = String(text || '')
+  // A question is answered, not carried out.
+  if (explains(text)) return false
+  const value = String(text || '').replace(part, ' ').replace(edit, ' ').replace(past, ' ')
   return /(?:buy|purchase|payment|checkout|pay now|charge|delete|wipe|diskpart|shutdown|restart|change password|upload|send file|publish|deploy|\b(?:hapus(?:kan)?|unggah|bayar|kirim file)\b)/i.test(value) ||
     /\bformat(?!\s+(?:CIK_TOOL|CIK_CALL|dokumen|jawaban|teks|penulisan|tabel|json|markdown)\b)/i.test(value)
 }

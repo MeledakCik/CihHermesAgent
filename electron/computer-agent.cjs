@@ -12,7 +12,7 @@ const {setTimeout:delay}=require('node:timers/promises')
 
 const redactCredentialText=text=>redact.redactCredentialText(text).replace(/\b(?:sk-[\w-]{16,}|gsk_\w{16,}|gh[pousr]_\w{16,}|github_pat_\w{16,}|AKIA[A-Z\d]{12,}|AIza[\w-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|xox[abp]-[\w-]{10,})/g,'[disamarkan]')
 
-const apps='kalkulator|calculator|paint|notepad|word|excel|powerpoint|(?:google )?chrome|spotify|whatsapp|telegram|discord|figma|vs code|vlc|obs(?: studio)?|blender|photoshop|canva|zoom|(?:microsoft )?teams'
+const apps='kalkulator|calculator|paint|notepad|word|excel|powerpoint|(?:google )?chrome|spotify|whatsapp|telegram|discord|figma|vs code|vlc|obs(?: studio)?|blender|photoshop|canva|zoom|(?:microsoft )?teams|steam|xampp|winamp|obsidian|capcut|postman|sqlyog|sublime text|android studio|roblox studio|virtualbox|netbeans|tiktok|netflix|outlook|edge|notepad\\+\\+'
 // “Pakai komputer: …” always. Otherwise the sentence and the turn before it decide, see computer-intent.cjs.
 function goal(text,{history,installed}={}){
   const value=String(text||'').trim()
@@ -329,8 +329,8 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
 // “Tutup paint” and “kecilkan chrome” need no model.
 function windowIntent(text){
   const q=tidy(text).replace(/[.?!]$/,'')
-  const m=new RegExp('^(tutup|keluar dari|kecilkan|kecilin|minimize|minimalkan)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
-  return m?{op:/^(?:tutup|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
+  const m=new RegExp('^(tutup(?:in)?|close|keluar dari|kecilkan|kecilin|minimize|minimalkan|minimalin)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
+  return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
 }
 async function manage({op,app},{signal,ask,link=connect}){
   if(op==='tutup'&&/^cik hermes$/i.test(app))throw Error('Untuk menutup Cik Hermes, pakai menu di ikon dekat jam.')

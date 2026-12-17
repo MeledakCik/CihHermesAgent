@@ -4,6 +4,30 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.40.1
+
+- Halaman Semua chat sekarang bisa di-scroll sampai chat paling bawah.
+
+### Cik Hermes 0.40.0
+
+- Halaman **Semua chat** menampilkan setiap chat di perangkat ini. Ada pencarian (Ctrl+F), tab Semua / Proyek ini / Ada file, keterangan “Diperbarui …”, dan menu Buka atau Hapus. Bisa dibuka dari sidebar atau lewat “Lihat semua” di bawah Terbaru.
+- Perangkat sekarang menyimpan sampai 1.000 chat. Sebelumnya batasnya 100, dan chat paling lama terhapus sendiri.
+- Chat lama yang namanya masih kalimat pertama, seperti “yo”, sekarang memakai nama dari topiknya.
+
+### Cik Hermes 0.39.0
+
+- Gambar yang dibuat Codex sekarang muncul langsung di chat dan tersimpan di folder `gambar-cik-hermes` dalam proyek. Klik gambarnya untuk membukanya, atau pilih “Lihat di folder”.
+- Permintaan gambar selalu dikerjakan oleh Codex. Kalau Codex belum tersambung atau model yang dipilih cik-base-v1, Cik Hermes langsung bilang alasannya.
+- Obrolan dan curhat dijawab dalam bentuk teks saja, tanpa menjalankan terminal atau membaca skill.
+- Nama chat diambil dari topik pertama yang jelas. Sapaan seperti “yo” atau kata pengisi seperti “tolong” dan “dong” dilewati.
+
+### Cik Hermes 0.38.0
+
+- Bisa diajak ngobrol, curhat, dan minta cerita. Pesan yang bukan tugas dijawab dengan gaya santai dan hangat, nyambung dengan obrolan sebelumnya. Saat curhat, Cik Hermes mendengarkan dulu sebelum memberi saran.
+- Kalau ada yang terdengar dalam bahaya, Cik Hermes selalu menyebut Healing119 (119 ekstensi 8) dan 112, bahkan ketika tidak ada model yang bisa menjawab.
+- Kalau otak lokal gagal jalan, alasannya ditampilkan apa adanya, misalnya RAM kurang, bukan “Hermes berhenti (kode 1)”. Cik Hermes juga menawarkan cik-flash-v1 untuk satu pesan itu saja, dan hanya kalau kamu setuju.
+- Konfirmasi hapus memakai dialog milik aplikasi sendiri, bukan dialog Windows.
+
 ### Cik Hermes 0.37.0
 
 - Sapaan dan reaksi pendek seperti “bro”, “p”, “deym”, “wkwk”, atau “keren” langsung dijawab tanpa menunggu model dan tanpa menjalankan agent.

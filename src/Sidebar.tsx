@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {BookOpen, ChevronRight, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
+import {BookOpen, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
 import './sidebar.css'
 
-type Page='chat'|'skills'|'mcp'|'settings'
+type Page='chat'|'library'|'skills'|'mcp'|'settings'
 type Props={
   mark:ReactNode
   page:Page
@@ -120,6 +120,7 @@ export function Sidebar(p:Props){
       <button type="button" className="new-chat" onClick={()=>void p.onNewChat()}><SquarePen size={16}/><span>Chat baru</span></button>
       <button type="button" disabled={p.locked} onClick={p.onSearch} title="Cari perintah dan chat (Ctrl+K)"><Search size={16}/><span>Cari</span><kbd>Ctrl K</kbd></button>
       <button type="button" className={p.page==='chat'?'active':''} onClick={()=>p.onPage('chat')}><MessageSquare size={16}/><span>Chat</span></button>
+      <button type="button" className={p.page==='library'?'active':''} onClick={()=>p.onPage('library')} title="Lihat semua chat"><Library size={16}/><span>Semua chat</span></button>
       <button type="button" onClick={p.onBrowser}><Globe2 size={16}/><span>Browser kerja</span></button>
       <button type="button" onClick={p.onTerminal} disabled={p.locked} title="Terminal (Ctrl+`)"><Terminal size={16}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
       {p.advanced&&<>
@@ -156,7 +157,8 @@ export function Sidebar(p:Props){
 
       {sorted.length>0&&<section className="sb-section">
         <div className="sb-head"><button type="button" aria-expanded={fold.section('terbaru')} onClick={()=>fold.toggleSection('terbaru')}>Terbaru<ChevronRight size={13}/></button></div>
-        {fold.section('terbaru')&&<div className="sb-chats flat">{sorted.slice(0,8).map(row)}</div>}
+        {fold.section('terbaru')&&<div className="sb-chats flat">{sorted.slice(0,8).map(row)}
+          {sorted.length>8&&<button type="button" className="sb-all" onClick={()=>p.onPage('library')}>Lihat semua ({sorted.length})</button>}</div>}
       </section>}
     </div>
 

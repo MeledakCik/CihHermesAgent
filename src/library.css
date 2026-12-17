@@ -1,0 +1,43 @@
+/* Every chat on one page, like a library: a title line, a quiet "Diperbarui …" line, an options menu on hover. */
+.lib{max-width:900px;margin:0 auto;padding:36px 32px 48px;color:var(--ink)}
+.lib button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.lib button:focus-visible,.lib input:focus-visible{outline:2px solid color-mix(in srgb,var(--blue) 70%,transparent);outline-offset:2px}
+.lib-top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.lib-top h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.4px}
+.lib-search{display:flex;align-items:center;gap:8px;width:min(330px,100%);height:38px;padding:0 10px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);color:var(--dim)}
+.lib-search:focus-within{border-color:var(--blue)}
+.lib-search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;outline:none}
+.lib-search kbd{padding:0 5px;border:1px solid var(--line2);border-radius:5px;font:11px "Segoe UI",sans-serif;color:var(--dim)}
+.lib-bar{display:flex;align-items:center;gap:14px;margin:22px 0 10px;border-bottom:1px solid var(--line2)}
+.lib-tabs{display:flex;gap:22px}
+.lib-tabs button{padding:8px 0 10px;color:var(--dim);font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.lib-tabs button:hover{color:var(--ink)}
+.lib-tabs button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:550}
+.lib-count{margin-left:auto;color:var(--dim);font-size:12.5px}
+.lib-new{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;margin-bottom:6px;border-radius:9px!important;background:var(--ink)!important;color:var(--paper)!important;font-size:13px!important;font-weight:550}
+.lib-new:hover{opacity:.9}
+.lib-empty{color:var(--dim);padding:28px 4px}
+.lib-list{list-style:none;margin:0;padding:0}
+.lib-row{position:relative;display:flex;align-items:center;gap:10px;padding:0 10px 0 0;border-radius:12px;border-bottom:1px solid color-mix(in srgb,var(--line2) 60%,transparent)}
+.lib-row:hover,.lib-row:focus-within{background:var(--hover);border-bottom-color:transparent}
+.lib-row.current .lib-open b{color:var(--blue)}
+.lib-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:14px 16px;text-align:left}
+.lib-open b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-open span{display:flex;align-items:center;gap:4px;color:var(--dim);font-size:13px}
+.lib-files{display:flex;align-items:center;gap:4px;color:var(--dim);font-size:12.5px}
+.lib-more{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--dim);opacity:0}
+.lib-row:hover .lib-more,.lib-row:focus-within .lib-more,.lib-more[aria-expanded=true]{opacity:1}
+.lib-more:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.lib-menu{position:absolute;right:8px;top:calc(100% - 6px);z-index:20;min-width:150px;padding:5px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);box-shadow:0 10px 30px rgb(0 0 0 / .28)}
+.lib-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:7px;font-size:13.5px;text-align:left}
+.lib-menu button:hover:not(:disabled){background:var(--hover)}
+.lib-menu button.danger{color:#e5484d}
+.lib-menu button:disabled{opacity:.5;cursor:default}
+.lib-more-rows{display:block;margin:18px auto 0;padding:8px 16px;border:1px solid var(--line2)!important;border-radius:9px;color:var(--dim)!important;font-size:13px}
+.lib-more-rows:hover{color:var(--ink)!important;background:var(--hover)!important}
+.sb-all{display:block;width:100%;padding:6px 9px;margin-top:2px;border-radius:8px;color:var(--sb-quiet);font-size:12.5px;text-align:left}
+.sb-all:hover{background:var(--hover);color:var(--ink)}
+@media (max-width:640px){.lib{padding:24px 16px}.lib-count{display:none}}
+/* The page has no heading row, so it takes all the height under the top bar and scrolls on its own. */
+.main-area.library-main{grid-template-rows:56px minmax(0,1fr)}
+.main-area.library-main>.lib{min-height:0;overflow-y:auto;max-width:none;width:100%;padding-inline:max(32px,calc((100% - 900px)/2));scrollbar-width:thin}

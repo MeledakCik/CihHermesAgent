@@ -37,13 +37,15 @@ import {Studio, ExportAnswer} from './Studio'
 import { PanelLeft, PanelRight, Pencil, RotateCw, Paperclip, ListChecks } from 'lucide-react'
 import './workbench.css'
 import {Sidebar} from './Sidebar'
+import {ChatLibrary} from './ChatLibrary'
+import {ConfirmHost,askConfirm} from './ConfirmDialog'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
 import {flushSync} from 'react-dom'
 import {listen} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
-type Page = 'chat' | 'skills' | 'mcp' | 'settings'
+type Page = 'chat' | 'library' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
@@ -75,6 +77,7 @@ function applyRunEvent(list:Message[],event:HermesChatEvent):Message[]{
   switch(event.type){
     case 'trace':return edit(m=>{const rows=m.trace||[];return {...m,trace:rows.some(r=>r.id===event.data.id)?rows.map(r=>r.id===event.data.id?event.data:r):[...rows,event.data].slice(-40)}})
     case 'phone-frame':return edit(m=>({...m,phoneFrame:event.data}))
+    case 'image':return edit(m=>({...m,images:[...(m.images||[]).filter(i=>i.file!==event.data.file),event.data].slice(-6)}))
     case 'plan':return edit(m=>({...m,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}))
     case 'provider':return edit(m=>({...m,provider:event.text}))
     case 'output':return edit(m=>({...m,outputs:[...new Set([...(m.outputs||[]),event.text])].slice(0,24)}))
@@ -251,7 +254,7 @@ function App() {
   const saveBackground = (id:string,run:BackgroundRun,final=false) => {
     window.clearTimeout(run.timer)
     const write = () => void window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages})
-      .then(summary => setConversations(current => [summary, ...current.filter(item => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)))
+      .then(summary => setConversations(current => [summary, ...current.filter(item => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000)))
       .catch(() => {})
     if (final) { background.current.delete(id); setBackgroundTick(t => t + 1); write() }
     else run.timer = window.setTimeout(write, 1200)
@@ -349,7 +352,7 @@ function App() {
     if (!conversationWorkspace || !currentSessionId || !messages.length) return
     const save = () => {
       void window.hermes.saveConversation({ id: currentSessionId, workspacePath: conversationWorkspace, messages })
-        .then((summary) => setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)))
+        .then((summary) => setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000)))
         .catch((error) => setAppError(error instanceof Error ? error.message : 'Percakapan belum tersimpan.'))
     }
     if (!activeChatRef.current) { save(); return }
@@ -435,6 +438,7 @@ function App() {
       return
     }
     if(event.type==='phone-frame'){setMessages(current=>current.map(message=>message.id===event.id?{...message,phoneFrame:event.data}:message));return}
+    if(event.type==='image'){const picture=event.data;setMessages(current=>current.map(message=>message.id===event.id?{...message,images:[...(message.images||[]).filter(i=>i.file!==picture.file),picture].slice(-6)}:message));return}
     if(event.type==='plan'){
       setMessages(current=>current.map(message=>message.id===event.id?{...message,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}:message))
       return
@@ -651,7 +655,7 @@ function App() {
       if(activeChatRef.current)return false
       if(chatToSave.current){
         const summary = await window.hermes.saveConversation(chatToSave.current)
-        setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100))
+        setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000))
       }
       return !activeChatRef.current
     } catch (error) {
@@ -701,7 +705,8 @@ function App() {
   }
 
   const removeConversation = async (id: string) => {
-    if (!window.confirm('Hapus percakapan ini dari perangkat?')) return
+    const chat = conversations.find(item => item.id === id)
+    if (!await askConfirm({title:'Hapus chat ini?',text:(chat?.title?'“'+chat.title.slice(0,80)+'” ':'')+'akan dihapus dari perangkat ini dan tidak bisa dikembalikan.',confirm:'Hapus',danger:true})) return
     try {
       await window.hermes.deleteConversation(id)
       chatDrafts.current.delete(id)
@@ -768,6 +773,7 @@ function App() {
 
   const title = useMemo(() => ({
     chat: ['Ruang kerja', 'Percakapan dengan konteks skill dan MCP pilihan Anda'],
+    library: ['Semua chat', 'Setiap chat yang tersimpan di perangkat ini'],
     skills: ['Pustaka skill', `${skills.length} skill terdeteksi dari folder plugin`],
     mcp: ['Koneksi MCP', 'Kelola tools dan sumber data yang boleh dipakai agent'],
     settings: ['Pengaturan', 'Akun, model, folder proyek, dan izin komputer'],
@@ -807,6 +813,7 @@ function App() {
 
   return (
     <div className={'app-shell'+(ui.compact?' folded':'')}>
+      <ConfirmHost/>
       {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()}]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
       <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
@@ -817,7 +824,7 @@ function App() {
         <UpdateNotice/>
       </Sidebar>
 
-      <main className={`main-area ${page === 'chat' ? 'chat-main' : ''}`}>
+      <main className={`main-area ${page === 'chat' ? 'chat-main' : page === 'library' ? 'library-main' : ''}`}>
         <header className="topbar">
           <div className="breadcrumbs"><IconButton label={ui.compact?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={ui.toggle}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
           <div className="topbar-actions">
@@ -829,7 +836,11 @@ function App() {
           </div>
         </header>
 
-        {page !== 'chat' && <div className="page-heading">
+        {page === 'library' && <ChatLibrary conversations={conversations} folder={settings.workspacePath} currentChat={currentSessionId||''}
+          running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]}
+          onOpen={chat=>void (async()=>{if(!sameFolder(chat.workspacePath,settings.workspacePath)&&!(await leaveChat()&&await persist({workspacePath:chat.workspacePath})))return;await openConversation(chat.id)})()}
+          onDelete={id=>void removeConversation(id)} onNewChat={()=>void newChat()}/>}
+        {page !== 'chat' && page !== 'library' && <div className="page-heading">
           <div><div className="eyebrow">KONFIGURASI RUANG KERJA</div><h1>{title[0]}</h1><p>{title[1]}</p></div>
         </div>}
 
@@ -1082,6 +1093,10 @@ function ChatPage(props: {
           </div> : <div className="message-list">{messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
             <div className="message-avatar">{message.role === 'assistant' ? <AppMark/> : <UserRound size={14}/>}</div>
             <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'Cik Hermes' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
+              {Boolean(message.images?.length)&&<div className="chat-images">{message.images!.map(picture=><figure key={picture.file}>
+                <button type="button" className="chat-image" title="Buka gambar" onClick={()=>void window.hermes.openImage(picture.file)}><img src={picture.src} alt="Gambar buatan Cik Hermes"/></button>
+                <figcaption><span title={picture.file}>{picture.file.split(/[\\/]/).pop()}</span><button type="button" onClick={()=>void window.hermes.openImage(picture.file,true)}>Lihat di folder</button></figcaption>
+              </figure>)}</div>}
               {message.phoneFrame&&<PhoneLive frame={message.phoneFrame} running={activeChat===message.id} onStop={props.onCancel}/>}
               {!!message.plan?.length&&<PlanView rows={message.plan} id={message.id} running={activeChat===message.id} paused={message.paused} hint={message.hint}/>}
               {!!message.plan?.length&&message.partial&&<details className="plan-results" open={activeChat!==message.id}>
@@ -1341,7 +1356,7 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
   },[])
   const ready=state?.model==='ready'
   const download=()=>{setNote('');void window.hermes.voiceDownload().then(value=>{setState(value);if(value.error)setNote(value.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
-  const remove=()=>{if(!window.confirm('Hapus model suara dari PC ini? Fitur suara mati sampai model diunduh lagi.'))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
+  const remove=async()=>{if(!await askConfirm({title:'Hapus model suara?',text:'Fitur suara mati sampai model diunduh lagi.',confirm:'Hapus',danger:true}))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
   const wake=state?.wake==='listening'?'Sedang mendengarkan “Hai Cik”.'
     :state?.wake==='unsupported'?'Pengenal suara Windows tidak tersedia di PC ini.'
     :state?.wake==='no-microphone'?'Mikrofon tidak ditemukan.'

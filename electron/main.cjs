@@ -364,6 +364,7 @@ const defaultSettings = () => ({
   mcpServers: [],
   smartMode: true,
   autoFallback: false,
+  localFirst: false,
   maxTurns: 30,
   maxToolCalls: 40,
   budgetTokens: 60000,
@@ -754,6 +755,7 @@ async function saveSettings(next) {
   candidate.trayHint = Boolean(candidate.trayHint)
   candidate.smartMode = candidate.smartMode !== false
   candidate.autoFallback = candidate.autoFallback === true
+  candidate.localFirst = candidate.localFirst === true
   for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
     candidate[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
@@ -2010,7 +2012,7 @@ function startChat(event, request, {internal=false}={}) {
     if(preferred==='auto'){
       const state={mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',brain:brainReady,
-        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId}}
+        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId},localFirst:settings.localFirst}
       const spent=await quotaStore.busy()
       const account=hermesAccount(settings)
       const empty=[...cikHermes.ids,'hermes'].filter(id=>spent.includes(quotas.accountOf(id,account)))

@@ -46,6 +46,8 @@ function plan({text='',interaction=false,skip=[],mode='',direct=false,...state})
   const list=targets(state)
   const rank=kind==='visual'||interaction?kind:mode==='pro'?'deep':mode==='flash'&&direct?'light':kind
   let ids=order[rank].filter(id=>list[id]&&!skip.includes(id))
+  // Small talk and short direct questions can stay on the laptop's own model: free, private, no quota.
+  if(state.localFirst&&state.brain&&rank==='light'&&kind==='light'&&direct&&!interaction&&text.length<=160&&ids.includes('local'))ids=['local',...ids.filter(id=>id!=='local')]
   if(interaction)ids=ids.filter(id=>list[id].runtime==='hermes'&&!(id==='local'&&state.brain))
   // A provider the user picked for its model id goes first among those that fit the task.
   if(state.model?.provider&&ids.includes(state.model.provider)&&rank!=='light')ids=[state.model.provider,...ids.filter(id=>id!==state.model.provider)]

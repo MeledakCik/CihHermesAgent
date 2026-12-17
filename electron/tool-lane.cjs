@@ -118,14 +118,17 @@ const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=
   return short&&!system.test(text)&&(wants(text)||work.test(text))
 }
 const known=new Map([...[...catalog,...reminders,...scheduled,...publishing].map(tool=>[tool.id,tool]),...['git.status','git.log','project.scripts'].map(id=>[id,{id,title:tasks[id][0],risk:'read',description:tasks[id][0]+' di proyek ini.',schema:{type:'object',properties:{}}}])])
+const limit=12
 const general=['project.scripts','script.run','shell.run','file.edit','file.write','git.status']
 function choose(text,{agent,off=[]}){
   const matched=[...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
   const own=laptopTools(text)
   const expert=specialist(text)?.tools||[]
-  const ids=new Set([...own,...expert,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched,...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
-  return [...ids].map(id=>known.get(id)).filter(tool=>tool&&!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id)))
+  // Most specific first, so the cap below drops the general file tools before the ones the sentence asked for.
+  const ids=new Set([...own,...matched,...expert,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
+  // Every tool offered costs tokens on every turn, and a long list confuses small models.
+  return [...ids].map(id=>known.get(id)).filter(tool=>tool&&!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id))).slice(0,limit)
 }
 const apiName=id=>id.replace('.','_')
 // Where a general tool such as file.read is often picked by mistake, the better one is named.

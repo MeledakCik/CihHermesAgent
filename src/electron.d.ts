@@ -86,6 +86,7 @@ type HermesSettings = {
   budgetTokens: number
   dailyTokens: number
   autoFallback: boolean
+  localFirst: boolean
   budgetMinutes: number
   selectedSkill: string | null
   mcpServers: HermesMcpServer[]

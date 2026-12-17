@@ -77,6 +77,13 @@ async function main(){
   const {out,misses}=routing()
   const noise=robustness()
   const card={at:new Date().toISOString(),version:require('../package.json').version,routing:out,noise:{score:noise.score,ok:noise.ok,total:noise.total,broken:noise.broken}}
+  // Token cost of the tool list: how many tools and how many characters of schema each tool request carries.
+  const lane=require('../electron/tool-lane.cjs'),offers=[]
+  for(const name of ['exam','fresh2'])for(const [,sentence] of read(path.join(__dirname,'understanding-'+name+'.txt')))if(route(sentence).got==='tool'){
+    const list=lane.choose(sentence,{agent:true})
+    offers.push([list.length,JSON.stringify(list.map(t=>({name:t.id,description:t.description,parameters:t.schema}))).length])
+  }
+  card.offer={requests:offers.length,tools:offers.reduce((n,o)=>n+o[0],0)/(offers.length||1),chars:offers.reduce((n,o)=>n+o[1],0)/(offers.length||1),most:Math.max(0,...offers.map(o=>o[0]))}
   if(!quick){card.tools=await tools();card.fixtures=fixtures()}
   const dir=path.join(__dirname,'..','evals','results','lab')
   fs.mkdirSync(dir,{recursive:true})
@@ -93,6 +100,7 @@ async function main(){
     if(gated.includes(name)&&now<0.9)problems.push(name+' di bawah 90%')
     if(gated.includes(name)&&typeof then==='number'&&then-now>0.02)problems.push(name+' turun '+((then-now)*100).toFixed(1)+' poin')
   }
+  lines.push('','Tool per permintaan: rata-rata '+card.offer.tools.toFixed(1)+', paling banyak '+card.offer.most+' · skema ±'+Math.round(card.offer.chars/4)+' token')
   if(Object.keys(noise.broken).length)lines.push('','Gangguan yang paling merusak: '+Object.entries(noise.broken).sort((a,b)=>b[1]-a[1]).map(([k,n])=>k+' '+n).join(', '))
   if(card.tools){lines.push('','Latihan tool '+card.tools.ok+'/'+card.tools.total+(card.tools.failed.length?' · gagal: '+card.tools.failed.join(', '):''));if(card.tools.failed.length)problems.push('latihan tool gagal')}
   if(card.fixtures){lines.push('Fixture eval '+(card.fixtures.ok?'lulus':'GAGAL'));if(!card.fixtures.ok)problems.push('fixture eval gagal')}

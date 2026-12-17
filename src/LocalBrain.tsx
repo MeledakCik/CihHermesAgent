@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 const gigabytes = (bytes: number) => (bytes / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' GB'
 
 // What happens when a model is out of quota: move on to another connected one, and at the end to the model on this laptop.
-export function LocalBrain({ autoFallback, onPersist }: { autoFallback: boolean; onPersist: (next: { autoFallback: boolean }) => unknown }) {
+export function LocalBrain({ autoFallback, localFirst, onPersist }: { autoFallback: boolean; localFirst: boolean; onPersist: (next: { autoFallback?: boolean; localFirst?: boolean }) => unknown }) {
   const [brain, setBrain] = useState<LocalBrainState>()
   const [confirm, setConfirm] = useState(false)
   useEffect(() => {
@@ -25,5 +25,7 @@ export function LocalBrain({ autoFallback, onPersist }: { autoFallback: boolean;
         ? <><button type="button" className="secondary-button" onClick={() => run('remove')}>Ya, hapus</button><button type="button" className="text-button" onClick={() => setConfirm(false)}>Batal</button></>
         : <button type="button" className="text-button" onClick={() => setConfirm(true)}>Hapus</button>)}</div>
       {brain?.error && <p className="model-notice" role="alert">{brain.error}</p>}</div>
+    {brain?.state === 'ready' && <div className="model-entry"><div className="model-provider-row"><div><b>Obrolan ringan di laptop</b><span>Sapaan dan pertanyaan singkat dijawab otak lokal dulu, jadi hemat kuota dan tidak keluar dari laptop. Bisa sedikit lebih lambat.</span></div>
+      <label className="toggle"><input type="checkbox" aria-label="Obrolan ringan di laptop" checked={localFirst} onChange={() => void onPersist({ localFirst: !localFirst })} /><span /></label></div></div>}
   </>
 }

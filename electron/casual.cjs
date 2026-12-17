@@ -13,16 +13,20 @@ const words={
   hp:'hp',hape:'hp',batre:'baterai',batrai:'baterai',baterei:'baterai',batere:'baterai',
 }
 const keep=/[./\\@#=_<>{}[\]`$]|\d[a-z]|^https?:/i
-function casual(text){
+function casual(said){
+  let text=said
   if(typeof text!=='string'||text.length>200||/[\r\n]/.test(text))return text
+  // A greeting in front (“bro, …”, “kak …”) says nothing about the request.
+  text=text.replace(/^\s*(?:(?:bro|kak|bang|cik(?: ?hermes)?)\b[,!\s]+|(?:min|bos|gan|sis|mas|mbak|hai|halo|hey|oi)\s*[,!]\s*)+(?=\S)/i,'')
   // The tail after a colon or an opening quote is content. Leave it exactly as typed.
   const cut=text.search(/[:"“'‘]/)
   const head=cut<0?text:text.slice(0,cut),tail=cut<0?'':text.slice(cut)
   const out=head.replace(/[^\s,!?]+/g,token=>{
     if(keep.test(token))return token
+    // “berapaaa” and “donggg”: three or more of the same letter are one.
+    if(/^\p{L}+$/u.test(token))token=token.replace(/(\p{L})\1{2,}/gu,'$1')
     const lower=token.toLowerCase()
-    const said=Object.hasOwn(words,lower)?words[lower]:null
-    return said===null?token:said
+    return Object.hasOwn(words,lower)?words[lower]:token
   })
   return out+tail
 }

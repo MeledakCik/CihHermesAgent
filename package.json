@@ -1,7 +1,7 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.25.0",
+  "version": "0.26.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
@@ -14,6 +14,7 @@
     "build:tui": "npm --prefix tui ci --no-audit --no-fund && npm --prefix tui run build",
     "build:cloud": "npm --prefix backend run build",
     "test:routing": "node scripts/eval-routing.cjs",
+    "lab": "node scripts/lab.cjs",
     "test:cloud": "node scripts/smoke-cloud.cjs",
     "test:security": "node scripts/smoke-security.cjs",
     "test:desktop": "node scripts/smoke-workbench.cjs",

@@ -94,3 +94,12 @@ test('volume said noun first and Bluetooth switch are quick actions',async()=>{
   assert.match(scripts[0],/Kind -eq 'Bluetooth'/)
   assert.match(scripts[0],/SetStateAsync\('Off'\)/)
 })
+
+test('greetings in front and stretched letters do not change the request',()=>{
+  const {casual}=require('../electron/casual.cjs')
+  assert.equal(casual('bro, skrg jam brp'),'sekarang jam berapa')
+  assert.equal(casual('kak bukain spotify donggg'),'bukain spotify dong')
+  assert.equal(casual('min 5 menit lagi ingetin'),'min 5 menit lagi ingetin')
+  assert.equal(casual('berapaaa'),'berapa')
+  assert.equal(casual('kirim: haaalo bro'),'kirim: haaalo bro')
+})

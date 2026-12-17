@@ -1198,6 +1198,8 @@ function makePrompt(userText, skillContents, skillName, conversationHistory = []
 }
 
 function chooseRelevantSkill(prompt, skills) {
+  // The council's own trigger words pick its research skill outright.
+  if (/^\s*(?:deep research|riset mendalam)\s*:/i.test(String(prompt))) { const council = skills.find((skill) => skill.id === 'deep-research-council'); if (council) return council }
   const stopWords = new Set(['yang', 'untuk', 'dari', 'dengan', 'dalam', 'pada', 'agar', 'saya', 'bisa', 'buat', 'tolong', 'please', 'this', 'that', 'with', 'from', 'into', 'your', 'have', 'will', 'about', 'untuk', 'pada'])
   const words = (value) => new Set(String(value).toLowerCase().match(/[a-z0-9]{4,}/g)?.filter((word) => !stopWords.has(word)) || [])
   const query = words(prompt)
@@ -2133,7 +2135,7 @@ function startChat(event, request, {internal=false}={}) {
     await fs.mkdir(runtimeDirectory, { recursive: true })
     const skillsSnapshot = isolated?{skills:[]}:await listSkills()
     const requestedSkill = isolated?null:request.skillId === undefined ? settings.selectedSkill : request.skillId
-    const selectedSkillId = requestedSkill === 'auto'
+    const selectedSkillId = requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
       ? chooseRelevantSkill(request.prompt, skillsSnapshot.skills)?.id || null
       : requestedSkill
     const skill = await createSkillContext({ ...settings, selectedSkill: selectedSkillId }, runtimeDirectory)

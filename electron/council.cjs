@@ -441,7 +441,8 @@ module.exports=({locate,readText,denied,secretsIn,git})=>{
       })
     },
     async 'council.reference'(args){
-      const docs=await documents(),action=args.action
+      // The recorded plugin calls (scripts/test-v15.cjs) were made before the agent-*.md training pack was added.
+      const docs=process.env.CIK_COUNCIL_PLUGIN_GUIDES_ONLY==='1'?new Map([...await documents()].filter(([name])=>!name.startsWith('agent-'))):await documents(),action=args.action
       if(action==='search'){
         const words=(need(args,'query').toLowerCase().match(word)||[]).filter(w=>w.length>2||/^\d+$/.test(w))
         if(!words.length)throw Error("'query' perlu kata dengan tiga huruf atau lebih.")

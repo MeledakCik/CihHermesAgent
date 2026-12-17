@@ -12,7 +12,7 @@ function replyMode(text){
   if(message.test(q)&&draftOnly.test(q))return 'draft'
   if(explicit.test(q)||context.test(q)||/\b(?:buat|bikin)(?:in|kan)? (?:fitur|bot|aplikasi|website|kode|script|skrip|program|form)\b/i.test(q))return ''
   if(drafting.test(q)&&message.test(q)&&!/\b(?:file|folder|proyek|jadwal|alarm|pengingat|timer)\b/i.test(q))return 'draft'
-  if(fresh.test(q)||/https?:\/\/|\b(?:proyek|repo|folder|file|terminal|berkas|kode ini|layar|tab aktif|di laptop|di komputer)\b/i.test(q))return ''
+  if(fresh.test(q)||/\b(?:deep research|riset mendalam)\b/i.test(q)||/https?:\/\/|\b(?:proyek|repo|folder|file|terminal|berkas|kode ini|layar|tab aktif|di laptop|di komputer)\b/i.test(q))return ''
   const question=q.replace(/^(?:siapa (?:yang )?(?:tau|tahu)(?: sih)?|(?:aku|saya|gue|gw) (?:ingin|mau) tanya)[,\s]+/i,'')
   if((explains(question)&&/\b(?:cara\w*|apa (?:itu|arti\w*|maksud\w*|fungsi\w*|beda\w*)|beda\w*|jelas(?:in|kan)|tips|tutorial|pengertian)\b/i.test(question))||
      /\b(?:gimana|bagaimana|gmn) (?:sih )?(?:cara(?:nya)?|langkahnya)|\bcara(?:nya| aman(?:nya)?) (?:gimana|bagaimana|gmn)/i.test(question))return 'explain'

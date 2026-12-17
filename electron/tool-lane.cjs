@@ -62,6 +62,8 @@ const needs=[
   [/^(?!\[Tugas terjadwal)(?=[\s\S]*\b(?:setiap|tiap) (?:hari|pagi|siang|sore|malam|minggu|senin|selasa|rabu|kamis|jumat|sabtu|bulan)\b)[\s\S]*\b(?:kasih|kasi|kirim\w*|bikin\w*|buat(?:kan|in)|rangkum\w*|ringkas\w*|summary|cek|cekin|bantu\w*|laporan|update)\b/i,['jadwal.buat','jadwal.daftar']],
   [/\b(?:web(?:site)?|situs|project|proyek|halaman)(?: ?(?:ini|ku|nya))?\b[^\n]*\bbisa (?:di(?:buka|akses|lihat)|kebuka)\b[^\n]*\b(?:orang|siapa|publi[ck]|global|internet|mana (?:aja|saja)|temen|teman|hp)\b/i,['situs.terbitkan','situs.daftar']],
   [/\b(?:publikasi\w*|publish|tayang(?:kan|in)|terbit(?:kan|in)|deploy|link publi[ck]|url publi[ck]|depup)\b/i,['situs.terbitkan','situs.daftar','situs.hapus']],
+  // “deep research: …” / “riset mendalam: …” is the Deep Research Council's own trigger: sources first, then claims.
+  [/^\s*(?:deep research|riset mendalam)\s*:|\b(?:deep research|riset mendalam|riset lengkap)\b/i,['council.run','web.search','web.fetch','council.source','council.claim','council.audit','note.save']],
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],

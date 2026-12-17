@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.34.0
+
+- “deep research: …” dan “riset mendalam: …” langsung memakai skill Deep Research Council dan tools risetnya (sumber dulu, lalu klaim dan audit).
+- Paket training agent dari deep-research-domain-council 17.34.0 ikut sebagai panduan yang bisa dicari (“cari panduan kill switch”). Kredit tetap di electron/council/LICENSE.
+- Kasus evaluasi computer use dari paket itu dijalankan di browser Cik Hermes (`npx electron scripts/exercise-agent-evals.cjs`). Hasilnya dua perbaikan: tombol unggah, bagikan, atau ekspor sekarang ditanyakan dulu, dan klik tidak lagi mengenai tombol lain kalau halamannya berubah sejak terakhir dilihat.
+
 ### Cik Hermes 0.33.0
 
 - Tugas tetap jalan saat kamu buka chat baru atau Pengaturan. Chat yang masih bekerja diberi tanda di sidebar, dan hasilnya muncul waktu kamu kembali.

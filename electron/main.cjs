@@ -55,6 +55,7 @@ const quotas=require('./quota.cjs')
 const fastLane=require('./fast-lane.cjs')
 const toolLane=require('./tool-lane.cjs')
 const computerAgent=require('./computer-agent.cjs')
+const webAgent=require('./web-agent.cjs')
 const phoneAgent=require('./phone-agent.cjs'),adbTools=require('./adb.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
@@ -1424,7 +1425,9 @@ function startChat(event, request, {internal=false}={}) {
       const connected = adb && (await adb.devices().catch(() => [])).some(d => d.state === 'device')
       if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
     }
-    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
+    // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
+    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt)
+    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1493,8 +1496,8 @@ function startChat(event, request, {internal=false}={}) {
       if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }
-    if(computerTask||phoneTask){
-      if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
+    if(computerTask||phoneTask||webTask){
+      if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':webTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di browser.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
       if(phoneTask?.battery){
         const adb=await phoneBridge(ask,controller.signal)
         return respondLocal('HP',await phoneAgent.battery({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask}))
@@ -1558,6 +1561,26 @@ function startChat(event, request, {internal=false}={}) {
           send('chunk',result.text);send('done');return
         }catch(error){
           if(!controller.signal.aborted)await outcome('phone.agent',false)
+          throw error
+        }finally{await book()}
+      }
+      if(webTask){
+        send('provider','Browser')
+        await revealBrowser(true)
+        try{
+          const result=await webAgent.run({task:webTask.task,url:webTask.url,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+            used=row.provider
+            send('provider','Browser · '+row.label)
+            send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
+          },ctx:{signal:controller.signal,activity:controls.activity,
+            page:()=>workBrowser.current(workspace),
+            open:async url=>{await workBrowser.open(workspace,url,controller.signal)},
+            emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
+            ask:async card=>{send('activity','Menunggu izinmu di Cik Hermes','browser');return await ask(card)}}})
+          await outcome('web.agent',true)
+          send('chunk',result.text);send('done');return
+        }catch(error){
+          if(!controller.signal.aborted)await outcome('web.agent',false)
           throw error
         }finally{await book()}
       }

@@ -4,6 +4,16 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.32.0
+
+- Dua cara bekerja, dipilih dari kalimatnya. Tugas di sebuah situs, misalnya “cek harga iphone 15 di tokopedia” atau “cari lagu dewa 19 di youtube lalu putar”, dikerjakan di browser milik Cik Hermes di samping chat. Kursornya kelihatan bergerak di halaman, langkahnya tampil langsung, dan bisa dihentikan. Mouse dan keyboard kamu tetap bebas.
+- Tugas di aplikasi laptop dan di Chrome tetap memakai computer use seperti sebelumnya.
+- Kolom sandi tidak pernah diisi, halaman masuk dan pembayaran dibuka sendiri oleh pengguna, dan tombol kirim, beli, atau hapus ditanyakan dulu.
+
+### Cik Hermes 0.31.1
+
+- Sidebar baru ala Codex/Claude, dan daftar chat WhatsApp di HP dibaca langsung tanpa model.
+
 ### Cik Hermes 0.31.0
 
 - Kontrol HP dites di HP sungguhan: layar 10 aplikasi terbaca, dan tugas di Kalkulator, Pengaturan, Chrome, YouTube, Jam, dan Wi-Fi berhasil.

@@ -54,3 +54,19 @@ test('the model loop opens the site first and returns its answer',async()=>{
   assert.equal(result.text,'Laptop A 7 juta.')
   assert.ok(result.count>=2)
 })
+test('a brief typed while the agent works reaches it after its next step',async()=>{
+  const {wc}=fakePage(base),briefs=['ambil yang paling murah saja']
+  let seen=''
+  await web.run({task:'cek harga laptop',url:'https://toko.contoh.id',models:[{provider:'groq',label:'Groq'}],
+    ctx:{signal:new AbortController().signal,page:()=>wc,open:async()=>{},ask:async()=>true,steer:()=>briefs.splice(0)},
+    lane:async o=>{seen=await o.use('web.lihat',{});const again=await o.use('web.lihat',{});assert.doesNotMatch(again,/paling murah/);return {text:'ok'}}})
+  assert.match(seen,/Pesan tambahan dari pengguna[\s\S]*- ambil yang paling murah saja/)
+})
+test('main keeps one computer-use task on the desktop at a time and wires briefs to every agent',()=>{
+  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/main.cjs'),'utf8')
+  assert.match(main,/const release=await desktopTurn\(controller\.signal/)
+  assert.match(main,/\}finally\{release\(\);await book\(\)\}/)
+  assert.equal((main.match(/ctx:\{steer,/g)||[]).length,3)
+  assert.match(main,/ipcMain\.handle\('chat:steer'/)
+  for(const f of ['computer-agent','phone-agent','web-agent'])assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/'+f+'.cjs'),'utf8'),/ctx\.steer\?\.\(\)/,f)
+})

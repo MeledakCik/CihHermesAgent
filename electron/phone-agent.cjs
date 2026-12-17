@@ -643,7 +643,7 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
     if(/^Dibatalkan/.test(first))return {text:'Oke, HP-nya tidak kusentuh.',count:0,model:row}
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
     const go=source=>lane({...source,asked:task,agent:true,offered:tools,system:rules(task),repeat:12,turns:45,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
-      prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari layar sekarang.':'')+(first?'\n\nLayar HP sekarang (sudah dilihat):\n'+first:''),use:hands.perform})
+      prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari layar sekarang.':'')+(first?'\n\nLayar HP sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{const result=await hands.perform(id,args);const said=ctx.steer?.();return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)
       hands.finish()

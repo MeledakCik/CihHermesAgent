@@ -149,6 +149,21 @@ const terminals=require('./project-terminal.cjs').createTerminals({
   }
 })
 let workBrowser
+// Follow-up briefs typed while an agent run works: read by the agent between steps (see the agent run loops).
+const steering=new Map()
+// One task at a time may drive this laptop's windows. A second one waits instead of fighting over them.
+let desktopTail=Promise.resolve(),desktopBusy=false
+async function desktopTurn(signal,onWait){
+  const before=desktopTail
+  let release
+  const mine=new Promise(resolve=>{release=resolve})
+  desktopTail=before.then(()=>mine)
+  if(desktopBusy)onWait?.()
+  try{await Promise.race([before,new Promise((_,reject)=>{if(signal.aborted)reject(signal.reason||Error('Tugas dihentikan.'));signal.addEventListener('abort',()=>reject(signal.reason||Error('Tugas dihentikan.')),{once:true})})])}
+  catch(error){release();throw error}
+  desktopBusy=true
+  return ()=>{desktopBusy=false;release()}
+}
 
 function cancelRun(id) {
   if (!activeRuns.has(id)) return false
@@ -1521,7 +1536,17 @@ function startChat(event, request, {internal=false}={}) {
       }
       const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
       let used='',before=0
-      const book=async()=>{if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      const book=async()=>{leftover();if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      // Briefs typed while this run works are read between steps. Whatever is left at the end goes back to the chat.
+      const briefs=[]
+      steering.set(requestId,briefs)
+      const steer=()=>briefs.splice(0)
+      function leftover(){
+        if(steering.get(requestId)!==briefs)return
+        steering.delete(requestId)
+        const rest=briefs.splice(0)
+        if(rest.length&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'briefs',data:rest})
+      }
       const waitFor=async card=>{
         // The person may be working in another window.
         send('activity','Menunggu izinmu di Cik Hermes','desktop')
@@ -1545,7 +1570,7 @@ function startChat(event, request, {internal=false}={}) {
             used=row.provider
             send('provider','HP · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
-          },ctx:{adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
+          },ctx:{steer,adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
             // Rows of the phone's screen that the layout lost (a bottom tab bar) are read by Windows OCR on this laptop.
             ocr:(png,signal)=>require('./vision.cjs').readLines(png,signal),
             emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
@@ -1572,7 +1597,7 @@ function startChat(event, request, {internal=false}={}) {
             used=row.provider
             send('provider','Browser · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
-          },ctx:{signal:controller.signal,activity:controls.activity,
+          },ctx:{steer,signal:controller.signal,activity:controls.activity,
             page:()=>workBrowser.current(workspace),
             open:async url=>{await workBrowser.open(workspace,url,controller.signal)},
             emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
@@ -1585,12 +1610,14 @@ function startChat(event, request, {internal=false}={}) {
         }finally{await book()}
       }
       send('provider','Komputer')
+      // Another chat may be working in a window right now. This one waits its turn instead of taking the mouse away.
+      const release=await desktopTurn(controller.signal,()=>send('activity','Menunggu tugas komputer di chat lain selesai','desktop'))
       try{
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
           used=row.provider
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
-        },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
+        },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
           open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
@@ -1604,7 +1631,7 @@ function startChat(event, request, {internal=false}={}) {
       }catch(error){
         if(!controller.signal.aborted)await outcome('computer.agent',false)
         throw error
-      }finally{await book()}
+      }finally{release();await book()}
     }
     const basic=!attachment&&await baseAnswer(request.prompt,workspace)
     if(basic)return respondLocal('Cik Hermes lokal',basic)
@@ -2631,7 +2658,7 @@ function startChat(event, request, {internal=false}={}) {
   }).finally(() => {
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)
     localRuns.delete(requestId)
-    activeRuns.delete(requestId)
+    activeRuns.delete(requestId);steering.delete(requestId)
     remoteIndicator.hide(requestId)
     void writes.then(()=>chatCheckpoints.delete(requestId))
     if (cancelledRuns.delete(requestId) && !event.sender.isDestroyed()) {
@@ -3390,6 +3417,13 @@ app.whenReady().then(async () => {
   ipcMain.handle('chat:start', (event, request) => {
     assertTrustedAuthRenderer(event)
     return startChat(event, request)
+  })
+  ipcMain.handle('chat:steer',(event,id,text)=>{
+    assertTrustedAuthRenderer(event)
+    const box=steering.get(id),said=typeof text==='string'?text.trim().slice(0,2000):''
+    if(!box||!said||cancelledRuns.has(id))return false
+    box.push(said)
+    return true
   })
   ipcMain.handle('chat:pause-plan',(event,id,value)=>{
     assertTrustedAuthRenderer(event)

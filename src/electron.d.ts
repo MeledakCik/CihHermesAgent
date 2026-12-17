@@ -117,7 +117,7 @@ type HermesBootstrap = {
   skills: HermesSkill[]
 }
 type Operation={kind:'terminal'|'browser'|'desktop'|'model'|'calendar'|'mail';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
-type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'draft' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}|{id:string;type:'phone-frame';data:import('./PhoneLive').PhoneFrame}
+type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{ id: string; type: 'panel' | 'chunk' | 'draft' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}|{id:string;type:'phone-frame';data:import('./PhoneLive').PhoneFrame}|{id:string;type:'briefs';data:string[]}
 
 type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed'}
 type UpdateState={status:'unsupported'|'idle'|'checking'|'current'|'downloading'|'ready'|'failed';version:string;percent:number}
@@ -246,6 +246,7 @@ interface Window {
     clearAgentLessons: (workspacePath:string) => Promise<boolean>
     onChatEvent: (callback: (event: HermesChatEvent) => void) => () => void
     pausePlan:(id:string,value:boolean)=>Promise<boolean>
+    steerChat:(id:string,text:string)=>Promise<boolean>
     decideOperation:(id:string,token:string,allow:boolean)=>Promise<boolean>
   }
 }

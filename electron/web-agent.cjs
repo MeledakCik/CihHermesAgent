@@ -229,7 +229,7 @@ async function run({task,url,models,ctx,steps=40,onModel=()=>{},onText=()=>{},me
       if(/^Gagal:/.test(first))throw Error(first.replace(/^Gagal:\s*/,''))
     }else first=await hands.perform('web.lihat',{})
     const go=source=>lane({...source,asked:task,agent:true,offered:tools,system:rules(task),repeat:12,turns:40,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
-      prompt:task+'\n\nHalaman sekarang (sudah dilihat):\n'+first,use:hands.perform})
+      prompt:task+'\n\nHalaman sekarang (sudah dilihat):\n'+first,use:async(id,args)=>{const result=await hands.perform(id,args);const said=ctx.steer?.();return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)
       hands.finish()

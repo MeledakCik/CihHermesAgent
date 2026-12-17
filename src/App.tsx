@@ -404,6 +404,12 @@ function App() {
       else if(event.type==='done'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'answer',quick.text.trim()||'Selesai.')}
       else if(event.type==='error'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'error',formatProviderError(event.text))}
     }
+    if(event.type==='briefs'){
+      // Briefs the agent never got to read come back as follow-ups sent after the run.
+      const session=event.id===activeChatRef.current?chatToSave.current?.id:background.current.get(event.id)?.session
+      if(session)setQueued(q=>[...q,...event.data.map(text=>({id:crypto.randomUUID(),session,text}))])
+      return
+    }
     const run = event.id !== activeChatRef.current ? background.current.get(event.id) : undefined
     if (run) {
       if (event.type === 'operation') {
@@ -849,7 +855,11 @@ function App() {
           retryFileId={retryFile?.id}
           onSend={send}
           queued={queued.filter(q=>q.session===currentSessionId)}
-          onQueue={text=>{if(currentSessionId){setQueued(q=>[...q,{id:crypto.randomUUID(),session:currentSessionId,text}]);setDraft('')}}}
+          onQueue={text=>{if(!currentSessionId)return;const session=currentSessionId,run=activeChatRef.current;setDraft('')
+            // A brief typed while an agent works goes to it between steps; if it cannot take it, it waits for the end.
+            void (run?window.hermes.steerChat(run,text):Promise.resolve(false)).catch(()=>false).then(taken=>{
+              if(taken)setMessages(current=>[...current,{id:crypto.randomUUID(),role:'user',text}])
+              else setQueued(q=>[...q,{id:crypto.randomUUID(),session,text}])})}}
           onUnqueue={id=>setQueued(q=>q.filter(x=>x.id!==id))}
           onCancel={cancel}
           onPage={setPage}

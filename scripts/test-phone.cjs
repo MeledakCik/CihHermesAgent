@@ -278,3 +278,116 @@ test('show taps is on during the task and the old value comes back on success, e
   await agent.run({task:'buka whatsapp di hp',models:[{provider:'groq',label:'Groq'}],lane:async()=>({text:''}),ctx:{adb:r.adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>false}})
   assert.deepEqual(none,[])
 })
+
+// ---- Polish round 2 (stand-in phone: the real TECNO was charging). Fixtures: real Clock dump, made-up WhatsApp list.
+const {createStandin}=require('./phone-training/standin-adb.cjs')
+const tecnoClock=fs.readFileSync(path.join(__dirname,'phone-training','fixtures','tecno-clock-timer.xml'),'utf8')
+const quick=(o={})=>{const adb=createStandin({speed:0,...o}),cards=[];return {adb,cards,ctx:{adb,serial:'10841153CT003571',name:'TECNO',signal:AbortSignal.timeout(20000),valid:()=>true,opening:0,task:o.task||'',where:'Isi layar dikirim ke Groq.',ask:async c=>{cards.push(c);return true}}}}
+
+test('the person’s WhatsApp questions are read-only chat reads, not sends and not the laptop',()=>{
+  for(const t of ['cek di hp ku siapa aja yang ngechat','cek di hp ku siapa aja yang ngechat di wa','coba ccek lagi di wa siapa aja yang nge chat dan berapa chat yang belum di bales','bukan ngirim pesan tapi lihat siapa saja yang ngirim pesan ke aku di wa cek aja namanya , chat nya apa','bukan ngirim pesan tapi lihat siapa saja yang ngirim pesan ke aku di wa cek aja namanya aja','berapa pesan wa yang belum dibaca','ada chat masuk di wa?','cek semua chat di whatsapp'])assert.ok(agent.goal(t)?.chats,t)
+  assert.equal(agent.goal('bukan ngirim pesan tapi lihat siapa saja yang ngirim pesan ke aku di wa cek aja namanya , chat nya apa').chats.previews,true)
+  assert.equal(agent.goal('cek di hp ku siapa aja yang ngechat').chats.previews,false)
+  assert.equal(agent.goal('coba ccek lagi di wa siapa aja yang nge chat dan berapa chat yang belum di bales').chats.unread,true)
+  assert.equal(agent.goal('cek semua chat di whatsapp').chats.all,true)
+  for(const t of ['balas chat ibu di wa bilang oke','kirim pesan ke ibu lewat hp','tolong kirim wa ke budi lewat hp'])assert.ok(!agent.goal(t)?.chats,t)
+  for(const t of ['siapa yang ngechat di whatsapp laptop','cek chat wa di komputer','apa itu whatsapp'])assert.equal(agent.goal(t),null,t)
+})
+test('WhatsApp chat list: names, unread badges, muted, own last message and archived',()=>{
+  const {chats,archived}=agent.parseChats(fs.readFileSync(path.join(__dirname,'phone-training','fixtures','standin-whatsapp-chats.xml'),'utf8'))
+  assert.deepEqual(chats.map(c=>c.name).slice(0,3),['Budi Santoso','Grup Kelas 12 IPA','Mama'])
+  assert.deepEqual(chats.filter(c=>c.unread).map(c=>[c.name,c.unread]),[['Budi Santoso',3],['Grup Kelas 12 IPA',27],['Toko Sinar Jaya',1],['Andi Wijaya',2]])
+  assert.equal(chats.find(c=>c.name==='Mama').mine,true);assert.equal(chats.find(c=>c.name==='Budi Santoso').mine,false)
+  assert.equal(chats.find(c=>/Grup/.test(c.name)).muted,true)
+  assert.equal(archived,4)
+})
+test('who messaged: WhatsApp opened by its package, one card, nothing tapped or typed, back on Home, no model',async()=>{
+  const adb=createStandin({speed:0}),cards=[]
+  const text=await agent.chats({adb,preferred:'',signal:AbortSignal.timeout(20000),ask:async c=>{cards.push(c);return true},want:{unread:true}})
+  assert.match(text,/5 chat belum dibaca \(38 pesan\)/);assert.match(text,/Tante Lina/);assert.ok(!/Nanti sore/.test(text),'no previews unless asked')
+  assert.equal(cards.length,1);assert.match(cards[0].info,/tetap di laptop/)
+  assert.deepEqual(adb.sent.filter(s=>s[0]!=='swipe'),[['launch','com.whatsapp'],['key','beranda']])
+  const again=createStandin({speed:0})
+  assert.match(await agent.chats({adb:again,preferred:'',signal:AbortSignal.timeout(20000),ask:async()=>true,want:{previews:true}}),/“Nanti sore jadi ketemu\?”/)
+  // An open chat is left with Back first. A no on the card touches nothing.
+  const open=createStandin({speed:0});open.phone.app='com.whatsapp';open.phone.chat='Mama'
+  const launched=await agent.chats({adb:open,preferred:'',signal:AbortSignal.timeout(20000),ask:async()=>true,want:{}})
+  assert.match(launched,/Budi Santoso/)
+  const no=createStandin({speed:0})
+  assert.match(await agent.chats({adb:no,preferred:'',signal:AbortSignal.timeout(20000),ask:async()=>false,want:{}}),/tidak kubuka/)
+  assert.deepEqual(no.sent,[['key','beranda']])
+})
+test('real TECNO Clock: bottom tabs cut off by HiOS come back as tabs with their labels and the selected one',()=>{
+  const view=agent.parseScreen(tecnoClock,{lost:80})
+  const tabs=view.items.filter(i=>i.kind==='tab')
+  assert.deepEqual(tabs.map(t=>t.label),['Alarm','Jam dunia','Timer','Stopwatch'])
+  assert.equal(tabs.find(t=>t.label==='Timer').state,'dipilih')
+  // The tap lands inside the drawn bar (1468–1554 on the real phone), not on the 6 px strip.
+  for(const t of tabs)assert.ok(t.at.y>1490&&t.at.y<1540,t.label+' '+t.at.y)
+  assert.ok(!view.items.some(i=>/foot operation bar/.test(i.label)),'the bar around the tabs is not an item')
+})
+test('quick read: an unchanged screen is not dumped again before a tap; a changed one is, and a moved row is never tapped',async()=>{
+  const {adb,ctx}=quick()
+  const hands=agent.createHands(ctx)
+  const view=await hands.perform('hp.lihat',{app:'jam'})
+  assert.equal(adb.timings.dumps,1)
+  const out=await hands.perform('hp.klik',{nomor:num(view,'tab Jam dunia')})
+  assert.equal(hands.reused(),1,'the layout read with hp.lihat was reused for the tap');assert.equal(adb.timings.dumps,2)
+  assert.deepEqual(adb.sent.at(-1),['tap',274,1512]);assert.match(out,/Jam dunia.*dipilih/)
+  // The screen changes behind the model's back (another app comes up): a new dump, and nothing is tapped.
+  adb.phone.app='com.transsion.calculator'
+  await assert.rejects(hands.perform('hp.klik',{nomor:num(view,'tab Alarm')}),/sudah berubah/)
+  assert.equal(adb.sent.filter(s=>s[0]==='tap').length,1)
+})
+test('a row that scrolled away is not tapped with the quick read either',async()=>{
+  const {adb,ctx}=quick();adb.phone.app='com.whatsapp'
+  const hands=agent.createHands(ctx)
+  const view=await hands.perform('hp.lihat',{})
+  await hands.perform('hp.gulir',{arah:'bawah'})
+  await assert.rejects(hands.perform('hp.klik',{nomor:num(view,'Mama')}),/sudah berubah/)
+  assert.equal(adb.sent.filter(s=>s[0]==='tap').length,0)
+})
+test('a bubble another app floats over the screen is a tappable item that always asks',async()=>{
+  const {ctx,cards}=quick()
+  const hands=agent.createHands(ctx)
+  const view=await hands.perform('hp.lihat',{app:'jam'})
+  assert.match(view,/\[\d+\] gelembung melayang dari com\.shopee\.foody\.driver\.id/)
+  await hands.perform('hp.klik',{nomor:num(view,'gelembung')})
+  assert.match(cards.at(-1).title,/Ketuk/)
+  const w=adbTools.readWindows('mCurrentFocus=Window{1 u0 com.x/.A}\n  Window #2 Window{1 u0 com.x/.A}:\n    package=com.x\n    Frames: parent=[0,80][720,1554] frame=[0,80][720,1554]\n  Window #5 Window{9 u0 com.bca}:\n    package=com.bca\n    ty=APPLICATION_OVERLAY\n    frame=[0,0][50,50]\n    isVisible=true')
+  assert.deepEqual(w.frame,[0,80,720,1554]);assert.equal(w.floating[0].pkg,'com.bca')
+  assert.equal(agent.parseScreen(screen([]),{}).items.length,0)
+})
+test('the signed-in account becomes [akun] for an online model and stays for the laptop model',async()=>{
+  const xml=screen([{pkg:'com.android.chrome',cls:'android.widget.ImageButton',click:true,id:'com.android.chrome:id/avatar_button',desc:'Login sebagai Rizka Amalia rizka.amalia@example.com Akun dan setelan.',bounds:'[600,90][700,170]'},{pkg:'com.android.chrome',text:'Halo, Rizka',bounds:'[0,300][600,360]'}])
+  const online=setup({pkg:'com.android.chrome',xml});const local=setup({pkg:'com.android.chrome',xml})
+  const said=await online.hands.perform('hp.lihat',{})
+  assert.ok(!/Rizka|amalia@/i.test(said),said);assert.match(said,/Login sebagai \[akun\]/)
+  const localHands=agent.createHands({...local.hands&&{},adb:local.adb,serial:'X',signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,small:true,ask:async()=>true})
+  assert.match(await localHands.perform('hp.lihat',{}),/rizka\.amalia@example\.com/)
+})
+test('the laptop model is out of RAM: an online model takes over, with its own card',async()=>{
+  const {adb}=fakeAdb(),cards=[],used=[]
+  const lane=async({provider,use:runTool})=>{used.push(provider);await runTool('hp.lihat',{});return {text:'ok'}}
+  const result=await agent.run({task:'buka whatsapp di hp',models:[{provider:'local',label:'Otak lokal',use:()=>{throw Error('RAM kosong kurang untuk otak lokal, perlu sekitar 4 GB.')}}],fallback:[{provider:'groq',label:'Groq'}],lane,
+    ctx:{adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async c=>{cards.push(c.info);return true}}})
+  assert.equal(result.model.provider,'groq');assert.deepEqual(used,['groq']);assert.ok(cards.some(c=>/Groq/.test(c)))
+  await assert.rejects(agent.run({task:'buka whatsapp di hp',models:[{provider:'local',label:'Otak lokal',use:()=>{throw Error('RAM kosong kurang untuk otak lokal')}}],lane,ctx:{adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>true}}),/RAM/)
+})
+test('“di wa” opens WhatsApp by its package instead of hunting for the icon',async()=>{
+  const a=setup({task:'cek chat di wa'})
+  await a.hands.start('buka chat budi di wa')
+  assert.deepEqual(a.sent[0],['launch','com.whatsapp'])
+  assert.match(agent.rules('x'),/hp_lihat dengan app/)
+})
+test('an app that leaves its bottom bar out of the layout: the lost rows are cut per tab and read by OCR once',async()=>{
+  const {decodePng}=require('./phone-training/decode-png.cjs')
+  const img=decodePng(fs.readFileSync(path.join(__dirname,'phone-training','fixtures','tecno-clock-timer.png')))
+  const strip={w:img.w,h:80,y:1474,rgba:img.rgba.subarray(1474*img.w*4,1554*img.w*4)}
+  const calls=[]
+  // Stands in for Windows OCR: one line per stacked tab picture, plus an icon read as “O”.
+  const ocr=async picture=>{calls.push(picture.length);return ['Alarm','Jam dunia','Timer','Stopwatch'].flatMap((text,n)=>[{text:'O',left:10,top:n*184+20,width:10,height:20},{text,left:10,top:n*184+110,width:60,height:24}])}
+  const parts=await agent.readStrip(strip,ocr)
+  assert.deepEqual(parts.map(p=>[p.text,p.x]),[['Alarm',100],['Jam dunia',273],['Timer',446],['Stopwatch',620]])
+  assert.equal(calls.length,1);assert.equal(agent.png(1,1,Buffer.from([0,0,0,255])).subarray(1,4).toString(),'PNG')
+})

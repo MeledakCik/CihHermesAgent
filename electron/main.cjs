@@ -1415,8 +1415,16 @@ function startChat(event, request, {internal=false}={}) {
     const googleTask = actionable && !builtin && !publishTask && googleIntent(request.prompt)
     // Work inside an app asks for that app, and again before anything that matters.
     // Work on the person's Android phone, over USB or Wireless debugging. It never touches this laptop's mouse.
-    const phoneTask = actionable && !builtin && !publishTask && !googleTask && phoneAgent.goal(request.prompt)
-    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && computerAgent.goal(request.prompt,{history:request.conversationHistory,installed:installedApps()})
+    let phoneTask = actionable && !builtin && !publishTask && !googleTask && phoneAgent.goal(request.prompt)
+    // Reading WhatsApp chats goes to the phone when one is connected; without a phone the laptop's WhatsApp is read,
+    // and the laptop agent is told it is only reading.
+    let laptopPrompt = request.prompt
+    if (phoneTask?.chats && !/\b(?:hp|handphone|ponsel|hape|android)\b/i.test(request.prompt)) {
+      const adb = phoneAdb()
+      const connected = adb && (await adb.devices().catch(() => [])).some(d => d.state === 'device')
+      if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
+    }
+    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1498,6 +1506,8 @@ function startChat(event, request, {internal=false}={}) {
         const row={provider:id,key,model,label:cikHermes.names[id],failed:error=>/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message)&&quotaStore.hit(id,error.message)}
         models.push({...row,spare:error=>{const other=fastLane.spare(id,model,{message:error.message});return other&&{...row,model:other}}})
       }
+      // Phone tasks fall back to these when the laptop model cannot start (too little free RAM).
+      const cloudRows=models.slice()
       if(settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base')models.length=0
       if(localBrain?.ready())models.push({provider:'local',label:'Otak lokal',use:task=>localBrain.use(task,controller.signal)})
       const online=()=>models.some(row=>row.provider!=='local')
@@ -1515,15 +1525,26 @@ function startChat(event, request, {internal=false}={}) {
         if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
         try{return await ask({...card,kind:'desktop'})}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.flashFrame(false)}
       }
+      if(phoneTask?.chats){
+        // Read-only and without a model: the chat list never leaves the laptop.
+        const adb=await phoneBridge(waitFor,controller.signal)
+        send('provider','HP')
+        send('activity','Membaca daftar chat WhatsApp di HP','desktop')
+        const text=await phoneAgent.chats({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask:waitFor,want:phoneTask.chats,task:phoneTask.task})
+        await outcome('phone.agent',true)
+        return respondLocal('HP',text)
+      }
       if(phoneTask){
         const adb=await phoneBridge(waitFor,controller.signal)
         send('provider','HP')
         try{
-          const result=await phoneAgent.run({task:phoneTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+          const result=await phoneAgent.run({task:phoneTask.task,models,fallback:cloudRows,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
             used=row.provider
             send('provider','HP · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
           },ctx:{adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
+            // Rows of the phone's screen that the layout lost (a bottom tab bar) are read by Windows OCR on this laptop.
+            ocr:(png,signal)=>require('./vision.cjs').readLines(png,signal),
             emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
             // The phone's screen inside Cik Hermes: a small JPEG about once a second, and where the next tap lands.
             frame:(png,meta)=>{

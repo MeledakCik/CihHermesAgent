@@ -51,6 +51,8 @@ function route(said){
   if(quick&&(quick.op!=='open'||pickApp(quick.name,apps))&&!(quick.op==='screenshot'&&visionIntent(text)))return {got:'aksi cepat'}
   if(computer.windowIntent(text))return {got:'jendela'}
   if(goal)return {got:'komputer'}
+  // Like main.cjs: WhatsApp chats without the phone named are read on the laptop when no phone is connected, as here.
+  if(phoneGoal?.chats&&!/\b(?:hp|handphone|ponsel|hape|android)\b/i.test(text))return {got:'komputer'}
   if(phoneGoal)return {got:'hp'}
   if(baseIntent(text)||knowledgeFor(text))return {got:'dasar'}
   for(const [name,test] of [['rencana',planIntent],['terminal',terminalIntent],['kontrol Windows',nativeIntent],['lihat layar',visionIntent],['web',t=>webIntent(t,[])],['kontrol lokal',parseRemote]])if(test(text))return {got:name}

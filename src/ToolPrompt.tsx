@@ -50,8 +50,8 @@ function suggestions(catalog:ToolCatalog):Suggestion[]{
   return [...saved,...tasks,...commands]
 }
 
-export function ToolPrompt({draft,folder,onDraft,onSend,inputRef}:{
-  draft:string;folder:string;onDraft:(value:string)=>void;onSend:()=>void;inputRef:React.RefObject<HTMLTextAreaElement|null>
+export function ToolPrompt({draft,folder,onDraft,onSend,inputRef,placeholder}:{
+  placeholder?:string;draft:string;folder:string;onDraft:(value:string)=>void;onSend:()=>void;inputRef:React.RefObject<HTMLTextAreaElement|null>
 }){
   const [focused,setFocused]=useState(false)
   const [dismissed,dismiss]=useState(false)
@@ -94,7 +94,7 @@ export function ToolPrompt({draft,folder,onDraft,onSend,inputRef}:{
       </div>
     </div>}
     <textarea ref={inputRef} aria-label="Pesan untuk Cik Hermes" value={draft} rows={2}
-      placeholder="Tulis tugas atau ketik / untuk memilih tool…"
+      placeholder={placeholder||"Tulis tugas atau ketik / untuk memilih tool…"}
       aria-controls={open?'tool-options':undefined} aria-activedescendant={open&&selected>=0?'tool-suggestion-'+selected:undefined}
       onFocus={()=>setFocused(true)} onBlur={()=>{setFocused(false);setData(null);setFailed(false)}}
       onChange={event=>{move(0);dismiss(false);onDraft(event.target.value)}}

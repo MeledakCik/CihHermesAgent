@@ -108,3 +108,9 @@
 .chat-column .launchpad button svg:last-child{opacity:1}
 @container chat (max-width:620px){.chat-column .launchpad{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container chat (max-width:380px){.chat-column .launchpad{grid-template-columns:1fr}}
+
+/* A follow-up brief waiting for the running task. */
+.chat-column .message.user.queued .user-text{opacity:.72;border:1px dashed color-mix(in srgb,var(--blue) 45%,transparent);background:transparent}
+.chat-column .queued-note{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:5px;color:var(--chat-quiet);font-size:12px}
+.chat-column .queued-note button{border:0;background:none;color:var(--blue);font:inherit;cursor:pointer;padding:0 0 0 4px}
+.chat-column .composer-controls .send-button.queue-button{background:color-mix(in srgb,var(--blue) 75%,var(--surface))}

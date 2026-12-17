@@ -110,7 +110,7 @@ if (!process.versions.electron) {
     if(process.env.CIKHARMES_TEST_PHASE==='answers'){
       return require('./exercise-answers.cjs')({win,js,until,send,delay})
     }
-    if(process.env.CIKHARMES_TEST_PHASE==='background')return require('./exercise-background.cjs')({js,until,send,submit,delay})
+    if(process.env.CIKHARMES_TEST_PHASE==='background')return require('./exercise-background.cjs')({win,js,until,send,submit,delay})
     if(process.env.CIKHARMES_TEST_PHASE==='sidebar')return require('./exercise-sidebar-look.cjs')({win,js,until,send,delay,first})
     if(process.env.CIKHARMES_TEST_PHASE==='look')return require('./exercise-chat-look.cjs')({win,js,until,send,delay,first})
     if(process.env.CIKHARMES_TEST_PHASE==='computer')return require('./exercise-computer-chat.cjs').run({win,js,until,send,delay})

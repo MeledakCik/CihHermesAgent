@@ -7,7 +7,7 @@ import {
   Activity, ArrowDown, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown,
   CircleAlert, CircleCheck, FolderOpen, Globe2, LogIn, LogOut, Mic, Monitor,
   MousePointer2, Network, Plus, Search, Settings2, ShieldCheck, UserRound,
-  Volume2, X, BrainCircuit, Terminal, Sparkles, Square, Power,
+  Volume2, X, BrainCircuit, Clock3, Terminal, Sparkles, Square, Power,
 } from 'lucide-react'
 import { supabase, supabaseConfigured } from './supabase'
 import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
@@ -602,8 +602,25 @@ function App() {
     return true
   }
 
+  // Follow-up briefs typed while a task runs wait here and go out, in order, as soon as that chat is free again.
+  const [queued,setQueued]=useState<{id:string;session:string;text:string}[]>([])
+  useEffect(()=>{
+    if(activeChat||privateDraft||dispatching.current||!currentSessionId)return
+    const next=queued.find(q=>q.session===currentSessionId)
+    if(!next)return
+    setQueued(q=>q.filter(x=>x.id!==next.id))
+    void send(false,undefined,next.text)
+  // send changes every render; this runs on the state it reads.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[activeChat,queued,currentSessionId,privateDraft])
   const cancel = async () => {
     setOperation(undefined)
+    // Stop means stop: waiting briefs return to the composer instead of starting a new task.
+    const waiting=queued.filter(q=>q.session===currentSessionId)
+    if(waiting.length){
+      setQueued(q=>q.filter(x=>x.session!==currentSessionId))
+      setDraft([...waiting.map(q=>q.text),draft].filter(t=>t.trim()).join('\n\n'))
+    }
     const id=activeChatRef.current
     if (!id || !await window.hermes.cancelChat(id) || activeChatRef.current!==id) return
     activeChatRef.current = null
@@ -831,6 +848,9 @@ function App() {
           sessionId={currentSessionId}
           retryFileId={retryFile?.id}
           onSend={send}
+          queued={queued.filter(q=>q.session===currentSessionId)}
+          onQueue={text=>{if(currentSessionId){setQueued(q=>[...q,{id:crypto.randomUUID(),session:currentSessionId,text}]);setDraft('')}}}
+          onUnqueue={id=>setQueued(q=>q.filter(x=>x.id!==id))}
           onCancel={cancel}
           onPage={setPage}
           onPersist={persist}
@@ -893,6 +913,9 @@ function ChatPage(props: {
   sessionId:string|null
   retryFileId?:string
   onSend: (retry?:boolean,attachment?:StudioAttachment) => Promise<boolean|undefined>
+  queued:{id:string;text:string}[]
+  onQueue:(text:string)=>void
+  onUnqueue:(id:string)=>void
   onCancel: () => void
   onPage: (page: Page) => void
   onPersist: (patch: Partial<HermesSettings>) => Promise<boolean>
@@ -1022,6 +1045,7 @@ function ChatPage(props: {
     finally{if(key===loadId.current)setReading(false)}
   }
   const sendFromComposer = () => {
+    if(activeChat&&draft.trim()&&!attachment&&!reading){props.onQueue(draft.trim());return}
     if(reading||!draft.trim()||activeChat)return
     recognitionRef.current?.stop()
     setListening(false)
@@ -1074,13 +1098,17 @@ function ChatPage(props: {
                 {/model|provider|kuota|API key|Codex|Hermes|autentikasi/i.test(message.text)&&<button type="button" onClick={()=>composerRef.current?.querySelector<HTMLButtonElement>('.options-trigger')?.click()}><Settings2 size={13}/>Ganti model</button>}
               </div>}
             </div>
+          </article>)}
+          {props.queued.map(q=><article key={q.id} className="message user queued">
+            <div className="message-body"><p className="user-text">{q.text}</p>
+              <div className="queued-note"><Clock3 size={12}/>Brief lanjutan · dikirim setelah tugas ini selesai<button type="button" onClick={()=>props.onUnqueue(q.id)}>Batalkan</button></div></div>
           </article>)}</div>}
         </div>
         <div className="composer-area">
           <div className="composer-wrap" ref={composerRef} onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void pick(e.clipboardData.files[0])}}}>
             <input type="file" hidden ref={fileInput} accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.png" onChange={e=>{void pick(e.target.files?.[0]);e.target.value=''}}/>
             {(attachment||reading)&&<div className="attachment"><Paperclip size={14}/><span>{reading?'Membaca di perangkat…':attachment?.name}</span><small>{attachment?.png?'Ikon lokal':attachment?.text?attachment.text.length+' karakter':''}</small><button aria-label="Lepas lampiran" onClick={()=>{loadId.current++;attach(undefined);setReading(false)}}><X size={14}/></button></div>}
-            <ToolPrompt inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
+            <ToolPrompt placeholder={activeChat?'Tambah brief lanjutan… dikirim setelah langkah ini selesai':undefined} inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
             {voiceNotice && <div className="voice-note" role="status">{voiceNotice}{voiceMissing && <button type="button" className="secondary-button" onClick={() => void downloadVoice()}>Unduh sekarang · 137 MB</button>}</div>}
             <div className="composer-controls">
               <button className="attach-file" aria-label="Lampirkan file" title="Lampirkan dokumen atau potongan ikon PNG" disabled={!!activeChat} onClick={()=>fileInput.current?.click()}><Paperclip size={15}/></button>
@@ -1089,6 +1117,7 @@ function ChatPage(props: {
               <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>
               <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Bicara · dikenali di PC ini dengan Whisper" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={()=>void toggleDictation()} disabled={Boolean(activeChat)}><Mic size={15} /></button>
               <button className={`mode-pill ${settings.mode === 'agent' ? 'agent-mode' : ''}`} title={settings.mode === 'agent' ? 'Izinkan perubahan workspace sesuai tugas' : 'File workspace tetap hanya-baca; browser dan desktop tersedia untuk tugas yang diminta'} onClick={() => props.onPersist({ mode: settings.mode === 'plan' ? 'agent' : 'plan' })}><span className="mode-indicator" />{settings.mode === 'agent' ? 'Agent' : 'Rencana'}<ChevronDown size={12} /></button>
+              {activeChat&&draft.trim()&&!attachment&&<button className="send-button queue-button" onClick={sendFromComposer} aria-label="Kirim brief lanjutan" title="Kirim brief lanjutan · dibaca setelah tugas ini selesai"><ArrowUp size={19} /></button>}
               {activeChat ? <button className="send-button stop-button" onClick={props.onCancel} aria-label="Hentikan agent"><Square size={15} fill="currentColor" /></button> : <button className="send-button" onClick={sendFromComposer} disabled={reading||!draft.trim()} aria-label="Kirim pesan"><ArrowUp size={19} /></button>}
             </div>
           </div>

@@ -4,6 +4,13 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.38.0
+
+- Bisa diajak ngobrol, curhat, dan minta cerita. Pesan yang bukan tugas dijawab dengan gaya santai dan hangat, nyambung dengan obrolan sebelumnya. Saat curhat, Cik Hermes mendengarkan dulu sebelum memberi saran.
+- Kalau ada yang terdengar dalam bahaya, Cik Hermes selalu menyebut Healing119 (119 ekstensi 8) dan 112, bahkan ketika tidak ada model yang bisa menjawab.
+- Kalau otak lokal gagal jalan, alasannya ditampilkan apa adanya, misalnya RAM kurang, bukan “Hermes berhenti (kode 1)”. Cik Hermes juga menawarkan cik-flash-v1 untuk satu pesan itu saja, dan hanya kalau kamu setuju.
+- Konfirmasi hapus memakai dialog milik aplikasi sendiri, bukan dialog Windows.
+
 ### Cik Hermes 0.37.0
 
 - Sapaan dan reaksi pendek seperti “bro”, “p”, “deym”, “wkwk”, atau “keren” langsung dijawab tanpa menunggu model dan tanpa menjalankan agent.

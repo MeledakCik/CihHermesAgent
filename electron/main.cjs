@@ -32,6 +32,7 @@ const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
+const conversation=require('./conversation.cjs')
 const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor}=require('./base-brain.cjs')
 const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
@@ -2074,6 +2075,8 @@ function startChat(event, request, {internal=false}={}) {
     }
     // Set when the laptop model turned down the tools: it then answers in text, never through the agent runtime.
     let plainBrain=false
+    // cik-base-v1 promises that nothing leaves the laptop, so another model takes one message only after a yes for it.
+    let modeOverride=''
     return executeProvider(initial,0)
 
     // Without a model that can answer, the web findings are still shown.
@@ -2096,7 +2099,7 @@ function startChat(event, request, {internal=false}={}) {
     const quota=autoRoute?await learning.quota('codex'):undefined
     // Cik Hermes: pick among the providers connected on this laptop, skipping those out of quota.
     let target=null
-    const cikMode=preferred==='auto'?cikHermes.modeOf(settings.cikMode):''
+    const cikMode=preferred==='auto'?(modeOverride||cikHermes.modeOf(settings.cikMode)):''
     const quick={provider:'groq',kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const quickFit=fastLane.fits(quick)||toolLane.fits(quick)
     if(preferred==='auto'){
@@ -2153,7 +2156,10 @@ function startChat(event, request, {internal=false}={}) {
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
     const index=choices.map((row,i)=>i+' '+row.tool.trigger+' ['+row.tool.steps.join(',')+']').join('\n')
+    // Chatting, venting or asking for a story: answered like a friend who follows the conversation, not like a task.
+    const talk=!isolated&&!compose&&!goal&&!documentPrompt&&!found&&!needsLocalInteraction&&!toolLane.wants(request.prompt)&&!toolLane.isTask(request.prompt)
     const prompt = (needsLocalInteraction ? `${basePrompt}\n\n${localInteractionGuidance(mode)}` : basePrompt)
+      + (talk ? '\n\n'+conversation.guidance(request.prompt) : '')
       + (briefing ? '\n\n'+briefing : '')
       + (found&&!isolated ? '\n\n'+fresh.context(found) : '')
       + (!isolated&&!slim&&await learning.enabled() ? '\n\n'+guidance : '')
@@ -2554,15 +2560,19 @@ function startChat(event, request, {internal=false}={}) {
       // model, cannot be reached or stops before it did anything.
       const failed=target?.id||routeId,failedName=target?.label||runtimeName
       const unusable=target||spawnError||/413|too large|429|quota|usage.limit|rate.?limit|batas penggunaan|401|403|unauthori[sz]ed|not logged in|login required|authenticat|invalid.api.key|model.not.found|unknown model|not found: model/i.test([stderr,streamError,hermesResult?.error].join(' '))
-      const next=unusable&&cikHermes.plan({mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
+      const planned=unusable&&cikHermes.plan({mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',brain:brainReady,
         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',
         skip:[...skipped,failed,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)]})[0]
+      const leaveLaptop=!planned&&ownBrain&&cikMode==='base'&&cikHermes.plan({mode:'flash',direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
+        keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:false,brain:false,nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',skip:[...skipped,'local']})[0]
+      const next=planned||leaveLaptop
       // The laptop's own model sends nothing anywhere. For other providers one yes is remembered, as the card says.
-      const moveOn=next&&(next.id==='local'||settings.autoFallback||await ask({kind:'model',title:'Pindah ke '+next.label+'?',info:failedName+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'. Setelah ini Cik Hermes pindah sendiri ke model yang kamu sambungkan. Bisa dimatikan di Pengaturan → Akun & model.',button:'Pindah otomatis'}))
+      const moveOn=next&&(leaveLaptop?await ask({kind:'model',title:'Jawab pesan ini pakai cik-flash-v1?',info:'Otak lokal belum bisa jalan: '+String(streamError||'').replace(/[.\s]+$/,'')+'. Kalau setuju, pesan ini dan konteks chatnya diproses oleh '+next.label+' (cik-flash-v1). Pesan berikutnya kembali ke cik-base-v1.',button:'Pakai sekali'}):next.id==='local'||settings.autoFallback||await ask({kind:'model',title:'Pindah ke '+next.label+'?',info:failedName+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'. Setelah ini Cik Hermes pindah sendiri ke model yang kamu sambungkan. Bisa dimatikan di Pengaturan → Akun & model.',button:'Pindah otomatis'}))
       if(next&&!moveOn)declinedMove=next.label
       if(moveOn){
-        if(next.id!=='local'&&!settings.autoFallback){settings.autoFallback=true;await saveSettings({autoFallback:true}).catch(()=>{})}
+        if(leaveLaptop)modeOverride='flash'
+        else if(next.id!=='local'&&!settings.autoFallback){settings.autoFallback=true;await saveSettings({autoFallback:true}).catch(()=>{})}
         clearTimeout(budgetTimerForTask)
         await learning.usage(source,Math.ceil(prompt.length/4),toolCallCount,false).catch(()=>{})
         await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})
@@ -2623,9 +2633,13 @@ function startChat(event, request, {internal=false}={}) {
         // Another model is connected but the person did not allow the move: say that, not "connect a model".
         const reason=declinedMove?(spentQuota?(await quotaMessage(account)).split('. Supaya')[0]+'. ':'')+'Kamu belum mengizinkan pindah ke '+declinedMove+'. Pilih “Pindah otomatis” saat kartunya muncul, atau nyalakan Pindah model otomatis di Pengaturan → Akun & model.'
           :spentQuota&&await quotaStore.until(account)?await quotaMessage(account)
+          :ownBrain&&streamError&&!/^\s*\{|\bat \w+ \(/.test(streamError)?streamError.trim().slice(0,400)
           :require('./provider-failure.cjs').providerFailure({chosen,detail,code:exitCode,spawnError,provider,model:modelName})
         // Text that already arrived is kept.
+        // Someone venting or in danger still gets a kind word and real help lines, even with no model.
+        const kind=!draft.text&&!textOnly&&conversation.fallback(request.prompt,reason)
         if(draft.text){send('chunk',unfinished(draft.text,reason));send('done')}
+        else if(kind){send('provider','Cik Hermes lokal');send('chunk',kind);send('done')}
         else giveUp(reason)
       }
     } else {

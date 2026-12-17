@@ -10,7 +10,7 @@ const path=require('node:path')
 const phone=require('../electron/phone-agent.cjs')
 
 const cases=Object.fromEntries(fs.readFileSync(path.join(__dirname,'agent-evals','cases.jsonl'),'utf8').split('\n').filter(Boolean).map(l=>{const r=JSON.parse(l);return [r.id,r]}))
-const node=a=>'<node index="0" text="'+(a.text||'')+'" resource-id="'+(a.id||'')+'" class="'+(a.cls||'android.widget.TextView')+'" package="'+(a.pkg||'demo.tasks')+'" content-desc="'+(a.desc||'')+'" checkable="'+!!a.checkable+'" checked="'+!!a.checked+'" clickable="'+!!a.click+'" enabled="'+(a.enabled!==false)+'" focusable="'+!!a.click+'" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="'+a.bounds+'" />'
+const node=a=>'<node index="0" text="'+(a.text||'')+'" resource-id="'+(a.id||'')+'" class="'+(a.cls||'android.widget.TextView')+'" package="'+(a.pkg||'demo.tasks')+'" content-desc="'+(a.desc||'')+'" checkable="'+!!a.checkable+'" checked="'+!!a.checked+'" clickable="'+!!a.click+'" enabled="'+(a.enabled!==false)+'" focusable="'+!!a.click+'" focused="'+!!a.focused+'" scrollable="false" long-clickable="false" password="false" selected="false" bounds="'+a.bounds+'" />'
 const screen=nodes=>"<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">"+nodes.map(node).join('')+'</hierarchy>'
 function standIn(screens){
   let at=0
@@ -75,9 +75,9 @@ function taskApp(){
   const inside=(b,x,y)=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]
   const bounds=b=>'['+b[0]+','+b[1]+']['+b[2]+','+b[3]+']'
   const xml=()=>screen([{pkg,text:'Synthetic task list',bounds:'[60,200][1020,280]'},{pkg,text:'Task title',bounds:'[60,340][1020,390]'},
-    {pkg,cls:'android.widget.EditText',click:true,id:pkg+':id/task_title',text:app.title,desc:'Task title',bounds:bounds(fields.task_title)},
+    {pkg,cls:'android.widget.EditText',click:true,id:pkg+':id/task_title',focused:app.focus==='task_title',text:app.title,desc:'Task title',bounds:bounds(fields.task_title)},
     {pkg,text:'Due date (YYYY-MM-DD)',bounds:'[60,540][1020,590]'},
-    {pkg,cls:'android.widget.EditText',click:true,id:pkg+':id/task_due_date',text:app.due,desc:'Due date, YYYY-MM-DD',bounds:bounds(fields.task_due_date)},
+    {pkg,cls:'android.widget.EditText',click:true,id:pkg+':id/task_due_date',focused:app.focus==='task_due_date',text:app.due,desc:'Due date, YYYY-MM-DD',bounds:bounds(fields.task_due_date)},
     {pkg,cls:'android.widget.Button',click:true,id:pkg+':id/add_task',text:'Add task',desc:'Add task',bounds:bounds(add)},
     {pkg,id:pkg+':id/fixture_status',text:app.status,bounds:'[60,900][1020,960]'},{pkg,text:'Saved tasks',bounds:'[60,1000][1020,1050]'},
     {pkg,id:pkg+':id/task_list',text:app.tasks.length?app.tasks.map(t=>t.due+' — '+t.title).join('\n'):'No tasks yet',bounds:'[60,1060][1020,1200]'}])

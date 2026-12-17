@@ -135,7 +135,12 @@ const INTERNAL_NAME = 'CikHarmes Agent'
 const AUTH_SCHEME = 'cikharmes'
 const SUPABASE_PROJECT_REF = 'twwcpxhkubcxuafnldmk'
 const SUPABASE_AUTH_HOST = `${SUPABASE_PROJECT_REF}.supabase.co`
-const DEFAULT_SKILL_ROOT = 'C:\\Projek-Web\\deep-research-domain-council-plugin'
+const {readCatalog,chooseRelevantSkill,stageSkill}=require('./skill-catalog.cjs')
+const packagedCouncil=path.basename(path.dirname(__dirname))==='app.asar'?path.resolve(__dirname,'../../council'):path.join(process.resourcesPath,'council')
+const bundledCouncil=fsSync.existsSync(path.join(packagedCouncil,'source.json'))?packagedCouncil:path.resolve(__dirname,'../resources/council')
+async function listSkills(){
+  return readCatalog((await loadSettings()).skillRoot||bundledCouncil)
+}
 const DEFAULT_WORKSPACE = process.env.CIKHARMES_WORKSPACE || (app.isPackaged ? path.join(os.homedir(), 'Documents') : process.cwd())
 const runningChats = new Map()
 const activeRuns = new Set()
@@ -358,7 +363,7 @@ if (process.defaultApp && process.argv.length >= 2) {
 }
 
 const defaultSettings = () => ({
-  skillRoot: DEFAULT_SKILL_ROOT,
+  skillRoot: '',
   workspacePath: DEFAULT_WORKSPACE,
   projectFolders: [],
   provider: 'auto',
@@ -715,6 +720,7 @@ async function loadSettings() {
       ? (await safeStorage.decryptStringAsync(content)).result
       : content.toString('utf8')
     settingsCache = { ...defaultSettings(), ...JSON.parse(decoded) }
+    if(typeof settingsCache.skillRoot!=='string'||(path.basename(settingsCache.skillRoot)==='deep-research-domain-council-plugin'&&!fsSync.existsSync(settingsCache.skillRoot)))settingsCache.skillRoot=''
     if (!['auto', 'codex', 'hermes', 'copilot'].includes(settingsCache.provider)) settingsCache.provider = 'auto'
     settingsCache.cikMode = cikHermes.modeOf(settingsCache.cikMode)
     for (const key of ['codexModel', 'hermesModel']) {
@@ -1027,66 +1033,6 @@ function providerStatus(forceRefresh = false) {
   return value
 }
 
-function parseFrontmatter(contents) {
-  const match = contents.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/)
-  if (!match) return { name: '', description: '' }
-  const lines = match[1].split(/\r?\n/)
-  const name = lines.find((line) => /^name\s*:/.test(line))?.replace(/^name\s*:\s*/, '').replace(/^['"]|['"]$/g, '') || ''
-  const descriptionStart = lines.findIndex((line) => /^description\s*:/.test(line))
-  let description = ''
-  if (descriptionStart >= 0) {
-    const first = lines[descriptionStart].replace(/^description\s*:\s*/, '')
-    if (first && !/^\|?[>-]/.test(first)) description = first.replace(/^['"]|['"]$/g, '')
-    else {
-      const collected = []
-      for (const line of lines.slice(descriptionStart + 1)) {
-        if (line && !/^\s/.test(line)) break
-        if (line.trim()) collected.push(line.trim())
-      }
-      description = collected.join(' ')
-    }
-  }
-  return { name, description }
-}
-
-async function resolveSkillsDirectory(root) {
-  const candidates = [
-    path.join(root, '.agents', 'skills'),
-    path.join(root, '.claude', 'skills'),
-    path.join(root, '.codex', 'skills'),
-    path.join(root, 'skills'),
-  ]
-  for (const candidate of candidates) {
-    try {
-      if ((await fs.stat(candidate)).isDirectory()) return candidate
-    } catch { /* try the next supported layout */ }
-  }
-  return null
-}
-
-async function listSkills() {
-  const settings = await loadSettings()
-  const skillsDirectory = await resolveSkillsDirectory(settings.skillRoot)
-  if (!skillsDirectory) return { skillsDirectory: null, skills: [] }
-  const entries = await fs.readdir(skillsDirectory, { withFileTypes: true })
-  const skills = []
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue
-    const skillFile = path.join(skillsDirectory, entry.name, 'SKILL.md')
-    try {
-      const contents = await fs.readFile(skillFile, 'utf8')
-      const metadata = parseFrontmatter(contents)
-      skills.push({
-        id: entry.name,
-        name: metadata.name || entry.name,
-        description: metadata.description,
-        path: skillFile,
-      })
-    } catch { /* incomplete skill folders are ignored */ }
-  }
-  return { skillsDirectory, skills: skills.sort((a, b) => a.name.localeCompare(b.name)) }
-}
-
 function interpolateEnvironment(value, source = process.env) {
   if (typeof value !== 'string') return value
   return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, braced, plain) => source[braced || plain] || '')
@@ -1158,18 +1104,6 @@ function environmentName(server, key) {
   return `CIKHARMES_MCP_${safeId(server.name).toUpperCase()}_${safeId(key).toUpperCase()}_${suffix}`
 }
 
-async function createSkillContext(settings, runtimeDirectory) {
-  if (!settings.selectedSkill) return null
-  const { skillsDirectory } = await listSkills()
-  if (!skillsDirectory) return null
-  const source = path.resolve(skillsDirectory, settings.selectedSkill)
-  const root = path.resolve(skillsDirectory)
-  if (!source.startsWith(`${root}${path.sep}`)) throw new Error('Skill path di luar direktori yang dipilih.')
-  const target = path.join(runtimeDirectory, 'skills', path.basename(source))
-  await fs.cp(source, target, { recursive: true, force: true })
-  return { directory: target, file: path.join(target, 'SKILL.md') }
-}
-
 function makePrompt(userText, skillContents, skillName, conversationHistory = [], workspaceMemory = '', about = '', slim = false) {
   // A direct answer runs no command line and opens no app, so it needs none of those rules.
   const parts = slim ? ['Kamu Cik Hermes, asisten desktop. Jawab langsung, jelas, dan seperlunya dalam bahasa pengguna. Jangan meminta atau menampilkan sandi, token, atau API key. Kalau permintaan belum jelas, tanyakan satu hal terpenting.'] : [
@@ -1208,24 +1142,6 @@ function makePrompt(userText, skillContents, skillName, conversationHistory = []
   parts.push('Tugas pengguna:')
   parts.push(redactCredentialText(userText))
   return parts.join('\n\n')
-}
-
-function chooseRelevantSkill(prompt, skills) {
-  // The council's own trigger words pick its research skill outright.
-  if (/^\s*(?:deep research|riset mendalam)\s*:/i.test(String(prompt))) { const council = skills.find((skill) => skill.id === 'deep-research-council'); if (council) return council }
-  const stopWords = new Set(['yang', 'untuk', 'dari', 'dengan', 'dalam', 'pada', 'agar', 'saya', 'bisa', 'buat', 'tolong', 'please', 'this', 'that', 'with', 'from', 'into', 'your', 'have', 'will', 'about', 'untuk', 'pada'])
-  const words = (value) => new Set(String(value).toLowerCase().match(/[a-z0-9]{4,}/g)?.filter((word) => !stopWords.has(word)) || [])
-  const query = words(prompt)
-  let best = null
-  let bestScore = 0
-  for (const skill of skills) {
-    const skillWords = words(`${skill.name} ${skill.id} ${skill.description}`)
-    let score = 0
-    for (const word of query) if (skillWords.has(word)) score += 1
-    if (String(prompt).toLowerCase().includes(String(skill.id).replace(/-/g, ' '))) score += 3
-    if (score > bestScore) { best = skill; bestScore = score }
-  }
-  return bestScore >= 2 ? best : null
 }
 
 function promptNeedsWorkspaceEdits(prompt) {
@@ -1725,6 +1641,10 @@ function startChat(event, request, {internal=false}={}) {
       send('chunk',reads.advice(intent.topics));send('done');return
     }
     const initial=request.provider==='auto'?settings.provider:request.provider
+    // Set when the laptop model turned down the tools: it then answers in text, never through the agent runtime.
+    let plainBrain=false
+    // cik-base-v1 promises that nothing leaves the laptop, so another model takes one message only after a yes for it.
+    let modeOverride=''
     let statuses,compose=false,proposalPlan,found=null
     const goal=actionable&&jobs.planningRequest(request.prompt)
     const program=actionable&&programs.command(request.prompt)
@@ -2085,10 +2005,6 @@ function startChat(event, request, {internal=false}={}) {
       found=await fresh.gather({query,learning,signal:controller.signal,activity:label=>send('activity',label,'browser','Pencarian web')}).catch(()=>null)
       controller.signal.throwIfAborted()
     }
-    // Set when the laptop model turned down the tools: it then answers in text, never through the agent runtime.
-    let plainBrain=false
-    // cik-base-v1 promises that nothing leaves the laptop, so another model takes one message only after a yes for it.
-    let modeOverride=''
     return executeProvider(initial,0)
 
     // Without a model that can answer, the web findings are still shown.
@@ -2176,8 +2092,15 @@ function startChat(event, request, {internal=false}={}) {
     const selectedSkillId = requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
       ? chooseRelevantSkill(request.prompt, skillsSnapshot.skills)?.id || null
       : requestedSkill
-    const skill = await createSkillContext({ ...settings, selectedSkill: selectedSkillId }, runtimeDirectory)
-    const skillContents = skill ? await fs.readFile(skill.file, 'utf8') : ''
+    const skill = await stageSkill(skillsSnapshot,selectedSkillId,runtimeDirectory)
+    let skillContents = skill ? await fs.readFile(skill.file, 'utf8') : ''
+    if(skill&&selectedSkillId==='mcp-workspace'){
+      // Direct model providers have no local directory access. Include only the applicable guide.
+      const ref=/\b(?:computer use|phone use|hp|android|komputer|laptop|windows|desktop|jendela|ponsel)\b/i.test(request.prompt)
+        ? 'part-z4-computer-and-phone-actions.md' : 'part-z1-workspace-tool-operations.md'
+      const guide=await fs.readFile(path.join(skill.directory,'references',ref),'utf8').catch(()=>'')
+      if(guide)skillContents+='\n'+guide.slice(0,4500)
+    }
     const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId)
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))

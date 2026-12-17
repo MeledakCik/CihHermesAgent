@@ -19,6 +19,9 @@ sealed class Query {
     public string action {get;set;}
     public string label {get;set;}
     public string key {get;set;}
+    public string surface {get;set;}
+    public string expectedState {get;set;}
+    public string expectedValue {get;set;}
     public string op {get;set;}
     public string text {get;set;}
     public bool allow {get;set;}

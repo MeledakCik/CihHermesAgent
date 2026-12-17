@@ -35,10 +35,11 @@ function goal(text,{history,installed}={}){
   if(single&&(/Sesi privat/.test(single.error||'')||!single.error&&(single.action!=='click'||single.label.split(/\s+/).length<=4)&&!/^(?:ketik|tulis)\w*\s+.*\b(?:lalu|terus|dan)\b/i.test(q)))return null
   return {task:value}
 }
+const {filterSchema,searchControls}=require('./screen-search.cjs')
 const number={type:'integer',minimum:1,maximum:9999,description:'Nomor elemen dalam kurung siku.'}
 const tool=(id,title,description,properties={},required=[])=>({id,title,risk:'run',description,schema:{type:'object',properties,required,additionalProperties:false}})
 const tools=[
-  tool('komputer.lihat','Melihat','Baca jendela satu aplikasi: tulisan dan elemen bernomor. Aplikasi yang belum terbuka dibuka dulu.',{app:{type:'string',maxLength:60,description:'Nama aplikasi, misalnya Kalkulator.'}},['app']),
+  tool('komputer.lihat','Melihat','Baca jendela satu aplikasi: tulisan dan elemen bernomor. Aplikasi yang belum terbuka dibuka dulu.',{cari:filterSchema,app:{type:'string',maxLength:60,description:'Nama aplikasi, misalnya Kalkulator.'}},['app']),
   tool('komputer.klik','Mengklik','Klik satu tombol, menu, tab, pilihan, atau item.',{nomor:number},['nomor']),
   tool('komputer.ketik','Mengetik','Isi satu kolom dengan teks, atau atur nilai geser. ganti=true hanya kalau isi lama memang harus diganti. enter=true untuk menekan Enter sesudahnya.',{nomor:number,teks:{type:'string',maxLength:4000},ganti:{type:'boolean'},enter:{type:'boolean'}},['nomor','teks']),
   tool('komputer.gulir','Menggulir','Gulir jendela untuk melihat bagian lain.',{arah:{type:'string',enum:['bawah','atas']}},['arah']),
@@ -99,10 +100,15 @@ function createHands(ctx){
   const settle=state=>{const row=rows.at(-1);if(row?.state==='active'){row.state=state;ctx.emit?.(rows.slice(-40))}}
   const line=item=>'['+numbers.get(item.key)+'] '+item.kind+(item.label?' '+item.label:' (tanpa nama)')+(item.value?' = "'+redactCredentialText(item.value)+'"':'')+(item.state?' · '+item.state:'')
   const safe=text=>redactCredentialText(withoutPlanted(text))
+  let numberedSurface='',nextNumber=0
   function number(view){
+    const surface=JSON.stringify([current,view.handle,view.host,view.surface])
+    if(surface!==numberedSurface){
+      numbers.clear();mine.clear();opened.clear();chat='';numberedSurface=surface
+    }
     byNumber.clear()
     for(const item of view.items){
-      if(!numbers.has(item.key))numbers.set(item.key,numbers.size+1)
+      if(!numbers.has(item.key))numbers.set(item.key,++nextNumber)
       byNumber.set(numbers.get(item.key),item)
     }
   }
@@ -115,7 +121,7 @@ function createHands(ctx){
   const full=view=>safe('Jendela: '+view.title+(view.host?' · '+view.host:'')+(view.text?'\nTulisan'+(view.ocr?' (dibaca dari gambar jendela, tidak bisa diklik)':'')+': '+view.text:'')+'\nElemen:\n'+(view.items.slice(0,110).map(line).join('\n')||'(tidak ada yang bisa dipakai)')+(view.items.length>110?'\n… '+(view.items.length-110)+' elemen lain. Gulir untuk melihatnya.':'')+unread(view))
   // Only what changed is sent after a step. That is what matters, and it keeps free plans within their limits.
   function difference(before,now){
-    if(!before||before.handle!==now.handle||before.host!==now.host)return full(now)
+    if(!before||before.handle!==now.handle||before.host!==now.host||before.surface!==now.surface)return full(now)
     const old=new Map(before.items.map(i=>[i.key,line(i)])),keep=new Set(now.items.map(i=>i.key))
     const fresh=now.items.filter(i=>old.get(i.key)!==line(i)),gone=before.items.filter(i=>!keep.has(i.key))
     if(fresh.length+gone.length>35)return full(now)
@@ -162,7 +168,10 @@ function createHands(ctx){
     const same={calculator:'kalkulator',chrome:'google chrome','vs code':'visual studio code'}[wanted]||wanted
     // “latihan form” and “LatihanForm” are the same app.
     const flat=value=>value.toLowerCase().replace(/[^\p{L}\d]/gu,''),want=flat(same)
-    const found=list.find(a=>flat(a)===want)||want.length>2&&list.find(a=>flat(a).includes(want)||flat(a).length>3&&want.includes(flat(a)))
+    const exact=list.find(a=>flat(a)===want)
+    const partial=exact||want.length<=2?[]:[...new Set(list.filter(a=>flat(a).includes(want)||flat(a).length>3&&want.includes(flat(a))))]
+    if(partial.length>1)throw Error('Ada beberapa aplikasi yang cocok. Pilih nama lengkap dari '+partial.slice(0,5).join(', ')+'.')
+    const found=exact||partial[0]
     const own=/^(?:google )?chrome$/i.test(found||wanted)?'chrome':found||destination(name)?.app||name
     return {name:String(own).replace(/[^\p{L}\d ._-]/gu,'').trim().slice(0,60),open:!!found}
   }
@@ -179,16 +188,27 @@ function createHands(ctx){
     // The same step that changed nothing before is not tried a third time. Something else has to be done.
     const same=op+'|'+(item?.key||'')+'|'+(text||'')
     if(op!=='gulir'&&!/^kalkulator$/i.test(current)&&idle.get(same)>=2)throw Error('Langkah yang sama sudah dua kali dicoba tanpa perubahan. Jangan ulangi. Coba jalan lain, misalnya menu, tab, gulir atau elemen lain, atau katakan kepada pengguna apa yang menghalangi.')
-    const send=key=>call({action:'step',op,key,label:item?.label||'',text:text||'',allow,host:current==='chrome'?host:''})
+    const original=seen
+    const expected=op==='enter'?mine.get(item.key):item?.value
+    const send=key=>{
+      ctx.signal.throwIfAborted()
+      if(!ctx.valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
+      return call({action:'step',op,key,label:item?.label||'',text:text||'',allow,host:original.host||'',
+        hwnd:Number(original.handle),surface:original.surface,expectedState:item?.state||'',expectedValue:expected||''})
+    }
     let result=await send(item?.key||'')
-    // An element that moved is found again once by its kind and name, instead of stopping the task.
-    if(result.error==='changed'&&item){
+    // Reacquire only an unambiguous, low-impact button on the same window and document.
+    if(result.error==='changed'&&item&&op==='klik'&&!allow&&!item.ask&&item.label&&!intent.isPrivate(current,host)&&
+      ['tab','tombol','menu'].includes(item.kind)&&original.items.filter(i=>i.kind===item.kind&&i.label===item.label).length===1){
       seen=await look(true)
-      const twins=seen.items.filter(i=>i.kind===item.kind&&i.label===item.label&&i.state!=='nonaktif'&&i.state!=='dilarang')
-      if(twins.length===1)result=await send(twins[0].key)
+      const twins=seen.items.filter(i=>i.kind===item.kind&&i.label===item.label)
+      if(seen.handle===original.handle&&seen.surface===original.surface&&seen.host===original.host&&seen.title===original.title&&
+        twins.length===1&&!twins[0].ask&&twins[0].key!==item.key&&twins[0].state===item.state&&twins[0].value===item.value)
+        result=await send(twins[0].key)
     }
     if(!result.error)idle.set(same,result.changed===false?(idle.get(same)||0)+1:0)
     if(result.error==='occupied')throw Error('Kolom sudah berisi. Kalau memang harus diganti, panggil lagi dengan ganti=true.')
+    if(result.error==='changed'){byNumber.clear();seen=null}
     if(result.error)throw problem(result.error)
     return result
   }
@@ -223,6 +243,7 @@ function createHands(ctx){
         const last=seen,again=before===current&&last
         seen=await look()
         settle('done')
+        if(args.cari)return safe(searchControls(seen.items,args.cari,line))
         if(again&&looks++>0&&difference(last,seen).startsWith('Tidak ada'))return 'Jendelanya masih sama seperti tadi. Jangan melihat lagi, langsung pilih langkah berikutnya dengan komputer_klik atau komputer_ketik, atau jawab kalau sudah selesai.'
         return full(seen)
       }
@@ -326,7 +347,8 @@ function createHands(ctx){
   const delivered=message=>view=>{
     const want=String(message||'').replace(/\s+/g,' ').trim().slice(0,40)
     const box=view.items.find(i=>i.kind==='kolom'&&!/\b(?:cari|search|telusuri|find)\b/i.test(i.label))
-    const ok=!!want&&view.text.replace(/\s+/g,' ').includes(want)&&!String(box?.value||'').trim()
+    const ok=!!want&&!!box&&current===sendAttempt?.app&&view.handle===sendAttempt.handle&&view.surface===sendAttempt.surface&&
+      view.host===sendAttempt.host&&view.text.replace(/\s+/g,' ').includes(want)&&!sendAttempt.before.includes(want)&&!String(box.value||'').trim()
     if(sendAttempt)sendAttempt.verified=ok
     return ok?'Terverifikasi: pesannya terlihat di chat dan kolomnya kosong.':'Belum terverifikasi: pesannya belum terlihat di chat.'
   }
@@ -335,7 +357,7 @@ function createHands(ctx){
   // A click is never a receipt. Never retry a send after a timeout or an unchanged view.
   function markSend(){
     if(sendAttempt)throw Error('Sudah ada percobaan kirim. Jangan kirim ulang. Minta pengguna memeriksa chat.')
-    sendAttempt={app:current,host}
+    sendAttempt={app:current,host,handle:seen.handle,surface:seen.surface,before:seen.text.replace(/\s+/g,' ')}
   }
   function truth(answer){
     const missing=checks.filter(c=>!c.ok).map(c=>c.label)

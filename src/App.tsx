@@ -1162,7 +1162,7 @@ function SkillsPage({ skills, selected, onSelect, onSettings, onRefresh }: { ski
   return <div className="secondary-page">
     <div className="page-toolbar"><div className="search-box"><Search size={15} /><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Cari skill…" /></div><button className="secondary-button" onClick={() => void onRefresh()}><Activity size={14} /> Muat ulang</button><button className="secondary-button" onClick={onSettings}><FolderOpen size={15} /> Ubah folder skill</button></div>
     <section className="skill-catalog-panel">
-      <div><b>Katalog skill resmi</b><p>Ambil skill yang dibutuhkan dari penerbitnya, lalu simpan di folder <code>.agents/skills</code> dan muat ulang.</p></div>
+      <div><b>Katalog skill resmi</b><p>Pilih satu skill atau biarkan Cik Hermes memilih otomatis. Untuk memakai paket lain, pilih folder skill.</p></div>
       <div className="skill-catalog-links">
         <button onClick={() => void window.hermes.openSkillCatalog('codex')}>Codex <ArrowRight size={13} /></button>
         <button onClick={() => void window.hermes.openSkillCatalog('claude')}>Claude <ArrowRight size={13} /></button>
@@ -1172,7 +1172,7 @@ function SkillsPage({ skills, selected, onSelect, onSettings, onRefresh }: { ski
       <small>Repo Apple resmi untuk Agent Skills belum tersedia di katalog ini; tautan Apple membuka dokumentasi developer.</small>
     </section>
     <div className="skill-grid">{visibleSkills.map((skill) => <button key={skill.id} className={`skill-card ${selected === skill.id ? 'selected' : ''}`} onClick={() => onSelect(selected === skill.id ? null : skill.id)}><div className="skill-card-top"><span className="skill-card-icon"><BookOpen size={17} /></span><span className={selected === skill.id ? 'selected-label' : 'inactive-label'}>{selected === skill.id ? <><Check size={12} /> Aktif</> : 'Pilih skill'}</span></div><b>{skill.name}</b><p>{skill.description || 'Skill tersedia dari paket plugin.'}</p><div className="skill-card-footer"><code>{skill.id}</code><ArrowRight size={15} /></div></button>)}</div>
-    {!skills.length && <div className="empty-state-panel"><BookOpen size={25} /><h3>Folder skill belum terbaca</h3><p>Pilih folder plugin yang berisi <code>.agents/skills</code>.</p><button className="primary-button" onClick={onSettings}><FolderOpen size={15} /> Pilih folder</button></div>}
+    {!skills.length && <div className="empty-state-panel"><BookOpen size={25} /><h3>Folder skill belum terbaca</h3><p>Pilih folder <code>skills</code> atau kembalikan paket bawaan di Pengaturan.</p><button className="primary-button" onClick={onSettings}><FolderOpen size={15} /> Pilih folder</button></div>}
   </div>
 }
 
@@ -1487,8 +1487,8 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       <div className="folder-control"><code title={settings.workspacePath}>{settings.workspacePath}</code><button className="secondary-button" onClick={() => changeFolder('workspacePath')}>Pilih folder</button></div>
     </section>
     <section className="settings-card">
-      <div className="settings-card-heading"><div className="settings-icon violet"><BookOpen size={17} /></div><div><b>Folder paket skill</b><p>Skill dibaca dari subfolder <code>.agents/skills</code> di folder ini.</p></div></div>
-      <div className="folder-control"><code title={settings.skillRoot}>{settings.skillRoot}</code><button className="secondary-button" onClick={() => changeFolder('skillRoot')}>Pilih folder</button></div>
+      <div className="settings-card-heading"><div className="settings-icon violet"><BookOpen size={17} /></div><div><b>Paket skill</b><p>{settings.skillRoot ? 'Paket dari folder pilihanmu.' : 'Skill bawaan tersedia tanpa unduhan.'}</p></div></div>
+      <div className="folder-control"><code title={settings.skillRoot}>{settings.skillRoot || 'Deep Research Domain Council · Bawaan'}</code>{settings.skillRoot && <button className="secondary-button" onClick={()=>void onPersist({skillRoot:''})}>Pakai bawaan</button>}<button className="secondary-button" onClick={() => changeFolder('skillRoot')}>Pilih folder</button></div>
     </section>
     <section className="settings-card memory-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><BookOpen size={17} /></div><div><b>Memori workspace</b><p>Catatan singkat tentang struktur codebase, keputusan, dan preferensi. Disimpan terenkripsi di perangkat ini dan hanya dipakai pada workspace ini.</p></div></div>

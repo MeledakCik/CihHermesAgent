@@ -107,7 +107,7 @@ static partial class CikControls {
         var labels=new HashSet<string>(things.Select(t=>t.label));
         string text="";
         foreach(var w in words.Where(w=>!labels.Contains(w))){if(text.Length+w.Length>2600)break;text+=(text==""?"":" | ")+w;}
-        return new{handle=s.handle.ToInt64(),title=Short(TitleOf(s.handle),90),host=s.host,text=text,
+        return new{surface=s.Stamp,handle=s.handle.ToInt64(),title=Short(TitleOf(s.handle),90),host=s.host,text=text,
             items=things.Select(t=>new{key=t.key,kind=t.kind,label=t.label,value=t.value,state=t.state,ask=t.ask,at=Place(s,t.node)}).ToArray()};
     }
     [StructLayout(LayoutKind.Sequential)] struct Spot{public int X,Y;}
@@ -145,6 +145,8 @@ static partial class CikControls {
     static void Step(){
         var s=Reach();
         if(s==null){Reply(new{error=reason});return;}
+        // A window handle may be reused. The stamp also identifies its process, document and tab.
+        if(q.hwnd==0||q.surface!=s.Stamp){Reply(new{error="changed"});return;}
         string op=q.op??"";
         if(op=="gulir"){
             AutomationElement best=null;double area=0;
@@ -162,7 +164,7 @@ static partial class CikControls {
             Reply(new{sent=true,changed=Math.Abs(bar.Current.VerticalScrollPercent-from)>.01});return;
         }
         var t=Things(s,null).FirstOrDefault(x=>x.key==q.key);
-        if(t==null||t.label!=q.label){Reply(new{error="changed"});return;}
+        if(t==null||t.label!=q.label||t.state!=q.expectedState||(t.kind=="kolom"&&t.value!=q.expectedValue)){Reply(new{error="changed"});return;}
         if(t.state=="dilarang"){Reply(new{error="never"});return;}
         if(t.state=="nonaktif"){Reply(new{error="disabled"});return;}
         if(t.ask&&!q.allow){Reply(new{error="ask"});return;}

@@ -75,6 +75,11 @@ if (!process.versions.electron) {
       return lastText()
     }
     await ready()
+    if(process.env.CIKHARMES_TEST_PHASE==='operator'){
+      const skills=await js('window.hermes.bootstrap().then(data=>data.skills.map(s=>s.id))')
+      assert.ok(skills.includes('mcp-workspace')&&skills.includes('deep-research-council'))
+      console.log('PASS: fresh profile loads '+skills.length+' bundled skills')
+    }
     if(process.env.CIKHARMES_TEST_PHASE==='studio-resume'){
       const view=()=>js('window.hermes.studio()')
       const restored=await view()

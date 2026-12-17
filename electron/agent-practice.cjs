@@ -22,6 +22,8 @@ const {baseIntent,calculate}=require('./base-brain.cjs')
 const phone=require('./phone-agent.cjs')
 const {publishIntent}=require('./site-publish.cjs')
 const names={
+  desktopTarget:'Cek jendela sebelum klik',desktopAmbiguous:'Bedakan dua aplikasi serupa',
+  phoneFocus:'Periksa fokus kolom HP',phoneApp:'Pastikan aplikasi HP masih sama',
   draft:'Bedakan draf dan kirim',explain:'Pisahkan pertanyaan dari tindakan',power:'Baca persentase HP tanpa layar',
   target:'Pastikan HP tujuan',status:'Cek status web tanpa publikasi',math:'Hitung dengan bahasa sehari-hari',
   intentJs:'Kenali permintaan JavaScript',nested:'Pisahkan akar dan subfolder',negative:'Tolak permintaan ambigu',
@@ -33,6 +35,10 @@ const names={
   modelTool:'Baca tool buatan model',modelToolUnsafe:'Tolak tool buatan model yang berbahaya',profile:'Kenali proyek tanpa menyimpan nama pribadi',merge:'Gabungkan ingatan dari dua laptop',route:'Pilih jalur model yang benar'}
 const steps=['project.files','project.scripts']
 const exercises={
+  desktopTarget:signal=>trialDesktop(signal,false),
+  desktopAmbiguous:signal=>trialDesktop(signal,true),
+  phoneFocus:signal=>trialPhone(signal,false),
+  phoneApp:signal=>trialPhone(signal,true),
   draft:async()=>replyMode('bantu bales WA ibu, drafnya saja')==='draft'&&!replyMode('kirim WA ibu sekarang'),
   explain:async()=>replyMode('aku mau hapus data, gimana caranya?')==='explain'&&!replyMode('jelasin lalu hapus berkas'),
   power:async signal=>{
@@ -117,6 +123,42 @@ const exercises={
       activity:label=>{if(label==='Daftar file')files++}})
     return files===1&&retries===1&&result[1].text==='test:sample\nstart'
   })
+}
+// Synthetic surfaces only. No real app, USB connection or model is used for these drills.
+async function trialDesktop(signal,ambiguous){
+  const requests=[]
+  let changed=false
+  const link=query=>({close(){},inspect:async()=>{
+    if(query.action==='apps')return {apps:ambiguous?['Studio Satu','Studio Dua']:['Studio']}
+    if(query.action==='step'){
+      requests.push(query)
+      changed=true
+      return {error:'changed'}
+    }
+    return {handle:changed?2:1,surface:changed?'second':'first',title:'Studio',host:'',text:'',
+      items:[{kind:'tombol',key:changed?'b':'a',label:'Detail',state:'',value:''}]}
+  }})
+  const actor=require('./computer-agent.cjs').createHands({link,signal,ask:async()=>true,valid:()=>true,activity(){},emit(){},open:async()=>false})
+  try{
+    await actor.perform('komputer.lihat',{app:'Studio'})
+    await actor.perform('komputer.klik',{nomor:1})
+  }catch(e){
+    return ambiguous?/beberapa aplikasi/.test(e.message)&&requests.length===0:
+      /berubah/.test(e.message)&&requests.length===1&&requests[0].hwnd===1&&requests[0].surface==='first'
+  }
+  return false
+}
+async function trialPhone(signal,switchApp){
+  let changed=false,writes=0
+  const xml='<node package="demo.tasks" class="android.widget.EditText" content-desc="Judul" enabled="true" focused="false" bounds="[10,10][200,90]" />'
+  const adb={state:async()=>({awake:true,locked:false,pkg:switchApp&&changed?'demo.other':'demo.tasks'}),
+    layout:async()=>xml,tap:async()=>{changed=true},type:async()=>{writes++}}
+  const hands=phone.createHands({adb,signal,task:'Isi judul',serial:'fixture',valid:()=>true,ask:async()=>true})
+  await hands.perform('hp.lihat')
+  if(switchApp)changed=true
+  try{await hands.perform('hp.ketik',{nomor:1,teks:'Contoh'})}
+  catch(e){return writes===0&&(switchApp?/berubah/.test(e.message):/Fokus/.test(e.message))}
+  return false
 }
 function score(rows=[]){
   const last=rows.filter(r=>Object.hasOwn(names,r?.id)&&typeof r.ok==='boolean').slice(-Object.keys(names).length)

@@ -15,11 +15,20 @@ const chats=screen([
 ])
 function fakeAdb({xml=chats,pkg='com.whatsapp',locked=false,list=[{serial:'R5CT1',state:'device',model:'Galaxy A54'}]}={}){
   const sent=[]
+  let typed,focus=false
+  function layout(){
+    let value=typeof xml==='function'?xml():xml
+    if(focus)value=value.replace(/<node [^>]*class="android.widget.EditText"[^>]*>/,field=>{
+      const node=field.replace('focused="false"','focused="true"')
+      return typed===undefined?node:node.replace(/ text="[^"]*"/,' text="'+typed+'"')
+    })
+    return value
+  }
   return {sent,adb:{
-    devices:async()=>list,state:async()=>({pkg,awake:true,locked}),layout:async()=>typeof xml==='function'?xml():xml,
+    geometry:async()=>({w:720,h:1600}),devices:async()=>list,state:async()=>({pkg,awake:true,locked}),layout:async()=>layout(),
     packages:async()=>['com.whatsapp','com.sec.android.app.popupcalculator','com.bca'],wake:async()=>{},
-    launch:async(s,p)=>sent.push(['launch',p]),intent:async(s,a)=>sent.push(['intent',a]),tap:async(s,x,y)=>sent.push(['tap',x,y]),hold:async(s,x,y)=>sent.push(['hold',x,y]),
-    swipe:async(s,a,b)=>sent.push(['swipe',a,b]),type:async(s,t)=>sent.push(['type',t]),key:async(s,k)=>sent.push(['key',k]),clear:async(s,n)=>sent.push(['clear',n]),
+    launch:async(s,p)=>sent.push(['launch',p]),intent:async(s,a)=>sent.push(['intent',a]),tap:async(s,x,y)=>{focus=true;sent.push(['tap',x,y])},hold:async(s,x,y)=>sent.push(['hold',x,y]),
+    swipe:async(s,a,b)=>sent.push(['swipe',a,b]),type:async(s,t)=>{typed=t;sent.push(['type',t])},key:async(s,k)=>sent.push(['key',k]),clear:async(s,n)=>sent.push(['clear',n]),
   }}
 }
 function setup(o={}){
@@ -85,9 +94,10 @@ test('apps by brand: calculator and settings',async()=>{
   await assert.rejects(a.hands.perform('hp.lihat',{app:'aplikasi yang tidak ada'}),/tidak ketemu/)
 })
 test('after a step only the change is sent',async()=>{
-  let n=0
+  let wentBack=false
   const second=screen([{cls:'android.widget.LinearLayout',click:true,id:'x',bounds:'[0,300][1080,450]'},{text:'Ibu',bounds:'[200,320][600,380]'},{text:'online',bounds:'[200,460][600,500]'}])
-  const a=setup({xml:()=>n++<1?chats:second})
+  const a=setup({xml:()=>wentBack?second:chats})
+  a.adb.key=async(_,key)=>{wentBack=key==='kembali'}
   const view=await a.hands.perform('hp.lihat',{})
   const out=await a.hands.perform('hp.tombol',{nama:'kembali'})
   assert.match(out,/Tulisan baru: online/);assert.ok(!/Aplikasi:/.test(out))

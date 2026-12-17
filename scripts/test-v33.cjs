@@ -77,8 +77,10 @@ test('“deep research:” and “riset mendalam:” go to the council research 
     assert.equal(got.offered[0],'council.run',text)
     assert.ok(got.offered.includes('web.search')&&got.offered.includes('council.claim'),text)
   }
-  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/main.cjs'),'utf8')
-  assert.match(main,/skill\.id === 'deep-research-council'/)
+  const {chooseRelevantSkill}=require('../electron/skill-catalog.cjs')
+  const council={id:'deep-research-council'}
+  for(const text of ['Deep research: project','Riset mendalam: teknologi'])
+    assert.equal(chooseRelevantSkill(text,[council]),council)
 })
 test('the new agent training pack ships as council guides with its credit',async()=>{
   const fs=require('node:fs'),path=require('node:path'),dir=path.join(__dirname,'../electron/council')

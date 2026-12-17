@@ -4,12 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
-### Cik Hermes 0.22.0 (belum dirilis)
+### Cik Hermes 0.22.0
 
 - **Tidak perlu “pakai komputer:”.** Tulis biasa saja, misalnya “lihat siapa yang chat di WA”. Cik Hermes mencocokkan dari kalimat dan obrolan sebelumnya. Baca chat pribadi, membuka chat, dan mengirim pesan tetap minta izin. Aplikasi bank tidak dibuka. Membaca daftar chat sudah dicoba di WhatsApp sungguhan, membalas belum.
 - **Website jadi link publik.** Tulis “publikasikan web ini” atau “buatkan website kopi lalu publikasikan”. Website tayang lewat akun Depup milikmu setelah kamu setuju. Belum dicoba dengan akun sungguhan.
 
-### Cik Hermes 0.20.0 (belum dirilis)
+### Cik Hermes 0.20.0
 
 - **Cik Hermes di terminal.** Aktifkan di Pengaturan → Cik Hermes di terminal, lalu tekan **Buka**. Model, akun, dan riwayatnya sama dengan aplikasi. Aksesnya mati sejak awal karena selama aktif, program lain di akun Windows yang sama juga bisa membaca chat dan memberi tugas. Perlu Node.js 22 atau lebih baru.
 - **Tugas terjadwal.** Tulis “jadwalkan tiap hari jam 7 pagi: rangkum berita teknologi”. Cik Hermes menjalankannya sendiri dan hasilnya muncul sebagai notifikasi. Daftarnya ada di Pengaturan.

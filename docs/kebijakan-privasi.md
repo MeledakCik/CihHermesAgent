@@ -1,6 +1,6 @@
 # Kebijakan privasi Cik Hermes
 
-Diperbarui 16 Desember 2026. Versi izin latihan model: 2026-12-14
+Diperbarui 17 Desember 2026. Versi izin latihan model: 2026-12-14
 
 Cik Hermes berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan.
 

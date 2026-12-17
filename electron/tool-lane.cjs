@@ -65,6 +65,7 @@ const needs=[
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],
   [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['text.search','code.outline','file.read']],
+  [/\b(?:terdampak|kena dampak|bergantung|dependensi|struktur (?:proyek|kode)|arsitektur|impor melingkar|circular)\b|\bfile (?:mana|apa)(?: saja)? yang (?:pakai|memakai|import|mengimpor)\b/i,['code.map','code.outline','file.read']],
   [/\btugas\b[^\n]*\b(?:terbuka|belum (?:selesai|beres|kelar)|tersisa)\b/i,['todo.list']],
   [/\btypecheck\b|\bjalan(?:kan|in)\b[^\n]*\b(?:tes|test|lint|build|skrip|script)\b/i,['project.scripts','script.run']],
   [/\b(?:situs|website|web|[\w-]+\.(?:com|id|net|org|io|dev|app|cloud|co|me|site|store|tech|xyz|my|online))\b[^\n]*\b(?:hidup|mati|down|online|jalan|bisa diakses|up)\b/i,['site.check']],
@@ -96,7 +97,7 @@ const groups=[
   [/\b(?:panduan|pedoman)\b/i,['council.reference']],
   [/\b(?:web|internet|google|situs|website|dokumentasi|docs)\b/i,['web.search','web.fetch','site.check']],
 ]
-const files=['file.read','file.find','file.list','text.search','code.outline','note.find']
+const files=['file.read','file.find','file.list','text.search','code.outline','code.map','note.find']
 // “Apa itu regex” asks for an explanation, not for a tool.
 const explain=/^\s*(?:(?:tolong|coba|bisa)\s+)*(?:apa (?:itu|sih|arti(?:nya)?|maksud(?:nya)?|(?:per)?beda(?:an)?(?:nya)?|bedanya)|jelas(?:kan|in)|kenapa|mengapa|bedanya)\b/i
 const concept=text=>explain.test(text)&&!number.test(text)&&!path.test(text)&&!/\b(?:proyek|project|repo|folder)\b/i.test(text)

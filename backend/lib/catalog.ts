@@ -312,6 +312,25 @@ export const catalog:CatalogTool[]=[
   }
  },
  {
+  "id": "code.map",
+  "title": "Peta kode",
+  "risk": "read",
+  "description": "Hubungan impor antarfile kode di proyek: file yang paling banyak dipakai, titik awal, impor melingkar, dan untuk satu file apa yang dipakainya, siapa yang memakainya, serta file yang ikut terdampak kalau diubah.",
+  "example": "peta kode src/App.tsx",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
   "id": "code.secrets",
   "title": "Cek rahasia",
   "risk": "read",

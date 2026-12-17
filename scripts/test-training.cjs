@@ -40,7 +40,7 @@ test('real stdio MCP accepts proposals, rejects scripts and requires activation 
   await client.connect(new StdioClientTransport({command:process.execPath,args:['-e',code,root,session.scope]}))
   t.after(async()=>{await client.close();await fs.rm(root,{recursive:true,force:true})})
   const names=(await client.listTools()).tools.map(row=>row.name)
-  assert.equal(names.length,65)
+  assert.equal(names.length,66)
   assert.ok(names.includes('file_read'))
   // The laptop owner must switch these on first.
   assert.ok((await client.callTool({name:'file_read',arguments:{path:'package.json'}})).isError)

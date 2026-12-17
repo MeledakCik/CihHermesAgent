@@ -51,7 +51,7 @@ test('only exact sentences become a tool call',()=>{
 })
 test('the catalog for both databases matches the app',async()=>{
   const root=path.join(__dirname,'..')
-  const sql=await fs.readFile(path.join(root,'backend/supabase/migrations/202612170001_process_code_and_skill_tools.sql'),'utf8')
+  const sql=await fs.readFile(path.join(root,'backend/supabase/migrations/202612170002_code_map_tool.sql'),'utf8')
   const ts=await fs.readFile(path.join(root,'backend/lib/catalog.ts'),'utf8')
   for(const tool of toolkit.catalog){assert.ok(sql.includes("'"+tool.id+"'"),tool.id);assert.ok(ts.includes(tool.id),tool.id)}
   assert.match(await fs.readFile(path.join(root,'backend/supabase/migrations/202612150002_tool_catalog.sql'),'utf8'),/enable row level security/i)

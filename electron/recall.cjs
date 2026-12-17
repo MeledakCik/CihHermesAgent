@@ -1,4 +1,7 @@
-const {randomUUID}=require('node:crypto')
+const {randomUUID,createHash}=require('node:crypto')
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const {protectedFile}=require('./workspace-tools.cjs')
 // Sparse word + character n-gram vectors. Only explicit notes are retained across sessions.
 const synonyms=[
  ['javascript','js','nodejs'],['typescript','ts'],['python','py'],['dependensi','paket','dependencies','pustaka','library'],
@@ -68,6 +71,34 @@ function selectMemory(text,query){
   return parts.filter(p=>keep.has(p)).map(p=>p.text).join('\n').slice(0,2600)
 }
 const {noteText}=require('./privacy.cjs')
+// A note that names project files remembers how those files looked. When one changes, the note may be out of date.
+async function fingerprint(folder,file){
+  const rel=String(file).replace(/\\/g,'/').replace(/^\.\//,'')
+  if(!folder||!rel||rel.split('/').some(part=>part==='..'||protectedFile(part)))return null
+  try{
+    const root=await fs.realpath(folder),full=await fs.realpath(path.join(root,rel))
+    if(!full.startsWith(root+path.sep))return null
+    const stat=await fs.stat(full)
+    if(!stat.isFile()||stat.size>20_000_000)return null
+    return createHash('sha256').update(await fs.readFile(full)).digest('hex').slice(0,16)
+  }catch{return null}
+}
+async function filesOf(text,folder){
+  const names=[...new Set(String(text).match(/[\w@.-]*[\w-]\/[\w@./-]*\.[a-z0-9]{1,6}\b|\b[\w-]+\.(?:[cm]?[jt]sx?|py|json|md|css|html|go|rs|java|kt|php|sql|ya?ml|toml)\b/gi)||[])].slice(0,6)
+  const rows=[]
+  for(const name of names){const hash=await fingerprint(folder,name);if(hash)rows.push({path:name,hash})}
+  return rows
+}
+async function staleness(rows,folder){
+  return Promise.all(rows.map(async row=>{
+    if(!Array.isArray(row.files)||!row.files.length)return row
+    const changed=[]
+    for(const file of row.files.slice(0,6))if(await fingerprint(folder,file.path)!==file.hash)changed.push(file.path)
+    return changed.length?{...row,stale:changed}:row
+  }))
+}
+const shown=row=>row.text+(row.stale?.length?'\n    ⚠ Mungkin kedaluwarsa: '+row.stale.join(', ')+' sudah berubah sejak catatan ini dibuat.':'')
+
 function command(value){
   const q=value.trim()
   const save=/^(?:ingat|simpan|catat) (?:catatan|keputusan|solusi)(?: proyek)?(?:\s*[:=-]\s*|\s+)(.+)$/i.exec(q)
@@ -84,18 +115,20 @@ async function handle(cmd,ctx){
   if(!rows)return 'Aktifkan Training dan memori proyek terlebih dahulu.'
   if(cmd.kind==='read'){
     const hits=(cmd.text?rank(rows,cmd.text):rows).slice(0,6)
-    return hits.length?'**Catatan proyek**\n\n'+hits.map(row=>'    '+row.text).join('\n\n'):'Tidak ada catatan yang cocok di proyek ini.'
+    const checked=await staleness(hits,ctx.folder)
+    return checked.length?'**Catatan proyek**\n\n'+checked.map(row=>'    '+shown(row)).join('\n\n'):'Tidak ada catatan yang cocok di proyek ini.'
   }
   if(!noteText(cmd.text))return 'Gunakan catatan singkat (3–360 karakter), tanpa data akun, tautan atau kunci akses.'
   check()
   if(rows.some(r=>r.text.toLowerCase()===cmd.text.toLowerCase()))return 'Keputusan ini sudah tersimpan.'
   const sync=await learning.sharesMemory?.()===true
+  const files=await filesOf(cmd.text,ctx.folder)
   if(!await ask({kind:'desktop',title:'Simpan catatan proyek?',info:(sync?'Tersimpan di perangkat ini dan ikut tersinkron terenkripsi ke akunmu.':'Tersimpan di perangkat ini.')+' Model AI yang kamu pilih akan membacanya saat tugasnya terkait.',detail:cmd.text,button:'Simpan catatan'}))return 'Catatan tidak disimpan.'
   await learning.editNotes(list=>{
     check()
     if(list.length>=80)throw Error('Batas 80 catatan tercapai. Pilih catatan untuk dilupakan lewat Ctrl+K.')
-    if(!list.some(r=>r.text.toLowerCase()===cmd.text.toLowerCase()))list.unshift({id:randomUUID(),text:cmd.text,time:Date.now(),use:true,...(sync?{sync:true}:{})})
+    if(!list.some(r=>r.text.toLowerCase()===cmd.text.toLowerCase()))list.unshift({id:randomUUID(),text:cmd.text,time:Date.now(),use:true,...(files.length?{files}:{}),...(sync?{sync:true}:{})})
   })
   return 'Catatan tersimpan di proyek ini. Gunakan **cari catatan** di chat baru.'
 }
-module.exports={context,vector,similarity,rank,command,handle,selectMemory}
+module.exports={context,vector,similarity,rank,command,handle,selectMemory,staleness,shown,filesOf}

@@ -344,6 +344,8 @@ function parse(value){
   if((m=/^(?:(?:daftar |lihat )?isi folder|lihat folder) ("[^"\n]+"|[\w./\\-]+)$/i.exec(line))&&!/^ini$/i.test(m[1]))return {id:'file.list',args:{folder:unquote(m[1])}}
   if((m=/^(?:pindah(?:kan)?|ganti nama) file ("[^"\n]+"|\S+) (?:ke|jadi|menjadi) ("[^"\n]+"|\S+)$/i.exec(text)))return {id:'file.move',args:{from:unquote(m[1]),to:unquote(m[2])}}
   if((m=/^(?:lihat )?kerangka (?:file|kode) ("[^"\n]+"|\S+)$/i.exec(text)))return {id:'code.outline',args:{path:unquote(m[1])}}
+  if((m=/^(?:lihat |tampilkan |buat |bikin )?(?:peta|map) (?:kode|dependensi|impor|import)(?: (?:proyek|project)(?: ini)?)?(?: (?:untuk |file )?("[^"\n]+"|\S+\.[a-z0-9]{1,5}))?$/i.exec(text)))return {id:'code.map',args:m[1]?{path:unquote(m[1])}:{}}
+  if((m=/^(?:file )?(?:apa saja|siapa(?: saja)?|mana saja) yang (?:memakai|pakai|mengimpor|import|bergantung (?:pada|ke)) ("[^"\n]+"|\S+\.[a-z0-9]{1,5})$/i.exec(text)))return {id:'code.map',args:{path:unquote(m[1])}}
   if(/^(?:cek|cari|scan|pindai) (?:rahasia|api key|kunci akses)(?: yang bocor)?(?: di (?:proyek|project|kode|repo)(?: ini)?)?$/i.test(line))return {id:'code.secrets',args:{}}
   if((m=/^(?:lihat|tampilkan|cek) (?:git )?diff(?: (?:file )?("[^"\n]+"|\S+))?$/i.exec(text)))return {id:'git.changes',args:m[1]?{path:unquote(m[1])}:{}}
   if((m=/^(?:lihat|tampilkan) commit ([0-9a-f]{4,40})$/i.exec(line)))return {id:'git.show',args:{commit:m[1]}}

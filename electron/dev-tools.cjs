@@ -46,6 +46,44 @@ const outlines=[
   [/\.sql$/i,/^\s*(?:create|alter|drop)\s+/i]
 ]
 
+// Which project files use which. Only relative imports count, so packages and private names outside the project stay out.
+const codeFile=/\.(?:[cm]?[jt]sx?|py)$/i
+const specs=[/\brequire\(\s*['"](\.{1,2}\/[^'"\n]+)['"]\s*\)/g,/\bfrom\s+['"](\.{1,2}\/[^'"\n]+)['"]/g,/\bimport\s*\(\s*['"](\.{1,2}\/[^'"\n]+)['"]\s*\)/g,/^\s*import\s+['"](\.{1,2}\/[^'"\n]+)['"]/gm,/^\s*export\s+(?:\*|\{[^}]*\})\s+from\s+['"](\.{1,2}\/[^'"\n]+)['"]/gm]
+function importsOf(file,text,known){
+  const found=new Set(),dir=path.posix.dirname(file)
+  const add=base=>{
+    const stem=base.replace(/\.(?:[cm]?js|jsx)$/i,'')
+    for(const name of [base,...['.js','.ts','.tsx','.jsx','.cjs','.mjs','.mts','.cts','.py'].map(e=>stem+e),...['js','ts','tsx','jsx'].map(e=>base+'/index.'+e)])
+      if(known.has(name)){if(name!==file)found.add(name);return}
+  }
+  if(/\.py$/i.test(file)){
+    for(const [,dots,mod] of text.matchAll(/^\s*from\s+(\.*)([\w.]*)\s+import\b/gm)){
+      const up=dots.length?path.posix.join(dir,...Array(Math.max(0,dots.length-1)).fill('..')):''
+      const rel=(up?up+'/':'')+mod.replace(/\./g,'/')
+      if(rel&&!rel.startsWith('..'))add(rel.replace(/^\.\//,'')+'.py')||add(rel+'/__init__.py')
+    }
+    for(const [,mod] of text.matchAll(/^\s*import\s+([\w.]+)/gm))add(mod.replace(/\./g,'/')+'.py')
+  }else for(const rule of specs)for(const m of text.matchAll(rule)){
+    const rel=path.posix.normalize(path.posix.join(dir,m[1].split(/[?#]/)[0]))
+    if(!rel.startsWith('..'))add(rel)
+  }
+  return found
+}
+function cyclesOf(graph,max=5){
+  const state=new Map(),stack=[],found=[]
+  const visit=node=>{
+    if(found.length>=max)return
+    state.set(node,1);stack.push(node)
+    for(const next of graph.get(node)||[]){
+      if(state.get(next)===1){const loop=stack.slice(stack.indexOf(next));if(loop.length>1&&found.length<max)found.push([...loop,next])}
+      else if(!state.has(next))visit(next)
+    }
+    stack.pop();state.set(node,2)
+  }
+  for(const node of graph.keys())if(!state.has(node))visit(node)
+  return found
+}
+
 module.exports=({locate,readText,denied,masked,publicUrl})=>{
   const cut=(text,max=14000)=>text.length>max?text.slice(0,max)+'\n… dipotong':text
   return {
@@ -84,6 +122,42 @@ module.exports=({locate,readText,denied,masked,publicUrl})=>{
       const lines=(await readText(file.full)).split(/\r?\n/)
       const rows=lines.flatMap((line,i)=>rule.test(line.slice(0,400))?[String(i+1).padStart(5)+'  '+cleanLine(line.trimEnd().slice(0,140))]:[])
       return file.rel+' · '+rows.length+' bagian dari '+lines.length+' baris\n'+rows.slice(0,200).join('\n')+(rows.length>200?'\n…':'')
+    },
+    async 'code.map'({path:name},ctx){
+      const {names,partial}=await scan(ctx)
+      const files=names.filter(n=>codeFile.test(n)&&!hidden(n)&&!/(?:^|\/)(?:dist|build|node_modules|\.next|vendor)\//.test(n)).slice(0,4000)
+      const known=new Set(files),uses=new Map(),usedBy=new Map(files.map(f=>[f,new Set()]))
+      let bytes=0
+      for(const file of files){
+        ctx.signal.throwIfAborted()
+        let text=''
+        try{text=bytes<60_000_000?await readText((await locate(ctx.folder,file)).full):''}catch{}
+        bytes+=text.length
+        const deps=importsOf(file,text.slice(0,600_000),known)
+        uses.set(file,deps)
+        for(const dep of deps)usedBy.get(dep).add(file)
+      }
+      const note=(partial||bytes>=60_000_000?' (pemindaian sebagian)':'')
+      if(name){
+        const want=name.trim().replace(/\\/g,'/').replace(/^\.\//,'')
+        const file=known.has(want)?want:files.find(f=>f.endsWith('/'+want))
+        if(!file)throw Error('File kode “'+want+'” tidak ditemukan di proyek.')
+        // Everything that may break when this file changes, also through other files.
+        const reach=new Set(),queue=[...usedBy.get(file)]
+        while(queue.length&&reach.size<500){const next=queue.shift();if(next===file||reach.has(next))continue;reach.add(next);queue.push(...usedBy.get(next))}
+        const list=set=>[...set].sort().slice(0,40).join('\n  ')||'-'
+        return file+note+'\nMemakai '+uses.get(file).size+' file:\n  '+list(uses.get(file))+'\nDipakai langsung oleh '+usedBy.get(file).size+' file:\n  '+list(usedBy.get(file))+
+          '\nIkut terdampak kalau diubah: '+reach.size+' file'+(reach.size>usedBy.get(file).size?' (termasuk tidak langsung)':'')
+      }
+      const edges=[...uses.values()].reduce((n,set)=>n+set.size,0)
+      const top=files.filter(f=>usedBy.get(f).size).sort((a,b)=>usedBy.get(b).size-usedBy.get(a).size||a.localeCompare(b)).slice(0,10)
+      const entry=files.filter(f=>!usedBy.get(f).size&&uses.get(f).size).sort((a,b)=>uses.get(b).size-uses.get(a).size).slice(0,10)
+      const loops=cyclesOf(uses)
+      return 'Peta kode · '+files.length+' file, '+edges+' hubungan impor'+note+
+        (top.length?'\n\nPaling banyak dipakai:\n'+top.map(f=>'  '+f+' · '+usedBy.get(f).size+' file').join('\n'):'')+
+        (entry.length?'\n\nTitik awal (tidak diimpor file lain):\n'+entry.map(f=>'  '+f).join('\n'):'')+
+        (loops.length?'\n\nImpor melingkar:\n'+loops.map(l=>'  '+l.join(' → ')).join('\n'):'\n\nTidak ada impor melingkar.')+
+        '\n\nUntuk satu file: peta kode <nama file>.'
     },
     async 'code.secrets'(_,ctx){
       const {names,partial}=await scan(ctx)
@@ -207,11 +281,11 @@ module.exports=({locate,readText,denied,masked,publicUrl})=>{
       }
       return found.size+' port lokal dipakai\n'+[...found].sort((a,b)=>a[0]-b[0]).slice(0,80).map(([port,name])=>port+'  '+name).join('\n')
     },
-    async 'note.find'({query},{learning}){
+    async 'note.find'({query},{learning,folder}){
       const rows=(await learning.notes?.())?.filter(row=>row.use!==false)
       if(!rows)throw Error('Aktifkan Training dan memori proyek terlebih dahulu.')
-      const hits=(query?recall.rank(rows,query):rows).slice(0,8)
-      return hits.length?hits.map(row=>'- '+row.text).join('\n'):'Tidak ada catatan yang cocok.'
+      const hits=await recall.staleness((query?recall.rank(rows,query):rows).slice(0,8),folder)
+      return hits.length?hits.map(row=>'- '+recall.shown(row)).join('\n'):'Tidak ada catatan yang cocok.'
     },
     async 'note.save'({text},ctx){
       const result=await recall.handle({kind:'write',text:text.trim()},ctx)

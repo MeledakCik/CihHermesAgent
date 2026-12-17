@@ -1,19 +1,19 @@
 import {useEffect,useRef,useState} from 'react'
-import {Check, CircleAlert, CircleDashed, ChevronDown, ArrowUpLeft, Pause, Play, Square, FolderSearch, MousePointer2, PanelsTopLeft, Globe2, TestTube2,Search} from 'lucide-react'
+import {Check, CircleAlert, CircleDashed, ChevronDown, Pause, Play, Square, FolderSearch, PanelsTopLeft, Globe2, Search, BellRing, MessageSquareText} from 'lucide-react'
 import './planner.css'
 
 const presets=[
   {label:'Cek kesiapan proyek',icon:FolderSearch,value:'Cek kesiapan proyek'},
-  {label:'Kontrol Chrome',icon:MousePointer2,value:'Lihat kontrol di Chrome'},
-  {label:'Latihan remote',icon:TestTube2,value:'Latihan remote'},
   {label:'Ringkas tab Chrome',icon:Globe2,value:'Ringkas tab aktif di Chrome'},
+  {label:'Ingatkan minum air',icon:BellRing,value:'ingetin aku minum air 30 menit lagi'},
+  {label:'Draf balasan WA',icon:MessageSquareText,value:'bikin draf balasan WA buat bos, jangan dikirim'},
   {label:'Buat contoh toko',icon:PanelsTopLeft,value:'Buatkan website toko sepatu modern sampai bisa dijalankan'},
   {label:'Riset cepat',icon:Search,value:'Cari penjelasan tentang '},
 ]
 export function Launchpad({disabled,onPick}:{disabled:boolean;onPick:(text:string)=>void}){
   return <div className="launchpad" aria-label="Contoh perintah">
     {presets.map(({label,value,icon:Icon})=><button type="button" key={label} title={value} disabled={disabled} onClick={()=>onPick(value)}>
-      <Icon size={15} strokeWidth={1.7}/><span>{label}</span><ArrowUpLeft size={13}/>
+      <Icon size={16} strokeWidth={1.7}/><span>{label}</span>
     </button>)}
   </div>
 }

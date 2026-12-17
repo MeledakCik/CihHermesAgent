@@ -974,7 +974,6 @@ function ChatPage(props: {
               <h2>Apa yang ingin kamu kerjakan?</h2>
             </div>
             <p className="starter-hint">Ketik saja seperti ngobrol biasa. Cik Hermes yang memilih caranya.</p>
-            <div className="starter-row" aria-label="Contoh permintaan">{starters.map(text=><button type="button" key={text} disabled={!!draft||!!activeChat} onClick={()=>{props.onDraft(text);inputRef.current?.focus()}}>{text}</button>)}</div>
           </div> : <div className="message-list">{messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
             <div className="message-avatar">{message.role === 'assistant' ? <AppMark/> : <UserRound size={14}/>}</div>
             <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'Cik Hermes' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
@@ -1254,7 +1253,6 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
 }
 
 // Everyday examples for a first visit. They only fill the box, so nothing runs until the person sends it.
-const starters=['ingetin aku minum air 30 menit lagi','ringkas isi folder proyek ini','bikin draf balasan WA buat bos, jangan dikirim','cek baterai laptop','cuaca besok gimana','jelasin apa itu API']
 function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
   advanced:boolean
   changeMode:(next:boolean)=>void

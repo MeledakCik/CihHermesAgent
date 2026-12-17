@@ -4,6 +4,19 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.30.0 (beta publik)
+
+- **Ketik seperti ngobrol.** Singkatan dan typo seperti "skrg jam brp", "volume naikin dikit", "batre hp brp" dimengerti. Di 57 kalimat ujian baru yang belum pernah dipakai menyetel aturan, 93% masuk ke jalur yang benar. Draf pesan dan pertanyaan "cara…" tidak menjalankan apa pun.
+- **Cek baterai HP dan status website.** "cek batre hp" membaca persentase lewat satu perintah ADB tanpa melihat layar. "web aku udah live belum" hanya mengecek, tidak menerbitkan.
+- **Bluetooth** bisa dinyalakan dan dimatikan dari chat.
+- **Langkah di aplikasi dicek ulang.** Setelah mengetik, Cik Hermes melihat apakah teksnya benar-benar masuk. Pesan baru dianggap terkirim kalau muncul di chat dan kolomnya kosong. Pesan gagal, dialog baru, dan layar loading dikenali, dan langkah yang sama tidak diulang terus tanpa hasil.
+- **Peta kode.** "peta kode" atau "siapa saja yang memakai src/db.ts" menunjukkan hubungan impor antarfile, impor melingkar, dan file yang ikut terdampak kalau satu file diubah. Catatan proyek yang menyebut file memberi tanda kalau file itu sudah berubah sejak dicatat.
+- **Agent khusus.** Permintaan coding, riset, desain, dan administrasi otomatis dikerjakan dengan aturan dan tool yang cocok. Namanya muncul di daftar aktivitas.
+- **Lebih hemat token.** Paling banyak 12 tool ditawarkan per permintaan. Ada pilihan baru di Pengaturan → Akun & model supaya sapaan dan pertanyaan singkat dijawab otak lokal di laptop dulu.
+- **Lebih stabil.** File data lokal yang rusak disimpan sebagai `*.rusak-<waktu>` dan aplikasi mulai dari awal, tidak macet terus.
+- **Contoh permintaan** di layar awal untuk pengguna baru. Mengkliknya hanya mengisi kotak chat.
+- Untuk pengembang: `npm run lab` memberi satu kartu skor offline (pemahaman, ketahanan terhadap typo, latihan tool) dan membandingkannya dengan run sebelumnya.
+
 ### Cik Hermes 0.22.0
 
 - **Tidak perlu “pakai komputer:”.** Tulis biasa saja, misalnya “lihat siapa yang chat di WA”. Cik Hermes mencocokkan dari kalimat dan obrolan sebelumnya. Baca chat pribadi, membuka chat, dan mengirim pesan tetap minta izin. Aplikasi bank tidak dibuka. Membaca daftar chat sudah dicoba di WhatsApp sungguhan, membalas belum.

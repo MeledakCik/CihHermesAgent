@@ -111,3 +111,8 @@
 /* The mode switch is an action, not a selected tab. */
 .settings-page .settings-tabs .mode-switch[aria-pressed=true]{border-color:transparent;color:var(--dim)}
 .settings-page .settings-tabs .mode-switch:hover{color:var(--ink)}
+.starter-hint{margin:0 0 14px;color:var(--dim);font-size:13px}
+.starter-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:640px}
+.starter-row button{font:inherit;font-size:12.5px;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:999px;padding:7px 12px;cursor:pointer}
+.starter-row button:not(:disabled):hover{background:var(--hover)}
+.starter-row button:disabled{opacity:.5;cursor:default}

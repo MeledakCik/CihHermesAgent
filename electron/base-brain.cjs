@@ -126,5 +126,5 @@ async function answerBase(intent,{windows,current='',now=new Date(),battery=asyn
       power&&'- Baterai: '+power.level+'%'+(power.charging?', sedang diisi':''),'- Menyala selama '+Math.floor(os.uptime()/3600)+' jam '+Math.floor(os.uptime()%3600/60)+' menit'].filter(Boolean).join('\n').replace('\n','\n\n')
   }
 }
-const still='Tanpa model pun aku tetap bisa pasang pengingat, atur volume dan aplikasi, cek proyek yang terbuka, berhitung, dan menjalankan tool bawaan (ketik **daftar tool**).'
+const still='Tanpa model pun aku tetap bisa pasang pengingat, atur volume dan aplikasi, cek proyek yang terbuka, berhitung, dan menjalankan tool bawaan (ketik “daftar tool”).'
 module.exports={readBattery,mergeKnowledge,knowledgeFor,baseIntent,answerBase,calculate,projectOf,still}

@@ -2062,7 +2062,8 @@ function startChat(event, request, {internal=false}={}) {
       send('done'); return
     }
     statuses = providerStatus()
-    if(greeting && !statuses.hermes.available && !statuses.copilot.available && (!statuses.codex.available || statuses.codex.authenticated===false)){
+    // A greeting or a short reaction is answered here at once: no model, no agent run, nothing that can fail.
+    if(greeting){
       send('provider','Cik Hermes lokal');send('chunk',greeting);send('done');return
     }
     // Questions about things that change are looked up first, so the model answers from current facts.
@@ -2071,6 +2072,8 @@ function startChat(event, request, {internal=false}={}) {
       found=await fresh.gather({query,learning,signal:controller.signal,activity:label=>send('activity',label,'browser','Pencarian web')}).catch(()=>null)
       controller.signal.throwIfAborted()
     }
+    // Set when the laptop model turned down the tools: it then answers in text, never through the agent runtime.
+    let plainBrain=false
     return executeProvider(initial,0)
 
     // Without a model that can answer, the web findings are still shown.
@@ -2199,6 +2202,9 @@ function startChat(event, request, {internal=false}={}) {
         laneWorks=!!lane&&!direct
         if(laneWorks&&!toolLane.fits({...task,model:lane})&&!toolLane.only({...task,model:lane})){if(!fastLane.fits(task))lane='';laneWorks=false}
       }
+      // The laptop model has no agent runtime behind it (cik-base-v1 must never start Hermes, which then stops with code 1):
+      // whatever the tools cannot take, it answers in text.
+      if(ownBrain&&(!lane||plainBrain)){lane='cik-lokal';laneWorks=false}
     }
     if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
       throw new Error('Docker Desktop belum berjalan. Jalankan Docker, atau ubah sandbox ke Perangkat di Pengaturan.')
@@ -2442,6 +2448,7 @@ function startChat(event, request, {internal=false}={}) {
       } catch(error) {
         // This model cannot use tools, so the agent runtime takes the task. Nothing has run yet.
         if(error.unsupported&&!cancelledRuns.has(requestId)){
+          if(ownBrain)plainBrain=true
           draft.stop()
           clearTimeout(budgetTimerForTask)
           await fs.rm(runtimeDirectory,{recursive:true,force:true}).catch(()=>{})

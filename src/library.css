@@ -38,3 +38,6 @@
 .sb-all{display:block;width:100%;padding:6px 9px;margin-top:2px;border-radius:8px;color:var(--sb-quiet);font-size:12.5px;text-align:left}
 .sb-all:hover{background:var(--hover);color:var(--ink)}
 @media (max-width:640px){.lib{padding:24px 16px}.lib-count{display:none}}
+/* The page has no heading row, so it takes all the height under the top bar and scrolls on its own. */
+.main-area.library-main{grid-template-rows:56px minmax(0,1fr)}
+.main-area.library-main>.lib{min-height:0;overflow-y:auto;max-width:none;width:100%;padding-inline:max(32px,calc((100% - 900px)/2));scrollbar-width:thin}

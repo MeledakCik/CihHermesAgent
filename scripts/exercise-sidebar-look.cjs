@@ -83,6 +83,11 @@ module.exports=async function sidebarLook({win,js,until,send,delay}){
   const rows=await js('Array.from(document.querySelectorAll(".lib-open b")).map(b=>b.innerText)')
   assert.ok(rows.length>=4,'all chats listed: '+rows.length)
   assert.match(await js('document.querySelector(".lib-open span").innerText'),/^Diperbarui /)
+  // A long list scrolls inside the page (it once sat in the heading row and could not scroll). The window has a
+  // minimum height, so the list is made taller than the window instead.
+  await js('(()=>{const s=document.createElement("style");s.id="tall";s.textContent=".lib-list{min-height:2400px}";document.head.append(s)})()');await delay(200)
+  assert.ok(await js('(()=>{const l=document.querySelector(".lib");l.scrollTop=9999;return l.scrollTop>0&&l.getBoundingClientRect().bottom<=innerHeight+1})()'),'library scrolls')
+  await js('document.getElementById("tall").remove();document.querySelector(".lib").scrollTop=0')
   const typeIn=text=>js('(()=>{const i=document.querySelector(".lib-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(i,'+JSON.stringify(text)+');i.dispatchEvent(new Event("input",{bubbles:true}));return true})()')
   await typeIn('sepatu')
   await until(()=>js('document.querySelectorAll(".lib-open").length===1'),'search narrows the list')

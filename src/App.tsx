@@ -824,7 +824,7 @@ function App() {
         <UpdateNotice/>
       </Sidebar>
 
-      <main className={`main-area ${page === 'chat' ? 'chat-main' : ''}`}>
+      <main className={`main-area ${page === 'chat' ? 'chat-main' : page === 'library' ? 'library-main' : ''}`}>
         <header className="topbar">
           <div className="breadcrumbs"><IconButton label={ui.compact?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={ui.toggle}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
           <div className="topbar-actions">

@@ -4,6 +4,10 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.40.1
+
+- Halaman Semua chat sekarang bisa di-scroll sampai chat paling bawah.
+
 ### Cik Hermes 0.40.0
 
 - Halaman **Semua chat** menampilkan setiap chat di perangkat ini. Ada pencarian (Ctrl+F), tab Semua / Proyek ini / Ada file, keterangan “Diperbarui …”, dan menu Buka atau Hapus. Bisa dibuka dari sidebar atau lewat “Lihat semua” di bawah Terbaru.

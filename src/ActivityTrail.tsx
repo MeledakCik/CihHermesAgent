@@ -86,7 +86,7 @@ export function ActivityTrail({rows,latest,onTraining}:{rows:ActivityRow[];lates
   const failed=rows.filter(r=>r.state==='failed').length
   const running=rows.some(r=>r.state==='running')
   const extra=rows.length-files-commands
-  const title=[files&&files+' file',commands&&commands+' perintah',extra&&extra+' langkah'].filter(Boolean).join(' · ')
+  const title=[files&&'Mengedit '+files+' file',commands&&'menjalankan '+commands+' perintah',extra&&extra+' langkah lain'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())
   const open=choice??(running||(!rows[0].archived&&rows.length<=5))
   const single=rows.length===1
   return <section className="trace" aria-label="Aktivitas tugas">

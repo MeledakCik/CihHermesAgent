@@ -1,0 +1,91 @@
+/* Chat view: one readable column, answers as plain text, the user's turn as a bubble on the right,
+   work steps as quiet rows that fold away. Loaded last so it settles the older layered rules. */
+.chat-column{--chat-width:760px;--chat-text:color-mix(in srgb,var(--ink) 88%,var(--paper));--chat-quiet:color-mix(in srgb,var(--dim) 86%,var(--paper));--chat-code:color-mix(in srgb,var(--surface) 95%,var(--ink))}
+
+/* Never wider than the window: grid children shrink, long code scrolls inside its own block. */
+.chat-column .conversation-scroll{overflow-x:hidden;scrollbar-gutter:stable}
+.chat-column .message-list{width:min(var(--chat-width),100%);max-width:none;margin:0 auto;padding:26px 28px 40px;grid-template-columns:minmax(0,1fr);gap:26px}
+.chat-column .message,.chat-column .message-body{min-width:0;max-width:100%}
+.chat-column .chat-digest{width:min(var(--chat-width),calc(100% - 56px))}
+
+/* Assistant: no avatar, text uses the full column. */
+.chat-column .message.assistant{display:block}
+.chat-column .message.assistant>.message-avatar{display:none}
+.chat-column .message.assistant .message-meta{min-height:22px;margin:0 0 4px;gap:8px}
+.chat-column .message.assistant .message-meta b{font-size:12.5px;font-weight:600;color:var(--ink)}
+.chat-column .message.assistant .message-meta span{font-size:12px;color:var(--chat-quiet)}
+.chat-column .message.assistant .message-meta :is(button,.answer-export){opacity:0;transition:opacity .15s}
+.chat-column .message.assistant:is(:hover,:focus-within) .message-meta :is(button,.answer-export){opacity:.7}
+.chat-column .message.assistant .message-meta :is(button,.answer-export):is(:hover,:focus-visible){opacity:1}
+
+/* User: a rounded bubble on the right. */
+.chat-column .message.user{display:flex;justify-content:flex-end}
+.chat-column .message.user .message-body{flex:0 1 auto;max-width:min(80%,600px);margin-left:auto}
+.chat-column .message.user .user-text{padding:10px 15px;border:0;border-radius:18px 18px 6px 18px;background:var(--selected);color:var(--ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+
+/* Answer text. */
+.chat-column .markdown-body{color:var(--chat-text);font-size:14.5px;line-height:1.7;overflow-wrap:break-word;max-width:100%}
+.chat-column .markdown-body>:first-child{margin-top:0}
+.chat-column .markdown-body>:last-child{margin-bottom:0}
+.chat-column .markdown-body p{margin:0 0 12px}
+.chat-column .markdown-body :is(h1,h2,h3){color:var(--ink);font-family:inherit;letter-spacing:-.2px;margin:22px 0 8px}
+.chat-column .markdown-body h1{font-size:19px}.chat-column .markdown-body h2{font-size:16.5px}.chat-column .markdown-body h3{font-size:15px}
+.chat-column .markdown-body li{margin:3px 0}
+.chat-column .markdown-body code{padding:1.5px 6px;border:0;border-radius:6px;background:var(--chat-code);color:var(--ink);font:400 12.5px/1.5 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere;white-space:break-spaces}
+.chat-column .markdown-body pre{max-width:100%;margin:12px 0;padding:13px 15px;overflow-x:auto;border:1px solid var(--line2);border-radius:12px;background:var(--chat-code)}
+.chat-column .markdown-body pre code{padding:0;background:none;white-space:pre;overflow-wrap:normal;font-size:12.5px;line-height:1.6}
+.chat-column .markdown-body table{display:block;width:max-content;max-width:100%;overflow-x:auto;margin:12px 0;border-collapse:separate;border-spacing:0;border:1px solid var(--line2);border-radius:10px;font-size:13px}
+.chat-column .markdown-body :is(th,td){padding:7px 14px;border:0;border-bottom:1px solid var(--line2)}
+.chat-column .markdown-body tr:last-child td{border-bottom:0}
+.chat-column .markdown-body th{background:var(--chat-code);color:var(--ink);font-weight:600}
+.chat-column .markdown-body a{color:var(--blue)}
+
+/* Work steps: quiet one-line rows, a summary row that folds them. */
+.chat-column .trace{margin:2px 0 14px;font-size:13.5px;color:var(--chat-quiet)}
+.chat-column .trace-summary{color:var(--chat-quiet);font-weight:400!important;padding:5px 6px;margin-left:-6px}
+.chat-column .trace-summary .trace-fold{opacity:.7}
+.chat-column .trace ol{margin:2px 0 2px 13px;padding-left:14px;border-left:1px solid var(--line2)}
+.chat-column .trace-entry{padding:4px 6px;min-height:29px;color:var(--chat-quiet)}
+.chat-column .trace-label span{color:inherit}
+.chat-column .trace button:hover{color:var(--ink);background:var(--hover)}
+.chat-column .trace-entry .trace-fold{opacity:0}
+.chat-column .trace-entry:is(:hover,:focus-visible,[aria-expanded="true"]) .trace-fold{opacity:.8}
+.chat-column .trace-state{color:var(--chat-quiet)}
+.chat-column .trace li[data-state="ok"] .trace-state{opacity:.65}
+.chat-column .trace-panel{border-color:var(--line2);background:var(--chat-code);border-radius:12px}
+.chat-column .trace-bar{background:transparent;border-color:var(--line2)}
+.chat-column .work-steps{color:var(--chat-quiet);font-size:13.5px}
+
+/* Computer and plan steps match the work rows. */
+.chat-column .task-plan{max-width:100%;color:var(--chat-quiet)}
+.chat-column .task-plan .plan-title button{color:var(--chat-quiet);font-weight:400;font-size:13.5px}
+.chat-column .task-plan .plan-title button:hover{color:var(--ink)}
+.chat-column .task-plan li{color:var(--chat-quiet);font-size:13.5px}
+.chat-column .task-plan li span{min-width:0;overflow-wrap:anywhere}
+
+/* Errors read as a note, not an alarm. */
+.chat-column .message-body .error-box{border-radius:12px;font-size:13.5px}
+
+/* Composer: one rounded box, same width as the answers; the blue focus glow stays. */
+.chat-column .composer-area{padding:6px 28px 14px;border-top:0}
+.chat-column .composer-wrap{width:min(var(--chat-width),100%);padding:12px 12px 9px 16px;border-radius:22px;border-color:var(--edge);background:var(--surface)}
+.chat-column .composer-wrap:focus-within{border-color:color-mix(in srgb,var(--blue) 55%,var(--edge));box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 14%,transparent),0 8px 26px #0000001f}
+.chat-column .composer-wrap textarea{min-height:46px;padding:2px 2px 6px;font-size:14.5px;line-height:1.55}
+.chat-column .composer-controls{gap:4px}
+.chat-column .composer-controls :is(.app-select-trigger,.options-trigger,.attach-file,.voice-input-button){border-radius:999px;color:var(--chat-quiet);font-size:13px}
+.chat-column .composer-controls :is(.app-select-trigger,.options-trigger,.attach-file,.voice-input-button):hover{color:var(--ink);background:var(--hover)}
+.chat-column .composer-controls .mode-pill{height:30px;padding:0 11px;border-radius:999px;border-color:var(--edge);background:transparent;color:var(--ink);font-size:12.5px}
+.chat-column .composer-controls .send-button{width:34px;height:34px;flex-basis:34px;border-radius:50%;background:var(--blue);color:var(--paper)}
+.chat-column .composer-controls .send-button:disabled{background:var(--hover);color:var(--chat-quiet)}
+.chat-column .composer-controls .send-button.stop-button{background:var(--ink);color:var(--paper)}
+.chat-column .mcp-scope-note{width:min(var(--chat-width),100%);margin-inline:auto}
+
+@container (max-width:560px){
+  .chat-column .message-list{padding:18px 14px 28px}
+  .chat-column .message.user .message-body{max-width:92%}
+  .chat-column .composer-area{padding-inline:12px}
+}
+@media (max-width:700px){
+  .chat-column .message-list{padding:18px 14px 28px}
+  .chat-column .composer-area{padding-inline:12px}
+}

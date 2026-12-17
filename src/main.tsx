@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import './studio.css'
 import './pages.css'
+import './chat.css'
 import {ScreenGuard} from './AppHealth.tsx'
 import {report} from './problems.ts'
 

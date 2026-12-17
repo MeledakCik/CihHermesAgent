@@ -37,6 +37,7 @@ import {Studio, ExportAnswer} from './Studio'
 import { PanelLeft, PanelRight, Pencil, RotateCw, Paperclip, ListChecks } from 'lucide-react'
 import './workbench.css'
 import {Sidebar} from './Sidebar'
+import {ConfirmHost,askConfirm} from './ConfirmDialog'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
 import {flushSync} from 'react-dom'
@@ -701,7 +702,8 @@ function App() {
   }
 
   const removeConversation = async (id: string) => {
-    if (!window.confirm('Hapus percakapan ini dari perangkat?')) return
+    const chat = conversations.find(item => item.id === id)
+    if (!await askConfirm({title:'Hapus chat ini?',text:(chat?.title?'“'+chat.title.slice(0,80)+'” ':'')+'akan dihapus dari perangkat ini dan tidak bisa dikembalikan.',confirm:'Hapus',danger:true})) return
     try {
       await window.hermes.deleteConversation(id)
       chatDrafts.current.delete(id)
@@ -807,6 +809,7 @@ function App() {
 
   return (
     <div className={'app-shell'+(ui.compact?' folded':'')}>
+      <ConfirmHost/>
       {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()}]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
       <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
@@ -1341,7 +1344,7 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
   },[])
   const ready=state?.model==='ready'
   const download=()=>{setNote('');void window.hermes.voiceDownload().then(value=>{setState(value);if(value.error)setNote(value.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
-  const remove=()=>{if(!window.confirm('Hapus model suara dari PC ini? Fitur suara mati sampai model diunduh lagi.'))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
+  const remove=async()=>{if(!await askConfirm({title:'Hapus model suara?',text:'Fitur suara mati sampai model diunduh lagi.',confirm:'Hapus',danger:true}))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
   const wake=state?.wake==='listening'?'Sedang mendengarkan “Hai Cik”.'
     :state?.wake==='unsupported'?'Pengenal suara Windows tidak tersedia di PC ini.'
     :state?.wake==='no-microphone'?'Mikrofon tidak ditemukan.'

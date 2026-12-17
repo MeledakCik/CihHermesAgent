@@ -1,0 +1,17 @@
+.confirm-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#05080d8c;backdrop-filter:blur(2px);animation:confirm-fade .12s ease-out}
+.confirm-box{width:min(400px,100%);padding:20px 20px 16px;border:1px solid var(--edge);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 24px 60px #0008;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif;animation:confirm-pop .14s ease-out}
+.confirm-head{display:flex;gap:12px;align-items:flex-start}
+.confirm-icon{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,#e5484d 16%,transparent);color:#ff8a8d}
+.confirm-box h2{margin:5px 0 0;font-size:15.5px;font-weight:600;letter-spacing:-.1px}
+.confirm-box p{margin:6px 0 0;color:var(--dim);font-size:13.5px}
+.confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.confirm-actions button{min-width:84px;height:34px;padding:0 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:550;cursor:pointer}
+.confirm-cancel{border:1px solid var(--edge);background:transparent;color:var(--ink)}
+.confirm-cancel:hover{background:var(--hover)}
+.confirm-ok{border:0;background:var(--blue);color:var(--paper)}
+.confirm-ok.danger{background:#e5484d;color:#fff}
+.confirm-ok.danger:hover{background:#f05b60}
+.confirm-actions button:focus-visible{outline:2px solid color-mix(in srgb,var(--blue) 75%,transparent);outline-offset:2px}
+@keyframes confirm-fade{from{opacity:0}}
+@keyframes confirm-pop{from{opacity:0;transform:translateY(6px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.confirm-backdrop,.confirm-box{animation:none}}

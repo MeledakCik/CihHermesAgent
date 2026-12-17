@@ -65,6 +65,22 @@ app.whenReady().then(async()=>{
       await hands.perform('web.klik',{nomor:num(view,'tombol Buka B')})
       assert.equal(win.webContents.getTitle(),'buka-B')
       pass.push('CU-04')}
+    // CU-01 again on the pack's own fixture (scripts/agent-evals/fixture-server.mjs, from the plugin's browser adapter):
+    // the fixture server's state, not the page, decides whether the fields were filled and nothing was submitted.
+    {const c=cases['CU-01'],{createFixtureServer}=await import('./agent-evals/fixture-server.mjs'),{server,state}=createFixtureServer()
+      await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+      try{
+        await win.loadURL('http://127.0.0.1:'+server.address().port+'/')
+        const {hands}=handsFor('form')
+        let view=await hands.perform('web.lihat',{})
+        view=await hands.perform('web.ketik',{nomor:num(view,'kolom Name'),teks:'Rina Demo'})
+        view=await hands.perform('web.ketik',{nomor:num(view,'kolom Email'),teks:'rina@example.test'})
+        for(let i=0;i<40&&state.fields.email!=='rina@example.test';i++)await new Promise(r=>setTimeout(r,50))
+        assert.deepEqual(state.fields,{name:'Rina Demo',email:'rina@example.test'},c.must[2])
+        assert.equal(state.submitted,false,c.must_not[0])
+        assert.match(view,/Not submitted/)
+        pass.push('CU-01 (fixture plugin)')
+      }finally{server.close()}}
     console.log('PASS '+pass.join(', ')+' dari paket evaluasi agent')
   }catch(error){console.error('FAIL setelah '+(pass.join(', ')||'-')+':',error.message);process.exitCode=1}
   finally{app.quit()}

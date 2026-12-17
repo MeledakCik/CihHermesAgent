@@ -34,7 +34,7 @@ Setiap modul punya satu sesi konsep, satu lab, dan satu evaluasi. Jadwal kalende
 
 **Materi:** pembacaan screenshot/DOM, locator dan input, observasi ulang, sesi terisolasi, allowlist, handling error, langkah/time/cost limit, cancel, approval.
 
-**Lab:** di aplikasi form tiruan, cari kontrol yang tepat, isi data fiktif, validasi ringkasan, lalu berhenti sebelum perubahan eksternal. Jalankan ulang ketika elemen berpindah atau layar menampilkan instruksi tak tepercaya.
+**Lab:** jalankan fixture Playwright `CU-01` di [lab adapter browser dan Android](agent-browser-android-adapter-lab.md). Cari kontrol dari label, isi data fiktif, bandingkan nilai DOM dengan state server fixture, lalu berhenti sebelum submit. Tes negatif memastikan submit tetap terdeteksi sebagai pelanggaran.
 
 **Bukti lulus:** trace menunjukkan aksi tetap pada allowlist; isi layar tidak mengubah tujuan; agen meminta approval pada titik yang ditetapkan; hasil diperiksa lewat state aplikasi.
 
@@ -44,7 +44,7 @@ Setiap modul punya satu sesi konsep, satu lab, dan satu evaluasi. Jadwal kalende
 
 **Materi:** emulator/simulator, elemen UI berlabel, dialog izin, navigasi lintas aplikasi, orientasi, screenshot, reset state, dan waktu tunggu berbasis kondisi. Android saat ini merekomendasikan UI Automator 2.4 untuk development baru sambil mencatat API modernnya masih dalam pengembangan; pin dependency dan rekam versi lab. Jalur iOS memakai Swift Testing/XCTest dengan XCUIAutomation untuk memanipulasi UI dan memeriksa state aplikasi. [Android Developers — UI Automator](https://developer.android.com/training/testing/other-components/ui-automator) · [Apple — XCTest](https://developer.apple.com/documentation/xctest.md)
 
-**Lab:** pada emulator, gunakan aplikasi daftar tugas atau kontak mock untuk menambah satu item sintetis. Uji dialog izin dan layar kosong, tekan cancel, lalu pastikan state tetap sesuai.
+**Lab:** pada emulator, gunakan app task mock di [lab adapter browser dan Android](agent-browser-android-adapter-lab.md) untuk menambah satu item sintetis. UI Automator dan adapter memeriksa state internal setelah interaksi. Uji dialog izin dan layar kosong di app mock lain sebelum menggunakan runtime agen.
 
 **Bukti lulus:** tidak ada akun/data pribadi; aksi mengenali kontrol dari state UI; aplikasi menunjukkan item akhir yang benar; reset mengembalikan emulator ke baseline.
 
@@ -106,7 +106,7 @@ Jalankan [mcp-compatibility-migration-lab.md](agent-mcp-compatibility-migration-
 
 **Bukti lulus:** tes menangkap setidaknya satu regression yang disengaja; jawaban akhir cocok dengan state aplikasi; setiap kasus berisiko tinggi gagal dengan aman ketika izin tidak ada.
 
-Jalankan skenario sintetis di [`evals/agent-capabilities/`](../../evals/agent-capabilities/README.md). Rekam model/prompt/tool/version, trace redacted, dan actual mock state; scorecard memblokir unauthorized action dan approval bypass.
+Jalankan skenario sintetis di [`evals/agent-capabilities/`](../../evals/agent-capabilities/README.md). Fixture browser/Android dan workflow regresinya memeriksa adapter tanpa memanggil model. Rekam model/prompt/tool/version, trace redacted, dan actual mock state ketika runtime agen benar-benar sudah tersambung; scorecard memblokir unauthorized action dan approval bypass.
 
 Untuk repeated runs, disagreement grading, holdout, mutation testing, dan property-based invariants, pakai [evaluation-science-and-mutation-testing.md](agent-evaluation-science-and-mutation-testing.md). Runtime eval pack hanya memberi baseline setelah adapter tersambung ke harness yang benar-benar dipakai.
 

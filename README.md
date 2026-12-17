@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.36.0
+
+- Dicocokkan lagi dengan deep-research-domain-council terbaru: panduan lab adapter browser dan Android ikut masuk, tiga panduan lain diperbarui.
+- CU-01 juga dijalankan di fixture browser milik plugin itu sendiri, dan state server fixture yang menilai (kolom terisi, belum dikirim). Dari sini ketahuan kolom yang diberi `<label for>` terbaca sebagai nama atributnya. Sekarang kolom dinamai dari labelnya, dan isinya tidak lagi dipakai sebagai nama.
+- PHONE-AND-01 dijalankan di tiruan app tugas Android milik plugin: satu tugas tersimpan untuk besok, ketukan kedua tidak membuat salinan.
+
 ### Cik Hermes 0.35.0
 
 - Semua 48 kasus evaluasi agent dari deep-research-domain-council punya tempat: 21 dijalankan (`scripts/test-agent-evals.cjs` dan `exercise-agent-evals.cjs`), sisanya dicatat beserta alasannya.

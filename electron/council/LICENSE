@@ -1,7 +1,7 @@
 MIT License
 
 Copyright (c) kasyaf-anugrah (deep-research-domain-council: skills, checkpoint_core.py, notes_core.py)
-Copyright (c) 2026 Ival Ramzi Haikal (Hermes plugin tools; agent-*.md training pack and scripts/agent-evals/cases.jsonl, deep-research-domain-council 17.34.0)
+Copyright (c) 2026 Ival Ramzi Haikal (Hermes plugin tools; agent-*.md training pack, scripts/agent-evals/cases.jsonl and fixture-server.mjs, deep-research-domain-council 17.34.0)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

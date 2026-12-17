@@ -4,6 +4,7 @@ const {spawn,spawnSync}=require('node:child_process')
 const {stripVTControlCharacters}=require('node:util')
 const {terminalEnv}=require('./project-terminal.cjs')
 const {preview}=require('./workspace-tools.cjs')
+const {hasKey}=require('./redact.cjs')
 
 const choices={test:['test','test:unit','test:all'],check:['check','typecheck','lint'],build:['build'],lint:['lint'],typecheck:['typecheck'],'test:unit':['test:unit'],'test:all':['test:all']}
 function terminalIntent(text){
@@ -14,9 +15,11 @@ function terminalIntent(text){
   if(task)return {name:({uji:'test',tes:'test',periksa:'check',cek:'check'})[task[1]]||task[1]}
   return null
 }
+// The lines inside a private key carry no name, only 64 characters of base64. A plain hex checksum is fine.
+const keyBody=line=>/^\s*(?:[A-Za-z\d+/]{64}|MI[A-Za-z\d+/]{40,})={0,2}\s*$/.test(line)&&!/^\s*[a-f\d]{64}\s*$/i.test(line)
 function cleanLine(text){
   const stripped=stripVTControlCharacters(text.slice(0,12000))
-  if(/password|passwd|api[_ -]?key|auth[_ -]?token|secret|bearer |cookie|private key|authorization:|https?:\/\/\S+@|sk-[\w-]{12,}|gh[pousr]_\w{10,}|eyJ[\w-]{16,}\./i.test(stripped))return '[baris sensitif disamarkan]'
+  if(/password|passwd|api[_ -]?key|auth[_ -]?token|secret|bearer |cookie|private key|authorization:|https?:\/\/\S+@|\bsk-(?=[\w-]*\d)[\w-]{12,}|gh[pousr]_\w{10,}|eyJ[\w-]{16,}\./i.test(stripped)||hasKey(stripped)||keyBody(stripped))return '[baris sensitif disamarkan]'
   // oxlint-disable-next-line no-control-regex
   return stripped.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,1500)
 }

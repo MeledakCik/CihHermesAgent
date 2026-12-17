@@ -1,6 +1,6 @@
 // Questions about things that change (prices, news, versions, schedules) are looked up on the web first. What was
 // found is kept in the project's research cache and given to the model as data, with its sources.
-const {auditText}=require('./security.cjs')
+const {auditText,auditContent}=require('./security.cjs')
 const {fetchPage}=require('./toolkit.cjs')
 const web=require('./web-search.cjs')
 const changing=/\b(?:terbaru|terkini|ter-?update|hari ini|sekarang|saat ini|minggu ini|bulan ini|tahun ini|besok|kemarin|barusan|harga|kurs|cuaca|berita|jadwal|skor|klasemen|rilis|dirilis|versi|latest|newest|current|price|news|release|20(?:2[5-9]|3\d))\b/i
@@ -57,7 +57,7 @@ async function gather({query,search=web.search,learning,signal,activity=()=>{},p
   // Headlines carry the newest facts and their date. Their links go through Google, so the pages are not opened.
   const read=[...news.slice(0,5).map(row=>({title:row.title.slice(0,160),url:row.url.slice(0,600),text:row.date?'Judul berita, terbit '+row.date:'Judul berita'})),...opened]
   signal.throwIfAborted()
-  const rows=read.filter(row=>row.text&&!auditText(row.text).suspicious)
+  const rows=read.filter(row=>row.text&&!auditContent(row.text).suspicious)
   if(!rows.length)return null
   await learning.remember(key,packed(rows))
   return {query,at:now(),rows,cached:false}

@@ -1,4 +1,5 @@
 const crypto = require('node:crypto')
+const { redactCredentialText } = require('./redact.cjs')
 
 const DEFAULT_TOOLS = [
   { name:'browser.open', kind:'browser', description:'Buka alamat HTTPS dalam profil browser proyek.', reusable:true },
@@ -125,8 +126,10 @@ function createToolRegistry({ readLocalJson, writeLocalJson, file }) {
 
   async function addLesson(workspacePath, lesson) {
     if (!lesson || typeof lesson.pattern !== 'string' || typeof lesson.instruction !== 'string') throw new Error('Lesson tidak lengkap.')
+    // A lesson can be synced to the account, so a key that was typed in the request stays out.
+    const [pattern, instruction] = [lesson.pattern, lesson.instruction].map(text => redactCredentialText(text))
     return persistMutator(store => {
-      const clean = { id:crypto.randomUUID(), workspacePath:String(workspacePath||'').slice(0,1024), pattern:lesson.pattern.slice(0,500), instruction:lesson.instruction.slice(0,2000), success:lesson.success === true, confidence:lesson.success === true ? 0.7 : 0.4, status:lesson.success === true ? 'approved' : 'review', uses:0, updatedAt:Date.now() }
+      const clean = { id:crypto.randomUUID(), workspacePath:String(workspacePath||'').slice(0,1024), pattern:pattern.slice(0,500), instruction:instruction.slice(0,2000), success:lesson.success === true, confidence:lesson.success === true ? 0.7 : 0.4, status:lesson.success === true ? 'approved' : 'review', uses:0, updatedAt:Date.now() }
       store.lessons = [clean, ...store.lessons.filter(item => !(item.workspacePath === clean.workspacePath && item.pattern === clean.pattern))].slice(0,1000)
     })
   }

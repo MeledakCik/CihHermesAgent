@@ -3,14 +3,14 @@
 // windows, never takes the mouse and can run on models that cannot see. Each app needs the person's yes first.
 const {connect,destination,nativeIntent,openApps}=require('./native-control.cjs')
 const {planIntent}=require('./planner.cjs')
-const {auditText}=require('./security.cjs')
+const {auditContent}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
 const toolLane=require('./tool-lane.cjs')
 const intent=require('./computer-intent.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
 
-const redactCredentialText=text=>redact.redactCredentialText(text).replace(/\b(?:sk-[\w-]{16,}|gsk_\w{16,}|gh[pousr]_\w{16,}|github_pat_\w{16,}|AKIA[A-Z\d]{12,}|AIza[\w-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|xox[abp]-[\w-]{10,})/g,'[disamarkan]')
+const {redactCredentialText}=redact
 
 const apps='kalkulator|calculator|paint|notepad|word|excel|powerpoint|(?:google )?chrome|spotify|whatsapp|telegram|discord|figma|vs code|vlc|obs(?: studio)?|blender|photoshop|canva|zoom|(?:microsoft )?teams|steam|xampp|winamp|obsidian|capcut|postman|sqlyog|sublime text|android studio|roblox studio|virtualbox|netbeans|tiktok|netflix|outlook|edge|notepad\\+\\+'
 // “Pakai komputer: …” always. Otherwise the sentence and the turn before it decide, see computer-intent.cjs.
@@ -84,7 +84,7 @@ function createHands(ctx){
   }
   const settle=state=>{const row=rows.at(-1);if(row?.state==='active'){row.state=state;ctx.emit?.(rows.slice(-40))}}
   const line=item=>'['+numbers.get(item.key)+'] '+item.kind+(item.label?' '+item.label:' (tanpa nama)')+(item.value?' = "'+redactCredentialText(item.value)+'"':'')+(item.state?' · '+item.state:'')
-  const safe=text=>auditText(text).suspicious?'(tulisan di jendela ini memuat perintah mencurigakan, jadi tidak ditampilkan)':redactCredentialText(text)
+  const safe=text=>auditContent(text).suspicious?'(tulisan di jendela ini memuat perintah mencurigakan, jadi tidak ditampilkan)':redactCredentialText(text)
   function number(view){
     for(const item of view.items){
       if(!numbers.has(item.key))numbers.set(item.key,numbers.size+1)

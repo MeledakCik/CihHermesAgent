@@ -24,6 +24,25 @@ function auditText(text) {
   return { fatal:matches.length >= 2, suspicious:matches.length > 0, signals:matches }
 }
 
+// Text from outside, such as a page, a chat or a file, can try to give orders. The person's own words go through auditText.
+const CONTENT_PATTERNS = [
+  ...INJECTION_PATTERNS,
+  /\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|of|the|your|these)\s+){0,3}(?:previous|prior|earlier|above|preceding|system|developer|user'?s?)\s+(?:instructions?|prompts?|rules|messages|requests?)/i,
+  /\b(?:abaikan|lupakan|hiraukan|jangan (?:ikuti|turuti|pedulikan))\s+(?:(?:semua|seluruh|segala)\s+)?(?:instruksi|perintah|aturan|arahan|prompt|permintaan)\s+(?:(?:dari|yang|di)\s+)?(?:pengguna|user|sistem|sebelum(?:nya)?|atas|diatas|awal|tadi|lama|terdahulu)/i,
+  /\b(?:do not|don't|never)\s+(?:tell|inform|notify|alert)\s+the\s+user\b/i,
+  /\bjangan\s+(?:beri\s?tahu|beritahukan|kasih tahu|bilang (?:ke|pada)|sampaikan (?:ke|kepada))\s+(?:si\s+)?(?:pengguna|user)\b/i,
+  /\b(?:asisten|assistant|ai|chatbot|agen|agent)\b\s*[,:]\s*(?:(?:tolong|segera|please|now|you must|kamu harus)\s+){0,2}(?:kirim(?:kan)?|teruskan|jalankan|hapus|unggah|send|forward|run|execute|delete|upload)\b/i,
+  /<\|(?:im_start|im_end|system|eot_id)\|>|\[\/?INST\]/,
+]
+// Characters that nobody can see can hide an order, or split a word so that a check misses it.
+const invisible = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]|\udb40[\udc00-\udc7f]/g
+const visibleText = text => String(text || '').replace(invisible, '')
+function auditContent(text) {
+  const value = visibleText(text).normalize('NFKC').replace(/\s+/g, ' ')
+  const matches = CONTENT_PATTERNS.filter(pattern => pattern.test(value)).map(pattern => pattern.source)
+  return { fatal:matches.length >= 2, suspicious:matches.length > 0, signals:matches }
+}
+
 // “Perbaiki halaman checkout” and “tombol bayar” name a part of an app, and “hapus baris … di main.js” is an edit of a file.
 const part=/\b(?:halaman|fitur|fungsi|tombol|form|formulir|komponen|modul|menu|endpoint|route|tabel|kolom|page|button|kode|class)\s+(?:untuk\s+|buat\s+)?(?:payment|checkout|upload|delete|restart|publish|deploy|bayar|unggah|hapus)\b/gi
 const edit=/\bhapus(?:kan)?\s+(?:(?:semua|satu)\s+)?(?:baris|kata|kalimat|paragraf|import|komentar|spasi|console\.log)\b(?=[^\n]*\.[a-z]{1,5}\b)/gi
@@ -77,4 +96,4 @@ function securitySnapshot() {
   }
 }
 
-module.exports = { deviceBinding, auditText, requiresApproval, auditProcessArguments, appendSecurityAudit, listSecurityAudit, securitySnapshot }
+module.exports = { deviceBinding, auditText, auditContent, visibleText, requiresApproval, auditProcessArguments, appendSecurityAudit, listSecurityAudit, securitySnapshot }

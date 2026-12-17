@@ -1,12 +1,12 @@
 // Does a task on the person's Android phone by itself: read the screen, choose one step, do it, read again.
 // It reads the screen's layout (texts and buttons with their places) instead of pictures, so models that cannot see
 // work too. The phone needs the person's yes once per task; money, passwords and the lock screen stay theirs.
-const {auditText}=require('./security.cjs')
+const {auditContent}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
 
-const secretText=text=>redact.redactCredentialText(String(text||'')).replace(/\b(?:sk-[\w-]{16,}|gsk_\w{16,}|gh[pousr]_\w{16,}|AIza[\w-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+)/g,'[disamarkan]')
+const secretText=redact.redactCredentialText
 
 // Banking, e-wallets and password managers are never controlled. The person does those themselves.
 // One part of the package name is enough, because these apps are published under many prefixes.
@@ -110,7 +110,7 @@ function createHands(ctx){
   const show=(key,label,state='active')=>{for(const row of rows)if(row.state==='active')row.state='done';rows.push({key,label,state});ctx.emit?.(rows.slice(-40))}
   const settle=state=>{const row=rows.at(-1);if(row?.state==='active'){row.state=state;ctx.emit?.(rows.slice(-40))}}
   const line=item=>'['+numbers.get(item.key)+'] '+item.kind+(item.label?' '+item.label:' (tanpa nama)')+(item.secret?' (sandi)':item.value?' = "'+secretText(item.value)+'"':'')+(item.state?' · '+item.state:'')
-  const safe=text=>auditText(text).suspicious?'(tulisan di layar ini memuat perintah mencurigakan, jadi tidak ditampilkan)':secretText(text)
+  const safe=text=>auditContent(text).suspicious?'(tulisan di layar ini memuat perintah mencurigakan, jadi tidak ditampilkan)':secretText(text)
   const name=pkg=>Object.entries(appNames).find(([,p])=>p===pkg)?.[0]||pkg
   const full=view=>safe('Aplikasi: '+name(view.pkg)+(view.text?'\nTulisan: '+view.text:'')+'\nElemen:\n'+(view.items.slice(0,110).map(line).join('\n')||'(tidak ada yang bisa diketuk)')+(view.items.length>110?'\n… '+(view.items.length-110)+' elemen lain. Gulir untuk melihatnya.':''))
   function difference(before,now){

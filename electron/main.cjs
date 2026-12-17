@@ -489,16 +489,10 @@ if (hasSingleInstanceLock) {
 const initialAuthCallback = process.argv.map(validAuthCallback).find(Boolean)
 
 async function readLocalJson(filePath, fallback) {
-  try {
-    const content = await fs.readFile(filePath)
-    const decoded = (await safeStorage.isAsyncEncryptionAvailable())
-      ? (await safeStorage.decryptStringAsync(content)).result
-      : content.toString('utf8')
-    return JSON.parse(decoded)
-  } catch (error) {
-    if (error.code === 'ENOENT') return fallback
-    throw new Error(`Data lokal ${path.basename(filePath)} tidak dapat dibaca.`)
-  }
+  // A file that cannot be decrypted or parsed is kept aside as *.rusak-<time>, so the app starts fresh instead of failing every time.
+  return require('./local-json.cjs').readOrSetAside({ fs, filePath, fallback,
+    decode: async content => (await safeStorage.isAsyncEncryptionAvailable()) ? (await safeStorage.decryptStringAsync(content)).result : content.toString('utf8'),
+    onSetAside: name => console.warn('Local data set aside as ' + name) })
 }
 
 async function writeLocalJson(filePath, value) {

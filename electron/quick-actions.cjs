@@ -26,12 +26,24 @@ const step=value=>value===undefined?10:Math.max(1,Math.min(100,Number(value)))
 function quickIntent(text,{loose=false}={}){
   if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
   const q=clean(text)
+    .replace(/^(?:boleh |bantu dong,? |siap,? |dong,? )+(?:tolong |coba )?/,'')
+    .replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|pengen|pengin|ingin) (?=(?:buka(?:in)?|pakai|pake|putar|ganti|cek|lihat) )/,'')
+    .replace(new RegExp('^(?:pake|pakai) (?='+program+'$)'),'buka ')
+    .replace(/^lanjut(?:kan)? ke (?=(?:lagu|musik|video) (?:selanjutnya|berikutnya)$)/,'')
   if(!q||!loose&&!q.includes(' ')&&!(/^(?:mute|unmute|screenshot)$/.test(q)&&(q==='screenshot'||/\s/.test(text.trim()))))return null
   const test=(pattern)=>new RegExp('^(?:'+pattern+')$').exec(q)
   const sound='(?:(?:volume|volum|vol)(?:nya)?(?: (?:suara|pengeras suara(?:nya)?|speaker(?:nya)?|(?:laptop|pc|komputer)(?:nya|ku)?|musik))?|suara(?:nya)?)(?: saya| ku)?',light='(?:kecerahan(?:nya)?(?: layar(?:nya)?)?|brightness|cahaya layar)',amount='(?:\\s+'+percent+')?'
   const wifi='(?:wi-?fi|wlan)',media='(?:musik|music|lagu|video|media|spotify)(?:nya)?'
   const much='(?:banget |bgt )?,?\\s*(?:tolong |coba )?'
+  const bit='(?:\\s+(?:dikit|sedikit|dikit aja|lagi))?(?:\\s+(?:dong|ya|aja|deh))?'
+  const up='(?:naikkan|naikin|naikan|gedein|gedekan|kencengin|kencangkan|besarkan|besarin|keraskan|kerasin|tambah|tambahkan|turn up)',down='(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin|kurangi|kurangin|turn down)'
+  const blue='(?:bluetooth|bt)'
   let m
+  if(test('(?:matikan|matiin|nonaktifkan|turn off)\\s+'+blue+'|'+blue+'\\s+(?:off|mati|matiin|matikan)'))return {op:'bluetooth',mode:'off'}
+  if(test('(?:nyalakan|nyalain|hidupkan|idupin|aktifkan|turn on)\\s+'+blue+'|'+blue+'\\s+(?:on|nyala|nyalain|nyalakan)'))return {op:'bluetooth',mode:'on'}
+  if(test('(?:cek|check|lihat|status)\\s+'+blue+'|'+blue+'\\s+(?:status|nyala (?:ga|gak|nggak|tidak)|nyala apa (?:ga|gak|nggak|tidak|mati))'))return {op:'bluetooth',mode:'status'}
+  if((m=test('(?:'+up+'|'+down+')\\s+'+sound+'\\s+(?:jadi(?:in|kan)?|menjadi|ke|sampai)\\s+'+percent+bit)))return {op:'volume',mode:'set',value:level(m[1])}
+  if((m=test(sound+'(?:\\s+(?:di|nya))?\\s+('+up+'|'+down+')'+amount+bit)))return {op:'volume',mode:new RegExp('^'+up+'$').test(m[1])?'up':'down',value:step(m[2])}
   if(test('(?:suara|volume|musik)(?:nya)?\\s+(?:ke)?(?:kencengan|kencangan|berisik|keras(?:an)?|kegedean|kekencengan|kekencangan|kekerasan)\\s*'+much+'(?:turun(?:in|kan)|kecil(?:in|kan)|pelan(?:in|kan)|kurang(?:in|i))'))return {op:'volume',mode:'down',value:10}
   if(test('(?:suara|volume|musik)(?:nya)?\\s+(?:ke(?:kecilan|pelanan|pelan)|pelan|kecil|ga(?:k)? kedenger\\w*)\\s*'+much+'(?:naik(?:in|kan)|gede(?:in|kan)|besar(?:in|kan)|keras(?:in|kan)|kenceng(?:in|kan))'))return {op:'volume',mode:'up',value:10}
   if(test('(?:layar|kecerahan)(?:nya)?\\s+(?:ke)?(?:gelapan|gelap|redup(?:an)?)\\s*'+much+'(?:terang(?:in|kan)|naik(?:in|kan)|cerah(?:in|kan))'))return {op:'brightness',mode:'up',value:10}
@@ -112,14 +124,14 @@ async function native(args){
   try{data=JSON.parse(out)}catch{throw Error('Aksi Windows tidak memberi jawaban.')}
   return data
 }
-const radio=state=>`$ErrorActionPreference='Stop'
+const radio=(state,kind='WiFi')=>`$ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1'})[0]
 function Wait($op,[type]$t){$task=$asTask.MakeGenericMethod($t).Invoke($null,@($op));$task.Wait(-1)|Out-Null;$task.Result}
 [Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime]|Out-Null
 $access=Wait ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])
 $radios=Wait ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
-$wifi=$radios|?{$_.Kind -eq 'WiFi'}|Select-Object -First 1
+$wifi=$radios|?{$_.Kind -eq '${kind}'}|Select-Object -First 1
 $result=''
 if($wifi -and '${state}' -ne ''){$result="$(Wait ($wifi.SetStateAsync('${state}')) ([Windows.Devices.Radios.RadioAccessStatus]))"}
 @{access="$access";found=[bool]$wifi;state="$($wifi.State)";result=$result}|ConvertTo-Json -Compress`
@@ -196,6 +208,17 @@ async function runQuick(action,options={}){
     if(data.state!=='On')return 'Wi-Fi sedang mati.'
     const ssid=await (options.network||network)()
     return ssid?'Wi-Fi menyala dan tersambung ke **'+ssid+'**.':'Wi-Fi menyala tapi belum tersambung ke jaringan.'
+  }
+  if(action.op==='bluetooth'){
+    const script=options.powershell||powershell
+    const out=await script(radio(action.mode==='on'?'On':action.mode==='off'?'Off':'','Bluetooth'))
+    let data
+    try{data=JSON.parse(String(out).trim())}catch{throw Error('Status Bluetooth tidak terbaca.')}
+    if(!data.found)throw Error('PC ini tidak punya Bluetooth yang bisa diatur.')
+    if(data.access!=='Allowed'||data.result&&data.result!=='Allowed')throw Error('Windows menolak mengubah Bluetooth. Buka Pengaturan → Privasi → Radio lalu izinkan aplikasi desktop.')
+    if(action.mode==='off')return 'Bluetooth dimatikan.'
+    if(action.mode==='on')return 'Bluetooth dinyalakan.'
+    return data.state==='On'?'Bluetooth sedang menyala.':'Bluetooth sedang mati.'
   }
   if(action.op==='song'){
     const apps=await startApps(options.apps)

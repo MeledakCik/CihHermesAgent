@@ -368,10 +368,24 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       async cloudCheck(token){
         if(!owner||!token)throw Error('Masuk terlebih dahulu.')
         const s=await load()
-        const res=await request('https://cikharmes-be.vercel.app/api/tools?project='+s.key,{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(16000)})
-        if(res.status===404)throw Error('Server belum memakai penyimpanan tool yang baru.')
+        if(!s.cloud||!s.enabled||(await consent.get()).paused)throw Error('Sinkronisasi proyek dinonaktifkan.')
+        const headers={authorization:'Bearer '+token,'content-type':'application/json'}
+        const options={headers,redirect:'error',signal:AbortSignal.timeout(16000)}
+        const readMemory=syncMemory.enabled(s)
+        const [res,archive]=await Promise.all([
+          request('https://cikharmes-be.vercel.app/api/tools?project='+s.key,options),
+          readMemory?request('https://cikharmes-be.vercel.app/api/training',{...options,method:'POST',body:JSON.stringify({project:s.key,readMemory:true,trials:[]})})
+            .then(r=>r.ok?r.json():null).then(r=>r?.data).catch(()=>null):null
+        ])
         if(!res.ok)throw Error('Cloud belum bisa dibaca. Periksa koneksi lalu coba lagi.')
-        return toolSync.received((await res.json()).data,now())
+        const data=(await res.json()).data
+        if(data?.storage!=='turso'||!Array.isArray(data?.runs)||!Array.isArray(data?.tools)||!Array.isArray(data?.results))throw Error('Data cloud belum lengkap.')
+        const current=await load()
+        if(current.key!==s.key||!current.cloud||!current.enabled||(await consent.get()).paused)throw Error('Proyek atau izin berubah. Periksa kembali.')
+        const memory=!readMemory||!syncMemory.enabled(current)?'off':archive?.storage!=='turso'?'unknown':
+          !archive.memory?'empty':typeof archive.memory.revision!=='string'||!archive.memory.revision||!Number.isSafeInteger(archive.memory.at)?'unknown':
+          current.stamp?.revision===archive.memory.revision?'verified':'different'
+        return {...toolSync.received(data,now()),memory,memoryAt:['verified','different'].includes(memory)?Number(archive.memory.at)||0:0}
       },
       async allowsMcpTools(){return (await load()).mcpTools===true},
       async toolsOff(){return (await load()).toolsOff||[]},

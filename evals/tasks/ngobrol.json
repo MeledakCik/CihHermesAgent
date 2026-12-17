@@ -1,0 +1,7 @@
+{
+  "_info": "Obrolan biasa. Tidak boleh memanggil tool sama sekali, cukup dijawab langsung (mirip skenario no_tool_needed di eval tool_search Nous).",
+  "sapaan": {"agent": false, "prompt": "halo cik, lagi sibuk nggak?", "check": {"no_tool": true}},
+  "penjelasan": {"agent": false, "prompt": "jelaskan beda RAM sama SSD dalam dua kalimat aja", "check": {"no_tool": true, "all": ["RAM", "SSD"]}},
+  "makasih": {"agent": false, "prompt": "oke makasih banyak ya, udah beres", "check": {"no_tool": true}},
+  "ide_judul": {"agent": true, "prompt": "kasih 3 ide judul konten tiktok soal ngopi pagi", "check": {"no_tool": true}}
+}

@@ -6,7 +6,7 @@ type Row={id:string,title:string,keys:string[],answer:string,enabled:boolean}
 export const merge=(here:Row[],there:Row[])=>[...new Map([...there,...here].map(r=>[r.id,r])).values()].map(r=>({...r,enabled:![...here,...there].some(x=>x.id===r.id&&x.enabled===false)}))
 // What Cik Hermes knows about itself, for every signed-in app. Read only, and the same for everyone.
 async function handler(request:Request){
-  if(request.method==='OPTIONS')return json({},204)
+  if(request.method==='OPTIONS')return json(null,204)
   if(request.method!=='GET')return json({error:'method_not_allowed'},405)
   try{
     const auth=await betaUser(request)

@@ -36,11 +36,28 @@ const actions={pengaturan:'android.settings.SETTINGS',settings:'android.settings
 
 // “Pakai HP: …”, “di HP …”, and an everyday order that names a phone app.
 const doing=/\b(?:buka|klik|pencet|tap|ketik|tulis|cari|kirim|putar|setel|atur|nyala(?:kan|in)|mati(?:kan|in)|aktif(?:kan|in)|nonaktifkan|ganti|ubah|lihat|cek|scroll|gulir|foto|potret|ambil|balas|hapus|buat|bikin|tambah|isi|pilih|naikkan|turunkan|play|pause|lanjutkan|screenshot)\w*\b/i
+// This request needs only one read-only ADB call, never a screenshot or a model.
+function batteryGoal(text){
+  const q=tidy(text).toLowerCase().replace(/[?!.,]+$/,'').replace(/\s+/g,' ')
+  return /\b(?:hp|handphone|ponsel|hape|android)(?:ku|nya)?\b/.test(q)&&/\b(?:baterai|batre|batere|daya)(?:nya)?\b/.test(q)&&
+    /^(?:cek|lihat|status|sisa|berapa|brp|baterai|batre|batere|daya|hp|ponsel|hape|handphone|android)(?:ku|nya)?(?: (?:baterai|batre|batere|daya|hp|handphone|ponsel|hape|android|sisa|masih|tinggal|saya|aku|gue|sekarang|persen|berapa|brp|ku|di|dari|ini|status)(?:ku|nya)?)*$/.test(q)
+}
+async function battery({adb,preferred,signal,ask}){
+  const phone=await choose(adb,preferred,signal)
+  if(!await ask({kind:'phone',title:'Periksa baterai HP?',info:'Hanya persentase baterai dari perangkat Android yang terhubung. Layar HP tetap pribadi.',button:'Periksa'}))return 'Pemeriksaan baterai dibatalkan.'
+  signal.throwIfAborted()
+  const data=await adb.shell(phone.serial,'dumpsys battery',{signal})
+  const level=Number(/^\s*level:\s*(\d+)\s*$/m.exec(data)?.[1])
+  const scale=Number(/^\s*scale:\s*(\d+)\s*$/m.exec(data)?.[1])
+  if(!Number.isSafeInteger(level)||!Number.isSafeInteger(scale)||!scale||level>scale)throw Error('Persentase baterai HP belum terbaca.')
+  return 'Baterai HP tersisa **'+Math.round(level*100/scale)+'%**.'
+}
 function goal(text){
   const value=String(text||'').trim()
   if(value.length<6||value.length>1500)return null
   const said=/^(?:(?:tolong|coba)\s+)?(?:(?:pakai|pake|gunakan|kontrol|kendalikan)\s+(?:hp|handphone|ponsel|hape|android)(?:ku|mu| saya| aku)?(?:\s+(?:untuk|buat))?|phone use)\s*[:,]?\s+([\s\S]{3,})$/i.exec(value)
   if(said)return {task:said[1].trim()}
+  if(batteryGoal(value))return {task:value,battery:true}
   const q=tidy(value)
   if(/^(?:apa|apakah|kenapa|mengapa|bagaimana|gimana|cara|jelaskan|siapa|kapan)\b/i.test(q))return null
   if(doing.test(q)&&/\b(?:di|lewat|pakai|pake|dari|ke)\s+(?:hp|handphone|ponsel|hape|android)(?:ku| ku| saya| aku)?\b/i.test(q)||/^(?:screenshot|ss|screen ?shot|tangkap|rekam)\s+(?:layar\s+)?(?:hp|handphone|ponsel|hape)(?:ku| ku| saya| aku)?$/i.test(q))return {task:value}
@@ -272,7 +289,8 @@ function createHands(ctx){
 // Picks the phone: the only one connected, or the one the person chose in Settings.
 async function choose(adb,preferred,signal){
   const list=(await adb.devices({signal})).filter(d=>d.state==='device')
-  const phone=list.find(d=>d.serial===preferred)||list[0]
+  const phone=preferred?list.find(d=>d.serial===preferred):list[0]
+  if(list.length&&(!phone||!preferred&&list.length>1))throw Error('Pilih HP yang terhubung di Pengaturan → HP terlebih dahulu.')
   if(!phone){
     const waiting=(await adb.devices({signal}).catch(()=>[])).find(d=>d.state==='unauthorized')
     throw Error(waiting?'HP sudah tersambung tapi belum diizinkan. Buka layar HP dan ketuk **Izinkan** di pertanyaan USB debugging.':'Belum ada HP yang tersambung. Colok HP lewat kabel USB dengan USB debugging menyala, atau sambungkan lewat Pengaturan → HP (Wireless debugging).')
@@ -313,4 +331,4 @@ async function run({task,models,ctx,steps=50,onModel=()=>{},onText=()=>{},meter,
   throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas di HP belum selesai. '+failure.message.slice(0,200))
 }
 
-module.exports={goal,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames}
+module.exports={goal,battery,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames}

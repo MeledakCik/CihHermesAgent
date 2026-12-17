@@ -100,10 +100,10 @@ test('which phone: unauthorized and none give clear help',async()=>{
 })
 test('a model drives the whole task through the tools',async()=>{
   const {adb,sent}=fakeAdb(),cards=[]
-  const lane=async({use,prompt,offered})=>{
+  const lane=async({use:runTool,prompt,offered})=>{
     assert.ok(offered.some(t=>t.id==='hp.klik'));assert.match(prompt,/Layar HP sekarang/)
     const n=num(prompt,'Ibu')
-    await use('hp.klik',{nomor:n})
+    await runTool('hp.klik',{nomor:n})
     return {text:'Chat Ibu sudah kubuka.'}
   }
   const result=await agent.run({task:'buka chat ibu di whatsapp di hp',models:[{provider:'groq',label:'Groq'}],lane,ctx:{adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async c=>{cards.push(c);return true}}})

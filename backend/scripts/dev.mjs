@@ -1,13 +1,16 @@
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
-import health from '../.build/api/health.js'
-import me from '../.build/api/me.js'
-import usage from '../.build/api/usage.js'
-import training from '../.build/api/training.js'
-import lessons from '../.build/api/lessons.js'
-import tools from '../.build/api/tools.js'
+import { readdir } from 'node:fs/promises'
 
-const routes = new Map([['/',health],['/api/health',health],['/api/me',me],['/api/usage',usage],['/api/lessons',lessons],['/api/training',training],['/api/tools',tools]])
+// Keep the dev server on the same handlers as Vercel.
+const routes = new Map()
+const api = new URL('../.build/api/', import.meta.url)
+for (const file of await readdir(new URL('../api/', import.meta.url))) {
+  if (!/^[a-z][a-z0-9-]*\.ts$/.test(file)) continue
+  const name = file.slice(0, -3)
+  routes.set('/api/' + name, (await import(new URL(name + '.js', api))).default)
+}
+routes.set('/', routes.get('/api/health'))
 const port = Number(process.env.PORT || 3000)
 const server = createServer(async (input, output) => {
   try {

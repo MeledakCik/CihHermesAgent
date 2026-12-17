@@ -8,7 +8,7 @@ import lab from '../electron/agent-lab.cjs'
 import tools from '../electron/workspace-tools.cjs'
 import {randomUUID} from 'node:crypto'
 
-test('two devices use the backend handlers, overflow to real libSQL, and restore from primary after recovery',async t=>{
+test('two devices sync encrypted lessons and verify memory in libSQL even when Supabase recovers',async t=>{
   process.env.SUPABASE_URL='https://unit.example'
   process.env.SUPABASE_PUBLISHABLE_KEY='mock'
   process.env.TURSO_DATABASE_URL='libsql://fixture.turso.io'
@@ -29,6 +29,7 @@ test('two devices use the backend handlers, overflow to real libSQL, and restore
     assert.equal(u.hostname,'unit.example')
     assert.equal(req.headers.get('authorization'),'Bearer test')
     if(u.pathname==='/auth/v1/user')return Response.json({id:owner,aud:'authenticated'})
+    if(u.pathname.endsWith('/tool_catalog'))return Response.json([])
     if(u.pathname.endsWith('/portal_profiles'))return Response.json([{user_id:owner,access_status:'active'}])
     assert.match(u.pathname,/cloud_lessons$/)
     if(req.method==='GET')return Response.json([...primary.values()])
@@ -36,11 +37,11 @@ test('two devices use the backend handlers, overflow to real libSQL, and restore
     for(const row of await req.json())primary.set(row.pattern,row)
     return new Response(null,{status:204})
   })
-  const routes={training:(await import('../backend/.build/api/training.js')).default,me:(await import('../backend/.build/api/me.js')).default,lessons:(await import('../backend/.build/api/lessons.js')).default}
+  const routes={tools:(await import('../backend/.build/api/tools.js')).default,training:(await import('../backend/.build/api/training.js')).default,me:(await import('../backend/.build/api/me.js')).default,lessons:(await import('../backend/.build/api/lessons.js')).default}
   function device(folder){
-    let saved
-    return training.createTraining({root:'unit',serialize:f=>f(),read:async(_,base)=>structuredClone(saved||base),
-      write:async(_,data)=>{saved=structuredClone(data)},request:(url,init)=>routes[new URL(url).pathname.split('/').pop()].fetch(new Request(url,init))
+    const saved=new Map()
+    return training.createTraining({root:'unit',serialize:f=>f(),read:async(name,base)=>structuredClone(saved.get(name)||base),
+      write:async(name,data)=>{saved.set(name,structuredClone(data))},request:(url,init)=>routes[new URL(url).pathname.split('/').pop()].fetch(new Request(url,init))
     })(folder,owner)
   }
   const a=device('one'),b=device('two')
@@ -64,7 +65,15 @@ test('two devices use the backend handlers, overflow to real libSQL, and restore
     assert.doesNotMatch(JSON.stringify(result.rows),/PrivateNoteSentinel|Node\.js|Skrip aplikasi/)
   }
   assert.equal((await a.snapshot()).status,'turso')
-  assert.equal((await db.execute('select count(*) as n from training_overflow')).rows[0].n,2)
+  assert.equal((await db.execute('select count(*) as n from training_overflow')).rows[0].n,0)
+  const saved=await db.execute('select * from training_lessons')
+  assert.equal(saved.rows.length,2)
+  assert.doesNotMatch(JSON.stringify(saved.rows),/project.files|PrivateNoteSentinel|Node\.js/)
+  const verified=await a.cloudCheck('test')
+  assert.equal(verified.memory,'verified')
+  assert.ok(verified.memoryAt>0)
+  assert.ok(verified.catalog.turso>0)
+  assert.equal((await b.cloudCheck('test')).memory,'different')
   await b.sync('test')
   assert.equal((await b.snapshot()).archiveTrials,1)
   const {rows}=await b.snapshot()
@@ -76,14 +85,18 @@ test('two devices use the backend handlers, overflow to real libSQL, and restore
   full=false
   await a.action('forgetMemory',a.scope)
   await a.sync('test')
-  assert.equal((await a.snapshot()).status,'supabase')
-  assert.equal(primary.size,1)
+  assert.equal((await a.snapshot()).status,'turso')
+  assert.equal(primary.size,0)
+  assert.equal((await b.cloudCheck('test')).memory,'different')
   await b.sync('test')
   assert.equal((await b.memory()).frequent,null)
   await a.practiceAgent(new AbortController().signal,()=>{})
   await a.sync('test')
   assert.equal((await a.snapshot()).archiveTrials,2)
+  await a.action('shareMemory',false)
+  assert.equal((await a.cloudCheck('test')).memory,'off')
   await a.action('cloud',false)
+  await assert.rejects(()=>a.cloudCheck('test'),/dinonaktifkan/)
   await a.practiceAgent(new AbortController().signal,()=>{})
   await a.sync('test')
   assert.equal((await a.snapshot()).archiveTrials,2)

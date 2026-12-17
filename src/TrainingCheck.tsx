@@ -2,25 +2,26 @@ import {useState} from 'react'
 import {CircleAlert,CircleCheck,Cloud,Play,RefreshCw} from 'lucide-react'
 
 const stores:Record<TrainingData['toolSync']['store'],string>={
-  ready:'Semua tersimpan ke cloud',syncing:'Menyimpan ke cloud…',pending:'Belum terkirim, dicoba lagi otomatis',
+  ready:'Tool dan latihan tersimpan di cloud',syncing:'Menyimpan ke cloud…',pending:'Belum terkirim, dicoba lagi otomatis',
   missing:'Tersimpan di laptop. Server belum diperbarui untuk menerima tool',local:'Tersimpan di laptop ini saja',unknown:'Tersimpan di laptop, menunggu sinkronisasi pertama'
 }
+const memoryStatus={off:'Nonaktif',unknown:'Belum terverifikasi',empty:'Belum tersimpan',verified:'Sesuai laptop',different:'Versi berbeda'}
 const when=(at:number)=>new Date(at).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
 export function TrainingCheck({data,busy,onData}:{data:TrainingData;busy:boolean;onData:(data:TrainingData)=>void}){
   const [working,setWorking]=useState('')
   const [error,setError]=useState('')
   const [report,setReport]=useState('')
-  const [cloud,setCloud]=useState<{scope:string;value:NonNullable<TrainingData['cloudCheck']>}>()
+  const [cloud,setCloud]=useState<{scope:string;project:string;value:NonNullable<TrainingData['cloudCheck']>}>()
   const [all,showAll]=useState(false)
   const {toolSync}=data
   const tools=all?toolSync.tools:toolSync.tools.slice(0,6)
-  const found=cloud?.scope===data.scope?cloud.value:undefined
+  const found=data.enabled&&data.cloud&&data.consent.signedIn&&cloud?.scope===data.scope&&cloud.project===data.key?cloud.value:undefined
   async function run(op:'cloudCheck'|'practiceTools'){
-    setWorking(op);setError('');setReport('')
+    setCloud(undefined);setWorking(op);setError('');setReport('')
     try{
       const next=await window.hermes.trainingPanel(op,data.scope)
-      if(next.cloudCheck)setCloud({scope:next.scope,value:next.cloudCheck})
+      if(next.cloudCheck)setCloud({scope:next.scope,project:next.key,value:next.cloudCheck})
       if(op==='practiceTools')setReport(next.feedback)
       onData(next)
     }catch(e){setError(String(e).split('Error: ').at(-1)||'Coba lagi.')}
@@ -31,14 +32,17 @@ export function TrainingCheck({data,busy,onData}:{data:TrainingData;busy:boolean
     <p>Hasil latihan dan tool disimpan otomatis. Tidak ada yang perlu ditekan untuk menyimpan.</p>
     <div className="check-actions">
       <button type="button" className="check-primary" disabled={busy||!!working} onClick={()=>void run('practiceTools')}><Play size={13}/>{working==='practiceTools'?'Menguji tool…':'Uji tool bawaan'}</button>
-      <button type="button" className="secondary-button" disabled={busy||!!working||!data.consent.signedIn||!data.cloud} onClick={()=>void run('cloudCheck')}>{working==='cloudCheck'?<RefreshCw size={13}/>:<Cloud size={13}/>}{working==='cloudCheck'?'Membaca cloud…':'Cek isi cloud'}</button>
-      {!data.consent.signedIn?<small>Masuk untuk menyimpan ke cloud.</small>:!data.cloud&&<small>Nyalakan Sinkronisasi akun untuk menyimpan ke cloud.</small>}
+      <button type="button" className="secondary-button" disabled={busy||!!working||!data.consent.signedIn||!data.cloud||!data.enabled} onClick={()=>void run('cloudCheck')}>{working==='cloudCheck'?<RefreshCw size={13}/>:<Cloud size={13}/>}{working==='cloudCheck'?'Membaca cloud…':'Cek isi cloud'}</button>
+      {!data.consent.signedIn?<small>Masuk untuk menyimpan ke cloud.</small>:(!data.cloud||!data.enabled)&&<small>Aktifkan Training dan Sinkronisasi akun untuk menyimpan ke cloud.</small>}
     </div>
     {error&&<p role="alert">{error}</p>}
     {found&&<dl className="check-cloud" role="status">
       <div><dt>Tool di Turso</dt><dd>{found.tools}</dd></div>
       <div><dt>Tool yang punya hasil</dt><dd>{found.results}</dd></div>
-      <div><dt>Skor latihan</dt><dd>{found.runs}</dd></div>
+      <div><dt>Riwayat latihan</dt><dd>{found.runs}</dd></div>
+      <div><dt>Memori proyek di Turso</dt><dd>{data.shareMemory&&data.useMemory?memoryStatus[found.memory]:'Nonaktif'}</dd>
+        {data.shareMemory&&data.useMemory&&found.memoryAt>0&&<small>Revisi {when(found.memoryAt)}</small>}</div>
+      <div><dt>Diperiksa</dt><dd>{when(found.at)}</dd></div>
       <div><dt>Katalog Turso / Supabase</dt><dd>{found.catalog.turso} / {found.catalog.supabase}</dd></div>
     </dl>}
     {report&&<div className="native-result" role="status"><strong>{report.split('\n')[0]}</strong>

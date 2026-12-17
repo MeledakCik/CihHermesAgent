@@ -150,9 +150,9 @@ test('highlighting an ambiguous or protected target does not type, click or pass
 test('practice uses synthetic data, remembers outcomes only and prioritizes the failure',async()=>{
   const {user,saved}=fixture()
   const signal=new AbortController().signal
-  assert.match(await user.practiceAgent(signal,()=>{}),/31\/31 lulus/)
+  assert.match(await user.practiceAgent(signal,()=>{}),/37\/37 lulus/)
   const snapshot=await user.snapshot()
-  assert.equal(snapshot.agentLab.passed,31)
+  assert.equal(snapshot.agentLab.passed,37)
   assert.equal(snapshot.memory.attempts,0)
   assert.deepEqual(snapshot.rows,[])
   assert.doesNotMatch(JSON.stringify([...saved.values()]),/sample-module|sentinel|package\.json/)

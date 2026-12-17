@@ -50,7 +50,7 @@ export function ScheduledJobs() {
     } catch (error) { setNotice(reason(error)) } finally { setBusy(false) }
   }
   const edit = (job: Job) => setDraft({ id: job.id, name: job.name, prompt: job.prompt, when: job.whenInput || job.when, times: job.times ? String(job.times) : '', catchUp: job.catchUp, useLast: job.useLast, from: job.from || '' })
-  const useTemplate = (t: Template) => {
+  const applyTemplate = (t: Template) => {
     setDraft({ ...empty, name: t.title, when: t.schedule, prompt: t.slot ? t.prompt.replaceAll('{' + t.slot.name + '}', t.slot.example) : t.prompt })
     setTimeout(() => promptRef.current?.focus(), 50)
   }
@@ -60,7 +60,7 @@ export function ScheduledJobs() {
     <section className="settings-card scheduled-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><CalendarClock size={17} /></div><div><b>Tugas terjadwal</b><p>Perintah yang dikerjakan Cik Hermes sendiri sesuai jadwal, lalu hasilnya muncul sebagai notifikasi dan tersimpan sebagai chat. Jalan selama Cik Hermes menyala, termasuk di tray. Daftarnya tersimpan terenkripsi di laptop ini.</p></div></div>
       {!draft && <div className="scheduled-actions"><button type="button" className="primary-button" onClick={() => setDraft({ ...empty })}>Tugas baru</button><span>Bisa juga lewat chat: “jadwalkan tiap senin jam 9: rangkum berita AI”.</span></div>}
-      {!draft && templates.length > 0 && <div className="scheduled-templates"><span><Sparkles size={12} /> Template</span>{templates.map(t => <button type="button" key={t.id} onClick={() => useTemplate(t)}>{t.title}</button>)}</div>}
+      {!draft && templates.length > 0 && <div className="scheduled-templates"><span><Sparkles size={12} /> Template</span>{templates.map(t => <button type="button" key={t.id} onClick={() => applyTemplate(t)}>{t.title}</button>)}</div>}
       {draft && <form className="scheduled-form" onSubmit={event => { event.preventDefault(); void save() }}>
         <label>Perintah<textarea ref={promptRef} rows={4} maxLength={2000} value={draft.prompt} placeholder="Contoh: Cari 5 berita terpenting tentang AI hari ini dan rangkum dengan sumbernya." onChange={e => setDraft({ ...draft, prompt: e.target.value })} /></label>
         <div className="scheduled-row">

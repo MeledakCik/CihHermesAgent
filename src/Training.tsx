@@ -134,7 +134,7 @@ export function Training({folder}:{folder:string}){
       </div>}
       <div className="practice-title practice-agent">
         <div className="settings-icon blue"><BrainCircuit size={17}/></div>
-        <div><b>Alur kerja agent</b><p>Uji tool, memori, pemulihan, bahasa dan pencocokan ikon dalam 16 latihan lokal.</p></div>
+        <div><b>Alur kerja agent</b><p>Uji pemahaman perintah, tool, memori dan pemulihan di proyek contoh.</p></div>
         <button type="button" className="secondary-button" disabled={busy||practicing} onClick={()=>void practice('practiceAgent')}><Play size={13}/>Latihan agent</button>
       </div>
       {result.startsWith('Latihan agent')?<div className="native-result" role="status">
@@ -202,7 +202,7 @@ export function Training({folder}:{folder:string}){
         </div>
         <label className="toggle"><input aria-label="Memori antarperangkat" type="checkbox" checked={data.shareMemory} disabled={busy||(!data.shareMemory&&(!data.enabled||!data.useMemory||!data.cloud))} onChange={()=>void update('shareMemory',!data.shareMemory)}/><span/></label>
       </div>
-      {data.cloud&&data.archiveStatus!=='local'&&<p role="status" className="archive-status">{data.archiveStatus==='ready'?'Turso · '+data.archiveTrials+' hasil latihan tersimpan'+(data.archiveAt?' · '+new Date(data.archiveAt).toLocaleString('id-ID'):''):data.archiveStatus==='syncing'?'Menyimpan hasil latihan…':'Penyimpanan Turso tertunda. Akan dicoba lagi otomatis.'}</p>}
+      {data.cloud&&data.archiveStatus!=='local'&&<p role="status" className="archive-status">{data.archiveStatus==='ready'?'Turso · '+data.archiveTrials+' skor terbaru dalam ringkasan'+(data.archiveAt?' · '+new Date(data.archiveAt).toLocaleString('id-ID'):''):data.archiveStatus==='syncing'?'Menyimpan hasil latihan…':'Penyimpanan Turso tertunda. Akan dicoba lagi otomatis.'}</p>}
       <div className="learn-status"><span className={'learn-dot '+data.status}/><div role="status"><b>{statuses[data.status]}</b>
         <p>{data.queue>0?data.queue+' menunggu · ':''}{data.cloud && data.status!=='local' ? (data.backup==='ready'?'Cadangan Supabase siap':data.backup==='unavailable'?'Turso belum terjangkau':'Cadangan belum diperiksa') : data.cloud?'Masuk untuk menyinkronkan':'Sinkronisasi nonaktif'}
         {data.lastSync?' · '+new Date(data.lastSync).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'}):''}</p></div>

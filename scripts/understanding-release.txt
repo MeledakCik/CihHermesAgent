@@ -1,0 +1,41 @@
+# Skenario rilis 0.23, ditentukan sebelum perubahan router. Jangan gunakan untuk menyetel aturan.
+obrolan | Bantu tulis draf jawaban WA buat kakakku, jangan kirim
+obrolan | bikin dong ucapan ultah untuk teman di Telegram
+obrolan | tolong susun pesan pendek di WA buat undangan besok
+obrolan | cuma draf ya, bales chat whatsapp ke bos bilang aku izin
+obrolan | Bagaimana cara hapus akun Telegram?
+obrolan | Kalau mau unggah dokumen ke web, cara amannya gimana?
+obrolan | apa itu perintah git push?
+obrolan | Aku pengen format flashdisk, gimana caranya?
+obrolan | kasih contoh status WA tentang kerja keras
+obrolan | jelasin DNS dong
+dasar | kalo 50 ditambah 75 berapa ya
+dasar | 9 kali 7 itu berapa?
+dasar | hitungin dong 90 dibagi 3
+dasar | cek berapa sisa daya laptop
+dasar | sisa baterai laptopku berapa persen?
+dasar | jam berapa sekarang
+hp | baterai ponselku tinggal berapa?
+hp | cek persen batre hp saya
+hp | ambil screenshot di hp
+hp | pakai hp: lihat menu di kalender
+aksi cepat | Boleh tolong bukain Chrome sebentar?
+aksi cepat | aku mau buka aplikasi discord dong
+aksi cepat | kecilkan volume 10 persen
+aksi cepat | lanjut ke lagu berikutnya
+jendela | kecilin jendela spotify dulu ya
+jendela | tolong minimize notepad
+jendela | mau tutup aplikasi telegram
+komputer | apakah ada pesan baru di WA?
+komputer | lihat chat yang belum dibaca di Discord
+komputer | klik tab Insert di Excel
+web | cek tugas di tab aktif chrome
+web | ringkas halaman github.com di chrome
+depup | cek apakah situs ini sudah tayang
+depup | daftar situs di depup
+pengingat | ingetin aku meeting jam 4 sore
+pengingat | timer 8 menit
+proses.daftar | cari aplikasi yang paling banyak pakai ram
+file.read | tampilkan isi file src/index.js
+data.ringkas | ringkas file laporan.csv
+ukur.ubah | berapa meter dari 3 kilometer

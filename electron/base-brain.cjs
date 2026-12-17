@@ -37,15 +37,22 @@ const elsewhere=/\b(?:hapus|bersih\w*|kosongin|kosongkan|cara|kenapa|mengapa|kod
 function baseIntent(text){
   if(typeof text!=='string'||text.length>160||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/\?+/g,'').trim()
-  const clock=clockIntent(request(text))
+  const cleanRequest=request(text).replace(/\bbrp\b/g,'berapa').replace(/\bskrg\b/g,'sekarang')
+  const clock=clockIntent(cleanRequest)
   if(clock)return clock
   const sum=/^(?:(?:berapa|hitung(?:kan|in)?|hasil(?: dari)?)\s+)?([-\d\s.,+*/x×÷:()^%]+)(?:\s*(?:=|berapa))?$/.exec(q)
   if(sum&&/\d\s*[+*/x×÷:^%-]\s*[(\d-]/.test(sum[1])&&!/^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$|^\d{1,2}:\d{2}$/.test(sum[1].trim())&&calculate(sum[1])!==null)return {op:'sum',text:sum[1].trim()}
   // “Berapa tujuh kali delapan”, “15 persen dari 200 ribu”.
-  const said=spoken(request(text)).replace(/^(?:(?:(?:aku|saya|gue|gw)\s+)?(?:mau|pengen|pengin)\s+(?=hitung|tahu|tau|\d)|gimana kalau\s+|kalau\s+)/,'').replace(/^(?:tahu|tau)\s+/,'').replace(/\s+(?:bro|ga|gak|nggak)$/,'').replace(/\s+itu(?= (?:hasilnya|jadi)? ?berapa$)/,'').replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
+  const said=spoken(cleanRequest)
+    .replace(/^(?:apa(?:kah)? (?:hasil(?:nya)? (?:dari )?)|kalo |kalau )/,'')
+    .replace(/^(hitung(?:kan|in)?) (?:dong|aja|saja) /,'$1 ')
+    .replace(/\s+(?:sama-sama |itu |hasilnya |jadinya )?berapa(?: sih)?$/,'')
+    .replace(/^(?:(?:(?:aku|saya|gue|gw)\s+)?(?:mau|pengen|pengin)\s+(?=hitung|tahu|tau|\d)|gimana kalau\s+|kalau\s+)/,'').replace(/^(?:tahu|tau)\s+/,'').replace(/\s+(?:bro|ga|gak|nggak)$/,'').replace(/\s+itu(?= (?:hasilnya|jadi)? ?berapa$)/,'').replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
   const part=/^([\d.,]+)\s*(?:%|persen)\s+(?:dari\s+)?([\d.,]+)$/.exec(said)
   const worded=part?part[2]+'*'+part[1]+'/100':said.replace(/\s+(?:di)?(?:tambah(?:kan)?|plus)(?: dengan)?\s+/g,' + ').replace(/\s+(?:di)?(?:kurang(?:i|kan)?|minus)(?: dengan)?\s+/g,' - ').replace(/\s+(?:di)?kali(?:kan)?(?: dengan)?\s+/g,' * ').replace(/\s+(?:di)?(?:bagi|per)(?: dengan)?\s+/g,' / ')
   if(worded!==q&&/^[\d.,]+(?:\s*[-+*/]\s*[\d.,]+)+$/.test(worded)&&calculate(worded)!==null)return {op:'sum',text:worded}
+  if(!elsewhere.test(q)&&/^(?:(?:cek|lihat|berapa|persen|status|sisa) )*(?:daya|batere|batre|baterai)(?:nya)?(?: (?:laptop|pc|komputer)(?:ku| ini)?)?(?: (?:tersisa|sisa|sekarang|tinggal|masih|berapa|persen))*$/.test(cleanRequest))return {op:'pc'}
+  if(/\b(?:ram|memori|cpu)\b/.test(q)&&/\b(?:chrome|discord|spotify|excel|telegram|firefox|aplikasi|proses)\b/.test(q))return null
   if(q.length<90&&condition.test(q)&&!elsewhere.test(q))return {op:'pc'}
   if(acts.test(q))return null
   const pc=/\b(?:pc|komputer|laptop|windows)(?: ?(?:ku|saya|aku|gue|ini))?\b/

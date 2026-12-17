@@ -56,7 +56,10 @@ test('the base knowledge is filled once, keeps edits and works when one database
   const here=[{...row,answer:'Supabase.',enabled:true}]
   assert.deepEqual(merge(here,there).filter(r=>r.id==='privasi').map(r=>[r.answer,r.enabled]),[['Supabase.',false]])
   assert.equal(merge([],there).length,base.length)
-  assert.equal((await baseHandler.fetch(new Request('https://unit.example/'))).status,401)
+  const url='https://unit.example/api/base'
+  for(const [method,status] of [['OPTIONS',204],['GET',401],['POST',405]]){
+    assert.equal((await baseHandler.fetch(new Request(url,{method}))).status,status)
+  }
 })
 test('tool saves need a signed-in account',async()=>{
   for(const method of ['GET','POST'])assert.equal((await handler.fetch(new Request('https://unit.example/',{method}))).status,401)

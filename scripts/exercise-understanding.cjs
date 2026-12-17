@@ -4,6 +4,7 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const need=name=>require('../electron/'+name+'.cjs')
+const {replyMode}=need('reply-mode'),{casual}=need('casual')
 const toolkit=need('toolkit'),toolLane=need('tool-lane'),fastLane=need('fast-lane'),router=need('smart-router')
 const {reminderIntent}=need('reminders'),{routineIntent}=need('routines'),{scheduleIntent}=need('schedule-parse'),{googleIntent}=need('google-work')
 const {personalIntent}=need('personal-memory'),{quickIntent,pickApp}=need('quick-actions'),{publishIntent,splitPublish}=need('site-publish')
@@ -24,8 +25,11 @@ const interaction=(()=>{
   const source=fs.readFileSync(path.join(__dirname,'..','electron','main.cjs'),'utf8')
   return Function(source.slice(source.indexOf('function promptNeedsLocalInteraction'),source.indexOf('function promptNeedsWorkspaceEdits'))+';return promptNeedsLocalInteraction')()
 })()
-function route(text){
+function route(said){
+  const text=casual(said)
   if(sessionIntent(text,[]))return {got:'sesi privat'}
+  if(auditText(text).fatal)return {got:'ditolak'}
+  if(replyMode(text))return {got:baseIntent(text)||knowledgeFor(text)?'dasar':'obrolan'}
   const exact=toolkit.parse(text)
   const publish=!exact&&publishIntent(text)
   if(!exact&&!publish){
@@ -41,7 +45,6 @@ function route(text){
   const phoneGoal=!exact&&!publish&&phone.goal(text)
   const goal=!exact&&!publish&&!phoneGoal&&computer.goal(text,{installed})
   if(!exact&&!publish&&!goal&&!phoneGoal&&requiresApproval(text))return {got:'kartu approve'}
-  if(auditText(text).fatal)return {got:'ditolak'}
   if(exact)return {got:exact.id}
   if(publish)return {got:'depup'}
   const quick=quickIntent(text)

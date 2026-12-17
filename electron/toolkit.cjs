@@ -333,7 +333,7 @@ function parse(value){
   if(/^(?:daftar|lihat|liat(?:in)?|cek) todo(?:(?: proyek)?| ?list)$/i.test(line))return {id:'todo.list',args:{}}
   if((m=/^(?:(?:tambah|masuk)(?:in|kan)?|catat|buat) (?:ke )?(?:todo|daftar tugas(?: proyek)?):? (\S[\s\S]{1,199})$/i.exec(text))&&!m[1].includes('\n'))return {id:'todo.add',args:{text:m[1]}}
   if((m=/^(?:todo (?:nomor )?(\d{1,3}) (?:(?:sudah|udah) )?(?:selesai|beres|kelar)|(?:selesai(?:kan)?|tandai) (?:todo|tugas) (\d{1,3})(?: selesai)?)$/i.exec(line)))return {id:'todo.done',args:{number:Number(m[1]||m[2])}}
-  if((m=/^(?:baca|tampilkan isi) file ("[^"\n]+"|\S+)(?: baris (\d{1,6})(?:\s*(?:-|–|sampai)\s*(\d{1,6}))?)?$/i.exec(line)))return {id:'file.read',args:{path:unquote(m[1]),...(m[2]?{from:Number(m[2]),to:Number(m[3]||m[2])}:{})}}
+  if((m=/^(?:baca|tampilkan isi|buka isi|lihat isi|liat isi|cek isi) file ("[^"\n]+"|\S+)(?: baris (\d{1,6})(?:\s*(?:-|–|sampai)\s*(\d{1,6}))?)?$/i.exec(line)))return {id:'file.read',args:{path:unquote(m[1]),...(m[2]?{from:Number(m[2]),to:Number(m[3]||m[2])}:{})}}
   if((m=/^cari file (?:bernama )?("[^"\n]+"|[\w.*?/\\-]+)$/i.exec(text)))return {id:'file.find',args:{pattern:unquote(m[1])}}
   if((m=/^(?:cari (?:teks|kode)|grep) (["“][^"”\n]{2,200}["”]|\S{2,200})(?: di (?:folder )?([\w./\\-]+))?$/i.exec(text))){
     if(!/^(?:layar|chrome|browser|halaman|tab|web)$/i.test(m[2]||''))return {id:'text.search',args:{text:unquote(m[1]),...(m[2]&&!/^(?:proyek|project)$/i.test(m[2])?{folder:m[2]}:{})}}
@@ -351,7 +351,7 @@ function parse(value){
   if(/^(?:git push|push (?:branch(?: ini)?|ke (?:github|origin)))$/i.test(line))return {id:'git.push',args:{}}
   if((m=/^(?:jalankan|run) (?:skrip|script) ([\w:.-]{1,80})$/i.exec(text)))return {id:'script.run',args:{name:m[1]}}
   if((m=/^cek (?:situs|website|web) (https:\/\/\S+)$/i.exec(text)))return {id:'site.check',args:{url:m[1]}}
-  if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang dipakai)?|port apa (?:saja )?yang dipakai)$/i.test(line))return {id:'port.list',args:{}}
+  if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang (?:lagi |sedang )?(?:dipakai|dipake|kepake|kebuka|terbuka|aktif|jalan))?|port apa (?:saja |aja )?yang (?:lagi |sedang )?(?:dipakai|dipake|kepake|kebuka|terbuka|aktif|jalan))$/i.test(line))return {id:'port.list',args:{}}
   if((m=/^(?:cari|search) (?:di|lewat) (?:web|internet|google):? ([^\r\n]{2,200})$/i.exec(text)))return {id:'web.search',args:{query:m[1]}}
   if((m=/^(?:ambil|fetch) (?:halaman|teks|isi)?(?: dari)? ?(https:\/\/\S+)$/i.exec(text)))return {id:'web.fetch',args:{url:m[1]}}
   return council.parse(text,line)||workTools.parse(text,line)||hermesTools.parse(text,line)

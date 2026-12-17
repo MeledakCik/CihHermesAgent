@@ -1,22 +1,23 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.23.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
     "dev:ui": "vite --host 127.0.0.1",
     "dev:electron": "wait-on http://127.0.0.1:5173 && electron .",
-    "dev:cloud": "npm --prefix ../CikHarmesBe run dev",
+    "dev:cloud": "npm --prefix backend run dev",
     "build:native": "node scripts/build-native.cjs",
     "predev": "npm run build:native",
     "build": "npm run build:native && tsc -b && vite build",
     "build:tui": "npm --prefix tui ci --no-audit --no-fund && npm --prefix tui run build",
-    "build:cloud": "npm --prefix ../CikHarmesBe run build",
+    "build:cloud": "npm --prefix backend run build",
+    "test:routing": "node scripts/eval-routing.cjs",
     "test:cloud": "node scripts/smoke-cloud.cjs",
     "test:security": "node scripts/smoke-security.cjs",
     "test:desktop": "node scripts/smoke-workbench.cjs",
-    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs scripts/test-v14.cjs scripts/test-v15.cjs scripts/test-v16.cjs scripts/test-v17.cjs scripts/test-v18.cjs scripts/test-v19.cjs scripts/test-v20.cjs scripts/test-v21.cjs scripts/test-v22.cjs scripts/test-v23.cjs scripts/test-site-publish.cjs scripts/test-computer-intent.cjs scripts/test-scheduled-jobs.cjs scripts/test-phone.cjs scripts/test-tui.cjs scripts/test-understanding.cjs scripts/test-security.cjs",
+    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs scripts/test-v14.cjs scripts/test-v15.cjs scripts/test-v16.cjs scripts/test-v17.cjs scripts/test-v18.cjs scripts/test-v19.cjs scripts/test-v20.cjs scripts/test-v21.cjs scripts/test-v22.cjs scripts/test-v23.cjs scripts/test-site-publish.cjs scripts/test-computer-intent.cjs scripts/test-scheduled-jobs.cjs scripts/test-phone.cjs scripts/test-tui.cjs scripts/test-understanding.cjs scripts/test-release23.cjs scripts/test-security.cjs",
     "test:activity": "node scripts/smoke-workbench.cjs --activity-only",
     "test:learning:live": "node scripts/smoke-workbench.cjs --live-learning",
     "test:planner": "node scripts/smoke-workbench.cjs --planner-only",
@@ -38,7 +39,8 @@
     "build:catalog": "node scripts/build-catalog.mjs",
     "build:policy": "node scripts/build-policy.mjs",
     "dist": "npm run build && npm run build:tui && node scripts/check-dist.cjs && electron-builder --win nsis --publish never",
-    "dist:signed": "node scripts/dist-signed.cjs"
+    "dist:signed": "node scripts/dist-signed.cjs",
+    "check:cloud": "node scripts/verify-cloud.mjs"
   },
   "main": "electron/main.cjs",
   "build": {

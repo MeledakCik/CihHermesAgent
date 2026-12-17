@@ -37,10 +37,10 @@ function fact(text){
   if(/^(?:mulai sekarang|seterusnya|lain kali|ke depannya|setiap (?:kali )?(?:jawab|menjawab)|kalau (?:jawab|menjawab)(?: aku| saya)?)[,\s]+(?:(?:selalu|kalau|jangan|tolong)\s+)*(?:jawab\w*|pakai|pake|gunakan|bahasa|balas|singkat|jelaskan|tulis)\b/i.test(value))return {kind:'cara jawab',slot:'jawab:'+(/bahasa/i.test(value)?'bahasa':/singkat|pendek|panjang|detail|lengkap/i.test(value)?'panjang':value.toLowerCase().slice(0,40)),text:cap(value)}
   return null
 }
-const thing=/^(?:ing[ae]t(?:-ing[ae]t)?|catat|simpan|hafal(?:in|kan))\b(?:\s+(?:ya|yah|dong|baik-baik))?\s*[,:]?\s*(?:(?:bahwa|kalau|kalo|ini)\b[,:]?\s*)?(.+)$/is
+const thing=/^(?:ing[ae]t(?:-ing[ae]t)?|catat|catet|simpan|hafal(?:in|kan))\b(?:\s+(?:ya|yah|dong|baik-baik))?\s*[,:]?\s*(?:(?:bahwa|kalau|kalo|ini)\b[,:]?\s*)?(.+)$/is
 function personalIntent(text){
   if(typeof text!=='string'||text.length>1200)return null
-  const value=text.trim().replace(/^(?:(?:hey|hai|halo|oi|cik(?:\s?h[ae]rmes)?|tolong|coba)[,\s]+)+(?=(?:ing[ae]t|lupa|catat|simpan|apa|siapa|panggil|nama))/i,'')
+  const value=text.trim().replace(/^(?:(?:hey|hai|halo|oi|cik(?:\s?h[ae]rmes)?|tolong|coba)[,\s]+)+(?=(?:ing[ae]t|lupa|catat|catet|simpan|apa|siapa|panggil|nama))/i,'')
   const q=trim(value.replace(/[?]+$/,'')).toLowerCase()
   if(/^(?:siapa nama(?:ku| aku| saya)|nama(?:ku| aku| saya) siapa|(?:kamu |masih )*(?:tahu|tau|ingat|inget|kenal)(?: sama)? nama(?:ku| aku| saya)|siapa (?:aku|saya)|(?:kamu )?(?:masih )?kenal (?:aku|saya))$/.test(q))return {op:'name'}
   if(/^(?:apa (?:aja |saja )?(?:yang )?(?:kamu |udah |sudah )*(?:tahu|tau|ingat|inget|ketahui)(?: aja| saja)? (?:tentang|soal|dari) (?:aku|saya|diriku)|(?:kamu )(?:tahu|tau|ingat|inget) apa (?:aja |saja )?(?:tentang|soal) (?:aku|saya)|(?:lihat|cek|tampilkan|buka) (?:ingatan|memori)(?:ku|mu)?(?: (?:tentang )?(?:aku|saya))?)$/.test(q))return {op:'list'}
@@ -53,7 +53,7 @@ function personalIntent(text){
     const body=trim(m[1])
     // “Ingat” must be about the person. “Simpan file” or “catat todo” is something else.
     if(!/(?:^|\s)(?:aku|saya|gue|gua|gw)(?:\s|$)|\b(?:nama|favorit|kesukaan|kebiasaan|kantor|istri|suami|anak|adik|kakak|ibu|ayah|laptop|hobi|ulang tahun|tim|bos)(?:ku)\b/i.test(body)||asks.test(body))return null
-    if(/^(?:catat|simpan)/i.test(value)&&!fact(body))return null
+    if(/^(?:catat|catet|simpan)/i.test(value)&&!fact(body))return null
     return {op:'add',asked:true,...(fact(body)||{kind:'lainnya',text:cap(body)})}
   }
   const whole=value.length<=180&&!asks.test(value)&&!value.includes('\n')&&fact(value)

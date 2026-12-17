@@ -1,6 +1,7 @@
 // Decides from the sentence itself whether something has to be done or read in an app on this laptop.
 // “Lihat siapa aja yang chat di WA” is such a request. “Cara backup chat WA” and “buatin caption buat WA” are not.
 // It only chooses the route. Opening, reading and pressing still ask for a yes in computer-agent.cjs.
+const {replyMode}=require('./reply-mode.cjs')
 const {tidy}=require('./phrasing.cjs')
 const {quickIntent}=require('./quick-actions.cjs')
 const {webIntent}=require('./web-task.cjs')
@@ -69,7 +70,7 @@ function appOf(text,installed=[]){
 // Returns {app,kind,task} or null. installed: names from the Start menu. history: earlier turns of this chat, oldest first.
 function match(text,{installed=[],history=[]}={}){
   const value=String(text||'').trim()
-  if(value.length<5||value.length>1500)return null
+  if(value.length<5||value.length>1500||replyMode(value))return null
   // “Buka spotify” and “putar lagu … di spotify” are done at once without a model.
   const quick=quickIntent(value)
   if(quick&&quick.op!=='open')return null

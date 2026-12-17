@@ -13,7 +13,7 @@ type TrainingData = {
   toolSync:{store:'unknown'|'missing'|'local'|'syncing'|'pending'|'ready';at:number;off:string[];results:number
     runs:{kind:string;title:string;at:number;passed:number;total:number}[]
     tools:{id:string;kind:'program'|'workflow';name:string;source:string;version:number;uses:number;passed:number;failed:number;last:number;active:boolean;local:boolean;summary:string}[]}
-  cloudCheck?:{at:number;tools:number;results:number;runs:number;names:string[];lastRun:number;catalog:{turso:number;supabase:number}}
+  cloudCheck?:{at:number;memory:"off"|"unknown"|"empty"|"verified"|"different";memoryAt:number;tools:number;results:number;runs:number;names:string[];lastRun:number;catalog:{turso:number;supabase:number}}
   mcpTools:boolean
   archiveStatus:'local'|'ready'|'syncing'|'pending';archiveAt?:number;archiveTrials:number
   trials:{at:number;passed:number;total:number}[]

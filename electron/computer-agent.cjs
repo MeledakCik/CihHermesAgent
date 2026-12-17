@@ -86,6 +86,7 @@ function createHands(ctx){
   const line=item=>'['+numbers.get(item.key)+'] '+item.kind+(item.label?' '+item.label:' (tanpa nama)')+(item.value?' = "'+redactCredentialText(item.value)+'"':'')+(item.state?' · '+item.state:'')
   const safe=text=>auditContent(text).suspicious?'(tulisan di jendela ini memuat perintah mencurigakan, jadi tidak ditampilkan)':redactCredentialText(text)
   function number(view){
+    byNumber.clear()
     for(const item of view.items){
       if(!numbers.has(item.key))numbers.set(item.key,numbers.size+1)
       byNumber.set(numbers.get(item.key),item)
@@ -183,6 +184,7 @@ function createHands(ctx){
         }
         show('komputerLihat','Melihat '+current)
         ctx.activity('Melihat '+current,'desktop',current)
+        if(before!==current){chat='';mine.clear();byNumber.clear();opened.clear()}
         const last=seen,again=before===current&&last
         seen=await look()
         settle('done')
@@ -198,6 +200,7 @@ function createHands(ctx){
       const item=pick(args.nomor),name=quoted(item.label||item.kind)
       // Without the right chat open, a message would go to whoever happens to be on the screen.
       const message=intent.isChat(current,host)&&(step==='ketik'?item.kind==='kolom'&&!/\b(?:cari|search|telusuri|find)\b/i.test(item.label):sendButton.test(item.label))
+      if(message&&sendAttempt)throw Error('Jangan kirim ulang. Periksa dulu status pesan di chat.')
       if(message&&!chat){
         chat=seen.items.find(i=>i.kind==='item'&&i.state==='terpilih')?.label||''
         if(!chat&&seen.items.some(i=>i.kind==='item'))throw Error('Belum ada chat yang dibuka, jadi pesannya bisa masuk ke orang yang salah. Klik dulu chat penerimanya di daftar.')
@@ -230,8 +233,8 @@ function createHands(ctx){
         }
         const typed=seen.items.filter(i=>mine.has(i.key)).map(i=>mine.get(i.key)).pop()
         if(item.ask||own||message)await confirm('Klik '+name+'?',message?'Ke: '+(chat||'chat yang sedang terbuka, namanya tidak terbaca')+(chat&&!mentioned(chat)?' (nama ini tidak kamu sebut)':'')+(typed?'\nIsi: '+typed:''):wanted?undefined:'Tombol ini tidak kamu sebut di permintaanmu.')
+        if(message)markSend()
         const result=await act(item,'klik','',item.ask)
-        if(sendButton.test(item.label))sent=true
         if(item.kind==='item')chat=item.label
         return await done(result.changed?'Klik '+name+' berhasil.':'Klik '+name+' dikirim, tapi tidak ada perubahan yang terlihat.')
       }
@@ -262,8 +265,8 @@ function createHands(ctx){
         mine.set(item.key,args.teks.replace(/\s+/g,' ').trim().slice(0,300))
         if(args.enter){
           if(!/\b(?:cari|search|telusuri|temukan|find|filter|alamat|url|rumus|formula)\b/i.test(item.label))await confirm('Tekan Enter di '+name+'?',message?'Enter bisa mengirim pesan ini.\nKe: '+(chat||'chat yang sedang terbuka, namanya tidak terbaca')+'\nIsi: '+args.teks:'Enter bisa mengirim isi kolom ini.')
+          if(message)markSend()
           await act(item,'enter','',true)
-          if(intent.isChat(current,host))sent=true
         }
         return await done(result.changed||args.enter?'Teks masuk ke '+name+'.':'Teks dikirim ke '+name+', tapi perubahannya tidak terlihat.')
       }
@@ -277,9 +280,17 @@ function createHands(ctx){
   }
   const mine=new Map(),clicks=new Map(),opened=new Set()
   const mentioned=label=>{const said=String(ctx.task||'').toLowerCase();return label.toLowerCase().split(/[^\p{L}\d]+/u).some(w=>w.length>2&&said.includes(w))}
-  let looks=0,sent=false,chat=''
-  // A model sometimes says a message was sent when nothing was pressed. What happened in the window decides.
-  const truth=text=>!sent&&intent.isChat(current,host)&&sending.test(String(ctx.task||''))?'Pesannya **belum terkirim**: tombol kirimnya tidak ditekan. Cek kolom pesan di '+current+', mungkin teksnya masih di sana.':text
+  let looks=0,sendAttempt=null,chat=''
+  // A click is never a receipt. Never retry a send after a timeout or an unchanged view.
+  function markSend(){
+    if(sendAttempt)throw Error('Sudah ada percobaan kirim. Jangan kirim ulang. Minta pengguna memeriksa chat.')
+    sendAttempt={app:current,host}
+  }
+  function truth(text){
+    if(sendAttempt)return 'Ada percobaan kirim di '+sendAttempt.app+', tetapi status pengiriman belum terverifikasi. Periksa chat sebelum mencoba lagi.'
+    if(intent.isChat(current,host)&&sending.test(String(ctx.task||'')))return 'Pesannya **belum terkirim**. Tombol kirim belum ditekan.'
+    return text
+  }
   // The app named in the request is looked at first, so the model starts from what is on the screen.
   async function start(task){
     const q=tidy(task),named=intent.appOf(q)?.app||/\b(?:aplikasi|jendela)\s+([\p{L}\d][\p{L}\d ._-]{1,40})/iu.exec(q)?.[1]
@@ -328,8 +339,9 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
 }
 // “Tutup paint” and “kecilkan chrome” need no model.
 function windowIntent(text){
-  const q=tidy(text).replace(/[.?!]$/,'')
+  const q=tidy(text).replace(/[.?!]$/,'').replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|ingin|pengen) /i,'').replace(/\s+(?:dulu|sebentar|bentar)$/i,'')
   const m=new RegExp('^(tutup(?:in)?|close|keluar dari|kecilkan|kecilin|minimize|minimalkan|minimalin)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
+  if(m&&/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3]))return null
   return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
 }
 async function manage({op,app},{signal,ask,link=connect}){

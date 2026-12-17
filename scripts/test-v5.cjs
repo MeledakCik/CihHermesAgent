@@ -110,6 +110,6 @@ test('bitmap localization accepts a single contrast-rich target and rejects dupl
 })
 test('practice exercises every local scenario without credentials or online access',async()=>{
   const {results}=await practice(signal,[],()=>{})
-  assert.equal(results.length,31)
+  assert.equal(results.length,37)
   assert.deepEqual(results.filter(r=>!r.ok),[])
 })

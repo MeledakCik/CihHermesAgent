@@ -8,6 +8,10 @@ const hang=/\b(?:ngehang|nge-?hang|hang|nge-?freeze|freeze|not responding|macet|
 const end=/\b(?:kill|tutup(?:in)?|close|mati(?:in|kan)|stop(?:in)?|henti(?:kan|in)|akhiri(?:n)?|berhenti(?:in|kan)?)\b/i
 const runtime='(?:node(?:js)?|npm|python3?|pip|php|composer|java|jdk|git|go|gcc|docker|mysql|dotnet|rust|ruby|powershell)'
 const rules=[
+  [text=>/\b(?:ram|cpu|memori)\b.*\b(?:kepake|dipakai|kepakai|dipake|penggunaan|terpakai)\b|\b(?:proses|aplikasi|program)\b.*\b(?:memberatkan|berat|boros|makan|ngabisin|paling banyak)\b/i.test(text),['proses.daftar']],
+  [text=>/\b(?:ocr|scan|pindai)\b.{0,35}\b(?:gambar|foto|teks|tulisan|file)\b|\b(?:gambar|foto)\b.{0,20}\bocr\b/i.test(text),['gambar.baca','file.find']],
+  [text=>/\b(?:cari|cek|baca|buka|lihat)\w*\b.{0,24}\b(?:chat|percakapan|obrolan) (?:lama|sebelumnya|terdahulu)\b/i.test(text),['chat.cari']],
+  [text=>/\b(?:teks|text) (?:ke|jadi|menjadi) (?:suara|audio)\b.*:/i.test(text),['suara.buat']],
   [text=>/\b(?:tutup|mati(?:in|kan)|stop|henti(?:kan|in)|berhenti(?:in|kan)?|keluar(?:in|kan)?) paksa\b|\bpaksa (?:tutup|mati(?:in|kan)?|berhenti|stop|keluar|henti(?:kan|in))\b|\bforce (?:close|quit|stop)\b|\bend task\b/i.test(text)||hang.test(text)&&end.test(text)||
     new RegExp('\\b(?:kill|henti(?:kan|in)|akhiri|stop|mati(?:in|kan)) (?:aja )?(?:proses|program|task)(?:nya)?\\b','i').test(text),['proses.hentikan','proses.daftar']],
   [text=>!/\b(?:server|localhost|port|hp|handphone|ponsel|query|kode|fungsi)\b/i.test(text)&&(

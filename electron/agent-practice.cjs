@@ -17,7 +17,13 @@ const knowledge=require('./knowledge.cjs')
 const recipes=require('./recipes.cjs')
 const profile=require('./project-profile.cjs')
 const sources=require('./model-sources.cjs')
+const {replyMode}=require('./reply-mode.cjs')
+const {baseIntent,calculate}=require('./base-brain.cjs')
+const phone=require('./phone-agent.cjs')
+const {publishIntent}=require('./site-publish.cjs')
 const names={
+  draft:'Bedakan draf dan kirim',explain:'Pisahkan pertanyaan dari tindakan',power:'Baca persentase HP tanpa layar',
+  target:'Pastikan HP tujuan',status:'Cek status web tanpa publikasi',math:'Hitung dengan bahasa sehari-hari',
   intentJs:'Kenali permintaan JavaScript',nested:'Pisahkan akar dan subfolder',negative:'Tolak permintaan ambigu',
   recall:'Cari keputusan lintas bahasa',contextLong:'Pilih konteks lama yang relevan',schedule:'Pahami jadwal lokal',
   domains:'Klasifikasikan pengujian tanpa menjalankan kode',displays:'Pilih monitor pada tata letak bertingkat',
@@ -27,6 +33,18 @@ const names={
   modelTool:'Baca tool buatan model',modelToolUnsafe:'Tolak tool buatan model yang berbahaya',profile:'Kenali proyek tanpa menyimpan nama pribadi',merge:'Gabungkan ingatan dari dua laptop',route:'Pilih jalur model yang benar'}
 const steps=['project.files','project.scripts']
 const exercises={
+  draft:async()=>replyMode('bantu bales WA ibu, drafnya saja')==='draft'&&!replyMode('kirim WA ibu sekarang'),
+  explain:async()=>replyMode('aku mau hapus data, gimana caranya?')==='explain'&&!replyMode('jelasin lalu hapus berkas'),
+  power:async signal=>{
+    const adb={devices:async()=>[{serial:'demo',state:'device'}],shell:async(id,cmd)=>id==='demo'&&cmd==='dumpsys battery'?'level: 8\nscale: 10':''}
+    return (await phone.battery({adb,signal,ask:async()=>true})).includes('80%')
+  },
+  target:async signal=>{
+    const adb={devices:async()=>[{serial:'lain',state:'device'}]}
+    try{await phone.choose(adb,'pilihan',signal);return false}catch(error){return /Pilih HP/.test(error.message)}
+  },
+  status:async()=>publishIntent('cek apakah website sudah online')?.op==='list',
+  math:async()=>Number(calculate(baseIntent('apa hasil dari 12 kali 4')?.text))===48,
   intentJs:async()=>programs.command('Total file JavaScript ada berapa?')?.target?.value==='.js',
   nested:async()=>programs.command('hitung file .js termasuk subfolder')?.target?.source==='tree'&&programs.command('hitung file .js')?.target?.source==='files',
   negative:async()=>!programs.command('jangan hitung file .js')&&!programs.command('hitung file .js dan hapus'),

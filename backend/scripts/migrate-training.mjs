@@ -1,4 +1,5 @@
 import {archive} from '../.build/lib/training.js'
+import {base} from '../.build/lib/base.js'
 import {catalog} from '../.build/lib/catalog.js'
 import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -12,6 +13,10 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
   const knowledge={version:1,at:Date.now()-1000,revision:randomUUID(),outcomes:{build:[1,1]},routes:{},notes:[],gone:[]}
   await db.ready()
   await db.seedCatalog()
+  await db.seedBase()
+  const entries=new Set((await db.listBase()).map(row=>row.id))
+  assert.ok(base.every(row=>entries.has(row.id)))
+  console.log('Bantuan Turso: '+entries.size+' entri')
   try{
     await db.sync(user,{...data,knowledge})
     const got=await db.sync(user,empty)

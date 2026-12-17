@@ -53,14 +53,16 @@ test('opening a chat is asked, and its text stays out of the steps',async()=>{
   assert.match(await a.hands.perform('komputer.klik',{nomor:1}),/menolak/);assert.equal(a.sent.length,0)
   assert.ok(!a.rows.some(r=>/makan/.test(r)))
 })
-test('a message counts as sent only when the button was pressed',async()=>{
+test('a send button press alone is not proof of delivery and cannot be retried',async()=>{
   const items=[item('a','tombol','Kirim',{ask:true})],say='balas chat Rizky bilang otw'
   const no=setup('WhatsApp',items,c=>!/Klik/.test(c.title),'',say)
   await no.hands.perform('komputer.lihat',{app:'WhatsApp'});await no.hands.perform('komputer.klik',{nomor:1})
   assert.match(no.hands.truth('Sudah terkirim.'),/belum terkirim/);assert.equal(no.sent.length,0)
   const yes=setup('WhatsApp',items,()=>true,'',say)
   await yes.hands.perform('komputer.lihat',{app:'WhatsApp'});await yes.hands.perform('komputer.klik',{nomor:1})
-  assert.equal(yes.hands.truth('Sudah terkirim.'),'Sudah terkirim.');assert.equal(yes.cards.length,2)
+  assert.match(yes.hands.truth('Sudah terkirim.'),/belum terverifikasi/);assert.equal(yes.cards.length,2)
+  await assert.rejects(yes.hands.perform('komputer.klik',{nomor:1}),/Jangan kirim ulang/)
+  assert.equal(yes.sent.length,1)
 })
 test('a reply waits for the right chat, and the card names who gets what',async()=>{
   const items=[item('a','item','Rizky, jadi futsal jam berapa'),item('b','kolom','Tulis pesan'),item('c','tombol','Kirim',{ask:true})]

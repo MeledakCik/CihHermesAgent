@@ -231,6 +231,8 @@ const words=text=>String(text).normalize('NFKC').toLowerCase().trim().replace(/\
 function publishIntent(text){
   if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text))return null
   let q=words(text),m
+  // Status requests may list existing deployments only. Never publish on a question.
+  if(/^(?:(?:cek|lihat|periksa|coba cek) )?(?:apakah )?(?:web(?:site)?|situs|halaman|project|proyek)(?:ku|nya| ini| saya| aku)? (?:udah |sudah |masih )?(?:tayang|live|online|terbit|dipublish|aktif)(?: (?:apa |atau )?(?:belum|belom|nggak|gak|ga))?$/.test(q))return {op:'list',current:true}
   if(new RegExp('^(?:lihat |cek |tampilkan )?(?:daftar )?(?:web(?:site)?|situs|link)(?:ku)? (?:publik|public|online|depup|yang (?:lagi |sedang |sudah )?(?:tayang|online|aktif))$').test(q)||/^(?:lihat |cek )?daftar (?:web(?:site)?|situs) (?:di )?depup$/.test(q))return {op:'list'}
   if((m=/^(?:hapus|turun(?:kan|in)|mati(?:kan|in)|cabut) (?:web(?:site)?|situs|link) (?:publik|public|depup|online)(?: nomor)? (\d{1,2})$/.exec(q)))return {op:'remove',number:Number(m[1])}
   if(/^(?:sambung(?:kan|in)|hubung(?:kan|in))(?: ke)?(?: akun)? depup$/.test(q))return {op:'connect'}
@@ -299,9 +301,17 @@ function createPublisher({depup,read,write,request=globalThis.fetch}){
     return {sites:(Array.isArray(data.sites)?data.sites:[]).filter(row=>typeof row?.id==='string'&&String(row.url).startsWith('https://')),max:Number(data.maxSites)||3}
   }
   const line=(row,i)=>(i+1)+'. '+row.url+' · '+(Number(row.views)||0)+' kunjungan · sampai '+when(row.expiresAt)
-  async function list(ctx){
+  async function list(ctx,current=false){
     const data=await signedIn(ctx,()=>sitesNow(ctx.signal))
     if(!data)return notConnected()
+    if(current){
+      await load()
+      const root=(await fs.realpath(ctx.folder)).toLowerCase()
+      const ids=new Set(Object.entries(store.sites||{}).filter(([key])=>key===root||key.startsWith(root+path.sep)).map(([,v])=>v.id))
+      if(!ids.size)return 'Belum ada link Depup yang tercatat untuk proyek ini di laptop ini. Ketik **daftar situs Depup** untuk mengecek akunmu.'
+      const live=data.sites.filter(s=>ids.has(s.id))
+      return live.length?'Depup mencatat link aktif untuk proyek ini.\n\n'+live.map(line).join('\n'):'Link proyek ini tidak ditemukan di daftar website aktif akun Depup.'
+    }
     return data.sites.length?'**Website publik ('+data.sites.length+' dari '+data.max+')**\n\n'+data.sites.map(line).join('\n')+'\n\nUntuk mematikan satu link, ketik **turunkan website publik 1**.':'Belum ada website yang tayang di Depup. Buka proyeknya, lalu ketik **publikasikan web ini**.'
   }
   async function remove({number},ctx){
@@ -388,7 +398,7 @@ function createPublisher({depup,read,write,request=globalThis.fetch}){
     busy=true
     try{
       if(intent.op==='connect')return await ready(ctx)?'Akun Depup tersambung. Buka proyek website, lalu ketik **publikasikan web ini**.':notConnected()
-      return await ({list,remove:(ctx)=>remove(intent,ctx),publish:(ctx)=>publish(intent,ctx)})[intent.op](ctx)
+      return await ({list:ctx=>list(ctx,intent.current),remove:(ctx)=>remove(intent,ctx),publish:(ctx)=>publish(intent,ctx)})[intent.op](ctx)
     }finally{busy=false}
   }
   return {run:async(intent,ctx)=>String(await run(intent,ctx)),

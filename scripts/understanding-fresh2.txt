@@ -1,0 +1,58 @@
+# Ujian akhir 0.23, ditulis 17 Desember 2026 setelah perbaikan dan sebelum dijalankan. Jangan pakai untuk menyetel aturan. tujuan | kalimat
+obrolan | tlg bikinin pesan maaf buat temen, ntar aku kirim sendiri
+obrolan | buatin template email lamaran kerja dong
+obrolan | draft aja ya, bales wa grup arisan bilang aku telat
+obrolan | contoh ucapan idul fitri buat atasan
+obrolan | knp wifi suka putus2
+obrolan | apa itu docker
+obrolan | jelasin bedanya git merge sama rebase
+obrolan | gmn cara backup data hp ke laptop
+obrolan | cara bersihin keyboard laptop yg aman gmn
+obrolan | aku capek bgt hari ini
+obrolan | lu bisa apa aja sih
+obrolan | apa artinya overclock
+dasar | 45 kali 12 brp
+dasar | 7500 dibagi 25
+dasar | skrg jam brp
+dasar | hari ini hari apa ya
+dasar | sisa batre laptop brp persen
+hp | baterai hp aku berapa
+hp | cek batre ponsel
+hp | di hp buka whatsapp
+depup | situs aku udah tayang blm
+depup | daftar situs depup
+aksi cepat | buka notepad
+aksi cepat | bukain discord dong
+aksi cepat | volume turunin dikit
+aksi cepat | kecilin volume jadi 30 persen
+aksi cepat | next lagu
+aksi cepat | mute
+aksi cepat | nyalain wifi
+aksi cepat | ss layar
+jendela | minimize spotify
+jendela | tutupin discord
+komputer | ada dm baru di instagram ga
+komputer | cek wa dari grup kantor
+komputer | bales telegram dari rina bilang oke siap
+komputer | di excel bikin kolom nama sama nilai
+pengingat | ingetin aku 10 mnt lagi cek oven
+pengingat | jam 9 malem ingetin minum obat
+pengingat | timer 15 menit
+rutinitas | cuaca jakarta hari ini gmn
+rutinitas | bakal ujan ga nanti sore di depok
+web.search/web | harga emas hari ini brp
+web.search/web | skor bola semalam gimana hasilnya terbaru
+web.search/web | berita terkini soal pemilu
+ingatan | inget ya aku alergi udang
+ingatan | panggil aku ival aja
+proses.daftar | aplikasi apa yg paling banyak makan cpu
+proses.hentikan | paksa tutup aplikasi excel yang ngehang
+file.read | baca isi file src/main.ts
+file.find/file.list | cari file bernama config
+port.list | port apa aja yang lagi dipake
+git.status/git.changes | git status dong
+ukur.ubah | 10 inch berapa cm
+gambar.baca | baca teks di gambar ktp.png
+suara.buat | teks ke suara: halo apa kabar
+data.ringkas | ringkas file data.csv
+jadwal | buat jadwal olahraga tiap selasa kamis jam 6 pagi

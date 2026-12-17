@@ -25,13 +25,14 @@ const project=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|fun
 const units='kilometer|km|meter|sentimeter|cm|mm|mil|mile|inci|inch|kaki|feet|yard|kilogram|kg|kilo|kuintal|pound|gram|ons|pon|lbs?|ton|liter|galon|ml|celcius|celsius|fahrenheit|kelvin|hektar|hektare|acre|m2|km2|psi|bar|pascal|joule|kalori|kwh|kb|mb|gb|tb|byte|knot|mph'
 const measure=new RegExp('\\d\\s*(?:derajat\\s+)?('+units+')\\b[\\s\\S]*\\b(?!\\1\\b)(?:'+units+')\\b|\\b(?:suhu|derajat)\\b[^\\n]*\\d[^\\n]*\\b(?:'+units+')\\b','i')
 const number=/\d/
+const conversion=new RegExp('(?:berapa (?:'+units+')\\b.*\\d[.,\\d]*\\s*(?:'+units+')\\b|\\d[.,\\d]*\\s*(?:'+units+')\\s+(?:jadi|ke|dalam)\\s+(?:'+units+'))\\b','i')
 // Sums and conversions. They need nothing from the project, and a model that works them out itself is often wrong.
 const sums=[
   [text=>number.test(text)&&/\b(?:cicilan|nyicil|angsuran|kredit|pinjaman|pinjem|pinjam|kpr|tenor|bulanan)(?:nya)?\b/i.test(text),['uang.cicilan']],
   [text=>number.test(text)&&/\b(?:harga jual|margin|markup|balik modal|bep|modal(?:nya)?|hpp|untung(?:nya)?|laba)\b/i.test(text),['uang.harga']],
   [text=>number.test(text)&&/\b(?:terbilang|kuitansi|kwitansi)\b|\b(?:jadi|dengan|pakai|dalam|ke) huruf\b/i.test(text),['uang.terbilang']],
   [text=>number.test(text)&&/\b(?:hari kerja|jatuh tempo|selisih hari|(?:ada |selisih )?berapa hari|(?:hari|minggu|bulan) (?:dari (?:sekarang|hari ini)|lagi|setelah|sebelum)\b.{0,40}\btanggal (?:berapa|brp))\b/i.test(text),['kantor.tanggal']],
-  [text=>number.test(text)&&(/\b(?:konversi(?:kan)?|satuan)\b/i.test(text)||measure.test(text)),['ukur.ubah']],
+  [text=>number.test(text)&&(/\b(?:konversi(?:kan)?|satuan)\b/i.test(text)||measure.test(text)||conversion.test(text)),['ukur.ubah']],
   [text=>number.test(text)&&/\b(?:sampel|populasi|slovin|cochran|responden)(?:nya)?\b/i.test(text),['riset.sampel']],
   [text=>/\b(?:subnet|cidr|netmask)\b|\b\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}\b/i.test(text),['it.subnet']],
   [text=>/\bcron(?:tab|job)?\b/i.test(text),['it.cron']],

@@ -96,3 +96,4 @@
 }
 .app-shell .sidebar.sb .sb-nav button>span{margin:0;display:inline;color:inherit;font:inherit}
 .app-shell .sidebar.sb .sb-nav .new-chat{min-height:33px;border:0}
+.sb-wait{flex:none;color:#f0b86e}

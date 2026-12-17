@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {BookOpen, ChevronRight, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
+import {BookOpen, ChevronRight, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
 import './sidebar.css'
 
@@ -22,6 +22,8 @@ type Props={
   conversations:HermesConversation[]
   currentChat:string
   busy:boolean
+  running:string[]
+  waiting:string[]
   locked:boolean
   advanced:boolean
   skills:number
@@ -69,11 +71,11 @@ function useAccount(){
   return user
 }
 
-function ChatRow({chat,current,busy,locked,onOpen,onDelete}:{chat:HermesConversation;current:boolean;busy:boolean;locked:boolean;onOpen:()=>void;onDelete:()=>void}){
+function ChatRow({chat,current,running,waiting,locked,onOpen,onDelete}:{chat:HermesConversation;current:boolean;running:boolean;waiting:boolean;locked:boolean;onOpen:()=>void;onDelete:()=>void}){
   return <div className={'sb-chat'+(current?' current':'')}>
     <button type="button" className="recent-chat" title={chat.title} aria-current={current?'page':undefined} onClick={onOpen}><span>{chat.title}</span></button>
-    {current&&busy?<Loader2 className="sb-spin" size={13} aria-label="Sedang berjalan"/>:<small>{ago(chat.updatedAt)}</small>}
-    {!(current&&busy)&&<button type="button" className="sb-delete" disabled={locked&&current} aria-label={'Hapus '+chat.title} title="Hapus chat" onClick={onDelete}><Trash2 size={13}/></button>}
+    {waiting?<CircleAlert className="sb-wait" size={13} aria-label="Menunggu persetujuanmu"/>:running?<Loader2 className="sb-spin" size={13} aria-label="Sedang berjalan"/>:<small>{ago(chat.updatedAt)}</small>}
+    {!running&&<button type="button" className="sb-delete" disabled={locked&&current} aria-label={'Hapus '+chat.title} title="Hapus chat" onClick={onDelete}><Trash2 size={13}/></button>}
   </div>
 }
 
@@ -108,7 +110,7 @@ export function Sidebar(p:Props){
     if(!same(folder,p.folder)&&!await p.onSwitchProject(folder))return
     await p.onNewChat()
   }
-  const row=(chat:HermesConversation)=><ChatRow key={chat.id} chat={chat} current={chat.id===p.currentChat} busy={p.busy} locked={p.locked}
+  const row=(chat:HermesConversation)=><ChatRow key={chat.id} chat={chat} current={chat.id===p.currentChat} running={p.running.includes(chat.id)} waiting={p.waiting.includes(chat.id)} locked={p.locked}
     onOpen={()=>void open(chat)} onDelete={()=>p.onDeleteChat(chat.id)}/>
   const initials=(user?.name||'Cik Hermes').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()
 

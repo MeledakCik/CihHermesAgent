@@ -69,6 +69,26 @@ function stopped(message:Message,reason:string):Message{
   return kept?{...base,error:false,text:kept+'\n\n---\n_Jawaban berhenti di sini. '+reason+' Ketik **lanjutkan** untuk meneruskan._'}:base
 }
 
+// The part of a run event that only changes the chat's messages, so a run in the background keeps its own copy up to date.
+function applyRunEvent(list:Message[],event:HermesChatEvent):Message[]{
+  const edit=(fn:(m:Message)=>Message)=>list.map(m=>m.id===event.id?fn(m):m)
+  switch(event.type){
+    case 'trace':return edit(m=>{const rows=m.trace||[];return {...m,trace:rows.some(r=>r.id===event.data.id)?rows.map(r=>r.id===event.data.id?event.data:r):[...rows,event.data].slice(-40)}})
+    case 'phone-frame':return edit(m=>({...m,phoneFrame:event.data}))
+    case 'plan':return edit(m=>({...m,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}))
+    case 'provider':return edit(m=>({...m,provider:event.text}))
+    case 'output':return edit(m=>({...m,outputs:[...new Set([...(m.outputs||[]),event.text])].slice(0,24)}))
+    case 'status':return edit(m=>({...m,status:event.text,activityKind:undefined}))
+    case 'activity':return edit(m=>{const steps=m.steps||[];return {...m,status:event.text,activityKind:event.activityKind,steps:steps.at(-1)===event.text?steps:[...steps,event.text].slice(-10)}})
+    case 'draft':return edit(m=>({...m,draft:event.text}))
+    case 'chunk':return edit(m=>({...m,status:'',activityKind:undefined,partial:undefined,draft:undefined,text:m.text+event.text}))
+    case 'done':return edit(m=>({...m,trace:settleTrace(m.trace),status:'',activityKind:undefined,draft:undefined}))
+    case 'error':return edit(m=>stopped(m,formatProviderError(event.text)))
+    default:return list
+  }
+}
+type BackgroundRun={session:string;workspacePath:string;messages:Message[];operation?:LocalOperation;timer?:number}
+
 const providerOrder: ProviderKey[] = ['codex', 'copilot', 'hermes']
 const providerLabels: Record<ProviderKey, string> = { codex: 'Codex CLI', copilot: 'GitHub Copilot', hermes: 'Hermes Agent' }
 const hermesModelLabels: Record<HermesSettings['hermesProvider'], string> = {
@@ -224,6 +244,17 @@ function App() {
   const [memoryNotice, setMemoryNotice] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const activeChatRef = useRef<string | null>(null)
+  // Runs keep going when you open another chat or page. Each one is kept here, keyed by its answer's id, until it ends.
+  const background = useRef(new Map<string,BackgroundRun>())
+  const [,setBackgroundTick] = useState(0)
+  const saveBackground = (id:string,run:BackgroundRun,final=false) => {
+    window.clearTimeout(run.timer)
+    const write = () => void window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages})
+      .then(summary => setConversations(current => [summary, ...current.filter(item => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)))
+      .catch(() => {})
+    if (final) { background.current.delete(id); setBackgroundTick(t => t + 1); write() }
+    else run.timer = window.setTimeout(write, 1200)
+  }
 
   const settings = boot?.settings as HermesSettings
   const skills = boot?.skills ?? []
@@ -291,6 +322,9 @@ function App() {
   }, [conversationWorkspace,currentSessionId,messages])
   useEffect(() => {
     window.flushChatOnClose = async () => {
+      for (const run of background.current.values()) {
+        await window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages.map((message,index,all)=>message.role==='assistant'&&index===all.length-1?interrupted(message,'Tugas terputus sebelum jawaban selesai karena aplikasi ditutup. Periksa hasil sebelum melanjutkan.'):message)}).catch(()=>{})
+      }
       if (!chatToSave.current) return
       const running = Boolean(activeChatRef.current)
       const snapshot = running
@@ -369,6 +403,19 @@ function App() {
       else if(event.type==='operation'&&event.data.token)void window.hermes.quickReply(quick.ask,'attention','Cik Hermes butuh persetujuanmu di jendela utama.')
       else if(event.type==='done'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'answer',quick.text.trim()||'Selesai.')}
       else if(event.type==='error'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'error',formatProviderError(event.text))}
+    }
+    const run = event.id !== activeChatRef.current ? background.current.get(event.id) : undefined
+    if (run) {
+      if (event.type === 'operation') {
+        const {clear,append,...data} = event.data
+        const previous = run.operation
+        run.operation = clear ? undefined : data.kind && data.title ? {id:event.id,kind:data.kind,title:data.title,info:data.info||'',...data} : previous ? {...previous,...data,...(append?{log:((previous.log||'')+append).slice(-24000)}:{})} : undefined
+        setBackgroundTick(t => t + 1)
+        return
+      }
+      run.messages = applyRunEvent(run.messages, event)
+      saveBackground(event.id, run, event.type === 'done' || event.type === 'error')
+      return
     }
     if (event.id !== activeChatRef.current) return
     if(event.type==='trace'){
@@ -569,7 +616,14 @@ function App() {
   const leaveChat = async () => {
     if(dispatching.current)return false
     try {
-      await cancel()
+      const id = activeChatRef.current
+      if (id && chatToSave.current) {
+        background.current.set(id, {session:chatToSave.current.id, workspacePath:chatToSave.current.workspacePath, messages:chatToSave.current.messages, operation:operation?.id===id?operation:undefined})
+        activeChatRef.current = null
+        setActiveChat(null)
+        setOperation(undefined)
+        setBackgroundTick(t => t + 1)
+      }
       if(activeChatRef.current)return false
       if(chatToSave.current){
         const summary = await window.hermes.saveConversation(chatToSave.current)
@@ -595,6 +649,22 @@ function App() {
     if(id===currentSessionId){setPage('chat');return}
     if(!await leaveChat())return
     try {
+      // A chat still running in the background comes back with its live progress and any question it is waiting on.
+      const live = [...background.current.entries()].find(([,run]) => run.session === id)
+      if (live) {
+        const [runId, run] = live
+        window.clearTimeout(run.timer)
+        background.current.delete(runId)
+        swapDraft(id)
+        setCurrentSessionId(id)
+        setMessages(run.messages)
+        activeChatRef.current = runId
+        setActiveChat(runId)
+        setOperation(run.operation)
+        setBackgroundTick(t => t + 1)
+        setPage('chat')
+        return
+      }
       const conversation = await window.hermes.loadConversation(id)
       if (!conversation) throw new Error('Percakapan tidak ditemukan.')
       swapDraft(conversation.id)
@@ -716,9 +786,9 @@ function App() {
       {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()}]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
       <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
-        onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={folder=>persist({workspacePath:folder})}
+        onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={async folder=>await leaveChat()&&persist({workspacePath:folder})}
         onOpenChat={openConversation} onDeleteChat={id=>void removeConversation(id)} projects={projects} folder={settings.workspacePath} conversations={conversations}
-        currentChat={currentSessionId||""} busy={!!activeChat} locked={!!privateDraft||!!operation} advanced={!!ui.advanced} skills={skills.length} servers={enabledServers.length}
+        currentChat={currentSessionId||""} busy={!!activeChat} running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]} waiting={[...background.current.values()].filter(run=>run.operation?.token).map(run=>run.session)} locked={!!privateDraft||!!operation} advanced={!!ui.advanced} skills={skills.length} servers={enabledServers.length}
         model={{name:providerName,online:effectiveProviderStatus?.authenticated===true,line:settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}}>
         <UpdateNotice/>
       </Sidebar>

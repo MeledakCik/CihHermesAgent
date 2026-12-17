@@ -6,8 +6,8 @@ import remarkGfm from 'remark-gfm'
 import {
   Activity, ArrowDown, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown,
   CircleAlert, CircleCheck, FolderOpen, Globe2, LogIn, LogOut, Mic, Monitor,
-  MessageSquare, MoreHorizontal, MousePointer2, Network, Plus, Search, Settings2, ShieldCheck, UserRound,
-  Trash2, Volume2, X, BrainCircuit, Terminal, Sparkles, Square, Power,
+  MousePointer2, Network, Plus, Search, Settings2, ShieldCheck, UserRound,
+  Volume2, X, BrainCircuit, Terminal, Sparkles, Square, Power,
 } from 'lucide-react'
 import { supabase, supabaseConfigured } from './supabase'
 import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
@@ -36,6 +36,7 @@ import {useStudio} from './useStudio'
 import {Studio, ExportAnswer} from './Studio'
 import { PanelLeft, PanelRight, Pencil, RotateCw, Paperclip, ListChecks } from 'lucide-react'
 import './workbench.css'
+import {Sidebar} from './Sidebar'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
 import {flushSync} from 'react-dom'
@@ -714,47 +715,13 @@ function App() {
     <div className={'app-shell'+(ui.compact?' folded':'')}>
       {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()}]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
-      <aside className="sidebar">
-        <div className="brand-row">
-          <AppMark/>
-          <div className="brand-name">Cik Hermes</div>
-          <IconButton label="Menu lainnya" onClick={() => setPage('settings')} className="brand-more"><MoreHorizontal size={18} /></IconButton>
-        </div>
-
-        <button className="new-chat" onClick={() => void newChat()}><Plus size={17} /> Chat baru</button>
-        <button className="command-button" disabled={!!privateDraft||!!operation} onClick={()=>ui.open('Perintah')} title="Cari perintah dan chat (Ctrl+K)"><Search size={16}/><span>Cari</span><kbd>Ctrl K</kbd></button>
-        <div className="project-block">
-          <div className="project-caption">Proyek<button disabled={Boolean(activeChat || privateDraft)} onClick={() => void addProject()} title="Tambah folder proyek" aria-label="Tambah folder proyek"><Plus size={15}/></button></div>
-          <AppSelect value={settings.workspacePath} options={projects.map(folder => ({value:folder,label:folderLabel(folder),description:folder}))} onChange={folder => void persist({workspacePath:folder})} ariaLabel="Pilih proyek" icon={FolderOpen} searchable/>
-        </div>
-
-        <div className="side-label">Ruang kerja</div>
-        <nav className="side-nav">
-          <button className={page === 'chat' ? 'active' : ''} onClick={() => setPage('chat')}><MessageSquare size={17} /><span>Chat</span></button>
-          <button onClick={openBrowser}><Globe2 size={17}/><span>Browser kerja</span></button>
-          <button onClick={openTerminal} disabled={!!privateDraft} title="Terminal (Ctrl+`)"><Terminal size={17}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
-          {ui.advanced&&<><button className={page === 'skills' ? 'active' : ''} onClick={() => setPage('skills')}><BookOpen size={17} /><span>Skills</span><span className="nav-count">{skills.length}</span></button>
-          <button className={page === 'mcp' ? 'active' : ''} onClick={() => setPage('mcp')}><Network size={17} /><span>Server MCP</span><span className="nav-count">{enabledServers.length}</span></button></>}
-          <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}><Settings2 size={17} /><span>Pengaturan</span></button>
-        </nav>
-
-        {projectChats.length > 0 && <>
-          <div className="side-label recent-label">Chat proyek</div>
-          <div className="conversation-history">{projectChats.map((conversation) => <div className={`conversation-row ${currentSessionId === conversation.id ? 'selected' : ''}`} key={conversation.id}>
-            <button className="recent-chat" onClick={() => void openConversation(conversation.id)}><span className="recent-dot" /><span><b>{conversation.title}</b><small>{new Date(conversation.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span></button>
-            <IconButton label={`Hapus ${conversation.title}`} onClick={() => void removeConversation(conversation.id)} className="delete-conversation"><Trash2 size={13} /></IconButton>
-          </div>)}</div>
-        </>}
-
-        <div className="sidebar-spacer" />
+      <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
+        onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={folder=>persist({workspacePath:folder})}
+        onOpenChat={openConversation} onDeleteChat={id=>void removeConversation(id)} projects={projects} folder={settings.workspacePath} conversations={conversations}
+        currentChat={currentSessionId||""} busy={!!activeChat} locked={!!privateDraft||!!operation} advanced={!!ui.advanced} skills={skills.length} servers={enabledServers.length}
+        model={{name:providerName,online:effectiveProviderStatus?.authenticated===true,line:settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}}>
         <UpdateNotice/>
-        <div className="sidebar-provider">
-          <div className="provider-mini-icon"><Terminal size={15} /></div>
-          <div className="provider-mini-copy"><b>{providerName}</b><span>{settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}</span></div>
-          <span className={effectiveProviderStatus?.authenticated === true ? 'presence-dot online' : 'presence-dot'} />
-        </div>
-        <div className="sidebar-foot"><ShieldCheck size={13} /> Sesi privat di perangkat</div>
-      </aside>
+      </Sidebar>
 
       <main className={`main-area ${page === 'chat' ? 'chat-main' : ''}`}>
         <header className="topbar">

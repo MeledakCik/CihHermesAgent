@@ -36,4 +36,12 @@ function fallback(text,reason=''){
   return ''
 }
 
-module.exports={mood,guidance,fallback,HELP}
+// A message that only needs words back: no project, file, app, device, web or picture is mentioned and nothing is to be
+// made or run. Such a message is answered in text only, so no agent runtime starts reading skills or running commands.
+const things=/\b(?:proyek|project|folder|file|berkas|dokumen|kode|code|coding|repo|skrip|script|aplikasi|app|apps|program|website|situs|web|link|url|laptop|komputer|pc|windows|hp|ponsel|android|layar|screen|terminal|cmd|powershell|install|instal|jalankan|run|buka|open|cari|search|googling|browsing|gambar|image|foto|poster|video|desain|design|logo|email|gmail|kalender|whatsapp|wa|pengingat|ingatkan|alarm|jadwal|cuaca|harga|berita|kurs|saham|download|unduh|upload|kirim|deploy|build|tes|test|error|bug|npm|git|python|node)\b/i
+function textOnly(text){
+  const value=String(text||'').trim()
+  return !!value&&value.length<=600&&!/https?:\/\/|[\\/][\w.-]+\.\w{1,5}\b|```/.test(value)&&!things.test(value)
+}
+
+module.exports={mood,guidance,fallback,textOnly,HELP}

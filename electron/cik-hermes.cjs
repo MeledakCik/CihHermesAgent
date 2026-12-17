@@ -42,6 +42,8 @@ function targets({ready={},keys=[],local=false,brain=false,nous=false,model={}})
 // direct: the request can be answered without the full agent runtime.
 function plan({text='',interaction=false,skip=[],mode='',direct=false,...state}){
   const kind=classify(text)
+  // Only Codex makes pictures; another model would just describe one.
+  if(state.picture&&mode!=='base'){const list=targets(state);return list.codex&&!skip.includes('codex')?[{id:'codex',...list.codex,label:names.codex,kind:'visual'}]:[]}
   if(mode==='base')return state.brain&&!interaction&&!skip.includes('local')?[{id:'local',runtime:'hermes',modelProvider:'local',label:names.local,kind}]:[]
   const list=targets(state)
   const rank=kind==='visual'||interaction?kind:mode==='pro'?'deep':mode==='flash'&&direct?'light':kind

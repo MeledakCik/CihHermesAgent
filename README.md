@@ -4,6 +4,13 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.39.0
+
+- Gambar yang dibuat Codex sekarang muncul langsung di chat dan tersimpan di folder `gambar-cik-hermes` dalam proyek. Klik gambarnya untuk membukanya, atau pilih “Lihat di folder”.
+- Permintaan gambar selalu dikerjakan oleh Codex. Kalau Codex belum tersambung atau model yang dipilih cik-base-v1, Cik Hermes langsung bilang alasannya.
+- Obrolan dan curhat dijawab dalam bentuk teks saja, tanpa menjalankan terminal atau membaca skill.
+- Nama chat diambil dari topik pertama yang jelas. Sapaan seperti “yo” atau kata pengisi seperti “tolong” dan “dong” dilewati.
+
 ### Cik Hermes 0.38.0
 
 - Bisa diajak ngobrol, curhat, dan minta cerita. Pesan yang bukan tugas dijawab dengan gaya santai dan hangat, nyambung dengan obrolan sebelumnya. Saat curhat, Cik Hermes mendengarkan dulu sebelum memberi saran.

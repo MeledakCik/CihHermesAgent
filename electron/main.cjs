@@ -33,6 +33,9 @@ const {quickIntent,runQuick,installed:installedApps}=require('./quick-actions.cj
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const conversation=require('./conversation.cjs')
+const pictures=require('./generated-images.cjs')
+// Only pictures this app showed in a chat can be opened from the chat.
+const shownPictures=new Set()
 const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor}=require('./base-brain.cjs')
 const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
@@ -639,7 +642,7 @@ async function saveConversation(input) {
   if (totalCharacters > 1_500_000) throw new Error('Percakapan terlalu besar untuk disimpan. Mulai percakapan baru agar lebih ringan.')
   const previous = current.find((entry) => entry.id === input.id)
   const firstUser = messages.find((message) => message.role === 'user')
-  const title = redactCredentialText(String(input.title || firstUser?.text || 'Percakapan baru'), knownSecrets).replace(/\s+/g, ' ').trim().slice(0, 80)
+  const title = redactCredentialText(String(input.title || (firstUser ? require('./chat-title.cjs').chatTitle(messages) : 'Percakapan baru')), knownSecrets).replace(/\s+/g, ' ').trim().slice(0, 80)
   const now = Date.now()
   const conversation = {
     id: input.id,
@@ -2084,11 +2087,26 @@ function startChat(event, request, {internal=false}={}) {
       if(found&&!compose){send('provider','Riset web');send('chunk',fresh.summary(found,message));send('done')}
       else send('error',message+'\n\n'+still)
     }
+    async function showPictures(files){
+      if(!files.length)return
+      const kept=await pictures.keep(files,workspace||path.join(app.getPath('pictures'),'Cik Hermes')).catch(()=>files)
+      for(const file of kept){
+        const picture=nativeImage.createFromPath(file)
+        if(picture.isEmpty())continue
+        const small=picture.getSize().width>720?picture.resize({width:720,quality:'good'}):picture
+        shownPictures.add(file)
+        if(!event.sender.isDestroyed()&&!cancelledRuns.has(requestId))event.sender.send('chat:event',{id:requestId,type:'image',data:{src:'data:image/jpeg;base64,'+small.toJPEG(82).toString('base64'),file}})
+        send('output',file)
+      }
+    }
     // Retry only once, before any tool activity. Rebuild runtime-specific flags and budget.
     async function executeProvider(preferred,attempt,skipped=[]){
     controller.signal.throwIfAborted()
     if (!['auto', 'codex', 'hermes', 'copilot'].includes(preferred)) throw new Error('Runtime yang dipilih tidak tersedia.')
-    const isolated=compose||textOnly
+    // Chatting, venting or a story needs words only: no agent runtime, skills or commands (a "yo" chat once had
+    // Codex read its own skill files and plan a poster).
+    const wordsOnly=!compose&&!textOnly&&!goal&&!documentPrompt&&!found&&!lesson&&!reuse&&!request.attachment&&!toolLane.wants(request.prompt)&&!toolLane.isTask(request.prompt)&&!promptNeedsLocalInteraction(request.prompt)&&conversation.textOnly(request.prompt)&&!pictures.makesPicture(request.prompt)
+    const isolated=compose||textOnly||wordsOnly
     const mode = !isolated&&controls.agent ? 'agent' : 'plan'
     const needsLocalInteraction = !isolated&&promptNeedsLocalInteraction(request.prompt)
     const brainReady=!!localBrain?.ready()&&!(settings.localModel&&settings.localModel!=='local-auto')
@@ -2105,7 +2123,8 @@ function startChat(event, request, {internal=false}={}) {
     if(preferred==='auto'){
       const state={mode:cikMode,direct:quickFit,text:request.prompt,interaction:needsLocalInteraction,ready:statuses,
         keys:modelSources.keyed.filter(id=>settings.apiKeys?.[id]),local:settings.modelProvider==='local',brain:brainReady,
-        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId},localFirst:settings.localFirst}
+        nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',model:{provider:settings.modelProvider,id:settings.modelId},localFirst:settings.localFirst,
+        picture:!compose&&!textOnly&&!needsLocalInteraction&&pictures.makesPicture(request.prompt)}
       const spent=await quotaStore.busy()
       const account=hermesAccount(settings)
       const empty=[...cikHermes.ids,'hermes'].filter(id=>spent.includes(quotas.accountOf(id,account)))
@@ -2119,6 +2138,9 @@ function startChat(event, request, {internal=false}={}) {
         send('provider','Cik Hermes')
         return giveUp(await quotaMessage(quotas.accountOf(empty[0],account)))
       }
+      // A request for a picture says plainly what it needs instead of letting a text model describe one.
+      if(!target&&state.picture)throw new Error(cikMode==='base'?'cik-base-v1 hanya bisa menulis teks, belum bisa membuat gambar. Pilih cik-flash-v1 atau cik-pro-v1 dengan Codex (akun ChatGPT) tersambung untuk membuat gambar.'
+        :'Membuat gambar butuh Codex yang masuk dengan akun ChatGPT. Model lain yang tersambung hanya bisa menulis teks. Hubungkan di Pengaturan → Akun & model, lalu coba lagi.')
       if(!target&&cikMode==='base')throw new Error(!brainReady?'cik-base-v1 memakai otak lokal yang belum diunduh. Buka Pengaturan → Akun & model, lalu pilih Unduh di bagian Otak lokal.':
         needsLocalInteraction?'cik-base-v1 belum bisa menjalankan tugas layar seperti ini. Sebutkan aplikasi dan yang mau dikerjakan, misalnya “lihat siapa yang chat di WA”, atau pilih cik-flash-v1.':'Otak lokal belum bisa menjawab. Coba lagi, atau pilih cik-flash-v1.')
       if(!target)throw new Error('Cik Hermes belum punya model yang tersambung. Buka Pengaturan → Akun & model, lalu hubungkan ChatGPT (Codex) atau GitHub Copilot, atau simpan API key Claude, Gemini, atau provider lain.')
@@ -2157,7 +2179,7 @@ function startChat(event, request, {internal=false}={}) {
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
     const index=choices.map((row,i)=>i+' '+row.tool.trigger+' ['+row.tool.steps.join(',')+']').join('\n')
     // Chatting, venting or asking for a story: answered like a friend who follows the conversation, not like a task.
-    const talk=!isolated&&!compose&&!goal&&!documentPrompt&&!found&&!needsLocalInteraction&&!toolLane.wants(request.prompt)&&!toolLane.isTask(request.prompt)
+    const talk=(wordsOnly||!isolated)&&!compose&&!goal&&!documentPrompt&&!found&&!needsLocalInteraction&&!toolLane.wants(request.prompt)&&!toolLane.isTask(request.prompt)
     const prompt = (needsLocalInteraction ? `${basePrompt}\n\n${localInteractionGuidance(mode)}` : basePrompt)
       + (talk ? '\n\n'+conversation.guidance(request.prompt) : '')
       + (briefing ? '\n\n'+briefing : '')
@@ -2227,6 +2249,7 @@ function startChat(event, request, {internal=false}={}) {
       if (modelSources.keyed.includes(hermesSource) && !settings.apiKeys?.[hermesSource]) throw new Error('API key ' + modelSources.sources[hermesSource].name + ' belum disimpan. Buka Pengaturan → Akun & model.')
     }
     let lastMessageFile
+    const startedAt=Date.now()
 
     if (chosen === 'codex') {
       childEnv=require('./codex-location.cjs').cliEnvironment(childEnv)
@@ -2520,6 +2543,8 @@ function startChat(event, request, {internal=false}={}) {
     const modelName=selection.model
     const source=modelName?(chosen==='codex'?'Codex ':chosen==='copilot'?'Copilot ':'Hermes ')+modelName:runtimeName
     const succeeded=Boolean(exitCode===0 && !spawnError && answerText&&!provisioningFailed)
+    // A picture the runtime made is shown in the chat and kept next to the project.
+    if(chosen==='codex'&&!spawnError)await showPictures(await pictures.since(pictures.home(childEnv),startedAt).catch(()=>[]))
     await outcome(chosen,succeeded)
     const account=quotas.accountOf(chosen==='codex'?'codex':routeId,hermesAccount(settings))
     const refusal=[stderr,streamError,hermesResult?.error,!succeeded&&hermesResult?.text].filter(Boolean).join('\n')
@@ -3441,6 +3466,11 @@ app.whenReady().then(async () => {
   ipcMain.handle('chat:start', (event, request) => {
     assertTrustedAuthRenderer(event)
     return startChat(event, request)
+  })
+  ipcMain.handle('image:open',async(_event,file,reveal)=>{
+    if(typeof file!=='string'||!shownPictures.has(file))return false
+    if(reveal){shell.showItemInFolder(file);return true}
+    return !(await shell.openPath(file))
   })
   ipcMain.handle('chat:steer',(event,id,text)=>{
     assertTrustedAuthRenderer(event)

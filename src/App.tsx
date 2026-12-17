@@ -76,6 +76,7 @@ function applyRunEvent(list:Message[],event:HermesChatEvent):Message[]{
   switch(event.type){
     case 'trace':return edit(m=>{const rows=m.trace||[];return {...m,trace:rows.some(r=>r.id===event.data.id)?rows.map(r=>r.id===event.data.id?event.data:r):[...rows,event.data].slice(-40)}})
     case 'phone-frame':return edit(m=>({...m,phoneFrame:event.data}))
+    case 'image':return edit(m=>({...m,images:[...(m.images||[]).filter(i=>i.file!==event.data.file),event.data].slice(-6)}))
     case 'plan':return edit(m=>({...m,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}))
     case 'provider':return edit(m=>({...m,provider:event.text}))
     case 'output':return edit(m=>({...m,outputs:[...new Set([...(m.outputs||[]),event.text])].slice(0,24)}))
@@ -436,6 +437,7 @@ function App() {
       return
     }
     if(event.type==='phone-frame'){setMessages(current=>current.map(message=>message.id===event.id?{...message,phoneFrame:event.data}:message));return}
+    if(event.type==='image'){const picture=event.data;setMessages(current=>current.map(message=>message.id===event.id?{...message,images:[...(message.images||[]).filter(i=>i.file!==picture.file),picture].slice(-6)}:message));return}
     if(event.type==='plan'){
       setMessages(current=>current.map(message=>message.id===event.id?{...message,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}:message))
       return
@@ -1085,6 +1087,10 @@ function ChatPage(props: {
           </div> : <div className="message-list">{messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
             <div className="message-avatar">{message.role === 'assistant' ? <AppMark/> : <UserRound size={14}/>}</div>
             <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'Cik Hermes' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
+              {Boolean(message.images?.length)&&<div className="chat-images">{message.images!.map(picture=><figure key={picture.file}>
+                <button type="button" className="chat-image" title="Buka gambar" onClick={()=>void window.hermes.openImage(picture.file)}><img src={picture.src} alt="Gambar buatan Cik Hermes"/></button>
+                <figcaption><span title={picture.file}>{picture.file.split(/[\\/]/).pop()}</span><button type="button" onClick={()=>void window.hermes.openImage(picture.file,true)}>Lihat di folder</button></figcaption>
+              </figure>)}</div>}
               {message.phoneFrame&&<PhoneLive frame={message.phoneFrame} running={activeChat===message.id} onStop={props.onCancel}/>}
               {!!message.plan?.length&&<PlanView rows={message.plan} id={message.id} running={activeChat===message.id} paused={message.paused} hint={message.hint}/>}
               {!!message.plan?.length&&message.partial&&<details className="plan-results" open={activeChat!==message.id}>

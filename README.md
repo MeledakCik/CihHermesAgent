@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.31.0
+
+- Kontrol HP dites di HP sungguhan: layar 10 aplikasi terbaca, dan tugas di Kalkulator, Pengaturan, Chrome, YouTube, Jam, dan Wi-Fi berhasil.
+- Layar HP tampil langsung di chat selama tugas berjalan, lengkap dengan penunjuk ke tempat yang akan ditekan, langkah yang sedang dikerjakan, dan tombol Stop.
+- Sambungan USB yang putus sebentar tidak lagi menggagalkan tugas. Perintah ke HP diulang dan disambungkan lagi otomatis.
+
 ### Cik Hermes 0.30.0 (beta publik)
 
 - **Ketik seperti ngobrol.** Singkatan dan typo seperti "skrg jam brp", "volume naikin dikit", "batre hp brp" dimengerti. Di 57 kalimat ujian baru yang belum pernah dipakai menyetel aturan, 93% masuk ke jalur yang benar. Draf pesan dan pertanyaan "cara…" tidak menjalankan apa pun.

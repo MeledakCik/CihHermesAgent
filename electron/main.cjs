@@ -1525,6 +1525,13 @@ function startChat(event, request, {internal=false}={}) {
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
           },ctx:{adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
             emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
+            // The phone's screen inside Cik Hermes: a small JPEG about once a second, and where the next tap lands.
+            frame:(png,meta)=>{
+              if(cancelledRuns.has(requestId)||event.sender.isDestroyed())return
+              let image=null
+              if(png){const picture=nativeImage.createFromBuffer(png);if(picture.isEmpty())return;image='data:image/jpeg;base64,'+(picture.getSize().width>420?picture.resize({width:420,quality:'good'}):picture).toJPEG(70).toString('base64')}
+              event.sender.send('chat:event',{id:requestId,type:'phone-frame',data:{...meta,image}})
+            },
             ask:waitFor}})
           await outcome('phone.agent',true)
           send('chunk',result.text);send('done');return

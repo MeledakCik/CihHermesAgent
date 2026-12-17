@@ -10,13 +10,15 @@ const secretText=redact.redactCredentialText
 
 // Banking, e-wallets and password managers are never controlled. The person does those themselves.
 // One part of the package name is enough, because these apps are published under many prefixes.
-const blockedPart=/bank|wallet|crypto|password|passkey|authenticator|gopay|shopeepay|^(?:(?:my)?bca|bcadigital|bmri|livin|brimo|bni|wondr|cimb|ocbc|permata|danamon|btpn|jenius|jago|neobank|linkaja|mwallet|paypal|spay|samsungpass|bitwarden|lastpass|agilebits|dashlane|keepass|authy|binance|pintu|indodax|bibit|ajaib|bareksa|stockbit|pluang)|^(?:bri|btn|bsi|blu|dana|ovo)$/
+const blockedPart=/bank|wallet|crypto|password|passkey|authenticator|gopay|shopeepay|^(?:(?:my)?bca|bcadigital|bmri|livin|brimo|bni|wondr|cimb|ocbc|permata|danamon|btpn|jenius|jago|neobank|linkaja|mwallet|paypal|spay|samsungpass|bitwarden|lastpass|agilebits|dashlane|keepass|authy|duosecurity|duomobile|binance|pintu|indodax|bibit|ajaib|bareksa|stockbit|pluang|kredivo|akulaku|easycash|adakami|kredit|pinjam|paylater|loan)|^(?:bri|btn|bsi|blu|dana|ovo)$/
 const isBlocked=pkg=>String(pkg||'').toLowerCase().split(/[._]/).some(part=>blockedPart.test(part))
 // Buttons that send, pay, delete or post something need a yes every time.
 const important=/\b(?:kirim|send|bayar|pay|beli|buy|checkout|pesan(?: sekarang)?|order|hapus|delete|remove|uninstall|copot|transfer|install|pasang|izinkan|allow|posting|post|unggah|upload|bagikan|share|panggil|call|telepon|video call|keluar|logout|sign out|reset|setuju|agree|konfirmasi|confirm|langganan|subscribe|ikuti|follow|terbitkan|publish|tweet|balas|reply|komentar|comment|blokir|block|laporkan|report)\b/i
 // The yes of a dialog, only when it is the whole button: a chat row may well contain the word “ya”.
 const yes=/^(?:ok|oke|ya|yes|terima|accept)(?:[, ]+\w+)?[.!]?$/i
 const asks=label=>important.test(label)||yes.test(label)
+// Some fields show their hint as text when they are not focused (Chrome's search box on Android 13 has no hint attribute).
+const placeholder=/^(?:telusuri|cari|search|ketik|tulis|masukkan|type|enter|find|ask|tanya)\b.{0,60}$/i
 // These only the person may press.
 const never=/\b(?:reset (?:pabrik|data pabrik|ke setelan pabrik)|factory reset|hapus semua data|erase all data|hapus akun|delete account|format)\b/i
 const appNames={
@@ -31,7 +33,7 @@ const appNames={
 // Apps whose package name differs per brand: found by words in the package name.
 const words={kalkulator:'calculator',calculator:'calculator',kamera:'camera',camera:'camera',jam:'clock|deskclock',clock:'clock|deskclock',alarm:'deskclock|clock',
   galeri:'gallery|photos',gallery:'gallery|photos',kontak:'contacts',contacts:'contacts',telepon:'dialer',phone:'dialer',pesan:'messaging|mms',sms:'messaging|mms',messages:'messaging|mms',
-  'file manager':'filemanager|files|documentsui','pengelola file':'filemanager|files|documentsui',files:'filemanager|files|documentsui',catatan:'notes|keep|memo',notes:'notes|keep|memo',keep:'keep'}
+  'file manager':'filemanager|files|documentsui','pengelola file':'filemanager|files|documentsui',files:'filemanager|files|documentsui',catatan:'notes|notebook|keep|memo',notes:'notes|notebook|keep|memo',keep:'keep'}
 const actions={pengaturan:'android.settings.SETTINGS',settings:'android.settings.SETTINGS',setelan:'android.settings.SETTINGS',wifi:'android.settings.WIFI_SETTINGS','wi-fi':'android.settings.WIFI_SETTINGS',bluetooth:'android.settings.BLUETOOTH_SETTINGS'}
 
 // “Pakai HP: …”, “di HP …”, and an everyday order that names a phone app.
@@ -80,6 +82,7 @@ function parseScreen(xml){
     const text=attr(tag,'text').replace(/\s+/g,' ').trim(),desc=attr(tag,'content-desc').replace(/\s+/g,' ').trim(),hint=attr(tag,'hint').replace(/\s+/g,' ').trim()
     const flag=name=>attr(tag,name)==='true'
     const field=/EditText|AutoCompleteTextView/.test(cls),check=flag('checkable')||/CheckBox|Switch|RadioButton|ToggleButton/.test(cls)
+    const calm=/calc/.test(attr(tag,'package'))
     const usable=flag('clickable')||flag('long-clickable')||field||check||flag('scrollable')
     const secret=flag('password')
     if(!usable){if(text||desc)texts.push(text||desc),loose.push({text:text||desc,x:(x1+x2)/2,y:(y1+y2)/2});continue}
@@ -87,17 +90,24 @@ function parseScreen(xml){
     const label=(own||id.replace(/_/g,' ')).slice(0,80)
     const kind=field?'kolom':check?(/Radio/.test(cls)?'pilihan':'centang'):flag('scrollable')&&!flag('clickable')?'daftar':/Button|ImageView|ImageButton/.test(cls)?'tombol':'item'
     const state=never.test(label)?'dilarang':!flag('enabled')?'nonaktif':check?(flag('checked')?'aktif':'mati'):flag('selected')?'dipilih':''
-    items.push({named:!!own,key:(id||cls)+'|'+label+'|'+Math.round((x1+x2)/40)+','+Math.round((y1+y2)/40),kind,label,value:field&&!secret&&text!==hint?text:'',secret,state,sends:important.test(id.replace(/_/g,' ')),ask:asks(label)||important.test(id.replace(/_/g,' ')),at:{x:(x1+x2)/2,y:(y1+y2)/2},box:[x1,y1,x2,y2]})
+    items.push({named:!!own,key:(id||cls)+'|'+label+'|'+Math.round((x1+x2)/40)+','+Math.round((y1+y2)/40),kind,label,value:field&&!secret&&text!==hint&&!(!hint&&placeholder.test(text))?text:'',secret,state,sends:!calm&&important.test(id.replace(/_/g,' ')),ask:!calm&&(asks(label)||important.test(id.replace(/_/g,' '))),calm,id,at:{x:(x1+x2)/2,y:(y1+y2)/2},box:[x1,y1,x2,y2]})
   }
   // A clickable row often holds the text of its children. Give it that text so the model knows what it is.
   for(const item of items){
     if(!item.named&&item.kind!=='kolom'&&item.kind!=='daftar'){
       const [x1,y1,x2,y2]=item.box,inside=loose.filter(t=>t.x>=x1&&t.x<=x2&&t.y>=y1&&t.y<=y2).map(t=>t.text)
-      if(inside.length){item.label=inside.join(' · ').slice(0,80);item.ask=item.sends||asks(item.label);if(never.test(item.label))item.state='dilarang'}
+      if(inside.length){item.label=inside.join(' · ').slice(0,80);item.ask=item.sends||!item.calm&&asks(item.label);if(never.test(item.label))item.state='dilarang'}
     }
     // A button without any name may do anything, so it is asked too.
     if(!item.label&&item.kind!=='kolom'&&item.kind!=='daftar')item.ask=true
     delete item.named;delete item.sends
+  }
+  // Two buttons with one name (a calculator's two “Hapus”) get the words of their id, so the model can tell them apart.
+  const count=new Map();for(const item of items)count.set(item.kind+item.label,(count.get(item.kind+item.label)||0)+1)
+  for(const item of items){
+    const words=item.id.replace(/_/g,' ').trim()
+    if(item.label&&count.get(item.kind+item.label)>1&&words&&words.toLowerCase()!==item.label.toLowerCase())item.label=(item.label+' ('+words+')').slice(0,90)
+    delete item.calm;delete item.id
   }
   return {pkg,packages:[...packages],items,text:[...new Set(texts)].join(' | ').slice(0,1800)}
 }
@@ -147,14 +157,60 @@ function createHands(ctx){
     if(!await ctx.ask({kind:'phone',title:'Kendalikan '+(ctx.name||'HP')+' untuk tugas ini?',info:'Cik Hermes membaca tulisan dan tombol di layar HP, lalu mengetuk dan mengetik sendiri sampai tugasnya selesai. '+(ctx.where||'')+' Aplikasi bank, dompet digital, dan sandi yang dikenali tidak disentuh. Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'}))
       throw Object.assign(Error('Pengguna tidak mengizinkan HP dipakai.'),{refused:true})
     agreed.add(reader)
+    await touches()
+    live()
   }
+  // While the task runs the phone shows a dot where it is touched (Android's “show taps”), and Cik Hermes gets a picture
+  // of the screen about once a second and right after each step. The old setting comes back when the task ends.
+  let oldTouches=null,frameBusy=false,lastFrame=0,ticker=null
+  const quiet={timeout:6000}
+  async function touches(){
+    if(oldTouches!==null||ctx.touches===false||!adb.shell)return
+    const value=String(await adb.shell(ctx.serial,'settings get system show_touches',quiet).catch(()=>'')).trim()
+    if(!/^[01]$|^null$/.test(value))return
+    oldTouches=value
+    if(value!=='1')await adb.shell(ctx.serial,'settings put system show_touches 1',quiet).catch(()=>{})
+  }
+  async function restore(){
+    if(oldTouches===null)return
+    const value=oldTouches;oldTouches=null
+    if(value!=='1')await adb.shell(ctx.serial,value==='null'?'settings delete system show_touches':'settings put system show_touches '+value,quiet).catch(()=>{})
+  }
+  const size=png=>Buffer.isBuffer(png)&&png.length>24&&png.readUInt32BE(12)===0x49484452?{w:png.readUInt32BE(16),h:png.readUInt32BE(20)}:{}
+  const label=()=>rows.at(-1)?.label||''
+  async function frame(){
+    if(!ctx.frame||frameBusy||ctx.signal.aborted||!agreed.size)return
+    frameBusy=true
+    try{
+      // No picture of a bank, wallet or password app, nor of the lock screen.
+      const state=await adb.state(ctx.serial,opts())
+      if(state.locked||isBlocked(state.pkg))return
+      const png=await adb.screenshot(ctx.serial,opts())
+      if(ctx.signal.aborted||!ticker)return
+      lastFrame=Date.now()
+      ctx.frame(png,{...size(png),step:label()})
+    }catch{}finally{frameBusy=false}
+  }
+  const point=at=>{try{ctx.frame?.(null,{tap:{x:Math.round(at.x),y:Math.round(at.y)},step:label()})}catch{}}
+  function live(){
+    if(!ctx.frame||ticker)return
+    ticker=setInterval(()=>{if(Date.now()-lastFrame>=(ctx.frameEvery??1000))frame()},250)
+    ticker.unref?.()
+    frame()
+  }
+  async function close(){clearInterval(ticker);ticker=null;await restore()}
   async function look(){
+    // The layout dump takes about 2.5 s on a real phone, so it starts together with the lock check.
+    const early=adb.layout(ctx.serial,opts())
+    early.catch(()=>{})
     const state=await adb.state(ctx.serial,opts())
     if(!state.awake)await adb.wake(ctx.serial,opts())
     if(state.locked)throw Error('HP masih terkunci. Minta pengguna membuka kunci HP-nya dulu; sandi dan PIN tidak diketik oleh Cik Hermes.')
     let view
     for(let i=0;i<4;i++){
-      view=parseScreen(await adb.layout(ctx.serial,opts()))
+      // uiautomator gives up now and then while an app is still moving; one more try usually reads it.
+      const xml=await (i||!state.awake?adb.layout(ctx.serial,opts()):early).catch(error=>{if(i>1||ctx.signal?.aborted)throw error;return ''})
+      view=parseScreen(xml)
       if(view.items.length||i>1)break
       await delay(500,undefined,{signal:ctx.signal})
     }
@@ -195,6 +251,7 @@ function createHands(ctx){
     const before=seen
     seen=await look()
     settle('done')
+    frame()
     return note+'\n'+difference(before,seen)
   }
   async function perform(id,args={}){
@@ -216,6 +273,7 @@ function createHands(ctx){
         const last=seen
         seen=await look()
         settle('done')
+        frame()
         if(!args.app&&last&&looks++>0&&difference(last,seen).startsWith('Tidak ada'))return 'Layarnya masih sama. Jangan melihat lagi, langsung pilih langkah berikutnya, atau jawab kalau sudah selesai.'
         return full(seen)
       }
@@ -231,7 +289,8 @@ function createHands(ctx){
         const move={bawah:[{x:cx,y:cy+dy},{x:cx,y:cy-dy}],atas:[{x:cx,y:cy-dy},{x:cx,y:cy+dy}],kanan:[{x:cx+dx,y:cy},{x:cx-dx,y:cy}],kiri:[{x:cx-dx,y:cy},{x:cx+dx,y:cy}]}[args.arah]
         show('hpGulir','Menggulir ke '+args.arah)
         await adb.swipe(ctx.serial,move[0],move[1],350,opts())
-        return await after('Digulir ke '+args.arah+'.')
+        const moved=await after('Digulir ke '+args.arah+'.')
+        return /Tidak ada perubahan/.test(moved)?'Digulir ke '+args.arah+', tapi layarnya tidak bergerak: sudah di ujung. Cari lewat menu lain atau kolom pencarian di aplikasinya.':moved
       }
       const item=pick(args.nomor),label=quoted(item.label||item.kind)
       if(item.state==='dilarang')throw Error('Tombol ini hanya boleh ditekan pengguna sendiri. Beri tahu pengguna.')
@@ -244,6 +303,7 @@ function createHands(ctx){
         taps.set(item.key,times)
         if(item.ask)await confirm('Ketuk '+label+'?',mentioned(item.label)?undefined:'Tombol ini tidak kamu sebut di permintaanmu.')
         const {at}=await still(item)
+        point(at)
         if(args.tahan)await adb.hold(ctx.serial,at.x,at.y,opts());else await adb.tap(ctx.serial,at.x,at.y,opts())
         return await after('Ketuk '+label+' terkirim.')
       }
@@ -256,6 +316,7 @@ function createHands(ctx){
         if(filled&&!args.ganti)throw Error('Kolom sudah berisi "'+secretText(item.value)+'". Kalau memang harus diganti, panggil lagi dengan ganti=true.')
         if(filled&&item.value!==mine.get(item.key))await confirm('Ganti isi '+label+'?','Sebelumnya: '+secretText(item.value)+'\nMenjadi: '+args.teks)
         const {at}=await still(item)
+        point(at)
         await adb.tap(ctx.serial,at.x,at.y,opts())
         await delay(250,undefined,{signal:ctx.signal})
         if(filled)await adb.clear(ctx.serial,item.value.length+2,opts())
@@ -283,7 +344,7 @@ function createHands(ctx){
     const named=Object.keys({...appNames,...words,...actions}).sort((a,b)=>b.length-a.length).find(n=>new RegExp('\\b'+n.replace(/[-]/g,'\\-')+'\\b').test(q)&&n.length>2)
     return perform('hp.lihat',named?{app:named}:{})
   }
-  return {perform,start,rows,settle,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
+  return {perform,start,rows,settle,close,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
 }
 
 // Picks the phone: the only one connected, or the one the person chose in Settings.
@@ -302,12 +363,16 @@ async function choose(adb,preferred,signal){
 async function run({task,models,ctx,steps=50,onModel=()=>{},onText=()=>{},meter,lane=require('./tool-lane.cjs').run}){
   if(!models.length)throw Error('Tugas di HP perlu model yang bisa memakai tool. Simpan API key Groq atau Gemini, atau unduh otak lokal, di Pengaturan → Akun & model.')
   const phone=await choose(ctx.adb,ctx.preferred,ctx.signal)
-  let where='',small=false,failure
+  let where='',small=false
   const hands=createHands(new Proxy(ctx,{get:(target,key)=>key==='where'?where:key==='task'?task:key==='small'?small:key==='serial'?phone.serial:key==='name'?phone.model:target[key]}))
+  try{return await attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,v=>{where=v.where;small=v.small})}
+  finally{await hands.close()}
+}
+async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set){
+  let failure
   const queue=[...models]
   for(let row;(row=queue.shift());){
-    where=row.provider==='local'?'Isi layar tetap di laptop ini.':'Isi layar dikirim ke '+row.label+'.'
-    small=row.provider==='local'
+    set({where:row.provider==='local'?'Isi layar tetap di laptop ini.':'Isi layar dikirim ke '+row.label+'.',small:row.provider==='local'})
     onModel(row)
     const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();if(error.blocked)throw error;return 'Belum terlihat: '+error.message})
     if(/^Dibatalkan/.test(first))return {text:'Oke, HP-nya tidak kusentuh.',count:0,model:row}

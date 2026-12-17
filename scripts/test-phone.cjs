@@ -166,3 +166,115 @@ test('a send button known only by its id, and one without a name, are asked',()=
   const dialog=agent.parseScreen(screen([{cls:'android.widget.Button',click:true,text:'OK',bounds:'[0,0][100,100]'},{cls:'android.widget.Button',click:true,text:'Jangan lupa makan ya',bounds:'[200,0][300,100]'}]))
   assert.deepEqual(dialog.items.map(i=>i.ask),[true,false])
 })
+
+// From the real-phone run on a TECNO SPARK 20C (HiOS 13), 2026-12-17. Fixtures hold no personal text.
+const fs=require('node:fs'),path=require('node:path')
+const tecnoCalculator=fs.readFileSync(path.join(__dirname,'phone-training','fixtures','tecno-calculator.xml'),'utf8')
+const pngOf=(w,h)=>{const b=Buffer.alloc(40);b.write('\x89PNG\r\n\x1a\n',0,'latin1');b.writeUInt32BE(13,8);b.write('IHDR',12);b.writeUInt32BE(w,16);b.writeUInt32BE(h,20);return b}
+function realAdb({xml=chats,pkg='com.whatsapp',touches='0',shellLog=[],layoutFails=0}={}){
+  const {sent,adb}=fakeAdb({xml,pkg})
+  let fails=layoutFails
+  return {sent,shellLog,adb:{...adb,
+    layout:async()=>{if(fails-->0)throw Error('ERROR: could not get idle state.');return typeof xml==='function'?xml():xml},
+    shell:async(s,cmd)=>{shellLog.push(cmd);if(/get system show_touches/.test(cmd))return touches+'\n';return ''},
+    screenshot:async()=>pngOf(720,1612),
+    packages:async()=>['com.transsion.calculator','com.transsion.deskclock','com.transsion.notebook','com.android.chrome','com.duosecurity.duomobile']}}
+}
+
+test('real TECNO calculator: two “Hapus” keys are told apart and calculator keys do not ask',()=>{
+  const view=agent.parseScreen(tecnoCalculator)
+  const clear=view.items.filter(i=>/^Hapus/.test(i.label)).map(i=>i.label)
+  assert.deepEqual(clear,['Hapus (clr)','Hapus (del)'])
+  assert.equal(view.items.filter(i=>i.ask).length,0)
+  for(const key of ['1','2','tambah','sama dengan'])assert.ok(view.items.some(i=>i.label===key),key)
+})
+test('a field that shows its hint as text counts as empty (Chrome and YouTube search on Android 13)',async()=>{
+  const chrome=screen([{pkg:'com.android.chrome',cls:'android.widget.EditText',click:true,id:'com.android.chrome:id/search_box_text',text:'Telusuri Google atau ketik URL',bounds:'[104,282][542,386]'}])
+  assert.equal(agent.parseScreen(chrome).items[0].value,'')
+  const youtube=screen([{pkg:'com.google.android.youtube',cls:'android.widget.EditText',click:true,id:'com.google.android.youtube:id/search_edit_text',text:'Telusuri YouTube',bounds:'[80,90][600,150]'}])
+  const a=setup({pkg:'com.google.android.youtube',xml:youtube})
+  const view=await a.hands.perform('hp.lihat',{})
+  assert.match(await a.hands.perform('hp.ketik',{nomor:num(view,'search edit text'),teks:'lofi hip hop'}),/Teks masuk/)
+  assert.deepEqual(a.sent.map(s=>s[0]),['tap','type'])
+  // A real value stays a value.
+  assert.equal(agent.parseScreen(screen([{cls:'android.widget.EditText',click:true,text:'cuaca bandung',bounds:'[0,0][100,100]'}])).items[0].value,'cuaca bandung')
+})
+test('apps installed on the real phone: authenticator and loan apps are closed, brand apps are found',async()=>{
+  for(const p of ['com.duosecurity.duomobile','com.stanfordtek.pinjamduit','com.adakami.dana.kredit.pinjaman','id.co.bankbkemobile.digitalbank'])assert.ok(agent.isBlocked(p),p)
+  for(const p of ['com.transsion.calculator','com.transsion.deskclock','com.transsion.notebook','com.transsion.hilauncher','com.google.android.apps.nbu.files'])assert.ok(!agent.isBlocked(p),p)
+  const {sent,adb}=realAdb()
+  const hands=agent.createHands({adb,serial:'X',signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>true})
+  for(const app of ['jam','catatan','kalkulator'])await hands.perform('hp.lihat',{app})
+  assert.deepEqual(sent.filter(s=>s[0]==='launch').map(s=>s[1]),['com.transsion.deskclock','com.transsion.notebook','com.transsion.calculator'])
+})
+test('a scroll that does not move says the list has ended',async()=>{
+  const a=setup()
+  await a.hands.perform('hp.lihat',{})
+  assert.match(await a.hands.perform('hp.gulir',{arah:'bawah'}),/ujung/)
+})
+test('a row that scrolled away is not tapped where it used to be',async()=>{
+  let scrolled=false
+  const list=y=>screen([{cls:'android.widget.LinearLayout',click:true,text:'Sistem',bounds:'[29,'+y+'][691,'+(y+70)+']'},{cls:'android.widget.LinearLayout',click:true,text:'Privasi',bounds:'[29,'+(y-300)+'][691,'+(y-230)+']'}])
+  const a=setup({pkg:'com.android.settings',xml:()=>scrolled?list(900):list(1404)})
+  const view=await a.hands.perform('hp.lihat',{})
+  scrolled=true
+  await a.hands.perform('hp.gulir',{arah:'atas'})
+  await assert.rejects(a.hands.perform('hp.klik',{nomor:num(view,'Sistem')}),/sudah berubah/)
+  assert.equal(a.sent.filter(s=>s[0]==='tap').length,0)
+})
+test('a screen read that fails once is tried again',async()=>{
+  const {adb}=realAdb({layoutFails:1})
+  const hands=agent.createHands({adb,serial:'X',signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>true})
+  assert.match(await hands.perform('hp.lihat',{}),/Aplikasi: whatsapp/)
+})
+test('adb waits for a phone that drops off USB, and reconnects an offline one',async()=>{
+  const calls=[];let left=2
+  const adb=adbTools.createAdb({file:'adb',pause:async()=>{},run:async args=>{calls.push(args.join(' '));if(args[0]==='-s'&&left-->0)throw Error(left?"adb.exe: device 'R5' not found":'adb.exe: device offline');return 'ok'}})
+  assert.equal(await adb.shell('R5','echo'),'ok')
+  assert.deepEqual(calls,['-s R5 shell echo','-s R5 shell echo','reconnect offline','-s R5 shell echo'])
+  const stuck=adbTools.createAdb({file:'adb',pause:async()=>{},run:async args=>{if(args[0]==='-s')throw Error("device 'R5' not found");return ''}})
+  await assert.rejects(stuck.tap('R5',1,1),/not found/)
+  const other=adbTools.createAdb({file:'adb',pause:async()=>{},run:async()=>{throw Error('protocol fault')}})
+  await assert.rejects(other.shell('R5','x'),/protocol fault/)
+  if(process.platform==='win32'&&process.env['ProgramFiles(x86)'])assert.ok(adbTools.candidates('').some(f=>/Program Files \(x86\)\\Android\\android-sdk\\platform-tools/.test(f)))
+})
+test('live view: frames are throttled, the pointer comes before the tap, banks are never pictured',async()=>{
+  const {sent,adb}=realAdb(),frames=[]
+  const ctx={adb,serial:'X',signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,frameEvery:60000,ask:async()=>true,frame:(png,meta)=>frames.push({png:!!png,...meta,sentBefore:sent.length})}
+  const hands=agent.createHands(ctx)
+  const view=await hands.perform('hp.lihat',{})
+  await new Promise(r=>setTimeout(r,30))
+  await hands.perform('hp.klik',{nomor:num(view,'Ibu')})
+  await new Promise(r=>setTimeout(r,30))
+  await hands.close()
+  const pictures=frames.filter(f=>f.png),pointer=frames.find(f=>f.tap)
+  assert.ok(pictures.length>=2&&pictures.length<=4,'pictures '+pictures.length)
+  assert.deepEqual([pictures[0].w,pictures[0].h],[720,1612])
+  assert.deepEqual(pointer.tap,{x:540,y:375});assert.equal(pointer.sentBefore,sent.findIndex(s=>s[0]==='tap'))
+  // The ticker stops with the task.
+  const count=frames.length;await new Promise(r=>setTimeout(r,300));assert.equal(frames.length,count)
+  const bank=realAdb({pkg:'com.bca'}),shots=[]
+  const h2=agent.createHands({adb:bank.adb,serial:'X',signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>true,frame:png=>png&&shots.push(png)})
+  await assert.rejects(h2.perform('hp.lihat',{}),/tidak boleh/)
+  await new Promise(r=>setTimeout(r,30));await h2.close()
+  assert.equal(shots.length,0)
+})
+test('show taps is on during the task and the old value comes back on success, error and stop',async()=>{
+  const lane=fail=>async({use:runTool})=>{await runTool('hp.lihat',{});if(fail==='error')throw Error('boom');if(fail==='stop'){stopper.abort();throw Error('stopped')}return {text:'ok'}}
+  let stopper
+  for(const fail of ['','error','stop']){
+    const log=[],{adb}=realAdb({shellLog:log});stopper=new AbortController()
+    const ctx={adb,signal:stopper.signal,valid:()=>true,settle:0,opening:0,ask:async()=>true}
+    const run=agent.run({task:'buka whatsapp di hp',models:[{provider:'groq',label:'Groq'}],lane:lane(fail),ctx})
+    if(fail)await assert.rejects(run);else await run
+    assert.deepEqual(log,['settings get system show_touches','settings put system show_touches 1','settings put system show_touches 0'],fail||'success')
+  }
+  // Already on: left alone.
+  const log=[],{adb}=realAdb({shellLog:log,touches:'1'})
+  await agent.run({task:'buka whatsapp di hp',models:[{provider:'groq',label:'Groq'}],lane:async({use:runTool})=>{await runTool('hp.lihat',{});return {text:'ok'}},ctx:{adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>true}})
+  assert.deepEqual(log,['settings get system show_touches'])
+  // A refused task never touches the setting.
+  const none=[],r=realAdb({shellLog:none})
+  await agent.run({task:'buka whatsapp di hp',models:[{provider:'groq',label:'Groq'}],lane:async()=>({text:''}),ctx:{adb:r.adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>false}})
+  assert.deepEqual(none,[])
+})

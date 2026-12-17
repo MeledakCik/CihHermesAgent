@@ -1,4 +1,5 @@
 import { AccountSessions } from './AccountSessions'
+import {PhoneLive} from './PhoneLive'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -378,6 +379,7 @@ function App() {
       }))
       return
     }
+    if(event.type==='phone-frame'){setMessages(current=>current.map(message=>message.id===event.id?{...message,phoneFrame:event.data}:message));return}
     if(event.type==='plan'){
       setMessages(current=>current.map(message=>message.id===event.id?{...message,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}:message))
       return
@@ -1009,6 +1011,7 @@ function ChatPage(props: {
           </div> : <div className="message-list">{messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
             <div className="message-avatar">{message.role === 'assistant' ? <AppMark/> : <UserRound size={14}/>}</div>
             <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'Cik Hermes' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
+              {message.phoneFrame&&<PhoneLive frame={message.phoneFrame} running={activeChat===message.id} onStop={props.onCancel}/>}
               {!!message.plan?.length&&<PlanView rows={message.plan} id={message.id} running={activeChat===message.id} paused={message.paused} hint={message.hint}/>}
               {!!message.plan?.length&&message.partial&&<details className="plan-results" open={activeChat!==message.id}>
                 <summary>Hasil langkah yang selesai</summary>

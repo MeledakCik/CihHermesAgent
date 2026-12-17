@@ -11,7 +11,9 @@ const download='https://dl.google.com/android/repository/platform-tools-latest-'
 function candidates(dataDir){
   const home=os.homedir(),list=[]
   if(dataDir)list.push(path.join(dataDir,'platform-tools',exe))
-  for(const root of [process.env.ANDROID_HOME,process.env.ANDROID_SDK_ROOT,process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Android','Sdk'),path.join(home,'AppData','Local','Android','Sdk'),path.join(home,'Library','Android','sdk'),path.join(home,'Android','Sdk')])
+  for(const root of [process.env.ANDROID_HOME,process.env.ANDROID_SDK_ROOT,process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Android','Sdk'),path.join(home,'AppData','Local','Android','Sdk'),path.join(home,'Library','Android','sdk'),path.join(home,'Android','Sdk'),
+    // Visual Studio and older SDK installers put it here.
+    process.env['ProgramFiles(x86)']&&path.join(process.env['ProgramFiles(x86)'],'Android','android-sdk'),process.env.ProgramFiles&&path.join(process.env.ProgramFiles,'Android','android-sdk')])
     if(root)list.push(path.join(root,'platform-tools',exe))
   for(const dir of String(process.env.PATH||'').split(path.delimiter))if(dir)list.push(path.join(dir,exe))
   return [...new Set(list)]
@@ -51,8 +53,20 @@ function typable(text){
 }
 const keys={kembali:'KEYCODE_BACK',back:'KEYCODE_BACK',beranda:'KEYCODE_HOME',home:'KEYCODE_HOME',terbaru:'KEYCODE_APP_SWITCH',recent:'KEYCODE_APP_SWITCH',enter:'KEYCODE_ENTER',hapus:'KEYCODE_DEL'}
 
-function createAdb({file,run=runner(file)}){
-  const adb=(args,opts)=>run(args,opts)
+// A USB cable that wobbles makes the phone vanish from adb for a second or two. A command for one phone waits for it once.
+const gone=/device '[^']*' not found|device offline|no devices\/emulators found|device still authorizing/i
+function createAdb({file,run=runner(file),pause=ms=>new Promise(r=>setTimeout(r,ms))}){
+  const adb=async(args,opts)=>{
+    for(let i=0;;i++){
+      try{return await run(args,opts)}
+      catch(error){
+        if(i>=3||args[0]!=='-s'||!gone.test(error.message)||opts?.signal?.aborted)throw error
+        // An offline phone usually comes back after adb drops and reopens its connection.
+        if(/offline/i.test(error.message))await run(['reconnect','offline'],{timeout:8000}).catch(()=>{})
+        await pause(2000)
+      }
+    }
+  }
   const on=serial=>['-s',serial]
   return {
     file,

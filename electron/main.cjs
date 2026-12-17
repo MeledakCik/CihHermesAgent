@@ -78,7 +78,7 @@ const { ensureDefaultSkills } = require('./skills-init.cjs')
 const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
 const { extractCredentialValues, redactCredentialText } = require('./redact.cjs')
-const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot } = require('./security.cjs')
+const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
 
 let checkpointStoreFile
@@ -1417,6 +1417,7 @@ function startChat(event, request, {internal=false}={}) {
         await checkpoint('started','task_received')
         send('provider',source);send('chunk',text);send('done')
       }
+      if (unscopedAttack(request.prompt)) return answer('Keamanan','Aku belum menjalankan scan atau uji serangan ini, karena belum ada tanda sistem itu milikmu atau kamu punya izin tertulis untuk mengujinya. Kalau itu sistemmu sendiri, tulis lagi dengan jelas, misalnya “uji keamanan web-ku di localhost:3000”, lalu sebut batasnya: alamat yang boleh, waktunya, dan cara yang boleh dipakai. Aku juga bisa memeriksa kode proyek ini tanpa menyentuh server, misalnya “cek rahasia bocor di proyek ini”.')
       const reminder = await reminders.handle(request.prompt)
       if (reminder) return answer('Pengingat',reminder)
       const routine = routineIntent(request.prompt)

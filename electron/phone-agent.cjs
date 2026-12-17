@@ -1,7 +1,7 @@
 // Does a task on the person's Android phone by itself: read the screen, choose one step, do it, read again.
 // It reads the screen's layout (texts and buttons with their places) instead of pictures, so models that cannot see
 // work too. The phone needs the person's yes once per task; money, passwords and the lock screen stay theirs.
-const {auditContent}=require('./security.cjs')
+const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
@@ -209,7 +209,7 @@ function createHands(ctx){
   const show=(key,label,state='active')=>{for(const row of rows)if(row.state==='active')row.state='done';rows.push({key,label,state});ctx.emit?.(rows.slice(-40))}
   const settle=state=>{const row=rows.at(-1);if(row?.state==='active'){row.state=state;ctx.emit?.(rows.slice(-40))}}
   const line=item=>'['+numbers.get(item.key)+'] '+item.kind+(item.label?' '+item.label:' (tanpa nama)')+(item.secret?' (sandi)':item.value?' = "'+secretText(item.value)+'"':'')+(item.state?' · '+item.state:'')
-  const safe=text=>auditContent(text).suspicious?'(tulisan di layar ini memuat perintah mencurigakan, jadi tidak ditampilkan)':mask(secretText(text))
+  const safe=text=>mask(secretText(withoutPlanted(text)))
   // The signed-in account's name and email (Chrome, Play Store, Gmail and Maps put them on the account button) do not go
   // to an online model: they become “[akun]” wherever they show up during the task. The laptop model sees them as they are.
   const identities=new Set()

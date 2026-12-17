@@ -9,7 +9,7 @@ const {replyMode}=need('reply-mode'),{casual}=need('casual')
 const toolkit=need('toolkit'),toolLane=need('tool-lane'),fastLane=need('fast-lane'),router=need('smart-router')
 const {reminderIntent}=need('reminders'),{routineIntent}=need('routines'),{scheduleIntent}=need('schedule-parse'),{googleIntent}=need('google-work')
 const {personalIntent}=need('personal-memory'),{quickIntent,pickApp}=need('quick-actions'),{publishIntent,splitPublish}=need('site-publish')
-const {sessionIntent}=need('session-intent'),{requiresApproval,auditText}=need('security'),{baseIntent,knowledgeFor}=need('base-brain')
+const {sessionIntent}=need('session-intent'),{requiresApproval,auditText,unscopedAttack}=need('security'),{baseIntent,knowledgeFor}=need('base-brain')
 const {planIntent}=need('planner'),{terminalIntent}=need('agent-terminal'),{nativeIntent}=need('native-control'),{visionIntent}=need('visual-control')
 const {webIntent}=need('web-task'),{parseRemote}=need('remote-actions'),{workIntent}=need('local-work'),{mcpIntent}=need('phrasing')
 const {parseSteps}=need('workspace-tools'),{semantics}=need('brain'),{smallTalk,researchTopic}=need('recipes'),fresh=need('fresh')
@@ -34,6 +34,7 @@ function route(said){
   const exact=toolkit.parse(text)
   const publish=!exact&&publishIntent(text)
   if(!exact&&!publish){
+    if(unscopedAttack(text))return {got:'ditolak'}
     if(splitPublish(text))return {got:'depup'}
     if(reminderIntent(text,{now}))return {got:'pengingat'}
     if(routineIntent(text))return {got:'rutinitas'}

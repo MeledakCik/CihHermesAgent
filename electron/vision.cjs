@@ -8,19 +8,27 @@ function visualQuery(text){
   if(/(?:password|sandi|token|rekening|otp|pin\b|\d{5}|secret|api key)/i.test(match[1]))return {op:'private'}
   return {op:'locate',label:match[1],display:/^layar/i.test(match[2]),...(match[2].includes(' ')&&/^layar/i.test(match[2])?{monitor:Number(match[2].split(' ')[1])}:{})}
 }
+// Every line of text in a picture, with its box. Used when Windows lists no controls for a window.
+async function readLines(png,signal){
+  const rows=await ocr(png,{all:true,term:''},signal,64000)
+  return rows.filter(r=>r&&typeof r.text==='string'&&r.text.trim()).map(r=>({text:r.text.trim().slice(0,300),left:Number(r.left),top:Number(r.top),width:Number(r.width),height:Number(r.height)}))
+}
 async function locate(png,term,signal){
+  return ocr(png,{term},signal,8192)
+}
+async function ocr(png,{term,all=false},signal,most){
   signal?.throwIfAborted()
   if(!png?.length||png.length>16000000)throw Error('Gambar tidak tersedia atau terlalu besar.')
   const ps=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const code=readFileSync(path.join(__dirname,'locate-text.ps1'),'utf8')
-  const input=JSON.stringify({png:png.toString('base64'),term:Buffer.from(term).toString('base64')})
+  const input=JSON.stringify({png:png.toString('base64'),term:Buffer.from(term).toString('base64'),all})
   return new Promise((resolve,reject)=>{
     const proc=spawn(ps,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(code,'utf16le').toString('base64')],{windowsHide:true,timeout:12000,signal,stdio:['pipe','pipe','ignore']})
     const fail=()=>reject(Error('OCR Windows belum siap. Periksa paket bahasa Windows.'))
     let out=''
     proc.once('error',fail)
     proc.stdin.on('error',fail)
-    proc.stdout.on('data',v=>{if(out.length<8192)out+=v})
+    proc.stdout.on('data',v=>{if(out.length<most)out+=v})
     proc.on('close',status=>{
       if(status!==0)return fail()
       try{const results=JSON.parse(out.trim());if(!Array.isArray(results))return fail();resolve(results)}catch{fail()}
@@ -75,4 +83,4 @@ async function displayText(term,ctx,monitor){
     return {area:display.bounds,frame}
   },ctx)
 }
-module.exports={chooseDisplay,visualQuery,highlight,mapBox,locate,displayText}
+module.exports={chooseDisplay,visualQuery,highlight,mapBox,locate,readLines,displayText}

@@ -112,7 +112,7 @@ function createHands(ctx){
     const rows=view.items.filter(i=>i.kind==='item'&&/\b(?:\d+|beberapa)\s+(?:pesan\s+)?(?:yang\s+)?belum (?:di)?baca\b|\b\d+ unread\b/i.test(i.label))
     return rows.length?'\nBertanda belum dibaca: '+rows.length+' chat, yaitu '+rows.map(i=>'['+numbers.get(i.key)+']').join(' ')+'. Chat lain yang terlihat tidak bertanda belum dibaca. Chat di bawahnya baru terlihat setelah digulir, jadi sebut ini hitungan yang terlihat.':''
   }
-  const full=view=>safe('Jendela: '+view.title+(view.host?' · '+view.host:'')+(view.text?'\nTulisan: '+view.text:'')+'\nElemen:\n'+(view.items.slice(0,110).map(line).join('\n')||'(tidak ada yang bisa dipakai)')+(view.items.length>110?'\n… '+(view.items.length-110)+' elemen lain. Gulir untuk melihatnya.':'')+unread(view))
+  const full=view=>safe('Jendela: '+view.title+(view.host?' · '+view.host:'')+(view.text?'\nTulisan'+(view.ocr?' (dibaca dari gambar jendela, tidak bisa diklik)':'')+': '+view.text:'')+'\nElemen:\n'+(view.items.slice(0,110).map(line).join('\n')||'(tidak ada yang bisa dipakai)')+(view.items.length>110?'\n… '+(view.items.length-110)+' elemen lain. Gulir untuk melihatnya.':'')+unread(view))
   // Only what changed is sent after a step. That is what matters, and it keeps free plans within their limits.
   function difference(before,now){
     if(!before||before.handle!==now.handle||before.host!==now.host)return full(now)
@@ -146,6 +146,12 @@ function createHands(ctx){
     ctx.opening=false
     if(view.error)throw problem(view.error)
     await permit(view)
+    // Some apps draw everything themselves (games, canvas editors, some Electron apps), so Windows lists almost nothing.
+    // Then the window's picture is read with Windows OCR on this laptop. That text can be read, not clicked.
+    if(ctx.ocr&&view.items.length<3&&view.text.replace(/\s+/g,'').length<40){
+      const lines=await ctx.ocr(view.title,ctx.signal).catch(()=>[])
+      if(lines.length)view={...view,text:[view.text,...lines.map(l=>l.text)].filter(Boolean).join(' | '),ocr:true}
+    }
     host=view.host||'';number(view)
     return view
   }

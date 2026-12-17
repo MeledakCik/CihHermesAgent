@@ -488,6 +488,18 @@ if (hasSingleInstanceLock) {
 
 const initialAuthCallback = process.argv.map(validAuthCallback).find(Boolean)
 
+// The picture of one window, read by Windows OCR on this laptop. Only for windows whose controls Windows cannot list.
+async function ocrWindow(title, signal) {
+  const name = String(title || '').trim()
+  if (!name) return []
+  const { desktopCapturer } = require('electron')
+  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1600, height: 1200 } })
+  signal?.throwIfAborted()
+  const source = sources.find(s => s.name === name) || sources.find(s => s.name.includes(name) || name.includes(s.name) && s.name.length > 3)
+  if (!source || source.thumbnail.isEmpty()) return []
+  return require('./vision.cjs').readLines(source.thumbnail.toPNG(), signal)
+}
+
 async function readLocalJson(filePath, fallback) {
   // A file that cannot be decrypted or parsed is kept aside as *.rusak-<time>, so the app starts fresh instead of failing every time.
   return require('./local-json.cjs').readOrSetAside({ fs, filePath, fallback,
@@ -1528,7 +1540,7 @@ function startChat(event, request, {internal=false}={}) {
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
-          open:name=>runQuick({op:'open',name}),history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
+          open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
             // The person may be working in another window.

@@ -24,6 +24,19 @@ $stream.Seek(0)
 $decoder = Wait-OcrResult ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
 $bitmap = Wait-OcrResult ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
 $result = Wait-OcrResult ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+# With all=true every line comes back with its box, for reading a window whose controls Windows cannot list.
+if ($data.all -eq $true) {
+  $lines = @()
+  foreach($line in $result.Lines) {
+    $words = @($line.Words); if ($words.Count -eq 0) { continue }
+    $first = $words[0].BoundingRect; $last = $words[$words.Count-1].BoundingRect
+    $lines += @{text=$line.Text;left=$first.X;top=$first.Y;width=($last.X+$last.Width-$first.X);height=$first.Height}
+    if ($lines.Count -ge 200) { break }
+  }
+  $bitmap.Dispose(); $stream.Dispose()
+  ConvertTo-Json -InputObject $lines -Compress
+  exit 0
+}
 $boxes = @()
 foreach($line in $result.Lines) {
   $words = @($line.Words)

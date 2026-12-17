@@ -1,5 +1,6 @@
 // Small project tasks for models behind an API key. The model picks from the built-in tools and this app runs them,
 // so nothing waits for a full agent runtime. Writing, running and sending still ask the person with the usual card.
+const {specialist}=require('./specialists.cjs')
 const {sources}=require('./model-sources.cjs')
 const {events,counted,usageOf}=require('./fast-lane.cjs')
 const {estimate}=require('./token-meter.cjs')
@@ -122,8 +123,9 @@ function choose(text,{agent,off=[]}){
   const matched=[...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
   const own=laptopTools(text)
-  const ids=new Set([...own,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched,...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
-  return [...ids].map(id=>known.get(id)).filter(tool=>!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id)))
+  const expert=specialist(text)?.tools||[]
+  const ids=new Set([...own,...expert,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched,...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
+  return [...ids].map(id=>known.get(id)).filter(tool=>tool&&!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id)))
 }
 const apiName=id=>id.replace('.','_')
 // Where a general tool such as file.read is often picked by mistake, the better one is named.
@@ -202,7 +204,8 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
   // The computer agent brings its own tools and rules. There the same step can be needed more than once.
   const offered=given||choose(asked,{agent,off})
   const tools=offered.map(tool=>({type:'function',function:{name:apiName(tool.id),description:tool.description,parameters:tool.schema}}))
-  const messages=[{role:'system',content:system||rules(agent)+hint(asked,offered)},{role:'user',content:prompt}]
+  const expert=specialist(asked)
+  const messages=[{role:'system',content:system||rules(agent)+(expert?' '+expert.rules:'')+hint(asked,offered)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
   let count=0,all='',told=false,closing=false

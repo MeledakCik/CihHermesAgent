@@ -42,6 +42,7 @@ const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
 const {casual}=require('./casual.cjs')
+const {specialist}=require('./specialists.cjs')
 const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
 const {terminalIntent,runTask}=require('./agent-terminal.cjs')
@@ -2330,6 +2331,8 @@ function startChat(event, request, {internal=false}={}) {
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
+            const expert=specialist(request.prompt)
+            if(expert)send('activity',expert.name,'agent')
             laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.

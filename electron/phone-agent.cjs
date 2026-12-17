@@ -54,16 +54,44 @@ async function battery({adb,preferred,signal,ask}){
   if(!Number.isSafeInteger(level)||!Number.isSafeInteger(scale)||!scale||level>scale)throw Error('Persentase baterai HP belum terbaca.')
   return 'Baterai HP tersisa **'+Math.round(level*100/scale)+'%**.'
 }
+// A status question is read-only, even if the selected model can control the device.
+function statusGoal(text){
+  const q=tidy(text).toLowerCase().replace(/[?!.,]+$/,'').replace(/\s+/g,' ')
+    .replace(/\b(?:hp|handphone|hape|ponsel|android)(?:ku|nya| saya| aku)?\b/g,'hp')
+  return /^(?:(?:lihat|liat|cek|periksa|baca|ringkas)(?:kan|in)? (?:isi )?layar hp|(?:apa|apa aja|apa saja) (?:yang |yg )?(?:ada |terlihat |tampil )?di layar hp|(?:aplikasi|app) apa (?:yang |yg )?(?:lagi |sedang )?(?:aktif|terbuka|kebuka|dibuka) di hp|hp (?:lagi |sedang )?buka apa)(?: sekarang)?$/.test(q)
+}
+async function screenStatus({adb,preferred,signal,ask}){
+  const device=await choose(adb,preferred,signal)
+  const options={signal}
+  if(!await ask({kind:'phone',title:'Cek layar HP?',info:'Membaca aplikasi aktif dan menghitung kontrol layar di laptop. Isi isian dan pesan tidak ditampilkan.',button:'Periksa'}))return 'Pemeriksaan layar dibatalkan.'
+  signal.throwIfAborted()
+  const inspect=async()=>{
+    const state=await adb.state(device.serial,options)
+    if(!state?.awake||state.locked)throw Error('Buka kunci HP sendiri sebelum memeriksa layar.')
+    if(!state.pkg||isBlocked(state.pkg))throw Error('Layar ini tidak tersedia untuk pemeriksaan.')
+    return state.pkg
+  }
+  const pkg=await inspect()
+  const view=parseScreen(await adb.layout(device.serial,options))
+  if(pkg!==await inspect()||view.pkg!==pkg||view.packages.some(isBlocked))throw Error('Layar berubah atau tidak dapat diperiksa. Coba lagi saat aplikasinya terlihat.')
+  signal.throwIfAborted()
+  const label=Object.keys(appNames).filter(k=>appNames[k]===pkg).sort((a,b)=>b.length-a.length)[0]||pkg.replace(/[^a-z0-9_.-]/gi,'').slice(0,100)
+  const visible=view.items.filter(i=>!i.secret&&i.state!=='dilarang')
+  const count=kind=>visible.filter(i=>i.kind===kind).length
+  return 'Aplikasi aktif di HP adalah **'+label+'**. Layar menampilkan '+count('tombol')+' tombol, '+count('kolom')+' kolom isian dan '+count('tab')+' tab yang terbaca.'
+}
 function goal(text){
   const value=String(text||'').trim()
   if(value.length<6||value.length>1500)return null
   const said=/^(?:(?:tolong|coba)\s+)?(?:(?:pakai|pake|gunakan|kontrol|kendalikan)\s+(?:hp|handphone|ponsel|hape|android)(?:ku|mu| saya| aku)?(?:\s+(?:untuk|buat))?|phone use)\s*[:,]?\s+([\s\S]{3,})$/i.exec(value)
+  if(statusGoal(said?.[1]||value))return {task:value,status:true}
   if(said)return {task:said[1].trim()}
   if(batteryGoal(value))return {task:value,battery:true}
   const reading=chatGoal(value)
   if(reading)return reading
   const q=tidy(value)
   if(/^(?:apa|apakah|kenapa|mengapa|bagaimana|gimana|cara|jelaskan|siapa|kapan)\b/i.test(q))return null
+  if(doing.test(q)&&/\b(?:di|lewat|pakai|pake) (?:browser|chrome|youtube|gmail|telegram|whatsapp|wa) (?:hp|ponsel|android)(?:ku)?\b/i.test(q))return {task:value}
   if(doing.test(q)&&/\b(?:di|lewat|pakai|pake|dari|ke)\s+(?:hp|handphone|ponsel|hape|android)(?:ku| ku| saya| aku)?\b/i.test(q)||/^(?:screenshot|ss|screen ?shot|tangkap|rekam)\s+(?:layar\s+)?(?:hp|handphone|ponsel|hape)(?:ku| ku| saya| aku)?$/i.test(q))return {task:value}
   return null
 }
@@ -728,4 +756,4 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
   throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas di HP belum selesai. '+failure.message.slice(0,200))
 }
 
-module.exports={readStrip,png,goal,battery,chats,chatGoal,parseChats,chatAnswer,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames}
+module.exports={readStrip,png,goal,battery,screenStatus,chats,chatGoal,parseChats,chatAnswer,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames}

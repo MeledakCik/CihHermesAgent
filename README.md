@@ -4,6 +4,15 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.41.0
+
+- Installer memuat 19 skill dari [Deep Research Domain Council 17.35.0](https://github.com/MeledakCik/skill-ai-deepresearch/tree/38c49a3/skills). Buka **Pengaturan → Paket skill** untuk memakai folder sendiri atau kembali ke paket bawaan.
+- Di Windows dan Android, agent bisa mencari tombol dan kolom berdasarkan label, termasuk elemen yang terpotong dari daftar awal. Pencarian hanya membaca daftar yang tersedia di layar.
+- Windows memeriksa jendela dan dokumen sebelum bertindak. Android memeriksa ulang kolom yang fokus setelah keyboard muncul dan sebelum Enter. Kalau aplikasi tidak melaporkan fokus dengan jelas, Cik Hermes menghentikan input.
+- Latihan lokal mencakup empat skenario baru untuk membedakan aplikasi, menangani perubahan jendela, memeriksa fokus dan mendeteksi pergantian aplikasi HP. Ketik **Latihan agent** untuk menjalankan 41 skenario dengan data contoh.
+- Pertanyaan seperti “HP lagi buka apa?” cukup dijawab lewat pemeriksaan lokal setelah izin diberikan. Isi pesan dan isian tidak ikut ditampilkan.
+- Jawaban singkat di mode otomatis tetap berjalan saat provider perlu mencoba lagi.
+
 ### Cik Hermes 0.40.2
 
 - Folder tertutup seperti `.cik` tidak lagi dilaporkan sebagai “kosong”. Tool bilang jelas bahwa folder itu tidak dilihat dan tidak dicari, dan jawaban menyebutkannya.
@@ -194,7 +203,7 @@ Tekan **Ctrl+K** untuk membuka **Antrean**, **Tool proyek** atau **Catatan**. Pi
 | **Inventaris subfolder** atau **Kesiapan pengujian** | Pemeriksa lokal mengelompokkan jenis file, mencari nama tes dan, untuk kesiapan pengujian, memeriksa konfigurasi serta nama skrip npm. Tes proyek tidak dijalankan. |
 | **Jadwalkan inventaris subfolder dalam 15 menit** | Lihat status dengan **antrean** dan laporan dengan **hasil inventaris**. Pilihan waktu di Antrean adalah sekarang, 5, 15 atau 60 menit. |
 | **Sorot teks Simpan di layar 2** | Memilih monitor dari kiri ke kanan, lalu atas ke bawah jika sejajar. Tanpa nomor, monitor mengikuti posisi kursor. Berlaku juga untuk **Sorot ikon ini di layar 2** dengan potongan PNG. |
-| **Latihan agent** | Menjalankan 16 latihan pada data contoh. Buka **Pengaturan → Training** untuk melihat hingga 12 sesi dan penggunaan tool proyek. |
+| **Latihan agent** | Menjalankan 41 latihan pada data contoh. Buka **Pengaturan → Training** untuk melihat hingga 12 sesi dan penggunaan tool proyek. |
 
 **Cakupan pemeriksaan.** Akar dibatasi 350 item. Pemindaian rekursif dibatasi 12 tingkat, 800 folder termasuk akar dan 12.000 entri. Tautan, nama sensitif, file tersembunyi dan beberapa folder keluaran atau pustaka dilewati. Batas tercapai atau bagian yang tidak dapat diakses ditandai pada hasil. Daftar menampilkan maksimal 50 nama dan 3.000 karakter. Hitungan hanya berlaku pada cakupan pemindaian. Aturan tersimpan berupa filter dan operasi baca. Lima versi terakhir tersedia di Tool proyek. Pulihkan versi sebelumnya dengan konfirmasi dua kali. Penggunaan dihitung sepanjang umur tool, keberhasilan dan waktu rata-rata dihitung per versi.
 
@@ -488,7 +497,9 @@ Installer Windows ada di `release/`.
 
 ## Skill
 
-Folder default: `C:\Projek-Web\deep-research-domain-council-plugin`. Cik Hermes mencari `.agents/skills`, `.claude/skills`, `.codex/skills`, atau `skills`; skill perlu memiliki `SKILL.md` dengan frontmatter.
+Paket bawaan disertakan di installer dan tersedia tanpa mengunduh repo lain. Untuk paket sendiri, pilih langsung folder `skills` atau folder induknya. Cik Hermes juga mengenali tata letak `.agents/skills`, `.claude/skills`, `.codex/skills`, `.opencode/skills`, `.gemini/skills` dan `.github/skills`. Setiap folder skill memerlukan `SKILL.md` dengan nama dan deskripsi.
+
+Pengelola rilis dapat mengimpor revisi yang sudah ditinjau dengan `node scripts/council.cjs --import <folder-repo-plugin>`. Jalankan `npm run check:skills` untuk memeriksa daftar file, versi, sidik berkas dan referensi. Uji formulir Windows dengan `npm run test:device-form` sesudah build di sesi desktop interaktif.
 
 OpenAI menandai repo lama `openai/skills` sebagai deprecated; Cik Hermes menautkan repo plugin Codex terbaru. Skill eksternal tetap dibaca sebagai instruksi dan perlu ditinjau sebelum dipasang.
 

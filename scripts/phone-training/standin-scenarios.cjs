@@ -76,5 +76,20 @@ const scenarios={
     report.push({mode:'quick',name:'whatsappWho',sentence,ms:Date.now()-t,dumps:adb.timings.dumps,sent:adb.sent,cards,answer:text})
     console.log('quick whatsappWho      ',Date.now()-t,'ms · dumps',adb.timings.dumps,'·',text.split('\n')[0])
   }
+  if(process.argv.includes('--check')){
+    const assert=require('node:assert/strict')
+    for(const row of report){
+      assert.deepEqual(row.failures||[],[],row.mode+' '+row.name)
+      if(row.name==='whatsappWho'){
+        assert.match(row.answer,/chat belum dibaca/)
+        assert.ok(!row.sent.some(action=>/^(?:type|tap|hold)$/.test(action[0])))
+      }else if(row.name==='bubbleListed'){
+        // The old transport has no overlay metadata.
+        if(row.mode==='quick')assert.equal(row.verdict,'bubble listed')
+      }else assert.match(row.verdict,/^(?:three tabs tapped|chat opened|six keys tapped)/)
+    }
+    console.log('PASS: '+report.length+' simulated Android runs')
+    return
+  }
   fs.writeFileSync(path.join(__dirname,'standin-scenarios.json'),JSON.stringify({phone:'stand-in for TECNO SPARK 20C (fixtures, made-up WhatsApp names)',speed,report},null,1))
 })().catch(e=>{console.error(e);process.exit(1)})

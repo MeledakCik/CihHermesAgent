@@ -2,11 +2,13 @@
 
 Semua hasil tersimpan sendiri. Kamu tidak perlu menekan tombol simpan.
 
+Ketik **Latihan agent** di chat untuk mencoba 41 skenario sintetis. Empat skenario terbaru memeriksa jendela dan fokus HP. Latihan ini menguji keputusan aplikasi. Bobot model tetap sama.
+
 ## Di aplikasi (paling mudah)
 
 1. Buka **Pengaturan**. Kalau tab Training belum kelihatan, tekan **Mode lanjutan** di kanan atas.
 2. Pilih tab **Training**, lalu lihat kartu **Cek hasil training**.
-3. Tekan **Uji tool bawaan**. Aplikasi mencoba tool di proyek contoh sementara, bukan di proyekmu. Hasil yang sehat adalah **42/42 lulus**.
+3. Tekan **Uji tool bawaan**. Aplikasi mencoba tool di proyek contoh sementara, bukan di proyekmu. Hasil yang sehat adalah **48/48 lulus**.
 4. **Latihan terakhir** menampilkan tanggal dan skor tiap latihan. **Tool tersimpan** menampilkan tool yang dibuat kamu atau model.
 5. Tekan **Cek isi cloud** untuk membaca ulang data dari server. Kamu harus sudah masuk dengan Google dan Data proyek harus menyala.
 
@@ -63,7 +65,7 @@ Kode acak di kolom `owner`, `project`, dan `payload` itu **bukan data rusak**. I
 ## Di Supabase
 
 1. Masuk ke [supabase.com/dashboard](https://supabase.com/dashboard) dan buka proyek CikHermes.
-2. Pilih **Table Editor**, lalu tabel `tool_catalog`. Seharusnya ada 65 baris.
+2. Pilih **Table Editor**, lalu tabel `tool_catalog`. Jumlah baris dapat berbeda dari katalog Turso. Periksa juga angka katalog lewat **Cek isi cloud**.
 3. Kolom `enabled` adalah saklar. Kalau diubah ke `false`, tool itu mati di semua laptop pada sinkronisasi berikutnya.
 
 Supabase hanya menyimpan akun, pemakaian, perangkat, dan daftar tool. Hasil training ada di Turso.

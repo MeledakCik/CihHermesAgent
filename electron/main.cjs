@@ -1433,21 +1433,22 @@ function startChat(event, request, {internal=false}={}) {
     if(publishTask)return respondLocal('Depup',await publisher.run(publishTask,controls))
     if(googleTask)return respondLocal('Google',await googleWork.run(googleTask,controls))
     const attachment=request.attachment
-    const quick=actionable&&await quickFor(request.prompt)
+    const quick=actionable&&!phoneTask&&await quickFor(request.prompt)
     if(quick&&!(quick.op==='screenshot'&&visionIntent(request.prompt))){
       const text=await runQuick(quick)
       if(text)return respondLocal('Aksi cepat',text)
     }
-    const windowTask=actionable&&computerAgent.windowIntent(request.prompt)
+    const windowTask=actionable&&!phoneTask&&computerAgent.windowIntent(request.prompt)
     if(windowTask){
       if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }
     if(computerTask||phoneTask||webTask){
       if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':webTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di browser.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
-      if(phoneTask?.battery){
+      if(phoneTask?.battery||phoneTask?.status){
         const adb=await phoneBridge(ask,controller.signal)
-        return respondLocal('HP',await phoneAgent.battery({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask}))
+        const inspect=phoneTask.status?phoneAgent.screenStatus:phoneAgent.battery
+        return respondLocal('HP',await inspect({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask}))
       }
       const spent=await quotaStore.busy(),models=[]
       for(const id of [settings.modelProvider,...cikHermes.order.deep].filter((id,i,all)=>toolLane.lanes.includes(id)&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)){

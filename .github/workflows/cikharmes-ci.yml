@@ -23,6 +23,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run test:training
+      - run: npm run test:phone
       - run: node scripts/verify-cloud.mjs --repo-only
       - run: node evals/self-test.cjs
       - run: npm run test:routing

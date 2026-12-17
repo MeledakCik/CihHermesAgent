@@ -128,3 +128,19 @@ test('both device tools can find a control past the first 110 without sending fi
   assert.match(result,/\[140\] tombol Résumé laporan/)
   assert.doesNotMatch(result,/Judul/)
 })
+
+test('short phone status questions never type, launch, send field values or inspect a locked device',async()=>{
+  for(const text of ['lihat layar HP','apa aja yang ada di layar hp','aplikasi apa yang lagi terbuka di hp saya?','HP lagi buka apa?','pakai hp: cek layar hp'])assert.equal(phone.goal(text)?.status,true,text)
+  assert.equal(phone.goal('lihat layar hp lalu kirim pesan')?.status,undefined)
+  assert.ok(phone.goal('cari kopi di browser HP'))
+  const {ctx,state,adb,log}=mobile()
+  state.text='pribadi'
+  const text=await phone.screenStatus(ctx)
+  assert.match(text,/demo.notes/)
+  assert.doesNotMatch(text,/pribadi|Memo|Kirim/)
+  assert.deepEqual(log,[])
+  adb.layout=()=>assert.fail('no layout')
+  adb.state=async()=>({awake:true,locked:true})
+  await assert.rejects(phone.screenStatus(ctx),/kunci/)
+  assert.match(await phone.screenStatus({...ctx,ask:async()=>false}),/dibatalkan/)
+})

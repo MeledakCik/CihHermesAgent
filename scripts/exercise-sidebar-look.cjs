@@ -1,0 +1,58 @@
+// Fills two made-up projects with a few chats, then checks and photographs the sidebar.
+// Run: node scripts/smoke-workbench.cjs --sidebar-only [--preview]
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const os=require('node:os')
+const path=require('node:path')
+const {turns}=require('./exercise-operator.cjs')
+
+const reply=text=>({events:[{type:'item.completed',item:{type:'agent_message',id:'m'+Math.random(),text}}]})
+module.exports=async function sidebarLook({win,js,until,send,delay}){
+  const dir=process.env.CIKHARMES_LOOK_DIR||os.tmpdir()
+  const tag=process.env.CIKHARMES_LOOK_TAG||'sidebar'
+  const shot=async name=>{
+    if(!process.argv.includes('--preview'))return
+    win.webContents.invalidate();await delay(500)
+    const [x,y,w,h]=await js('(()=>{const r=document.querySelector(".sidebar").getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)})()')
+    fs.writeFileSync(path.join(dir,tag+'-'+name+'.png'),(await win.webContents.capturePage({x,y,width:w,height:h})).toPNG())
+  }
+  win.show();win.setSize(1280,860)
+  const chat=async text=>{
+    if(await js('document.querySelectorAll(".message").length>0'))await js('document.querySelector(".new-chat").click()')
+    await until(()=>js('!document.querySelector(".message")'),'empty chat')
+    turns.push(reply('Siap, sudah saya kerjakan.'))
+    await send(text)
+  }
+  await chat('Perbaiki urutan daftar tugas di timeline')
+  await chat('Tambahkan mode gelap ke halaman pengaturan')
+  await chat('Tulis pengujian untuk modul pembayaran')
+  await js('document.querySelector("[aria-label=\'Tambah folder proyek\']").click()')
+  await until(()=>js('document.querySelector(".breadcrumbs")?.innerText.includes("Proyek B")'),'second project')
+  await chat('Buat landing page toko sepatu')
+  await chat('Ringkas laporan penjualan minggu ini')
+  await delay(400)
+  const titles=await js('Array.from(document.querySelectorAll(".sidebar .recent-chat")).map(b=>b.innerText)')
+  console.log('sidebar chats:',titles.length)
+  assert.ok(titles.length>=2)
+  // The sidebar never scrolls sideways.
+  assert.equal(await js('(()=>{const s=document.querySelector(".sidebar");return s.scrollWidth<=s.clientWidth+1})()'),true)
+  await shot('utama')
+  const menu=await js('!!document.querySelector(".sb-account")')
+  if(menu){
+    await js('document.querySelector(".sb-account").click()')
+    await until(()=>js('!!document.querySelector(".sb-menu")'),'account menu')
+    await shot('menu-akun')
+    await js('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
+    await until(()=>js('!document.querySelector(".sb-menu")'),'menu closes')
+    // A chat from the other project opens it and switches the folder.
+    await js('Array.from(document.querySelectorAll(".sidebar .sb-project")).find(b=>b.innerText.includes("Proyek A")).click()')
+    await delay(300)
+    await js('Array.from(document.querySelectorAll(".sidebar .recent-chat")).find(b=>b.innerText.includes("mode gelap")).click()')
+    await until(()=>js('document.querySelector(".breadcrumbs")?.innerText.includes("Proyek A")&&document.querySelector(".message.user")?.innerText.includes("mode gelap")'),'chat from the other project')
+    await shot('pindah-proyek')
+    win.setSize(820,760);await delay(500)
+    assert.equal(await js('(()=>{const s=document.querySelector(".sidebar");return s.scrollWidth<=s.clientWidth+1})()'),true)
+    await shot('sempit')
+  }
+  console.log('PASS: sidebar look')
+}

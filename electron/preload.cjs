@@ -169,6 +169,7 @@ contextBridge.exposeInMainWorld('hermes', {
   },
   cancelChat: (id) => ipcRenderer.invoke('chat:cancel', id),
   pausePlan:(id,value)=>ipcRenderer.invoke('chat:pause-plan',safeId(id),value),
+  steerChat:(id,text)=>ipcRenderer.invoke('chat:steer',safeId(id),safeString(text,2000)),
   decideOperation:(id,token,allow)=>ipcRenderer.invoke('chat:decision',safeId(id),safeId(token),allow),
   listAgentTools: () => ipcRenderer.invoke('agent:tools'),
   matchAgentLesson: (workspacePath, prompt) => ipcRenderer.invoke('agent:lesson-match', workspacePath, prompt),

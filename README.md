@@ -4,6 +4,28 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.33.0
+
+- Tugas tetap jalan saat kamu buka chat baru atau Pengaturan. Chat yang masih bekerja diberi tanda di sidebar, dan hasilnya muncul waktu kamu kembali.
+- Brief lanjutan: selagi tugas jalan kamu bisa mengetik tambahan. Kalau agent komputer, HP, atau browser sedang bekerja, tambahan itu dibaca di langkah berikutnya. Kalau tidak, tambahan dikirim begitu tugasnya selesai.
+- Dua tugas computer use tidak lagi berebut mouse. Yang kedua menunggu sampai yang pertama selesai, sedangkan tugas di browser Cik Hermes tetap bisa jalan bersamaan.
+
+### Cik Hermes 0.32.0
+
+- Dua cara bekerja, dipilih dari kalimatnya. Tugas di sebuah situs, misalnya “cek harga iphone 15 di tokopedia” atau “cari lagu dewa 19 di youtube lalu putar”, dikerjakan di browser milik Cik Hermes di samping chat. Kursornya kelihatan bergerak di halaman, langkahnya tampil langsung, dan bisa dihentikan. Mouse dan keyboard kamu tetap bebas.
+- Tugas di aplikasi laptop dan di Chrome tetap memakai computer use seperti sebelumnya.
+- Kolom sandi tidak pernah diisi, halaman masuk dan pembayaran dibuka sendiri oleh pengguna, dan tombol kirim, beli, atau hapus ditanyakan dulu.
+
+### Cik Hermes 0.31.1
+
+- Sidebar baru ala Codex/Claude, dan daftar chat WhatsApp di HP dibaca langsung tanpa model.
+
+### Cik Hermes 0.31.0
+
+- Kontrol HP dites di HP sungguhan: layar 10 aplikasi terbaca, dan tugas di Kalkulator, Pengaturan, Chrome, YouTube, Jam, dan Wi-Fi berhasil.
+- Layar HP tampil langsung di chat selama tugas berjalan, lengkap dengan penunjuk ke tempat yang akan ditekan, langkah yang sedang dikerjakan, dan tombol Stop.
+- Sambungan USB yang putus sebentar tidak lagi menggagalkan tugas. Perintah ke HP diulang dan disambungkan lagi otomatis.
+
 ### Cik Hermes 0.30.0 (beta publik)
 
 - **Ketik seperti ngobrol.** Singkatan dan typo seperti "skrg jam brp", "volume naikin dikit", "batre hp brp" dimengerti. Di 57 kalimat ujian baru yang belum pernah dipakai menyetel aturan, 93% masuk ke jalur yang benar. Draf pesan dan pertanyaan "cara…" tidak menjalankan apa pun.

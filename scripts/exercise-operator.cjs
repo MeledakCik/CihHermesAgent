@@ -28,12 +28,12 @@ function mockProviders(root){
     assert.ok(next)
     const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()})
     child.stdin.resume()
-    child.stdin.once('finish',()=>setImmediate(()=>{
+    child.stdin.once('finish',()=>setTimeout(()=>{
       next.edit?.()
       if(next.err)child.stderr.write(next.err)
       for(const item of next.events||[])child.stdout.write(JSON.stringify(item)+'\n')
       child.emit('close',next.err?1:0)
-    }))
+    },next.wait||0))
     return child
   }
 }

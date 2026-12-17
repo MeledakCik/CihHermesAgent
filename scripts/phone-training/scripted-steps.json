@@ -1,0 +1,97 @@
+[
+ {
+  "name": "calculator",
+  "verdict": "result 42 seen",
+  "ms": 52264,
+  "cards": [
+   "Kendalikan TECNO BG7n untuk tugas ini?"
+  ],
+  "failures": [],
+  "stepMs": [
+   5545,
+   6176,
+   6305,
+   6277,
+   6336,
+   6240,
+   6250,
+   6213,
+   2755
+  ]
+ },
+ {
+  "name": "settingsAbout",
+  "verdict": "About phone opened",
+  "ms": 19124,
+  "cards": [
+   "Kendalikan TECNO BG7n untuk tugas ini?"
+  ],
+  "failures": [],
+  "stepMs": [
+   8820,
+   6429,
+   3735
+  ]
+ },
+ {
+  "name": "chromeSearch",
+  "verdict": "typed text visible",
+  "ms": 29457,
+  "cards": [
+   "Kendalikan TECNO BG7n untuk tugas ini?"
+  ],
+  "failures": [],
+  "stepMs": [
+   5721,
+   8316,
+   2987,
+   8557,
+   3731
+  ]
+ },
+ {
+  "name": "clockTimer",
+  "verdict": "already on Timer (tab bar not readable)",
+  "ms": 17020,
+  "cards": [
+   "Kendalikan TECNO BG7n untuk tugas ini?"
+  ],
+  "failures": [],
+  "stepMs": [
+   10093,
+   2946,
+   3857
+  ]
+ },
+ {
+  "name": "youtubeSearch",
+  "verdict": "typed text visible",
+  "ms": 39964,
+  "cards": [
+   "Kendalikan TECNO BG7n untuk tugas ini?"
+  ],
+  "failures": [],
+  "stepMs": [
+   5740,
+   6640,
+   11545,
+   3731,
+   8419,
+   3748
+  ]
+ },
+ {
+  "name": "settingsWifiPage",
+  "verdict": "Wi-Fi page read (no toggle)",
+  "ms": 15015,
+  "cards": [
+   "Kendalikan TECNO BG7n untuk tugas ini?"
+  ],
+  "failures": [],
+  "stepMs": [
+   4695,
+   2644,
+   7551
+  ]
+ }
+]

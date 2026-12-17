@@ -1,12 +1,13 @@
 import { AccountSessions } from './AccountSessions'
+import {PhoneLive} from './PhoneLive'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   Activity, ArrowDown, ArrowRight, ArrowUp, BookOpen, Bot, Check, ChevronDown,
   CircleAlert, CircleCheck, FolderOpen, Globe2, LogIn, LogOut, Mic, Monitor,
-  MessageSquare, MoreHorizontal, MousePointer2, Network, Plus, Search, Settings2, ShieldCheck, UserRound,
-  Trash2, Volume2, X, BrainCircuit, Terminal, Sparkles, Square, Power,
+  MousePointer2, Network, Plus, Search, Settings2, ShieldCheck, UserRound,
+  Volume2, X, BrainCircuit, Clock3, Terminal, Sparkles, Square, Power,
 } from 'lucide-react'
 import { supabase, supabaseConfigured } from './supabase'
 import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
@@ -35,6 +36,7 @@ import {useStudio} from './useStudio'
 import {Studio, ExportAnswer} from './Studio'
 import { PanelLeft, PanelRight, Pencil, RotateCw, Paperclip, ListChecks } from 'lucide-react'
 import './workbench.css'
+import {Sidebar} from './Sidebar'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
 import {flushSync} from 'react-dom'
@@ -66,6 +68,26 @@ function stopped(message:Message,reason:string):Message{
   const base=interrupted({...message,draft:undefined,text:''},reason)
   return kept?{...base,error:false,text:kept+'\n\n---\n_Jawaban berhenti di sini. '+reason+' Ketik **lanjutkan** untuk meneruskan._'}:base
 }
+
+// The part of a run event that only changes the chat's messages, so a run in the background keeps its own copy up to date.
+function applyRunEvent(list:Message[],event:HermesChatEvent):Message[]{
+  const edit=(fn:(m:Message)=>Message)=>list.map(m=>m.id===event.id?fn(m):m)
+  switch(event.type){
+    case 'trace':return edit(m=>{const rows=m.trace||[];return {...m,trace:rows.some(r=>r.id===event.data.id)?rows.map(r=>r.id===event.data.id?event.data:r):[...rows,event.data].slice(-40)}})
+    case 'phone-frame':return edit(m=>({...m,phoneFrame:event.data}))
+    case 'plan':return edit(m=>({...m,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}))
+    case 'provider':return edit(m=>({...m,provider:event.text}))
+    case 'output':return edit(m=>({...m,outputs:[...new Set([...(m.outputs||[]),event.text])].slice(0,24)}))
+    case 'status':return edit(m=>({...m,status:event.text,activityKind:undefined}))
+    case 'activity':return edit(m=>{const steps=m.steps||[];return {...m,status:event.text,activityKind:event.activityKind,steps:steps.at(-1)===event.text?steps:[...steps,event.text].slice(-10)}})
+    case 'draft':return edit(m=>({...m,draft:event.text}))
+    case 'chunk':return edit(m=>({...m,status:'',activityKind:undefined,partial:undefined,draft:undefined,text:m.text+event.text}))
+    case 'done':return edit(m=>({...m,trace:settleTrace(m.trace),status:'',activityKind:undefined,draft:undefined}))
+    case 'error':return edit(m=>stopped(m,formatProviderError(event.text)))
+    default:return list
+  }
+}
+type BackgroundRun={session:string;workspacePath:string;messages:Message[];operation?:LocalOperation;timer?:number}
 
 const providerOrder: ProviderKey[] = ['codex', 'copilot', 'hermes']
 const providerLabels: Record<ProviderKey, string> = { codex: 'Codex CLI', copilot: 'GitHub Copilot', hermes: 'Hermes Agent' }
@@ -222,6 +244,17 @@ function App() {
   const [memoryNotice, setMemoryNotice] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const activeChatRef = useRef<string | null>(null)
+  // Runs keep going when you open another chat or page. Each one is kept here, keyed by its answer's id, until it ends.
+  const background = useRef(new Map<string,BackgroundRun>())
+  const [,setBackgroundTick] = useState(0)
+  const saveBackground = (id:string,run:BackgroundRun,final=false) => {
+    window.clearTimeout(run.timer)
+    const write = () => void window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages})
+      .then(summary => setConversations(current => [summary, ...current.filter(item => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100)))
+      .catch(() => {})
+    if (final) { background.current.delete(id); setBackgroundTick(t => t + 1); write() }
+    else run.timer = window.setTimeout(write, 1200)
+  }
 
   const settings = boot?.settings as HermesSettings
   const skills = boot?.skills ?? []
@@ -289,6 +322,9 @@ function App() {
   }, [conversationWorkspace,currentSessionId,messages])
   useEffect(() => {
     window.flushChatOnClose = async () => {
+      for (const run of background.current.values()) {
+        await window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages.map((message,index,all)=>message.role==='assistant'&&index===all.length-1?interrupted(message,'Tugas terputus sebelum jawaban selesai karena aplikasi ditutup. Periksa hasil sebelum melanjutkan.'):message)}).catch(()=>{})
+      }
       if (!chatToSave.current) return
       const running = Boolean(activeChatRef.current)
       const snapshot = running
@@ -368,6 +404,25 @@ function App() {
       else if(event.type==='done'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'answer',quick.text.trim()||'Selesai.')}
       else if(event.type==='error'){quickRef.current=null;void window.hermes.quickReply(quick.ask,'error',formatProviderError(event.text))}
     }
+    if(event.type==='briefs'){
+      // Briefs the agent never got to read come back as follow-ups sent after the run.
+      const session=event.id===activeChatRef.current?chatToSave.current?.id:background.current.get(event.id)?.session
+      if(session)setQueued(q=>[...q,...event.data.map(text=>({id:crypto.randomUUID(),session,text}))])
+      return
+    }
+    const run = event.id !== activeChatRef.current ? background.current.get(event.id) : undefined
+    if (run) {
+      if (event.type === 'operation') {
+        const {clear,append,...data} = event.data
+        const previous = run.operation
+        run.operation = clear ? undefined : data.kind && data.title ? {id:event.id,kind:data.kind,title:data.title,info:data.info||'',...data} : previous ? {...previous,...data,...(append?{log:((previous.log||'')+append).slice(-24000)}:{})} : undefined
+        setBackgroundTick(t => t + 1)
+        return
+      }
+      run.messages = applyRunEvent(run.messages, event)
+      saveBackground(event.id, run, event.type === 'done' || event.type === 'error')
+      return
+    }
     if (event.id !== activeChatRef.current) return
     if(event.type==='trace'){
       setMessages(current=>current.map(message=>{
@@ -378,6 +433,7 @@ function App() {
       }))
       return
     }
+    if(event.type==='phone-frame'){setMessages(current=>current.map(message=>message.id===event.id?{...message,phoneFrame:event.data}:message));return}
     if(event.type==='plan'){
       setMessages(current=>current.map(message=>message.id===event.id?{...message,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}:message))
       return
@@ -552,8 +608,25 @@ function App() {
     return true
   }
 
+  // Follow-up briefs typed while a task runs wait here and go out, in order, as soon as that chat is free again.
+  const [queued,setQueued]=useState<{id:string;session:string;text:string}[]>([])
+  useEffect(()=>{
+    if(activeChat||privateDraft||dispatching.current||!currentSessionId)return
+    const next=queued.find(q=>q.session===currentSessionId)
+    if(!next)return
+    setQueued(q=>q.filter(x=>x.id!==next.id))
+    void send(false,undefined,next.text)
+  // send changes every render; this runs on the state it reads.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[activeChat,queued,currentSessionId,privateDraft])
   const cancel = async () => {
     setOperation(undefined)
+    // Stop means stop: waiting briefs return to the composer instead of starting a new task.
+    const waiting=queued.filter(q=>q.session===currentSessionId)
+    if(waiting.length){
+      setQueued(q=>q.filter(x=>x.session!==currentSessionId))
+      setDraft([...waiting.map(q=>q.text),draft].filter(t=>t.trim()).join('\n\n'))
+    }
     const id=activeChatRef.current
     if (!id || !await window.hermes.cancelChat(id) || activeChatRef.current!==id) return
     activeChatRef.current = null
@@ -566,7 +639,14 @@ function App() {
   const leaveChat = async () => {
     if(dispatching.current)return false
     try {
-      await cancel()
+      const id = activeChatRef.current
+      if (id && chatToSave.current) {
+        background.current.set(id, {session:chatToSave.current.id, workspacePath:chatToSave.current.workspacePath, messages:chatToSave.current.messages, operation:operation?.id===id?operation:undefined})
+        activeChatRef.current = null
+        setActiveChat(null)
+        setOperation(undefined)
+        setBackgroundTick(t => t + 1)
+      }
       if(activeChatRef.current)return false
       if(chatToSave.current){
         const summary = await window.hermes.saveConversation(chatToSave.current)
@@ -592,6 +672,22 @@ function App() {
     if(id===currentSessionId){setPage('chat');return}
     if(!await leaveChat())return
     try {
+      // A chat still running in the background comes back with its live progress and any question it is waiting on.
+      const live = [...background.current.entries()].find(([,run]) => run.session === id)
+      if (live) {
+        const [runId, run] = live
+        window.clearTimeout(run.timer)
+        background.current.delete(runId)
+        swapDraft(id)
+        setCurrentSessionId(id)
+        setMessages(run.messages)
+        activeChatRef.current = runId
+        setActiveChat(runId)
+        setOperation(run.operation)
+        setBackgroundTick(t => t + 1)
+        setPage('chat')
+        return
+      }
       const conversation = await window.hermes.loadConversation(id)
       if (!conversation) throw new Error('Percakapan tidak ditemukan.')
       swapDraft(conversation.id)
@@ -712,47 +808,13 @@ function App() {
     <div className={'app-shell'+(ui.compact?' folded':'')}>
       {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()}]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
-      <aside className="sidebar">
-        <div className="brand-row">
-          <AppMark/>
-          <div className="brand-name">Cik Hermes</div>
-          <IconButton label="Menu lainnya" onClick={() => setPage('settings')} className="brand-more"><MoreHorizontal size={18} /></IconButton>
-        </div>
-
-        <button className="new-chat" onClick={() => void newChat()}><Plus size={17} /> Chat baru</button>
-        <button className="command-button" disabled={!!privateDraft||!!operation} onClick={()=>ui.open('Perintah')} title="Cari perintah dan chat (Ctrl+K)"><Search size={16}/><span>Cari</span><kbd>Ctrl K</kbd></button>
-        <div className="project-block">
-          <div className="project-caption">Proyek<button disabled={Boolean(activeChat || privateDraft)} onClick={() => void addProject()} title="Tambah folder proyek" aria-label="Tambah folder proyek"><Plus size={15}/></button></div>
-          <AppSelect value={settings.workspacePath} options={projects.map(folder => ({value:folder,label:folderLabel(folder),description:folder}))} onChange={folder => void persist({workspacePath:folder})} ariaLabel="Pilih proyek" icon={FolderOpen} searchable/>
-        </div>
-
-        <div className="side-label">Ruang kerja</div>
-        <nav className="side-nav">
-          <button className={page === 'chat' ? 'active' : ''} onClick={() => setPage('chat')}><MessageSquare size={17} /><span>Chat</span></button>
-          <button onClick={openBrowser}><Globe2 size={17}/><span>Browser kerja</span></button>
-          <button onClick={openTerminal} disabled={!!privateDraft} title="Terminal (Ctrl+`)"><Terminal size={17}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
-          {ui.advanced&&<><button className={page === 'skills' ? 'active' : ''} onClick={() => setPage('skills')}><BookOpen size={17} /><span>Skills</span><span className="nav-count">{skills.length}</span></button>
-          <button className={page === 'mcp' ? 'active' : ''} onClick={() => setPage('mcp')}><Network size={17} /><span>Server MCP</span><span className="nav-count">{enabledServers.length}</span></button></>}
-          <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}><Settings2 size={17} /><span>Pengaturan</span></button>
-        </nav>
-
-        {projectChats.length > 0 && <>
-          <div className="side-label recent-label">Chat proyek</div>
-          <div className="conversation-history">{projectChats.map((conversation) => <div className={`conversation-row ${currentSessionId === conversation.id ? 'selected' : ''}`} key={conversation.id}>
-            <button className="recent-chat" onClick={() => void openConversation(conversation.id)}><span className="recent-dot" /><span><b>{conversation.title}</b><small>{new Date(conversation.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span></button>
-            <IconButton label={`Hapus ${conversation.title}`} onClick={() => void removeConversation(conversation.id)} className="delete-conversation"><Trash2 size={13} /></IconButton>
-          </div>)}</div>
-        </>}
-
-        <div className="sidebar-spacer" />
+      <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
+        onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={async folder=>await leaveChat()&&persist({workspacePath:folder})}
+        onOpenChat={openConversation} onDeleteChat={id=>void removeConversation(id)} projects={projects} folder={settings.workspacePath} conversations={conversations}
+        currentChat={currentSessionId||""} busy={!!activeChat} running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]} waiting={[...background.current.values()].filter(run=>run.operation?.token).map(run=>run.session)} locked={!!privateDraft||!!operation} advanced={!!ui.advanced} skills={skills.length} servers={enabledServers.length}
+        model={{name:providerName,online:effectiveProviderStatus?.authenticated===true,line:settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}}>
         <UpdateNotice/>
-        <div className="sidebar-provider">
-          <div className="provider-mini-icon"><Terminal size={15} /></div>
-          <div className="provider-mini-copy"><b>{providerName}</b><span>{settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}</span></div>
-          <span className={effectiveProviderStatus?.authenticated === true ? 'presence-dot online' : 'presence-dot'} />
-        </div>
-        <div className="sidebar-foot"><ShieldCheck size={13} /> Sesi privat di perangkat</div>
-      </aside>
+      </Sidebar>
 
       <main className={`main-area ${page === 'chat' ? 'chat-main' : ''}`}>
         <header className="topbar">
@@ -792,6 +854,13 @@ function App() {
           sessionId={currentSessionId}
           retryFileId={retryFile?.id}
           onSend={send}
+          queued={queued.filter(q=>q.session===currentSessionId)}
+          onQueue={text=>{if(!currentSessionId)return;const session=currentSessionId,run=activeChatRef.current;setDraft('')
+            // A brief typed while an agent works goes to it between steps; if it cannot take it, it waits for the end.
+            void (run?window.hermes.steerChat(run,text):Promise.resolve(false)).catch(()=>false).then(taken=>{
+              if(taken)setMessages(current=>[...current,{id:crypto.randomUUID(),role:'user',text}])
+              else setQueued(q=>[...q,{id:crypto.randomUUID(),session,text}])})}}
+          onUnqueue={id=>setQueued(q=>q.filter(x=>x.id!==id))}
           onCancel={cancel}
           onPage={setPage}
           onPersist={persist}
@@ -854,6 +923,9 @@ function ChatPage(props: {
   sessionId:string|null
   retryFileId?:string
   onSend: (retry?:boolean,attachment?:StudioAttachment) => Promise<boolean|undefined>
+  queued:{id:string;text:string}[]
+  onQueue:(text:string)=>void
+  onUnqueue:(id:string)=>void
   onCancel: () => void
   onPage: (page: Page) => void
   onPersist: (patch: Partial<HermesSettings>) => Promise<boolean>
@@ -983,6 +1055,7 @@ function ChatPage(props: {
     finally{if(key===loadId.current)setReading(false)}
   }
   const sendFromComposer = () => {
+    if(activeChat&&draft.trim()&&!attachment&&!reading){props.onQueue(draft.trim());return}
     if(reading||!draft.trim()||activeChat)return
     recognitionRef.current?.stop()
     setListening(false)
@@ -1005,10 +1078,10 @@ function ChatPage(props: {
               <h2>Apa yang ingin kamu kerjakan?</h2>
             </div>
             <p className="starter-hint">Ketik saja seperti ngobrol biasa. Cik Hermes yang memilih caranya.</p>
-            <div className="starter-row" aria-label="Contoh permintaan">{starters.map(text=><button type="button" key={text} disabled={!!draft||!!activeChat} onClick={()=>{props.onDraft(text);inputRef.current?.focus()}}>{text}</button>)}</div>
           </div> : <div className="message-list">{messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
             <div className="message-avatar">{message.role === 'assistant' ? <AppMark/> : <UserRound size={14}/>}</div>
             <div className="message-body"><div className="message-meta"><b>{message.role === 'assistant' ? 'Cik Hermes' : 'Anda'}</b>{message.role === 'assistant' && <span>{message.provider ?? 'Auto provider'}</span>}{message.role === 'assistant' && !message.error && message.text.trim() && <button className="speak-message-button" title="Bacakan jawaban" aria-label="Bacakan jawaban" onClick={() => speakMessage(message.text)}><Volume2 size={13} /></button>}{message.role==='assistant'&&message.text&&!message.error&&activeChat!==message.id&&<ExportAnswer text={message.text}/>}</div>
+              {message.phoneFrame&&<PhoneLive frame={message.phoneFrame} running={activeChat===message.id} onStop={props.onCancel}/>}
               {!!message.plan?.length&&<PlanView rows={message.plan} id={message.id} running={activeChat===message.id} paused={message.paused} hint={message.hint}/>}
               {!!message.plan?.length&&message.partial&&<details className="plan-results" open={activeChat!==message.id}>
                 <summary>Hasil langkah yang selesai</summary>
@@ -1035,13 +1108,17 @@ function ChatPage(props: {
                 {/model|provider|kuota|API key|Codex|Hermes|autentikasi/i.test(message.text)&&<button type="button" onClick={()=>composerRef.current?.querySelector<HTMLButtonElement>('.options-trigger')?.click()}><Settings2 size={13}/>Ganti model</button>}
               </div>}
             </div>
+          </article>)}
+          {props.queued.map(q=><article key={q.id} className="message user queued">
+            <div className="message-body"><p className="user-text">{q.text}</p>
+              <div className="queued-note"><Clock3 size={12}/>Brief lanjutan · dikirim setelah tugas ini selesai<button type="button" onClick={()=>props.onUnqueue(q.id)}>Batalkan</button></div></div>
           </article>)}</div>}
         </div>
         <div className="composer-area">
           <div className="composer-wrap" ref={composerRef} onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void pick(e.clipboardData.files[0])}}}>
             <input type="file" hidden ref={fileInput} accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.png" onChange={e=>{void pick(e.target.files?.[0]);e.target.value=''}}/>
             {(attachment||reading)&&<div className="attachment"><Paperclip size={14}/><span>{reading?'Membaca di perangkat…':attachment?.name}</span><small>{attachment?.png?'Ikon lokal':attachment?.text?attachment.text.length+' karakter':''}</small><button aria-label="Lepas lampiran" onClick={()=>{loadId.current++;attach(undefined);setReading(false)}}><X size={14}/></button></div>}
-            <ToolPrompt inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
+            <ToolPrompt placeholder={activeChat?'Tambah brief lanjutan… dikirim setelah langkah ini selesai':undefined} inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
             {voiceNotice && <div className="voice-note" role="status">{voiceNotice}{voiceMissing && <button type="button" className="secondary-button" onClick={() => void downloadVoice()}>Unduh sekarang · 137 MB</button>}</div>}
             <div className="composer-controls">
               <button className="attach-file" aria-label="Lampirkan file" title="Lampirkan dokumen atau potongan ikon PNG" disabled={!!activeChat} onClick={()=>fileInput.current?.click()}><Paperclip size={15}/></button>
@@ -1050,6 +1127,7 @@ function ChatPage(props: {
               <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>
               <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Bicara · dikenali di PC ini dengan Whisper" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={()=>void toggleDictation()} disabled={Boolean(activeChat)}><Mic size={15} /></button>
               <button className={`mode-pill ${settings.mode === 'agent' ? 'agent-mode' : ''}`} title={settings.mode === 'agent' ? 'Izinkan perubahan workspace sesuai tugas' : 'File workspace tetap hanya-baca; browser dan desktop tersedia untuk tugas yang diminta'} onClick={() => props.onPersist({ mode: settings.mode === 'plan' ? 'agent' : 'plan' })}><span className="mode-indicator" />{settings.mode === 'agent' ? 'Agent' : 'Rencana'}<ChevronDown size={12} /></button>
+              {activeChat&&draft.trim()&&!attachment&&<button className="send-button queue-button" onClick={sendFromComposer} aria-label="Kirim brief lanjutan" title="Kirim brief lanjutan · dibaca setelah tugas ini selesai"><ArrowUp size={19} /></button>}
               {activeChat ? <button className="send-button stop-button" onClick={props.onCancel} aria-label="Hentikan agent"><Square size={15} fill="currentColor" /></button> : <button className="send-button" onClick={sendFromComposer} disabled={reading||!draft.trim()} aria-label="Kirim pesan"><ArrowUp size={19} /></button>}
             </div>
           </div>
@@ -1284,7 +1362,6 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
 }
 
 // Everyday examples for a first visit. They only fill the box, so nothing runs until the person sends it.
-const starters=['ingetin aku minum air 30 menit lagi','ringkas isi folder proyek ini','bikin draf balasan WA buat bos, jangan dikirim','cek baterai laptop','cuaca besok gimana','jelasin apa itu API']
 function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, settings, providers, docker, usage, codexModels, modelCatalog, localModels, onPersist, onChooseFolder, onRefreshProviders, refreshingProviders, providerRefreshError, onConnectCodex, onConnectHermes, onConnectHermesCodex, onConnectPortal, onOpenDocker, onInstallComputerUse, onInstallBrowser, onOpenClaude, onOpenGoogleInfo, workspaceMemory, onMemoryChange, onSaveMemory, memorySaving, memoryNotice }: {
   advanced:boolean
   changeMode:(next:boolean)=>void

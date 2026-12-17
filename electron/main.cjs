@@ -55,6 +55,7 @@ const quotas=require('./quota.cjs')
 const fastLane=require('./fast-lane.cjs')
 const toolLane=require('./tool-lane.cjs')
 const computerAgent=require('./computer-agent.cjs')
+const webAgent=require('./web-agent.cjs')
 const phoneAgent=require('./phone-agent.cjs'),adbTools=require('./adb.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
@@ -148,6 +149,21 @@ const terminals=require('./project-terminal.cjs').createTerminals({
   }
 })
 let workBrowser
+// Follow-up briefs typed while an agent run works: read by the agent between steps (see the agent run loops).
+const steering=new Map()
+// One task at a time may drive this laptop's windows. A second one waits instead of fighting over them.
+let desktopTail=Promise.resolve(),desktopBusy=false
+async function desktopTurn(signal,onWait){
+  const before=desktopTail
+  let release
+  const mine=new Promise(resolve=>{release=resolve})
+  desktopTail=before.then(()=>mine)
+  if(desktopBusy)onWait?.()
+  try{await Promise.race([before,new Promise((_,reject)=>{if(signal.aborted)reject(signal.reason||Error('Tugas dihentikan.'));signal.addEventListener('abort',()=>reject(signal.reason||Error('Tugas dihentikan.')),{once:true})})])}
+  catch(error){release();throw error}
+  desktopBusy=true
+  return ()=>{desktopBusy=false;release()}
+}
 
 function cancelRun(id) {
   if (!activeRuns.has(id)) return false
@@ -1415,8 +1431,18 @@ function startChat(event, request, {internal=false}={}) {
     const googleTask = actionable && !builtin && !publishTask && googleIntent(request.prompt)
     // Work inside an app asks for that app, and again before anything that matters.
     // Work on the person's Android phone, over USB or Wireless debugging. It never touches this laptop's mouse.
-    const phoneTask = actionable && !builtin && !publishTask && !googleTask && phoneAgent.goal(request.prompt)
-    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && computerAgent.goal(request.prompt,{history:request.conversationHistory,installed:installedApps()})
+    let phoneTask = actionable && !builtin && !publishTask && !googleTask && phoneAgent.goal(request.prompt)
+    // Reading WhatsApp chats goes to the phone when one is connected; without a phone the laptop's WhatsApp is read,
+    // and the laptop agent is told it is only reading.
+    let laptopPrompt = request.prompt
+    if (phoneTask?.chats && !/\b(?:hp|handphone|ponsel|hape|android)\b/i.test(request.prompt)) {
+      const adb = phoneAdb()
+      const connected = adb && (await adb.devices().catch(() => [])).some(d => d.state === 'device')
+      if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
+    }
+    // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
+    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt)
+    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1485,8 +1511,8 @@ function startChat(event, request, {internal=false}={}) {
       if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }
-    if(computerTask||phoneTask){
-      if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
+    if(computerTask||phoneTask||webTask){
+      if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':webTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di browser.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
       if(phoneTask?.battery){
         const adb=await phoneBridge(ask,controller.signal)
         return respondLocal('HP',await phoneAgent.battery({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask}))
@@ -1498,6 +1524,8 @@ function startChat(event, request, {internal=false}={}) {
         const row={provider:id,key,model,label:cikHermes.names[id],failed:error=>/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message)&&quotaStore.hit(id,error.message)}
         models.push({...row,spare:error=>{const other=fastLane.spare(id,model,{message:error.message});return other&&{...row,model:other}}})
       }
+      // Phone tasks fall back to these when the laptop model cannot start (too little free RAM).
+      const cloudRows=models.slice()
       if(settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base')models.length=0
       if(localBrain?.ready())models.push({provider:'local',label:'Otak lokal',use:task=>localBrain.use(task,controller.signal)})
       const online=()=>models.some(row=>row.provider!=='local')
@@ -1508,23 +1536,51 @@ function startChat(event, request, {internal=false}={}) {
       }
       const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
       let used='',before=0
-      const book=async()=>{if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      const book=async()=>{leftover();if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      // Briefs typed while this run works are read between steps. Whatever is left at the end goes back to the chat.
+      const briefs=[]
+      steering.set(requestId,briefs)
+      const steer=()=>briefs.splice(0)
+      function leftover(){
+        if(steering.get(requestId)!==briefs)return
+        steering.delete(requestId)
+        const rest=briefs.splice(0)
+        if(rest.length&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'briefs',data:rest})
+      }
       const waitFor=async card=>{
         // The person may be working in another window.
         send('activity','Menunggu izinmu di Cik Hermes','desktop')
         if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
         try{return await ask({...card,kind:'desktop'})}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.flashFrame(false)}
       }
+      if(phoneTask?.chats){
+        // Read-only and without a model: the chat list never leaves the laptop.
+        const adb=await phoneBridge(waitFor,controller.signal)
+        send('provider','HP')
+        send('activity','Membaca daftar chat WhatsApp di HP','desktop')
+        const text=await phoneAgent.chats({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask:waitFor,want:phoneTask.chats,task:phoneTask.task})
+        await outcome('phone.agent',true)
+        return respondLocal('HP',text)
+      }
       if(phoneTask){
         const adb=await phoneBridge(waitFor,controller.signal)
         send('provider','HP')
         try{
-          const result=await phoneAgent.run({task:phoneTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+          const result=await phoneAgent.run({task:phoneTask.task,models,fallback:cloudRows,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
             used=row.provider
             send('provider','HP · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
-          },ctx:{adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
+          },ctx:{steer,adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
+            // Rows of the phone's screen that the layout lost (a bottom tab bar) are read by Windows OCR on this laptop.
+            ocr:(png,signal)=>require('./vision.cjs').readLines(png,signal),
             emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
+            // The phone's screen inside Cik Hermes: a small JPEG about once a second, and where the next tap lands.
+            frame:(png,meta)=>{
+              if(cancelledRuns.has(requestId)||event.sender.isDestroyed())return
+              let image=null
+              if(png){const picture=nativeImage.createFromBuffer(png);if(picture.isEmpty())return;image='data:image/jpeg;base64,'+(picture.getSize().width>420?picture.resize({width:420,quality:'good'}):picture).toJPEG(70).toString('base64')}
+              event.sender.send('chat:event',{id:requestId,type:'phone-frame',data:{...meta,image}})
+            },
             ask:waitFor}})
           await outcome('phone.agent',true)
           send('chunk',result.text);send('done');return
@@ -1533,13 +1589,35 @@ function startChat(event, request, {internal=false}={}) {
           throw error
         }finally{await book()}
       }
+      if(webTask){
+        send('provider','Browser')
+        await revealBrowser(true)
+        try{
+          const result=await webAgent.run({task:webTask.task,url:webTask.url,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+            used=row.provider
+            send('provider','Browser · '+row.label)
+            send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
+          },ctx:{steer,signal:controller.signal,activity:controls.activity,
+            page:()=>workBrowser.current(workspace),
+            open:async url=>{await workBrowser.open(workspace,url,controller.signal)},
+            emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
+            ask:async card=>{send('activity','Menunggu izinmu di Cik Hermes','browser');return await ask(card)}}})
+          await outcome('web.agent',true)
+          send('chunk',result.text);send('done');return
+        }catch(error){
+          if(!controller.signal.aborted)await outcome('web.agent',false)
+          throw error
+        }finally{await book()}
+      }
       send('provider','Komputer')
+      // Another chat may be working in a window right now. This one waits its turn instead of taking the mouse away.
+      const release=await desktopTurn(controller.signal,()=>send('activity','Menunggu tugas komputer di chat lain selesai','desktop'))
       try{
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
           used=row.provider
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
-        },ctx:{signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
+        },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
           open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
@@ -1553,7 +1631,7 @@ function startChat(event, request, {internal=false}={}) {
       }catch(error){
         if(!controller.signal.aborted)await outcome('computer.agent',false)
         throw error
-      }finally{await book()}
+      }finally{release();await book()}
     }
     const basic=!attachment&&await baseAnswer(request.prompt,workspace)
     if(basic)return respondLocal('Cik Hermes lokal',basic)
@@ -2580,7 +2658,7 @@ function startChat(event, request, {internal=false}={}) {
   }).finally(() => {
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)
     localRuns.delete(requestId)
-    activeRuns.delete(requestId)
+    activeRuns.delete(requestId);steering.delete(requestId)
     remoteIndicator.hide(requestId)
     void writes.then(()=>chatCheckpoints.delete(requestId))
     if (cancelledRuns.delete(requestId) && !event.sender.isDestroyed()) {
@@ -3339,6 +3417,13 @@ app.whenReady().then(async () => {
   ipcMain.handle('chat:start', (event, request) => {
     assertTrustedAuthRenderer(event)
     return startChat(event, request)
+  })
+  ipcMain.handle('chat:steer',(event,id,text)=>{
+    assertTrustedAuthRenderer(event)
+    const box=steering.get(id),said=typeof text==='string'?text.trim().slice(0,2000):''
+    if(!box||!said||cancelledRuns.has(id))return false
+    box.push(said)
+    return true
   })
   ipcMain.handle('chat:pause-plan',(event,id,value)=>{
     assertTrustedAuthRenderer(event)

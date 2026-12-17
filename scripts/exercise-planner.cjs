@@ -109,12 +109,14 @@ module.exports=async({js,submit,send,win,until,delay,first})=>{
   await review()
   await click('.new-chat')
   await until(()=>js('!!document.querySelector(".launchpad")'),'leave running chat')
-  await click('.recent-chat')
-  await until(()=>js('!!document.querySelector(".message.assistant:last-child .plan-results")'),'restore cancelled chat')
-  assert.deepEqual((await latest()).plan.map(r=>r.state),['done','stopped'])
-  console.log('PASS: switching chat while awaiting approval preserves the previous result')
-  await submit('cek cli lalu npm test')
+  // The run keeps waiting in the background; the sidebar marks it, and opening it brings the question back.
+  await until(()=>js('!!document.querySelector(".sidebar .sb-wait")'),'waiting mark in the sidebar')
+  await js('document.querySelector(".sidebar .sb-wait").closest(".sb-chat").querySelector(".recent-chat").click()')
   await review()
+  assert.ok(await js('!!document.querySelector(".message.assistant:last-child .plan-results")'))
+  console.log('PASS: switching chat while awaiting approval keeps the question waiting and brings it back')
+  // Closing hides to the tray by default; this restart test needs the window really closed.
+  await js('window.hermes.saveSettings({closeToTray:false})')
   const closed=new Promise(resolve=>win.once('closed',resolve))
   win.close()
   await closed

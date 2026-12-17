@@ -39,6 +39,12 @@ module.exports=async function look({win,js,until,send,delay,first}){
     item('command_execution','e',{command:'npm run build',exit_code:0,aggregated_output:'vite v7 building for production...\n✓ 1532 modules transformed.\n✓ built in 18.2s'}),
     item('agent_message','f',{text:answer}),
   ]})
+  // The empty start screen at two widths, before anything is sent.
+  for(const [w,h,name] of [[1440,900,'lebar'],[900,820,'sempit']]){
+    win.show();win.setSize(w,h);win.webContents.invalidate();await delay(600)
+    assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+1&&Array.from(document.querySelectorAll(".launchpad button")).every(b=>b.scrollWidth<=b.clientWidth+1)'),true,name+': start screen fits')
+    if(process.argv.includes('--preview'))fs.writeFileSync(path.join(process.env.CIKHARMES_LOOK_DIR||os.tmpdir(),(process.env.CIKHARMES_LOOK_TAG||'look')+'-awal-'+name+'.png'),(await win.webContents.capturePage()).toPNG())
+  }
   await send('Tolong perbaiki urutan daftar tugas di timeline.ts supaya tugas dengan tenggat terdekat ada di atas, lalu jalankan lint, pengujian unit, dan build, terus kasih tahu saya hasilnya ya. Kalau ada yang gagal tolong jelaskan kenapa dan apa yang harus saya lakukan berikutnya.')
   turns.push({events:[item('agent_message','g',{text:'Sama-sama! Kalau ada yang mau diubah lagi, bilang saja.'})]})
   await send('makasih')

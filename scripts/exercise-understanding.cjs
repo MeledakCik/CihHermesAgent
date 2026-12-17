@@ -2,6 +2,7 @@
 // node scripts/exercise-understanding.cjs [file.txt] [--show]   rows are "goal | sentence", see understanding-practice.txt
 // understanding-exam.txt was written before any rule was changed. Look at its total, do not tune on its sentences.
 const fs=require('node:fs')
+const webAgent=require('../electron/web-agent.cjs')
 const path=require('node:path')
 const need=name=>require('../electron/'+name+'.cjs')
 const {replyMode}=need('reply-mode'),{casual}=need('casual')
@@ -43,14 +44,18 @@ function route(said){
     if(own&&own.length!==0)return {got:'ingatan'}
   }
   const phoneGoal=!exact&&!publish&&phone.goal(text)
-  const goal=!exact&&!publish&&!phoneGoal&&computer.goal(text,{installed})
-  if(!exact&&!publish&&!goal&&!phoneGoal&&requiresApproval(text))return {got:'kartu approve'}
+  const webGoal=!exact&&!publish&&!phoneGoal&&webAgent.goal(text)
+  const goal=!exact&&!publish&&!phoneGoal&&!webGoal&&computer.goal(text,{installed})
+  if(!exact&&!publish&&!goal&&!phoneGoal&&!webGoal&&requiresApproval(text))return {got:'kartu approve'}
   if(exact)return {got:exact.id}
   if(publish)return {got:'depup'}
   const quick=quickIntent(text)
   if(quick&&(quick.op!=='open'||pickApp(quick.name,apps))&&!(quick.op==='screenshot'&&visionIntent(text)))return {got:'aksi cepat'}
   if(computer.windowIntent(text))return {got:'jendela'}
+  if(webGoal)return {got:'browser'}
   if(goal)return {got:'komputer'}
+  // Like main.cjs: WhatsApp chats without the phone named are read on the laptop when no phone is connected, as here.
+  if(phoneGoal?.chats&&!/\b(?:hp|handphone|ponsel|hape|android)\b/i.test(text))return {got:'komputer'}
   if(phoneGoal)return {got:'hp'}
   if(baseIntent(text)||knowledgeFor(text))return {got:'dasar'}
   for(const [name,test] of [['rencana',planIntent],['terminal',terminalIntent],['kontrol Windows',nativeIntent],['lihat layar',visionIntent],['web',t=>webIntent(t,[])],['kontrol lokal',parseRemote]])if(test(text))return {got:name}

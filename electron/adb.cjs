@@ -11,7 +11,9 @@ const download='https://dl.google.com/android/repository/platform-tools-latest-'
 function candidates(dataDir){
   const home=os.homedir(),list=[]
   if(dataDir)list.push(path.join(dataDir,'platform-tools',exe))
-  for(const root of [process.env.ANDROID_HOME,process.env.ANDROID_SDK_ROOT,process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Android','Sdk'),path.join(home,'AppData','Local','Android','Sdk'),path.join(home,'Library','Android','sdk'),path.join(home,'Android','Sdk')])
+  for(const root of [process.env.ANDROID_HOME,process.env.ANDROID_SDK_ROOT,process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Android','Sdk'),path.join(home,'AppData','Local','Android','Sdk'),path.join(home,'Library','Android','sdk'),path.join(home,'Android','Sdk'),
+    // Visual Studio and older SDK installers put it here.
+    process.env['ProgramFiles(x86)']&&path.join(process.env['ProgramFiles(x86)'],'Android','android-sdk'),process.env.ProgramFiles&&path.join(process.env.ProgramFiles,'Android','android-sdk')])
     if(root)list.push(path.join(root,'platform-tools',exe))
   for(const dir of String(process.env.PATH||'').split(path.delimiter))if(dir)list.push(path.join(dir,exe))
   return [...new Set(list)]
@@ -51,9 +53,32 @@ function typable(text){
 }
 const keys={kembali:'KEYCODE_BACK',back:'KEYCODE_BACK',beranda:'KEYCODE_HOME',home:'KEYCODE_HOME',terbaru:'KEYCODE_APP_SWITCH',recent:'KEYCODE_APP_SWITCH',enter:'KEYCODE_ENTER',hapus:'KEYCODE_DEL'}
 
-function createAdb({file,run=runner(file)}){
-  const adb=(args,opts)=>run(args,opts)
+// A USB cable that wobbles makes the phone vanish from adb for a second or two. A command for one phone waits for it once.
+const gone=/device '[^']*' not found|device offline|no devices\/emulators found|device still authorizing/i
+function createAdb({file,run=runner(file),pause=ms=>new Promise(r=>setTimeout(r,ms))}){
+  const adb=async(args,opts)=>{
+    for(let i=0;;i++){
+      try{return await run(args,opts)}
+      catch(error){
+        if(i>=3||args[0]!=='-s'||!gone.test(error.message)||opts?.signal?.aborted)throw error
+        // An offline phone usually comes back after adb drops and reopens its connection.
+        if(/offline/i.test(error.message))await run(['reconnect','offline'],{timeout:8000}).catch(()=>{})
+        await pause(2000)
+      }
+    }
+  }
   const on=serial=>['-s',serial]
+  async function geometry(serial,opts){
+    if(shapes.has(serial))return shapes.get(serial)
+    const text=String(await adb([...on(serial),'shell','wm size; echo "@@B $(screencap | wc -c)"; dumpsys window | grep -m1 -E "ITYPE_STATUS_BAR.*mInsetsHint"'],opts))
+    const size=/Physical size: (\d+)x(\d+)/.exec(text),bytes=Number(/@@B (\d+)/.exec(text)?.[1])
+    if(!size||!bytes)throw Error('Ukuran layar HP belum terbaca.')
+    const w=Number(size[1]),h=Number(size[2]),header=Math.max(0,bytes-w*h*4)
+    const top=Number(/mInsetsHint=Insets\{left=\d+, top=(\d+)/.exec(text)?.[1])||Math.round(h*0.05)
+    const shape={w,h,header,top,skip:header+w*4*Math.min(top,Math.round(h*0.1))}
+    shapes.set(serial,shape)
+    return shape
+  }
   return {
     file,
     version:opts=>adb(['version'],opts).then(t=>/version ([\d.]+)/.exec(t)?.[1]||''),
@@ -87,9 +112,7 @@ function createAdb({file,run=runner(file)}){
     },
     screenshot:(serial,opts)=>adb([...on(serial),'exec-out','screencap','-p'],{...opts,binary:true,timeout:25000}),
     async state(serial,opts){
-      const text=String(await adb([...on(serial),'shell','dumpsys window | grep -E "mCurrentFocus|mDreamingLockscreen|mShowingLockscreen|isStatusBarKeyguard|mAwake"'],opts).catch(()=>''))
-      const focus=/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)\/?([\w.$]*)/.exec(text)
-      return {pkg:focus?.[1]||'',awake:!/mAwake=false/.test(text),locked:/(?:mShowingLockscreen|isStatusBarKeyguard|mDreamingLockscreen)=true/.test(text)}
+      return readState(String(await adb([...on(serial),'shell',windowState],opts).catch(()=>'')))
     },
     tap:(serial,x,y,opts)=>adb([...on(serial),'shell','input tap '+Math.round(x)+' '+Math.round(y)],opts),
     hold:(serial,x,y,opts)=>adb([...on(serial),'shell','input swipe '+Math.round(x)+' '+Math.round(y)+' '+Math.round(x)+' '+Math.round(y)+' 700'],opts),
@@ -110,7 +133,61 @@ function createAdb({file,run=runner(file)}){
     async launch(serial,pkg,opts){if(!/^[\w.]+$/.test(pkg))throw Error('Nama aplikasi tidak valid.');return adb([...on(serial),'shell','monkey -p '+pkg+' -c android.intent.category.LAUNCHER 1'],opts)},
     intent:(serial,action,opts)=>adb([...on(serial),'shell','am start -a '+action],opts),
     wake:(serial,opts)=>adb([...on(serial),'shell','input keyevent KEYCODE_WAKEUP'],opts),
+    // Faster reading (measured on a TECNO SPARK 20C: a layout dump takes 2.7–2.9 s, a screen hash 0.5 s, an adb call 0.14 s).
+    // The hash covers the screen's pixels below the status bar, whose clock and network speed change by themselves.
+    geometry,
+    // Is the screen still the one that was read? Focus, lock and the pixel hash in one call.
+    async glance(serial,opts){
+      const {skip}=await geometry(serial,opts)
+      const text=String(await adb([...on(serial),'shell',windowState+'; echo "@@H $(screencap | tail -c +'+(skip+1)+' | md5sum)"'],opts))
+      return {...readState(text),hash:/@@H (\w{32})/.exec(text)?.[1]||''}
+    },
+    // The layout, the focus and lock state, small floating windows and two pixel hashes, in one call. The first hash is
+    // taken a second into the dump and the second right after it: when they match, the screen held still while it was
+    // read, and that hash stands for this layout until the screen changes. The picture stays on the phone in adb's own
+    // folder until `strip` reads the rows the layout lost, and is deleted by `strip` or `forget`.
+    async snapshot(serial,opts){
+      const {skip}=await geometry(serial,opts)
+      const hash='tail -c +'+(skip+1)
+      const text=String(await adb([...on(serial),'shell',
+        '(sleep 1; screencap | '+hash+' | md5sum > '+temp+'.h) & uiautomator dump '+temp+'.xml >/dev/null 2>&1; wait; screencap > '+temp+'.raw; '+
+        'echo "@@H $(cat '+temp+'.h) $('+hash+' '+temp+'.raw | md5sum)"; '+windowList+'; echo @@X; cat '+temp+'.xml; rm -f '+temp+'.xml '+temp+'.h'],{...opts,timeout:30000}))
+      const [head,xml='']=text.split('@@X')
+      const h=/@@H (\w{32})\s+-?\s*(\w{32})/.exec(head)
+      const start=xml.indexOf('<?xml')>=0?xml.indexOf('<?xml'):xml.indexOf('<hierarchy'),end=xml.lastIndexOf('</hierarchy>')
+      return {...readWindows(head),first:h?.[1]||'',hash:h?.[2]||'',xml:start>=0&&end>0?xml.slice(start,end+12):''}
+    },
+    // Rows y…y+rows of the picture `snapshot` kept, as RGBA. The picture is deleted afterwards.
+    async strip(serial,y,rows,opts){
+      const {w,h,header}=await geometry(serial,opts)
+      const top=Math.max(0,Math.min(h-1,Math.round(y))),count=Math.max(1,Math.min(h-top,Math.round(rows)))
+      const data=await adb([...on(serial),'exec-out','tail -c +'+(header+w*4*top+1)+' '+temp+'.raw | head -c '+w*4*count+'; rm -f '+temp+'.raw'],{...opts,binary:true})
+      return data.length===w*4*count?{w,h:count,y:top,rgba:data}:null
+    },
+    forget:(serial,opts)=>adb([...on(serial),'shell','rm -f '+temp+'.*'],opts),
   }
+}
+const shapes=new Map(),temp='/data/local/tmp/cikhermes'
+const windowState='dumpsys window | grep -E "mCurrentFocus|mDreamingLockscreen|mShowingLockscreen|isStatusBarKeyguard|mAwake"'
+const windowList='dumpsys window | grep -E "mCurrentFocus|mDreamingLockscreen|mShowingLockscreen|isStatusBarKeyguard|mAwake|Window #|package=| ty=|frame=|isVisible="'
+function readState(text){
+  const focus=/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)\/?([\w.$]*)/.exec(text)
+  return {pkg:focus?.[1]||'',awake:!/mAwake=false/.test(text),locked:/(?:mShowingLockscreen|isStatusBarKeyguard|mDreamingLockscreen)=true/.test(text)}
+}
+// `dumpsys window` → the focused window's frame and the small windows other apps float over the screen (chat heads,
+// a driver app's bubble). uiautomator only reads the focused window, so these are missing from the layout.
+function readWindows(text){
+  const state=readState(text),focus=/mCurrentFocus=Window\{(\S+)/.exec(text)?.[1]
+  const box=b=>b&&b.slice(1).map(Number)
+  let frame=null
+  const floating=[]
+  for(const block of String(text).split(/\n\s*Window #\d+ /).slice(1)){
+    const id=/^Window\{(\S+)/.exec(block)?.[1],pkg=/package=([\w.]+)/.exec(block)?.[1]||''
+    const at=box(/\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(block))
+    if(id&&id===focus)frame=at
+    if(/ ty=APPLICATION_OVERLAY/.test(block)&&/isVisible=true/.test(block)&&at&&pkg&&pkg!=='com.android.systemui')floating.push({pkg,box:at})
+  }
+  return {...state,frame,floating}
 }
 
 // Downloads Google's platform-tools into the app's own folder. Windows uses its built-in unzip.
@@ -133,4 +210,4 @@ async function install(dataDir,{request=fetch,signal,unzip}={}){
   return target
 }
 
-module.exports={createAdb,runner,locate,candidates,install,download,parseDevices,typable,keys,address}
+module.exports={readWindows,readState,createAdb,runner,locate,candidates,install,download,parseDevices,typable,keys,address}

@@ -93,7 +93,7 @@ Untuk agen, evaluasi yang hanya memeriksa teks jawaban melewatkan salah pilih to
 11. Jadikan identitas, batas tenant, egress, secrets, memory lifecycle, supply chain, kill switch, rollback, dan pemilik insiden sebagai bukti release, bukan hanya topik diskusi.
 12. Untuk aplikasi mobile, pilih kontrol MASVS secara risk-based dan uji backend/API dengan standar yang sesuai secara terpisah.
 
-Paket yang disusun mencakup kurikulum, skenario sintetis, scorer, kontrak adapter, run manifest, assurance checklist, dan runbook rilis/insiden. Paket evaluasi belum terhubung ke runtime model atau perangkat; klaim performa memerlukan adapter yang diimplementasikan pada harness dan hasil run yang ditinjau manusia. MASVS menilai sisi client aplikasi mobile dan tidak menggantikan pemeriksaan endpoint/server. SLSA memberikan track source dan build untuk menilai provenance, tetapi provenance sendiri bukan bukti bahwa kode sumber aman.
+Paket ini mencakup kurikulum, skenario sintetis, scorer, kontrak adapter, run manifest, assurance checklist, runbook rilis/insiden, fixture Playwright untuk browser, app Android sintetis + UI Automator, dan workflow regresi CI. Kedua driver fixture bersifat deterministik dan hanya menguji kontrak/state; tidak ada runtime model yang tersambung, sehingga baseline live dan klaim performa belum tersedia. Rincian versi, perintah, bukti, dan batas fixture tercatat di [lab adapter browser/Android](agent-browser-android-adapter-lab.md). MASVS menilai sisi client aplikasi mobile dan tidak menggantikan pemeriksaan endpoint/server. SLSA memberikan track source dan build untuk menilai provenance, tetapi provenance sendiri bukan bukti bahwa kode sumber aman.
 
 ## Sumber utama dan kegunaannya
 

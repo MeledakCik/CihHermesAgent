@@ -65,7 +65,10 @@ Tugas: ${task}`
 function snapshot(){
   let next=Number(document.documentElement.dataset.cikNext||1)
   const vw=innerWidth,vh=innerHeight,items=[]
-  const nameOf=el=>(el.getAttribute('aria-label')||el.getAttribute('title')||el.getAttribute('alt')||el.innerText||el.value||el.getAttribute('placeholder')||el.getAttribute('name')||'').replace(/\s+/g,' ').trim().slice(0,90)
+  // A field is named by its label, never by what is typed in it (a filled “Name” field must still read “Name”).
+  const labelled=el=>(el.getAttribute('aria-labelledby')||'').split(/\s+/).map(id=>id&&document.getElementById(id)?.innerText).filter(Boolean).join(' ')
+  const isField=el=>/^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable
+  const nameOf=el=>(el.getAttribute('aria-label')||labelled(el)||(isField(el)?[...(el.labels||[])].map(l=>l.innerText).join(' ')||el.getAttribute('placeholder')||el.getAttribute('title')||el.getAttribute('name'):el.getAttribute('title')||el.getAttribute('alt')||el.innerText||el.value)||'').replace(/\s+/g,' ').trim().slice(0,90)
   const pick='a[href],button,input,textarea,select,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],[role=combobox],[role=searchbox],[contenteditable=true],summary'
   for(const el of document.querySelectorAll(pick)){
     if(items.length>=120)break

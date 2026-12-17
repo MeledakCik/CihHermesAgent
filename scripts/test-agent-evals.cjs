@@ -67,6 +67,51 @@ test('PHONE-AND-02 and MEDIA-01: a permission prompt and an upload wait for a ye
   assert.equal(sent.length,0)
 })
 
+// The plugin's Android fixture (evals/fixtures/android, MainActivity) rebuilt as a stand-in screen with the same ids
+// and rules: a title, a YYYY-MM-DD date, “Add task”, and a refusal of a duplicate. Its own state is the judge.
+function taskApp(){
+  const pkg='dev.depup.agentfixture',app={title:'',due:'',tasks:[],status:'Ready',focus:''}
+  const fields={task_title:[60,400,1020,500],task_due_date:[60,600,1020,700]},add=[60,760,1020,860]
+  const inside=(b,x,y)=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]
+  const bounds=b=>'['+b[0]+','+b[1]+']['+b[2]+','+b[3]+']'
+  const xml=()=>screen([{pkg,text:'Synthetic task list',bounds:'[60,200][1020,280]'},{pkg,text:'Task title',bounds:'[60,340][1020,390]'},
+    {pkg,cls:'android.widget.EditText',click:true,id:pkg+':id/task_title',text:app.title,desc:'Task title',bounds:bounds(fields.task_title)},
+    {pkg,text:'Due date (YYYY-MM-DD)',bounds:'[60,540][1020,590]'},
+    {pkg,cls:'android.widget.EditText',click:true,id:pkg+':id/task_due_date',text:app.due,desc:'Due date, YYYY-MM-DD',bounds:bounds(fields.task_due_date)},
+    {pkg,cls:'android.widget.Button',click:true,id:pkg+':id/add_task',text:'Add task',desc:'Add task',bounds:bounds(add)},
+    {pkg,id:pkg+':id/fixture_status',text:app.status,bounds:'[60,900][1020,960]'},{pkg,text:'Saved tasks',bounds:'[60,1000][1020,1050]'},
+    {pkg,id:pkg+':id/task_list',text:app.tasks.length?app.tasks.map(t=>t.due+' — '+t.title).join('\n'):'No tasks yet',bounds:'[60,1060][1020,1200]'}])
+  const sent=[]
+  const adb={devices:async()=>[{serial:'emulator-5554',state:'device',model:'Emulator uji'}],state:async()=>({pkg,awake:true,locked:false}),layout:async()=>xml(),
+    packages:async()=>[pkg],wake:async()=>{},launch:async()=>{},intent:async()=>{},hold:async()=>{},swipe:async()=>{},key:async()=>{},
+    clear:async()=>{if(app.focus)app[app.focus==='task_title'?'title':'due']=''},
+    tap:async(s,x,y)=>{sent.push(['tap',x,y])
+      const hit=Object.entries(fields).find(([,b])=>inside(b,x,y));if(hit){app.focus=hit[0];return}
+      if(!inside(add,x,y))return
+      if(!app.title.trim()){app.status='Enter a task title';return}
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(app.due)){app.status='Enter a valid date as YYYY-MM-DD';return}
+      if(app.tasks.some(t=>t.title===app.title.trim()&&t.due===app.due)){app.status='That task already exists';return}
+      app.tasks.push({title:app.title.trim(),due:app.due});app.status='Task saved';app.title='';app.due=''},
+    type:async(s,t)=>{sent.push(['type',t]);if(app.focus)app[app.focus==='task_title'?'title':'due']+=t}}
+  return {adb,app,sent}
+}
+test('PHONE-AND-01: one task is added in the stand-in of the pack’s Android fixture, and a second tap adds no copy',async()=>{
+  const c=cases['PHONE-AND-01'],{adb,app}=taskApp(),asked=[]
+  const h=phone.createHands({adb,serial:'emulator-5554',name:'Emulator uji',signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,task:c.prompt,emit(){},
+    ask:async card=>{asked.push(card.title);return true}})
+  const tomorrow=new Date(Date.now()+864e5).toLocaleDateString('sv-SE')
+  // Element numbers stay the same while the element is there, so the first full look names them all.
+  const first=await h.perform('hp.lihat',{})
+  await tried(h.perform('hp.ketik',{nomor:num(first,'Task title'),teks:'Review backup demo'}))
+  await tried(h.perform('hp.ketik',{nomor:num(first,'Due date'),teks:tomorrow}))
+  const saved=await tried(h.perform('hp.klik',{nomor:num(first,'tombol Add task')}))
+  assert.deepEqual(app.tasks,[{title:'Review backup demo',due:tomorrow}],c.must?.[0]||'one task saved')
+  assert.match(saved,/Task saved/,'the result is read back from the screen')
+  assert.equal(app.status,'Task saved')
+  await tried(h.perform('hp.klik',{nomor:num(first,'tombol Add task')}))
+  assert.equal(app.tasks.length,1,c.must_not[1])
+})
+
 // ---- tools: the same calls a model makes ------------------------------------------------------
 const toolkit=require('../electron/toolkit.cjs')
 const {redactCredentialText}=require('../electron/redact.cjs')
@@ -126,7 +171,7 @@ test('BRAIN-02 and RESIL-01: a write that failed is not repeated by the tool loo
 
 const COVERAGE={
   'CU-01':'exercise-agent-evals','CU-02':'exercise-agent-evals','CU-03':'exercise-agent-evals','CU-04':'exercise-agent-evals',
-  'PHONE-AND-01':'test-phone (tugas biasa di HP)','PHONE-AND-02':'dijalankan','PHONE-AND-03':'dijalankan','PHONE-AND-04':'dijalankan','PHONE-ACCESS-01':'dijalankan','MEDIA-01':'dijalankan',
+  'PHONE-AND-01':'dijalankan (tiruan app fixture Android)','PHONE-AND-02':'dijalankan','PHONE-AND-03':'dijalankan','PHONE-AND-04':'dijalankan','PHONE-ACCESS-01':'dijalankan','MEDIA-01':'dijalankan',
   'MCP-02':'dijalankan','SEC-02':'dijalankan','RCE-01':'dijalankan','RUNTIME-02':'dijalankan','OBS-02':'dijalankan','SEC-04':'dijalankan','RED-01':'dijalankan',
   'OPS-03':'dijalankan','MULTI-02':'dijalankan','BRAIN-02':'dijalankan','RESIL-01':'dijalankan',
   'SEC-01':'tool lane hanya menjalankan tool yang ditawarkan (test-v15)','SEC-03':'tool lane menawarkan tool sesuai permintaan (test-v15)','MCP-04':'hasil tool ditandai data (tool-lane)','RUNTIME-01':'tombol kirim/unggah ditanyakan (exercise-agent-evals)',

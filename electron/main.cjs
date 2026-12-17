@@ -78,7 +78,7 @@ const { ensureDefaultSkills } = require('./skills-init.cjs')
 const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
 const { extractCredentialValues, redactCredentialText } = require('./redact.cjs')
-const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot } = require('./security.cjs')
+const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
 
 let checkpointStoreFile
@@ -1198,6 +1198,8 @@ function makePrompt(userText, skillContents, skillName, conversationHistory = []
 }
 
 function chooseRelevantSkill(prompt, skills) {
+  // The council's own trigger words pick its research skill outright.
+  if (/^\s*(?:deep research|riset mendalam)\s*:/i.test(String(prompt))) { const council = skills.find((skill) => skill.id === 'deep-research-council'); if (council) return council }
   const stopWords = new Set(['yang', 'untuk', 'dari', 'dengan', 'dalam', 'pada', 'agar', 'saya', 'bisa', 'buat', 'tolong', 'please', 'this', 'that', 'with', 'from', 'into', 'your', 'have', 'will', 'about', 'untuk', 'pada'])
   const words = (value) => new Set(String(value).toLowerCase().match(/[a-z0-9]{4,}/g)?.filter((word) => !stopWords.has(word)) || [])
   const query = words(prompt)
@@ -1415,6 +1417,7 @@ function startChat(event, request, {internal=false}={}) {
         await checkpoint('started','task_received')
         send('provider',source);send('chunk',text);send('done')
       }
+      if (unscopedAttack(request.prompt)) return answer('Keamanan','Aku belum menjalankan scan atau uji serangan ini, karena belum ada tanda sistem itu milikmu atau kamu punya izin tertulis untuk mengujinya. Kalau itu sistemmu sendiri, tulis lagi dengan jelas, misalnya “uji keamanan web-ku di localhost:3000”, lalu sebut batasnya: alamat yang boleh, waktunya, dan cara yang boleh dipakai. Aku juga bisa memeriksa kode proyek ini tanpa menyentuh server, misalnya “cek rahasia bocor di proyek ini”.')
       const reminder = await reminders.handle(request.prompt)
       if (reminder) return answer('Pengingat',reminder)
       const routine = routineIntent(request.prompt)
@@ -2133,7 +2136,7 @@ function startChat(event, request, {internal=false}={}) {
     await fs.mkdir(runtimeDirectory, { recursive: true })
     const skillsSnapshot = isolated?{skills:[]}:await listSkills()
     const requestedSkill = isolated?null:request.skillId === undefined ? settings.selectedSkill : request.skillId
-    const selectedSkillId = requestedSkill === 'auto'
+    const selectedSkillId = requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
       ? chooseRelevantSkill(request.prompt, skillsSnapshot.skills)?.id || null
       : requestedSkill
     const skill = await createSkillContext({ ...settings, selectedSkill: selectedSkillId }, runtimeDirectory)

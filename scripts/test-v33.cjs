@@ -70,3 +70,26 @@ test('main keeps one computer-use task on the desktop at a time and wires briefs
   assert.match(main,/ipcMain\.handle\('chat:steer'/)
   for(const f of ['computer-agent','phone-agent','web-agent'])assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/'+f+'.cjs'),'utf8'),/ctx\.steer\?\.\(\)/,f)
 })
+test('“deep research:” and “riset mendalam:” go to the council research tools, also without the colon',()=>{
+  for(const text of ['deep research: dampak AI ke pekerjaan guru di Indonesia','Riset mendalam: perbandingan Turso dan Supabase untuk aplikasi kecil','tolong riset mendalam soal harga beras lima tahun terakhir','Deep Research: apakah kerja 4 hari seminggu menaikkan produktivitas?']){
+    const got=route(text)
+    assert.equal(got.got,'tool',text)
+    assert.equal(got.offered[0],'council.run',text)
+    assert.ok(got.offered.includes('web.search')&&got.offered.includes('council.claim'),text)
+  }
+  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/main.cjs'),'utf8')
+  assert.match(main,/skill\.id === 'deep-research-council'/)
+})
+test('the new agent training pack ships as council guides with its credit',async()=>{
+  const fs=require('node:fs'),path=require('node:path'),dir=path.join(__dirname,'../electron/council')
+  const names=fs.readdirSync(dir).filter(n=>n.startsWith('agent-'))
+  assert.ok(names.length>=20)
+  assert.ok(names.includes('agent-curriculum.md')&&names.includes('agent-mcp-security-lab.md'))
+  assert.match(fs.readFileSync(path.join(dir,'LICENSE'),'utf8'),/kasyaf-anugrah[\s\S]*agent-\*\.md training pack/)
+  const cases=fs.readFileSync(path.join(__dirname,'agent-evals/cases.jsonl'),'utf8').trim().split('\n').map(JSON.parse)
+  assert.equal(cases.length,48)
+  const council=require('../electron/council.cjs')({locate(){},readText(){},denied(){},secretsIn:()=>[],git(){}})
+  let found=await council['council.reference']({action:'search',query:'kill switch circuit breaker'},{})
+  if(typeof found==='string')found=JSON.parse(found)
+  assert.ok(found.matches.some(m=>m.document.startsWith('agent-')))
+})

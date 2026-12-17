@@ -3,7 +3,7 @@
 // windows, never takes the mouse and can run on models that cannot see. Each app needs the person's yes first.
 const {connect,destination,nativeIntent,openApps}=require('./native-control.cjs')
 const {planIntent}=require('./planner.cjs')
-const {auditContent}=require('./security.cjs')
+const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
 const toolLane=require('./tool-lane.cjs')
@@ -98,7 +98,7 @@ function createHands(ctx){
   }
   const settle=state=>{const row=rows.at(-1);if(row?.state==='active'){row.state=state;ctx.emit?.(rows.slice(-40))}}
   const line=item=>'['+numbers.get(item.key)+'] '+item.kind+(item.label?' '+item.label:' (tanpa nama)')+(item.value?' = "'+redactCredentialText(item.value)+'"':'')+(item.state?' · '+item.state:'')
-  const safe=text=>auditContent(text).suspicious?'(tulisan di jendela ini memuat perintah mencurigakan, jadi tidak ditampilkan)':redactCredentialText(text)
+  const safe=text=>redactCredentialText(withoutPlanted(text))
   function number(view){
     byNumber.clear()
     for(const item of view.items){

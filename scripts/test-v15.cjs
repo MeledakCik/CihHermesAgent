@@ -19,6 +19,8 @@ async function project(t){
   return {folder,asked,state,ctx,run:async(id,args)=>{const text=await toolkit.call(id,args,ctx);return text.startsWith('{')?JSON.parse(text):text}}
 }
 test('the recorded plugin calls give the same results here',async t=>{
+  process.env.CIK_COUNCIL_PLUGIN_GUIDES_ONLY='1'
+  t.after(()=>{delete process.env.CIK_COUNCIL_PLUGIN_GUIDES_ONLY})
   let calls=0
   for(const chat of require('./fixtures/council.json')){
     const {folder,run}=await project(t)

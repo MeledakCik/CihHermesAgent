@@ -62,6 +62,20 @@ const problems={
   noscroll:'Tidak ada bagian yang bisa digulir.',kind:'Elemen itu tidak bisa dipakai untuk langkah ini.',range:'Nilainya di luar batas.',page:'Halaman Chrome belum siap atau bukan halaman web. Coba lihat lagi.',frames:'Ada beberapa halaman di jendela Chrome ini. Minta pengguna menutup panel tambahan.',
 }
 const problem=code=>Error(problems[code]||'Jendela belum merespons. Coba lihat lagi.')
+// What a window says while it is still working, and what it says when a step went wrong.
+const loading=/\b(?:memuat|loading|sedang (?:memuat|diproses|memproses|menyimpan|mengirim)|mohon tunggu|harap tunggu|please wait|processing)\b/i
+const failing=/\b(?:gagal|error|kesalahan|tidak dapat|tidak bisa|tidak valid|failed|invalid|denied|ditolak|not found|tidak ditemukan)\b/i
+const busy=view=>loading.test(view.title)||view.items.some(i=>i.kind==='progress'||loading.test(i.label))||loading.test(view.text.split(' | ').slice(-12).join(' | '))
+// A new window or a new error line after a step is said first, so the model reads it before going on.
+function warning(before,now){
+  if(!before)return ''
+  if(before.handle!==now.handle&&before.title!==now.title)return 'Perhatian: sekarang yang terlihat jendela “'+String(now.title).slice(0,80)+'”. Baca dulu isinya sebelum melanjutkan.'
+  const said=new Set(before.text.split(' | ')),fresh=now.text.split(' | ').filter(w=>w&&!said.has(w)&&failing.test(w))
+  const buttons=now.items.filter(i=>/^(?:ok|oke|tutup|close|batal|cancel|coba lagi|retry)$/i.test(i.label)&&!before.items.some(b=>b.key===i.key))
+  if(fresh.length)return 'Perhatian: jendela menampilkan pesan “'+fresh[0].slice(0,120)+'”. Langkah tadi mungkin gagal. Cari penyebabnya dan coba cara lain, jangan ulangi langkah yang sama.'
+  if(buttons.length)return 'Perhatian: muncul dialog dengan tombol '+buttons.map(b=>'“'+b.label+'”').join(', ')+'. Baca dialognya dulu.'
+  return ''
+}
 
 const names=['nol|zero','satu|one','dua|two','tiga|three','empat|four','lima|five','enam|six','tujuh|seven','delapan|eight','sembilan|nine']
 const signs={'+':'plus|tambah','-':'minus|kurangi(?: dengan)?','*':'kalikan(?: dengan)?|multiply by','/':'bagi(?: dengan)?|dibagi(?: dengan)?|divide by','=':'sama dengan|equals',',':'pemisah desimal|decimal separator'}
@@ -156,18 +170,33 @@ function createHands(ctx){
       if(ms)await delay(ms+40,undefined,{signal:ctx.signal})
       ctx.press?.()
     }
-    const result=await call({action:'step',op,key:item?.key||'',label:item?.label||'',text:text||'',allow,host:current==='chrome'?host:''})
+    // The same step that changed nothing before is not tried a third time. Something else has to be done.
+    const same=op+'|'+(item?.key||'')+'|'+(text||'')
+    if(op!=='gulir'&&!/^kalkulator$/i.test(current)&&idle.get(same)>=2)throw Error('Langkah yang sama sudah dua kali dicoba tanpa perubahan. Jangan ulangi. Coba jalan lain, misalnya menu, tab, gulir atau elemen lain, atau katakan kepada pengguna apa yang menghalangi.')
+    const send=key=>call({action:'step',op,key,label:item?.label||'',text:text||'',allow,host:current==='chrome'?host:''})
+    let result=await send(item?.key||'')
+    // An element that moved is found again once by its kind and name, instead of stopping the task.
+    if(result.error==='changed'&&item){
+      seen=await look(true)
+      const twins=seen.items.filter(i=>i.kind===item.kind&&i.label===item.label&&i.state!=='nonaktif'&&i.state!=='dilarang')
+      if(twins.length===1)result=await send(twins[0].key)
+    }
+    if(!result.error)idle.set(same,result.changed===false?(idle.get(same)||0)+1:0)
     if(result.error==='occupied')throw Error('Kolom sudah berisi. Kalau memang harus diganti, panggil lagi dengan ganti=true.')
     if(result.error)throw problem(result.error)
     return result
   }
   const confirm=async(title,detail)=>{if(!await ctx.ask({kind:'desktop',title,info:current+(host?' · '+host:'')+'\nAksi ini perlu persetujuanmu dulu.',detail,button:'Izinkan sekali'}))throw Object.assign(Error('Pengguna menolak langkah ini.'),{refused:true})}
   async function perform(id,args){
-    const step=id.split('.')[1],done=async note=>{
+    const step=id.split('.')[1],done=async(note,check)=>{
       const before=seen
       seen=await look(true)
+      // A window that says it is loading gets a moment before its state counts.
+      for(let i=0;i<4&&busy(seen);i++){await delay(700,undefined,{signal:ctx.signal});seen=await look(true)}
       settle('done')
-      return note+'\n'+difference(before,seen)
+      const alert=warning(before,seen)
+      const proof=check?check(seen):''
+      return (alert?alert+'\n':'')+note+(proof?' '+proof:'')+'\n'+difference(before,seen)
     }
     try{
       if(step==='lihat'){
@@ -236,7 +265,7 @@ function createHands(ctx){
         if(message)markSend()
         const result=await act(item,'klik','',item.ask)
         if(item.kind==='item')chat=item.label
-        return await done(result.changed?'Klik '+name+' berhasil.':'Klik '+name+' dikirim, tapi tidak ada perubahan yang terlihat.')
+        return await done(result.changed?'Klik '+name+' berhasil.':'Klik '+name+' dikirim, tapi tidak ada perubahan yang terlihat.',message?delivered(typed):undefined)
       }
       if(step==='ketik'){
         if(/\b(?:password|sandi|otp|pin|cvv)\b/i.test(item.label)||redactCredentialText(args.teks)!==args.teks)throw Error('Data rahasia tidak boleh diketik di sini.')
@@ -267,8 +296,16 @@ function createHands(ctx){
           if(!/\b(?:cari|search|telusuri|temukan|find|filter|alamat|url|rumus|formula)\b/i.test(item.label))await confirm('Tekan Enter di '+name+'?',message?'Enter bisa mengirim pesan ini.\nKe: '+(chat||'chat yang sedang terbuka, namanya tidak terbaca')+'\nIsi: '+args.teks:'Enter bisa mengirim isi kolom ini.')
           if(message)markSend()
           await act(item,'enter','',true)
+          if(message)return await done('Enter ditekan di '+name+'.',delivered(args.teks))
         }
-        return await done(result.changed||args.enter?'Teks masuk ke '+name+'.':'Teks dikirim ke '+name+', tapi perubahannya tidak terlihat.')
+        const label='teks di '+name
+        return await done(result.changed||args.enter?'Teks masuk ke '+name+'.':'Teks dikirim ke '+name+', tapi perubahannya tidak terlihat.',view=>{
+          if(args.enter)return ''
+          const now=view.items.find(i=>i.key===item.key),want=args.teks.replace(/\s+/g,' ').trim().slice(0,40)
+          const ok=!!now&&String(now.value||'').replace(/\s+/g,' ').includes(want)||view.text.includes(want)
+          checks.push({label,ok})
+          return ok?'Terverifikasi: teksnya terlihat di kolom.':'Belum terverifikasi: teksnya tidak terlihat di kolom.'
+        })
       }
       throw Error('Langkah tidak dikenal.')
     }catch(error){
@@ -278,7 +315,15 @@ function createHands(ctx){
       throw error
     }
   }
-  const mine=new Map(),clicks=new Map(),opened=new Set()
+  const mine=new Map(),clicks=new Map(),opened=new Set(),idle=new Map(),checks=[]
+  // After a send, the message has to show in the chat and the box has to be empty. Anything less is not a receipt.
+  const delivered=message=>view=>{
+    const want=String(message||'').replace(/\s+/g,' ').trim().slice(0,40)
+    const box=view.items.find(i=>i.kind==='kolom'&&!/\b(?:cari|search|telusuri|find)\b/i.test(i.label))
+    const ok=!!want&&view.text.replace(/\s+/g,' ').includes(want)&&!String(box?.value||'').trim()
+    if(sendAttempt)sendAttempt.verified=ok
+    return ok?'Terverifikasi: pesannya terlihat di chat dan kolomnya kosong.':'Belum terverifikasi: pesannya belum terlihat di chat.'
+  }
   const mentioned=label=>{const said=String(ctx.task||'').toLowerCase();return label.toLowerCase().split(/[^\p{L}\d]+/u).some(w=>w.length>2&&said.includes(w))}
   let looks=0,sendAttempt=null,chat=''
   // A click is never a receipt. Never retry a send after a timeout or an unchanged view.
@@ -286,7 +331,10 @@ function createHands(ctx){
     if(sendAttempt)throw Error('Sudah ada percobaan kirim. Jangan kirim ulang. Minta pengguna memeriksa chat.')
     sendAttempt={app:current,host}
   }
-  function truth(text){
+  function truth(answer){
+    const missing=checks.filter(c=>!c.ok).map(c=>c.label)
+    const text=answer+(missing.length?'\n\nBelum terlihat di jendela: '+[...new Set(missing)].join(', ')+'.':'')
+    if(sendAttempt?.verified)return text
     if(sendAttempt)return 'Ada percobaan kirim di '+sendAttempt.app+', tetapi status pengiriman belum terverifikasi. Periksa chat sebelum mencoba lagi.'
     if(intent.isChat(current,host)&&sending.test(String(ctx.task||'')))return 'Pesannya **belum terkirim**. Tombol kirim belum ditekan.'
     return text
@@ -299,7 +347,7 @@ function createHands(ctx){
     if(!app||!here&&!intent.appOf('di '+app))return ''
     return perform('komputer.lihat',{app})
   }
-  return {perform,start,truth,rows,settle,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
+  return {perform,start,truth,rows,checks,settle,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
 }
 // models: [{provider,model,key,base?,label,use?}], best first. When one is out of quota, the next goes on from the same window.
 async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,lane=toolLane.run}){

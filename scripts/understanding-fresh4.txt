@@ -1,0 +1,45 @@
+# Ujian 0.30 kedua, ditulis 17 Desember 2026 setelah latihan di understanding-practice2.txt, sebelum dijalankan. Jangan pakai untuk menyetel aturan. tujuan | kalimat
+obrolan | jelasin pake bahasa gampang, blockchain itu apaan
+obrolan | gw mau ngajak gebetan jalan, kasih ide tempat dong
+obrolan | buatin pantun lucu buat pembukaan presentasi
+obrolan | what's the difference antara virus sama bakteri
+obrolan | tolong rangkum singkat sejarah kemerdekaan indonesia
+obrolan | kamu lebih suka kucing atau anjing
+obrolan | bikin draf pengumuman rapat rt, jangan dikirim
+obrolan | gimana caranya biar ga gampang ngantuk pas kerja
+pengingat | ingetin aku lusa jam 10 bayar kos
+pengingat | alarm jam 6 pagi besok
+pengingat | 25 menit lagi kabarin aku buat angkat cucian
+pengingat | set timer 15 menit
+aksi cepat | play musiknya lagi
+aksi cepat | previous song
+aksi cepat | bisuin laptop
+aksi cepat | gedein suara 30 persen
+aksi cepat | turn on wifi
+aksi cepat | bukain file explorer
+aksi cepat | kunci laptop
+aksi cepat | screenshot layar dong
+jendela | close spotify nya
+jendela | tutupin aja telegram
+jendela/aksi cepat | minimize semuanya
+komputer | ada pesan masuk di telegram ga
+komputer | bales dm discord dari andi bilang gas nanti malem
+dasar | 3 pangkat 4 brp
+dasar | akar 196
+dasar | 12,5% dari 80 ribu brp
+dasar | jam brp skrg
+hp | sisa batre hape aku brp
+hp | buka kamera di hp
+web.search/web | cariin jadwal kereta bandara soetta hari ini
+web.search/web | kurs yen hari ini berapa
+web.search/web | berita terbaru tentang timnas
+rutinitas | bandung nanti malam hujan ga
+rutinitas | cuaca medan lusa
+file.read | liatin isi readme.md
+proses.daftar | aplikasi mana yang paling boros cpu sekarang
+git.status/git.changes | cek status git dong
+ukur.ubah | 10 inch berapa cm
+ingatan | catet, golongan darahku O
+ingatan | inget ya aku kerja jadi guru sd
+depup | website aku udah bisa dibuka orang belum
+todo.add | masukin ke todo: servis motor

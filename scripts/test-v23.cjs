@@ -58,8 +58,9 @@ test('text in a window cannot give orders, and credentials are hidden',async()=>
 })
 test('the next model goes on when one is out of quota',async()=>{
   const used=[],ctx={signal:AbortSignal.timeout(9000),valid:()=>true,activity(){},emit(){},open:async()=>false,ask:async()=>true,link:()=>({close(){},inspect:async()=>({error:'missing'})})}
-  const result=await agent.run({task:'kerjakan',ctx,models:[{provider:'groq',label:'Groq'},{provider:'local',label:'Otak lokal'}],lane:async o=>{used.push(o.provider);if(o.provider==='groq')throw Error('429 rate limit');return {text:'beres'}}})
-  assert.deepEqual(used,['groq','local']);assert.equal(result.text,'beres')
+  const result=await agent.run({task:'kerjakan',ctx,models:[{provider:'groq',label:'Groq'},{provider:'openrouter',label:'OpenRouter'}],lane:async o=>{used.push(o.provider);if(o.provider==='groq')throw Error('429 rate limit');return {text:'beres'}}})
+  // With no app named, the laptop model asks instead of guessing (see test-v31), so the fallback here is another cloud model.
+  assert.deepEqual(used,['groq','openrouter']);assert.equal(result.text,'beres')
   await assert.rejects(agent.run({task:'x',ctx,models:[]}),/Pengaturan/)
 })
 test('another online provider needs its own yes, the laptop model does not',async()=>{

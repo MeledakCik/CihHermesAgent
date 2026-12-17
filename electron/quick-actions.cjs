@@ -30,6 +30,10 @@ function quickIntent(text,{loose=false}={}){
     .replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|pengen|pengin|ingin) (?=(?:buka(?:in)?|pakai|pake|putar|ganti|cek|lihat) )/,'')
     .replace(new RegExp('^(?:pake|pakai) (?='+program+'$)'),'buka ')
     .replace(/^lanjut(?:kan)? ke (?=(?:lagu|musik|video) (?:selanjutnya|berikutnya)$)/,'')
+    // “Puter”, “puterin” and English “song” are everyday words for the same buttons. “Laptop” after a switch names this computer.
+    .replace(/^puter(in|kan)?\b/,'putar').replace(/^putar(?:in|kan)? (?=(?:musik|lagu)(?:nya)?$)/,'putar ').replace(/\bsongs?\b/,'lagu').replace(/^ganti ke (?=(?:lagu|musik|video) )/,'')
+    .replace(/^((?:mute|unmute|bisuin|bisukan|matikan|matiin|nyalakan|nyalain|hidupkan|aktifkan|turn on|turn off)\b.*?)\s+(?:di\s+)?(?:laptop|pc|komputer)(?:nya|ku| ini| aku| saya)?$/,'$1')
+    .replace(/^(mute|unmute|bisuin|bisukan) (?:suara|volume)(?:nya)?$/,'$1').replace(/^(?:bisuin|bisukan)$/,'mute')
   if(!q||!loose&&!q.includes(' ')&&!(/^(?:mute|unmute|screenshot)$/.test(q)&&(q==='screenshot'||/\s/.test(text.trim()))))return null
   const test=(pattern)=>new RegExp('^(?:'+pattern+')$').exec(q)
   const sound='(?:(?:volume|volum|vol)(?:nya)?(?: (?:suara|pengeras suara(?:nya)?|speaker(?:nya)?|(?:laptop|pc|komputer)(?:nya|ku)?|musik))?|suara(?:nya)?)(?: saya| ku)?',light='(?:kecerahan(?:nya)?(?: layar(?:nya)?)?|brightness|cahaya layar)',amount='(?:\\s+'+percent+')?'
@@ -55,7 +59,7 @@ function quickIntent(text,{loose=false}={}){
   if((m=test('(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin|kurangi|kurangin|turn down)\\s+'+sound+amount+'|'+sound+'\\s+(?:turun|down|-)'+amount)))return {op:'volume',mode:'down',value:step(m[1]??m[2])}
   if(test('(?:(?:matikan|matiin|bisukan|senyapkan|mute)\\s+(?:pengeras suara|speaker)(?:nya)?|(?:atur|buat|jadikan)\\s+(?:pengeras suara|speaker|suara|volume)\\s+(?:jadi|menjadi|ke)\\s+(?:bisu|senyap|mute))'))return {op:'volume',mode:'mute'}
   if(test('(?:matikan|matiin|stop|hentikan)\\s+(?:musik|lagu)(?:nya)?'))return {op:'media',key:'stop'}
-  if(test('(?:mute|bisukan|bisuin|senyapkan|diamkan|matikan suara|matiin suara)(?:\\s+(?:volume|suara|pc|komputer|laptop|windows))?'))return {op:'volume',mode:'mute'}
+  if(test('(?:mute|bisukan|bisuin|senyapkan|diamkan|matikan suara|matiin suara)(?:\\s+(?:volume|suara|pc|komputer|laptop|windows)(?:nya)?)?'))return {op:'volume',mode:'mute'}
   if(test('unmute|(?:nyalakan|nyalain|hidupkan|aktifkan) suara|bunyikan(?: lagi)?'))return {op:'volume',mode:'unmute'}
   if(test('(?:(?:cek|check|lihat)\\s+'+sound+'|berapa\\s+'+sound+'|'+sound+'\\s+(?:sekarang\\s+)?berapa)(?:\\s+(?:sekarang|saat ini))?'))return {op:'volume',mode:'get'}
   if((m=test('(?:(?:atur|set|ubah|jadikan)\\s+)?'+light+'(?:\\s+(?:ke|jadi|menjadi|di|to))?\\s+'+percent)))return {op:'brightness',mode:'set',value:level(m[1])}
@@ -65,12 +69,13 @@ function quickIntent(text,{loose=false}={}){
   if(test('(?:matikan|matiin|nonaktifkan|putuskan|turn off)\\s+'+wifi+'|'+wifi+'\\s+(?:off|mati|matikan)'))return {op:'wifi',mode:'off'}
   if(test('(?:nyalakan|nyalain|hidupkan|idupin|aktifkan|turn on)\\s+'+wifi+'|'+wifi+'\\s+(?:on|nyala|nyalakan)'))return {op:'wifi',mode:'on'}
   if(test('(?:cek|check|lihat|status)\\s+'+wifi+'|'+wifi+'\\s+(?:status|apa|nyambung(?: ke (?:mana|apa))?|tersambung(?: ke mana)?|konek(?: ke mana)?)'))return {op:'wifi',mode:'status'}
-  if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
+  if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'(?:\\s+(?:bentar|sebentar|dulu))?|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
   if(test('(?:stop|hentikan|setop)\\s+(?:dulu\\s+)?'+media))return {op:'media',key:'stop'}
   if(test('(?:next|skip)(?:\\s+(?:ke\\s+)?'+media+'(?:\\s+(?:berikut(?:nya)?|selanjutnya))?)?|(?:lewati|ganti)\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+(?:berikut(?:nya)?|selanjutnya)'))return {op:'media',key:'next'}
   if(test('(?:previous|prev)(?:\\s+'+media+')?|balik\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+sebelum(?:nya)?'))return {op:'media',key:'previous'}
   if(test('(?:(?:ambil|simpan|tangkap|bikin|buat)\\s+)?(?:screenshot|screen shot|tangkapan layar|cuplikan layar)(?:\\s+(?:layar|desktop|sekarang))*|ss(?:in)?(?:\\s+layar)?'))return {op:'screenshot'}
   if(test('(?:kunci|lock)(?:\\s+'+device+')?'))return {op:'lock'}
+  if(test('(?:minimize|minimalkan|minimalin|kecilkan|kecilin)\\s+semua(?:\\s+(?:jendela|aplikasi|window|app)(?:nya)?)?|(?:tampilkan|lihat|show)\\s+desktop'))return {op:'desktop'}
   if(test('(?:sleep|tidurkan|tidurin|istirahatkan)(?:\\s+'+device+')?|tidur\\s+'+device))return {op:'sleep'}
   // A named song or artist opens that search in Spotify. “Putar musik” alone stays the play button above.
   const song=request(text).replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+/,'').replace(/\s+(?:untuk|buat)\s*(?:saya|aku|ku)$/,'')
@@ -175,6 +180,10 @@ async function runQuick(action,options={}){
     const data=await call(['media',action.key])
     if(!data.ok)throw Error('Tombol media tidak terkirim.')
     return {play:'Tombol putar/jeda dikirim ke pemutar musik yang aktif.',next:'Lanjut ke lagu berikutnya.',previous:'Kembali ke lagu sebelumnya.',stop:'Pemutar musik dihentikan.'}[action.key]
+  }
+  if(action.op==='desktop'){
+    await (options.powershell||powershell)('(New-Object -ComObject Shell.Application).MinimizeAll()')
+    return 'Semua jendela sudah dikecilkan.'
   }
   if(action.op==='lock'){
     const data=await call(['lock'])

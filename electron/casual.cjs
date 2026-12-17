@@ -10,6 +10,7 @@ const words={
   ato:'atau',atw:'atau',sm:'sama',tp:'tapi',jd:'jadi',jdi:'jadi',bkn:'bukan',kalo:'kalau',klo:'kalau',kl:'kalau',
   bgt:'banget',aj:'aja',sj:'saja',spt:'seperti',kyk:'kayak',org:'orang',smua:'semua',sma:'sama',
   liat:'lihat',ngecek:'cek',bukak:'buka',bukain:'bukain',mlm:'malam',malem:'malam',pgi:'pagi',sore:'sore',
+  cariin:'carikan',nyariin:'carikan',
   hp:'hp',hape:'hp',batre:'baterai',batrai:'baterai',baterei:'baterai',batere:'baterai',
 }
 const keep=/[./\\@#=_<>{}[\]`$]|\d[a-z]|^https?:/i
@@ -28,6 +29,10 @@ function casual(said){
     const lower=token.toLowerCase()
     return Object.hasOwn(words,lower)?words[lower]:token
   })
-  return out+tail
+  if(tail)return out+tail
+  // Politeness at the end or right after the first verb (“buka dong obs”, “… plis”) carries no meaning for the route.
+  return out.replace(/(?:[\s,]+(?:dong|donk|plis|pliss|pls|please|deh|ya|yah|yaa|nih|sih|kak|bro|bang|cik))+[\s.!?]*$/i,'').replace(/^(\S+)\s+(?:dong|donk|plis|pls|deh)\s+(?=\S)/i,'$1 ')
+    // “… jadi berapa” asks the same as “… berapa”.
+    .replace(/\s+jadi\s+(?=berapa[\s?!.]*$)/i,' ')
 }
 module.exports={casual}

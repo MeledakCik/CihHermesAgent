@@ -13,8 +13,8 @@ const {spawnSync}=require('node:child_process')
 const {read,route,judge}=require('./exercise-understanding.cjs')
 
 const quick=process.argv.includes('--quick')
-const sets=['practice','exam','release','fresh','fresh2','model']
-const gated=['exam','release','fresh2','noise']
+const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model']
+const gated=['exam','release','fresh2','fresh4','noise']
 
 // Changes a person makes while typing fast. Each keeps the meaning, so the route must stay the same.
 const short=[['berapa','brp'],['sekarang','skrg'],['yang','yg'],['tolong','tlg'],['gimana','gmn'],['tanggal','tgl'],['menit','mnt'],['jangan','jgn'],['sudah','udh'],['belum','blm'],['besok','bsk'],['kenapa','knp']]
@@ -84,6 +84,9 @@ async function main(){
     offers.push([list.length,JSON.stringify(list.map(t=>({name:t.id,description:t.description,parameters:t.schema}))).length])
   }
   card.offer={requests:offers.length,tools:offers.reduce((n,o)=>n+o[0],0)/(offers.length||1),chars:offers.reduce((n,o)=>n+o[1],0)/(offers.length||1),most:Math.max(0,...offers.map(o=>o[0]))}
+  // Practice data built from templates: thousands of rows, rules may be improved on it, so it is reported but not gated.
+  {const data=require('./dataset.cjs'),rows=data.build(quick?120:720),result=data.score(rows,{route,judge})
+    card.dataset={ok:result.ok,total:result.total,score:result.score,by:Object.fromEntries(Object.entries(result.by).map(([k,b])=>[k,b.ok/b.total]))}}
   if(!quick){card.tools=await tools();card.fixtures=fixtures()}
   const dir=path.join(__dirname,'..','evals','results','lab')
   fs.mkdirSync(dir,{recursive:true})
@@ -100,6 +103,7 @@ async function main(){
     if(gated.includes(name)&&now<0.9)problems.push(name+' di bawah 90%')
     if(gated.includes(name)&&typeof then==='number'&&then-now>0.02)problems.push(name+' turun '+((then-now)*100).toFixed(1)+' poin')
   }
+  lines.push('','Dataset latihan '+pct(card.dataset.score)+'  '+card.dataset.ok+'/'+card.dataset.total+(typeof before?.dataset?.score==='number'?' ('+(card.dataset.score>=before.dataset.score?'+':'')+((card.dataset.score-before.dataset.score)*100).toFixed(1)+')':'')+' · paling lemah: '+Object.entries(card.dataset.by).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([k,v])=>k+' '+pct(v)).join(', '))
   lines.push('','Tool per permintaan: rata-rata '+card.offer.tools.toFixed(1)+', paling banyak '+card.offer.most+' · skema ±'+Math.round(card.offer.chars/4)+' token')
   if(Object.keys(noise.broken).length)lines.push('','Gangguan yang paling merusak: '+Object.entries(noise.broken).sort((a,b)=>b[1]-a[1]).map(([k,n])=>k+' '+n).join(', '))
   if(card.tools){lines.push('','Latihan tool '+card.tools.ok+'/'+card.tools.total+(card.tools.failed.length?' · gagal: '+card.tools.failed.join(', '):''));if(card.tools.failed.length)problems.push('latihan tool gagal')}

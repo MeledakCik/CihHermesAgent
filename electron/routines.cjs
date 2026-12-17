@@ -27,6 +27,9 @@ function parseSteps(text){
 // happens, or about a year or a place in a story, are left to the model.
 function weatherIntent(text,now){
   const q=request(text)
+  // “Jogja besok dingin ga”: a place, a day and how the weather feels, with no weather word.
+  const felt=/^([\p{L}]{4,20}) (besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini) (?:bakal )?(?:panas|dingin|hujan|cerah|mendung)(?: (?:ga|gak|nggak|tidak|enggak|apa (?:ga|gak|nggak|tidak)))?$/u.exec(q)
+  if(felt&&!/^(?:aku|saya|gue|kamu|dia|kita|kami|badan|tubuh|kepala|rumah|kamar|kantor|laptop|hp|airnya?|teh|kopi|sup|makanan)$/.test(felt[1]))return {op:'weather',day:{besok:1,lusa:2}[felt[2]]||0,span:1,city:felt[1]}
   if(!/\b(?:cuaca(?:nya)?|hujan|gerimis|payung|jas hujan|suhu(?:nya)?|temperatur(?:nya)?|prakiraan|perkiraan|ramalan cuaca|mendung)\b/.test(q)||/\b(?:kenapa|mengapa|apa itu|penyebab|artinya|proses|terjadi|aplikasi|kode|api|tahun|asam|sejarah|global|cpu|gpu|prosesor|laptop|badan|tubuh|oven|kulkas|ac|mesin|lagu|puisi|cerita|film|harga|saham|salju|celcius ke|fahrenheit)\b/.test(q))return null
   let day=0,span=1,rest=q
   const take=pattern=>{const m=new RegExp('(?:^|\\s)(?:'+pattern+')(?=\\s|$)').exec(rest);if(m)rest=(rest.slice(0,m.index)+' '+rest.slice(m.index+m[0].length)).trim();return m}
@@ -37,7 +40,7 @@ function weatherIntent(text,now){
   else{const m=take('(?:hari )?('+days.join('|')+')(?: (?:ini|besok|nanti))?(?: (?:pagi|siang|sore|malam))?');if(m&&!/ (?:depan|lalu)/.test(rest))day=(days.indexOf(m[1])-now.getDay()+7)%7}
   if(/\b(?:kemarin|depan|lalu|bulan|tanggal|\d{3,})\b/.test(rest))return null
   const place=/\b(?:di|kota|daerah|untuk)\s+(?!(?:luar|sini|sana|rumah|malam|pagi|siang|sore|hari|saya|aku)\b)([\p{L}][\p{L}'-]*(?:\s[\p{L}'-]+){0,2}?)(?=\s+(?:hari ini|sekarang|saat ini|nanti|malam ini|pagi ini|siang ini|sore ini|gimana|bagaimana|apa|akan|hujan|ga|nggak|gak|tidak)\b|$)/u.exec(rest)
-  const bare=/^(?:(?:cek|lihat|info|bagaimana|gimana|laporkan|apa kondisi)\s+)?cuaca\s+([\p{L}]{4,20}(?:\s[\p{L}]{4,20})?)(?:\s+(?:sekarang|hari ini|saat ini))?$/u.exec(rest)
+  const bare=/^(?:(?:cek|lihat|info|bagaimana|gimana|laporkan|apa kondisi)\s+)?cuaca\s+([\p{L}]{4,20}(?:\s[\p{L}]{4,20})?)(?:\s+(?:sekarang|hari ini|saat ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini))?$/u.exec(rest)
   const loose=/^(?:hari|ini|saat|sekarang|terkini|seperti|bagus|buruk|cerah|panas|dingin|hujan|yang|akan|ringan|gimana|bagaimana|disini)\b/
   const city=place?.[1]||bare&&!loose.test(bare[1])&&bare[1]||''
   const left=(city?rest.replace(city,' '):rest).replace(/\b(?:cuaca(?:nya)?|hujan|gerimis|payung|jas|suhu(?:nya)?|temperatur(?:nya)?|prakiraan|perkiraan|ramalan|mendung|cek|lihat|info|apa|apakah|dulu|aja|saja|coba|tolong|dong|kamu|akan|akankah|bakal|adakah|ada|kah|haruskah|harus|perlu|perlukah|butuh|membutuhkan|saya|aku|kita|bawa|membawa|pakai|memakai|bagaimana|gimana|berapa|sebutkan|laporkan|kondisi|persentase|kemungkinan|peluang|hari|ini|malam|pagi|siang|sore|sekarang|saat|terkini|nanti|di|kota|daerah|untuk|luar|sini|disini|sana|panas|dingin|cerah|bagus|buruk|lebih|tetap|sama|atau|tidak|ga|gak|nggak|benar|turun|deras|kira|jawa|barat|timur|tengah|utara|selatan|yang|dan|keluar|itu)\b/g,' ').trim()

@@ -48,6 +48,11 @@ function baseIntent(text){
     .replace(/^(hitung(?:kan|in)?) (?:dong|aja|saja) /,'$1 ')
     .replace(/\s+(?:sama-sama |itu |hasilnya |jadinya )?berapa(?: sih)?$/,'')
     .replace(/^(?:(?:(?:aku|saya|gue|gw)\s+)?(?:mau|pengen|pengin)\s+(?=hitung|tahu|tau|\d)|gimana kalau\s+|kalau\s+)/,'').replace(/^(?:tahu|tau)\s+/,'').replace(/\s+(?:bro|ga|gak|nggak)$/,'').replace(/\s+itu(?= (?:hasilnya|jadi)? ?berapa$)/,'').replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
+  // “Akar 81”, “akar kuadrat dari 225”, “2 pangkat 10”.
+  const root=/^akar(?: kuadrat| dua)?(?: dari)? ([\d.,]+)$/.exec(said)
+  if(root&&calculate(root[1]+'^0.5')!==null)return {op:'sum',text:root[1]+'^0.5',label:'√'+root[1]}
+  const raised=/^([\d.,]+) (?:pangkat|dipangkatkan|dipangkat) ([\d.,]+)$/.exec(said)
+  if(raised&&calculate(raised[1]+'^'+raised[2])!==null)return {op:'sum',text:raised[1]+'^'+raised[2]}
   const part=/^([\d.,]+)\s*(?:%|persen)\s+(?:dari\s+)?([\d.,]+)$/.exec(said)
   const worded=part?part[2]+'*'+part[1]+'/100':said.replace(/\s+(?:di)?(?:tambah(?:kan)?|plus)(?: dengan)?\s+/g,' + ').replace(/\s+(?:di)?(?:kurang(?:i|kan)?|minus)(?: dengan)?\s+/g,' - ').replace(/\s+(?:di)?kali(?:kan)?(?: dengan)?\s+/g,' * ').replace(/\s+(?:di)?(?:bagi|per)(?: dengan)?\s+/g,' / ')
   if(worded!==q&&/^[\d.,]+(?:\s*[-+*/]\s*[\d.,]+)+$/.test(worded)&&calculate(worded)!==null)return {op:'sum',text:worded}
@@ -107,7 +112,7 @@ async function answerBase(intent,{windows,current='',now=new Date(),battery=asyn
   if(['zone','day','which','shift'].includes(intent.op))return answerClock(intent,now)
   if(intent.op==='time')return 'Sekarang jam **'+now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'**.'
   if(intent.op==='date')return 'Hari ini **'+now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'**.'
-  if(intent.op==='sum')return intent.text.replace(/\*/g,'×')+' = **'+Number(calculate(intent.text).toPrecision(12)).toLocaleString('id-ID',{maximumFractionDigits:8})+'**'
+  if(intent.op==='sum')return (intent.label||intent.text.replace(/\*/g,'×'))+' = **'+Number(calculate(intent.text).toPrecision(12)).toLocaleString('id-ID',{maximumFractionDigits:8})+'**'
   if(intent.op==='projects'){
     const seen=new Set(),rows=(await windows()).map(w=>({...projectOf(w),front:w.front})).filter(r=>r.project&&!seen.has(r.editor+r.project)&&seen.add(r.editor+r.project))
     const here=current?'\n\nDi Cik Hermes sendiri, proyek yang aktif adalah **'+plain(current)+'**.':''

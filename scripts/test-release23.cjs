@@ -98,7 +98,10 @@ test('volume said noun first and Bluetooth switch are quick actions',async()=>{
 test('greetings in front and stretched letters do not change the request',()=>{
   const {casual}=require('../electron/casual.cjs')
   assert.equal(casual('bro, skrg jam brp'),'sekarang jam berapa')
-  assert.equal(casual('kak bukain spotify donggg'),'bukain spotify dong')
+  assert.equal(casual('kak bukain spotify donggg'),'bukain spotify')
+  assert.equal(casual('buka dong obs plis'),'buka obs')
+  assert.equal(casual('287 ditambah 27 jadi brp'),'287 ditambah 27 berapa')
+  assert.equal(casual('drafnya aja ya'),'drafnya aja')
   assert.equal(casual('min 5 menit lagi ingetin'),'min 5 menit lagi ingetin')
   assert.equal(casual('berapaaa'),'berapa')
   assert.equal(casual('kirim: haaalo bro'),'kirim: haaalo bro')

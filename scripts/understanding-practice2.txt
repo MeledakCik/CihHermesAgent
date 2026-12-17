@@ -1,0 +1,36 @@
+# Latihan 0.30 (boleh dipakai menyetel aturan). Kalimat baru dengan gaya campur Inggris, logat dan salah ketik. tujuan | kalimat
+aksi cepat | open discord dong
+aksi cepat | launch obs
+aksi cepat | tolong open notepad
+aksi cepat | mute dong laptopnya
+aksi cepat | unmute suara
+aksi cepat | bisuin suara laptop
+aksi cepat | puter lagu sebelumnya
+aksi cepat | puterin musik
+aksi cepat | ganti ke lagu selanjutnya
+aksi cepat | next song
+aksi cepat | pause musiknya bentar
+aksi cepat | nyalain bluetooth laptop
+aksi cepat | turn off wifi
+aksi cepat | matiin wifi laptop dong
+jendela/aksi cepat | minimize semua aplikasi
+jendela/aksi cepat | kecilin semua jendela
+jendela | tutup aja spotify nya
+jendela | close discord
+jendela | tutupin notepad nya udah ga dipake
+dasar | akar 81 berapa
+dasar | akar kuadrat dari 225
+dasar | 20 persen dari 150 ribu
+dasar | 2 pangkat 10 brp
+hp | batre hpku sisa banyak ga
+hp | hp aku baterainya tinggal berapa
+web.search/web | cariin harga tiket kereta jakarta bandung
+web.search/web | cari di internet siapa presiden prancis sekarang
+web.search/web | cariin info lowongan kerja terbaru
+web.search/web | search berita banjir hari ini
+rutinitas | lusa di bandung hujan ga
+rutinitas | jogja besok dingin ga
+rutinitas | cuaca depok nanti malem
+ingatan | catat bahwa wifi kantor passwordnya ada di laci
+ingatan | catet ya, ukuran sepatuku 42
+ingatan | tolong inget kalau aku vegetarian

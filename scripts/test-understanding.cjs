@@ -30,7 +30,8 @@ test('everyday words around a quick action change nothing, and other sentences a
 test('laptop tools are offered for real requests only',()=>{
   const offered=text=>route(text).offered||[]
   assert.ok(offered('aku lupa, kita pernah ngobrolin kabel pompa ga').includes('chat.cari'))
-  assert.ok(offered('ambil teks dari gambar ini dong').includes('gambar.baca'))
+  // Politeness words no longer hide the request, so this one now goes straight to the tool.
+  assert.ok(route('ambil teks dari gambar ini dong').got==='gambar.baca'||offered('ambil teks dari gambar ini dong').includes('gambar.baca'))
   assert.ok(offered('laptopku lemot, program apa yang bikin berat').includes('proses.daftar'))
   for(const text of ['yuk ngobrol sama kamu','kamu pernah bikin puisi ga'])assert.ok(!offered(text).includes('chat.cari'),text)
 })

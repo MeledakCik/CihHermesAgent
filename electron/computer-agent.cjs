@@ -400,7 +400,9 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
 }
 // “Tutup paint” and “kecilkan chrome” need no model.
 function windowIntent(text){
-  const q=tidy(text).replace(/[.?!]$/,'').replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|ingin|pengen) /i,'').replace(/\s+(?:dulu|sebentar|bentar)$/i,'')
+  // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
+  const q=tidy(text).replace(/[.?!]$/,'').replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|ingin|pengen) /i,'').replace(/,?\s+(?:udah|sudah|soalnya|karena|krn)\s+(?:ga|gak|nggak|tidak|ngga)\s+\S+(?:\s+lagi)?$/i,'').replace(/\s+(?:dulu|sebentar|bentar)$/i,'')
+    .replace(/^(tutup(?:in)?|close|kecilkan|kecilin|minimize)\s+aja\s+/i,'$1 ').replace(/(\S)\s?nya$/i,'$1')
   const m=new RegExp('^(tutup(?:in)?|close|keluar dari|kecilkan|kecilin|minimize|minimalkan|minimalin)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
   if(m&&/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3]))return null
   return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null

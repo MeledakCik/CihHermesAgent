@@ -52,8 +52,8 @@ function personalIntent(text){
   if((m=thing.exec(value))&&!value.includes('\n')){
     const body=trim(m[1])
     // “Ingat” must be about the person. “Simpan file” or “catat todo” is something else.
-    if(!/(?:^|\s)(?:aku|saya|gue|gua|gw)(?:\s|$)|\b(?:nama|favorit|kesukaan|kebiasaan|kantor|istri|suami|anak|adik|kakak|ibu|ayah|laptop|hobi|ulang tahun|tim|bos)(?:ku)\b/i.test(body)||asks.test(body))return null
-    if(/^(?:catat|catet|simpan)/i.test(value)&&!fact(body))return null
+    if(!/(?:^|\s)(?:aku|saya|gue|gua|gw)(?:\s|$)|\b(?:ukuran\s+[a-z]+|nomor\s+[a-z]+|golongan darah)ku\b|\b(?:nama|favorit|kesukaan|kebiasaan|kantor|istri|suami|anak|adik|kakak|ibu|ayah|laptop|hobi|ulang tahun|tim|bos)(?:ku)\b/i.test(body)||asks.test(body))return null
+    if(/^(?:catat|catet|simpan)/i.test(value)&&!fact(body)&&!/\b(?:ukuran\s+\p{L}+|nomor\s+\p{L}+|golongan darah)ku\b/iu.test(body))return null
     return {op:'add',asked:true,...(fact(body)||{kind:'lainnya',text:cap(body)})}
   }
   const whole=value.length<=180&&!asks.test(value)&&!value.includes('\n')&&fact(value)

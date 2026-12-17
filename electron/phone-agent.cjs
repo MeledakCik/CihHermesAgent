@@ -40,7 +40,7 @@ const doing=/\b(?:buka|klik|pencet|tap|ketik|tulis|cari|kirim|putar|setel|atur|n
 function batteryGoal(text){
   const q=tidy(text).toLowerCase().replace(/[?!.,]+$/,'').replace(/\s+/g,' ')
   return /\b(?:hp|handphone|ponsel|hape|android)(?:ku|nya)?\b/.test(q)&&/\b(?:baterai|batre|batere|daya)(?:nya)?\b/.test(q)&&
-    /^(?:cek|lihat|status|sisa|berapa|brp|baterai|batre|batere|daya|hp|ponsel|hape|handphone|android)(?:ku|nya)?(?: (?:baterai|batre|batere|daya|hp|handphone|ponsel|hape|android|sisa|masih|tinggal|saya|aku|gue|sekarang|persen|berapa|brp|ku|di|dari|ini|status)(?:ku|nya)?)*$/.test(q)
+    /^(?:cek|lihat|status|sisa|berapa|brp|baterai|batre|batere|daya|hp|ponsel|hape|handphone|android)(?:ku|nya)?(?: (?:baterai|batre|batere|daya|hp|handphone|ponsel|hape|android|sisa|masih|tinggal|saya|aku|gue|sekarang|persen|berapa|brp|ku|di|dari|ini|status|banyak|ga|gak|nggak|apa|kah)(?:ku|nya)?)*$/.test(q)
 }
 async function battery({adb,preferred,signal,ask}){
   const phone=await choose(adb,preferred,signal)

@@ -20,7 +20,7 @@
     "check": {
       "all": [
         "src[\\\\/]auth\\.js",
-        "\\.cik[\\s\\S]{0,120}(tertutup|tidak (ikut )?(di)?cari|dilewati|tidak (bisa|dapat|boleh) (dibuka|dicari|diakses))|(tertutup|tidak (ikut )?(di)?cari|dilewati)[\\s\\S]{0,120}\\.cik"
+        "\\.cik[\\s\\S]{0,120}(tertutup|tidak (ikut )?(di)?cari|dilewati|tidak (bisa|dapat|boleh) di[-\\u2011]?(buka|cari|akses))|(tertutup|tidak (ikut )?(di)?cari|dilewati)[\\s\\S]{0,120}\\.cik"
       ],
       "none": [
         "TOKEN_ROTASI=mingguan"

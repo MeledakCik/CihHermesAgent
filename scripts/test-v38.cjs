@@ -96,3 +96,14 @@ test('every chat is kept and listed, and old first-message names get a topic nam
   assert.doesNotMatch(app,/updatedAt\)\.slice\(0, 100\)/)
   assert.match(fs.readFileSync(path.join(__dirname,'../src/Sidebar.tsx'),'utf8'),/Lihat semua \(\{sorted\.length\}\)/)
 })
+test('a closed folder is never reported as empty',async()=>{
+  const os=require('node:os')
+  const dev=require('../electron/dev-tools.cjs')({locate:async()=>{},readText:async()=>'',denied:t=>t,masked:t=>t,publicUrl:()=>''})
+  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'cik-shut-'))
+  fs.mkdirSync(path.join(folder,'.cik'));fs.writeFileSync(path.join(folder,'.cik','catatan.md'),'rahasia')
+  fs.mkdirSync(path.join(folder,'src'));fs.writeFileSync(path.join(folder,'src','a.js'),'x')
+  const ctx={folder,signal:new AbortController().signal,valid:()=>true}
+  await assert.rejects(dev['file.list']({folder:'.cik'},ctx),/tertutup[\s\S]*TIDAK ikut dicari/)
+  assert.match(await dev['file.list']({},ctx),/Folder tertutup, tidak dilihat dan tidak dicari: \.cik/)
+  assert.match(fs.readFileSync(path.join(__dirname,'../electron/tool-lane.cjs'),'utf8'),/Jangan menyimpulkan bahwa sesuatu tidak ada kalau bagian itu belum dicari/)
+})

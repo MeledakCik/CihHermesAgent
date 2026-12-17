@@ -89,7 +89,10 @@ module.exports=({locate,readText,denied,masked,publicUrl})=>{
   return {
     async 'file.list'({folder:part},ctx){
       const base=part?part.trim().replace(/\\/g,'/').replace(/^\.?\/|\/$/g,''):''
+      // A closed folder is never listed, and the answer must not read as "empty" (an eval once took it that way).
+      if(base&&hidden(base))throw Error('Folder “'+base+'” tertutup untuk tool demi keamanan (bisa berisi kunci, kata sandi, atau file buatan mesin), jadi isinya TIDAK dilihat dan TIDAK ikut dicari. Sampaikan ke pengguna bahwa folder ini tidak diperiksa.')
       const {names,partial}=await scan(ctx)
+      const shut=await fs.readdir(path.join(ctx.folder,base),{withFileTypes:true}).then(rows=>rows.filter(row=>row.isDirectory()&&protectedFile(row.name)).map(row=>row.name).sort(),()=>[])
       const inside=names.filter(name=>!base||name.startsWith(base+'/')).map(name=>base?name.slice(base.length+1):name)
       if(base&&!inside.length)throw Error('Folder “'+base+'” tidak ditemukan di proyek atau kosong.')
       const dirs=new Map(),files=[]
@@ -100,6 +103,7 @@ module.exports=({locate,readText,denied,masked,publicUrl})=>{
       }
       const rows=[...[...dirs].sort().map(([name,n])=>name+'/  ('+n+' file)'),...files.sort()]
       return (base||'Akar proyek')+' · '+dirs.size+' folder, '+files.length+' file'+(partial?' (pemindaian sebagian)':'')+'\n'+rows.slice(0,200).join('\n')+(rows.length>200?'\n…':'')
+        +(shut.length?'\nFolder tertutup, tidak dilihat dan tidak dicari: '+shut.slice(0,12).join(', ')+(shut.length>12?' …':''):'')
     },
     async 'file.move'({from,to},ctx){
       const source=await locate(ctx.folder,from),target=await locate(ctx.folder,to,true)

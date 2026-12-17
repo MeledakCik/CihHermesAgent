@@ -4,6 +4,10 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.40.2
+
+- Folder tertutup seperti `.cik` tidak lagi dilaporkan sebagai “kosong”. Tool bilang jelas bahwa folder itu tidak dilihat dan tidak dicari, dan jawaban menyebutkannya.
+
 ### Cik Hermes 0.40.1
 
 - Halaman Semua chat sekarang bisa di-scroll sampai chat paling bawah.

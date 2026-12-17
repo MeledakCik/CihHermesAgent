@@ -1,7 +1,7 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.36.0",
+  "version": "0.37.0",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
@@ -18,7 +18,7 @@
     "test:cloud": "node scripts/smoke-cloud.cjs",
     "test:security": "node scripts/smoke-security.cjs",
     "test:desktop": "node scripts/smoke-workbench.cjs",
-    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs scripts/test-v14.cjs scripts/test-v15.cjs scripts/test-v16.cjs scripts/test-v17.cjs scripts/test-v18.cjs scripts/test-v19.cjs scripts/test-v20.cjs scripts/test-v21.cjs scripts/test-v22.cjs scripts/test-v23.cjs scripts/test-site-publish.cjs scripts/test-computer-intent.cjs scripts/test-scheduled-jobs.cjs scripts/test-phone.cjs scripts/test-tui.cjs scripts/test-understanding.cjs scripts/test-release23.cjs scripts/test-v24.cjs scripts/test-v25.cjs scripts/test-v27.cjs scripts/test-v28.cjs scripts/test-v29.cjs scripts/test-v31.cjs scripts/test-v32.cjs scripts/test-v33.cjs scripts/test-agent-evals.cjs scripts/test-security.cjs",
+    "test:training": "node --test scripts/test-training.cjs scripts/test-workspace.cjs scripts/test-operator.cjs scripts/test-native.cjs scripts/test-planner.cjs scripts/test-activity.cjs scripts/test-agent-lab.cjs scripts/test-agent-v4.cjs scripts/test-v5.cjs scripts/test-v6.cjs scripts/test-v7.cjs scripts/test-v8.cjs scripts/test-v9.cjs scripts/test-v10.cjs scripts/test-v11.cjs scripts/test-v12.cjs scripts/test-v13.cjs scripts/test-v14.cjs scripts/test-v15.cjs scripts/test-v16.cjs scripts/test-v17.cjs scripts/test-v18.cjs scripts/test-v19.cjs scripts/test-v20.cjs scripts/test-v21.cjs scripts/test-v22.cjs scripts/test-v23.cjs scripts/test-site-publish.cjs scripts/test-computer-intent.cjs scripts/test-scheduled-jobs.cjs scripts/test-phone.cjs scripts/test-tui.cjs scripts/test-understanding.cjs scripts/test-release23.cjs scripts/test-v24.cjs scripts/test-v25.cjs scripts/test-v27.cjs scripts/test-v28.cjs scripts/test-v29.cjs scripts/test-v31.cjs scripts/test-v32.cjs scripts/test-v33.cjs scripts/test-agent-evals.cjs scripts/test-v36.cjs scripts/test-security.cjs",
     "test:activity": "node scripts/smoke-workbench.cjs --activity-only",
     "test:learning:live": "node scripts/smoke-workbench.cjs --live-learning",
     "test:planner": "node scripts/smoke-workbench.cjs --planner-only",

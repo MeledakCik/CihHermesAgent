@@ -4,6 +4,12 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.37.0
+
+- Sapaan dan reaksi pendek seperti “bro”, “p”, “deym”, “wkwk”, atau “keren” langsung dijawab tanpa menunggu model dan tanpa menjalankan agent.
+- cik-base-v1 (otak lokal) tidak lagi menjalankan runtime Hermes. Itu yang membuat “bro” berhenti dengan kode 1. Yang tidak bisa dikerjakan dengan tools dijawab langsung dalam bentuk teks.
+- Pesan error tidak lagi menampilkan tanda ** mentah.
+
 ### Cik Hermes 0.36.0
 
 - Dicocokkan lagi dengan deep-research-domain-council terbaru: panduan lab adapter browser dan Android ikut masuk, tiga panduan lain diperbarui.

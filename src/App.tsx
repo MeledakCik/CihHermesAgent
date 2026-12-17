@@ -148,7 +148,8 @@ function formatProviderError(message: string) {
   if (/resolved without credentials|no endpoint or API key|no provider configured/i.test(message)) return 'Koneksi model belum dikonfigurasi. Pilih model yang sudah terhubung atau buka Pengaturan.'
   if (/rate.limit|quota.exceeded|usage.limit|out of (?:codex|credits)|insufficient.quota|too many requests|HTTP\s*429|batas penggunaan/i.test(message)) return 'Batas pemakaian model tercapai. Pilih model lain di bawah kotak chat atau tunggu kuota pulih. Riset cepat, pintasan lokal, dan Browser kerja tetap tersedia.'
   const match = /^(codex|claude|gemini|hermes) berhenti dengan kode (\d+)\.$/i.exec(message.trim())
-  if (!match) return message
+  // The error box shows plain text, so bold marks become quotes instead of showing as **.
+  if (!match) return message.replace(/\*\*([^*\n]+)\*\*/g, '“$1”')
   const provider = match[1].toLowerCase() === 'codex' ? 'Codex CLI' : match[1].toLowerCase() === 'hermes' ? 'Hermes Agent' : match[1].toLowerCase() === 'claude' ? 'Claude Code' : 'Gemini CLI'
   return `${provider} berhenti dengan kode ${match[2]}. Jalankan CLI provider untuk melihat pesan error lengkap.`
 }

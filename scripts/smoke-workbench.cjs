@@ -23,6 +23,7 @@ if (!process.versions.electron) {
   }
 } else {
   const { app, BrowserWindow, dialog, session } = require('electron')
+  const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
   const tmp = process.env.CIKHARMES_TEST_ROOT
   const first = process.env.CIKHARMES_WORKSPACE
   const second = path.join(tmp, 'Proyek B')
@@ -34,16 +35,14 @@ if (!process.versions.electron) {
   app.setLoginItemSettings = () => {}
   dialog.showOpenDialog = async () => ({canceled:false,filePaths:[second]})
   if(['look','sidebar','background','tui','scheduled','computer','fallback','routines','answers','operator','activity','native','planner','chrome-lms','web','studio-resume','voice'].includes(process.env.CIKHARMES_TEST_PHASE)){
-    const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
     require('./exercise-operator.cjs').mockProviders(root)
   }
   if(process.env.CIKHARMES_TEST_PHASE==='routines')require('./exercise-routines.cjs').prepare({first})
   if(process.env.CIKHARMES_TEST_PHASE==='scheduled')require('./exercise-scheduled.cjs').prepare()
   if(process.env.CIKHARMES_TEST_PHASE==='tui')require('./exercise-tui.cjs').prepare({tmp})
-  if(process.env.CIKHARMES_TEST_PHASE==='fallback')require('./exercise-fallback.cjs').prepare()
-  if(process.env.CIKHARMES_TEST_PHASE==='computer')require('./exercise-computer-chat.cjs').prepare()
-  if(process.env.CIKHARMES_PACKAGED_TEST)require(path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron','main.cjs'))
-  else require('../electron/main.cjs')
+  if(process.env.CIKHARMES_TEST_PHASE==='fallback')require('./exercise-fallback.cjs').prepare(root)
+  if(process.env.CIKHARMES_TEST_PHASE==='computer')require('./exercise-computer-chat.cjs').prepare(root)
+  require(path.join(root,'main.cjs'))
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
   async function until(check, label) {
     const max=label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:150

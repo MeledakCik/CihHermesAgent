@@ -373,7 +373,8 @@ async function practice(signal,activity=()=>{},learning){
   let todos=[],ledger=council.empty()
   const results=[]
   await fixture(signal,async({folder})=>{
-    const ctx={folder,signal,agent:true,valid:()=>true,ask:async()=>true,timeout:20000,
+    // Cold PowerShell startup alone can exceed 20s on a Windows VM. Only the fixture uses this limit.
+    const ctx={folder,signal,agent:true,valid:()=>true,ask:async()=>true,timeout:60000,
       learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos},council:async fn=>fn(ledger)},chats:async()=>[{title:'Chat uji',updatedAt:Date.now(),messages:[{role:'user',text:'Simpan kunci latihan di catatan.'}]}]}
     const data=text=>JSON.parse(text)
     const cases=[

@@ -16,8 +16,7 @@ const server=http.createServer((request,response)=>{
     say(response,{tool_calls:[{index:0,id:'c'+done,function:{name:'komputer_'+next[0],arguments:JSON.stringify(next[1])}}]},'tool_calls')
   })
 })
-function prepare(){
-  const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
+function prepare(root){
   const local=require(path.join(root,'local-brain.cjs')),make=local.createLocalBrain
   local.createLocalBrain=options=>real?make({...options,root:real}):{state:()=>({state:'ready',progress:1,size:1,name:'Uji',error:''}),ready:()=>true,stop(){},use:task=>task({base,key:'x',model:'cik-lokal'})}
 }
@@ -34,11 +33,12 @@ async function run({win,js,until,send,delay}){
   try{
     await js('window.hermes.saveSettings({mode:"agent",workspaceAccess:true})')
     await open()
+    let live=[]
     const first=await send('isi nama Budi Santoso di aplikasi latihan form, pilih kota Garut, lalu periksa datanya',async()=>{
       await wait();assert.match(await card(),/Pakai LatihanForm untuk tugas ini\?[\s\S]*tetap di laptop ini/);await shot('izin');await answer(true)
-      await until(async()=>(await steps()).length>=3,'live steps');await shot('langkah')
+      live=await until(async()=>{const rows=await steps();return rows.length>=3&&rows},'live steps');await shot('langkah')
     })
-    console.log('jawaban:',first.slice(0,200),'\nlangkah:',(await steps()).join(' > '),'\nnyata:',seen.replace(/\r?\n/g,' ; '))
+    console.log('jawaban:',first.slice(0,200),'\nlangkah:',live.join(' > '),'\nnyata:',seen.replace(/\r?\n/g,' ; '))
     for(const want of ['Nama=Budi Santoso','Kota=Garut','klik=periksa'])assert.ok(seen.includes(want),want)
     await shot('selesai')
     await open()

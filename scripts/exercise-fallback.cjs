@@ -9,7 +9,7 @@ const path=require('node:path')
 const {calls,turns}=require('./exercise-operator.cjs')
 const real=process.env.CIKHARMES_BRAIN_ROOT
 const asked=[],used=[]
-let groq=413,base
+let groq=413,base,groqConfig
 const answer=(response,text)=>{response.writeHead(200,{'content-type':'text/event-stream'});response.end('data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')}
 const server=http.createServer((request,response)=>{
   let raw='';request.on('data',d=>{raw+=d}).on('end',()=>{
@@ -21,15 +21,16 @@ const server=http.createServer((request,response)=>{
     response.writeHead(groq);response.end(JSON.stringify({error:{message:'Request too large for model on tokens per minute (TPM): Limit 8000, Requested 9952'}}))
   })
 })
-function prepare(){
-  const local=require('../electron/local-brain.cjs'),make=local.createLocalBrain
+function prepare(root){
+  const local=require(path.join(root,'local-brain.cjs')),make=local.createLocalBrain
+  groqConfig=require(path.join(root,'model-sources.cjs')).sources.groq
   local.createLocalBrain=options=>real?make({...options,root:real}):{state:()=>({state:'ready',progress:1,size:2770937888,name:'Qwen3.5 4B',error:''}),ready:()=>true,stop(){},
     use:task=>task({base:base+'/lokal',key:'x',model:'cik-lokal'})}
 }
 async function run({win,js,until,send,delay}){
   await new Promise(done=>server.listen(0,'127.0.0.1',done))
   base='http://127.0.0.1:'+server.address().port
-  require('../electron/model-sources.cjs').sources.groq.base=base+'/groq'
+  groqConfig.base=base+'/groq'
   const shot=async name=>{
     if(!process.argv.includes('--preview'))return
     win.show();win.setSize(1280,900);win.webContents.invalidate();await delay(700)
@@ -77,9 +78,14 @@ async function run({win,js,until,send,delay}){
     assert.ok(asked.slice(before).every(name=>name==='lokal'),'cik-base stays on the laptop')
     assert.ok((await js('document.body.innerText')).includes('cik-base-v1 · Model lokal'),'the answer names the laptop model')
     console.log('PASS: a Groq model chosen from its own list answers, cik-base-v1 only uses the laptop')
-    await js('(()=>{[...document.querySelectorAll("button")].find(e=>e.innerText.trim().startsWith("Pengaturan"))?.click()})()');await delay(700)
-    await js('(()=>{[...document.querySelectorAll("button,[role=tab]")].find(e=>e.innerText.trim().startsWith("Akun & model"))?.click()})()');await delay(900)
-    const text=await js('document.body.innerText')
+    await js('document.querySelector(".sb-account").click()')
+    const settings='[...document.querySelectorAll("[role=menuitem]")].find(el=>el.innerText.trim().startsWith("Pengaturan"))'
+    await until(()=>js('!!'+settings),'account menu')
+    await js(settings+'.click()')
+    await until(()=>js('!!document.querySelector(".settings-tabs")'),'settings tabs')
+    await js('[...document.querySelectorAll(".settings-tabs button")].find(el=>el.innerText.trim()==="Akun & model").click()')
+    await until(()=>js('!!document.querySelector(".usage-card")'),'token usage')
+    const text=await js('document.querySelector(".settings-page").innerText')
     assert.match(text,/Pindah model otomatis/);assert.match(text,/Otak lokal/);assert.match(text,/Obrolan: [\d.]+ token, tanpa batas harian/)
     await js('[...document.querySelectorAll("b")].find(b=>b.innerText==="Pindah model otomatis").scrollIntoView({block:"center"})');await shot('akun')
     await js('document.querySelector(".usage-card").scrollIntoView({block:"center"})');await shot('pemakaian')

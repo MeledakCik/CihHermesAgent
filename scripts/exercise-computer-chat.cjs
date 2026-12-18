@@ -29,6 +29,10 @@ async function run({win,js,until,send,delay}){
   const shot=async name=>{if(!process.argv.includes('--preview'))return;win.show();win.setSize(1280,900);win.webContents.invalidate();await delay(600);fs.writeFileSync(path.join(os.tmpdir(),'cikharmes-'+name+'-preview.png'),(await win.webContents.capturePage()).toPNG())}
   const card=()=>js('document.querySelector(".operation")?.innerText||""'),steps=()=>js('[...document.querySelectorAll(".task-plan li")].map(li=>li.innerText+"|"+li.dataset.state)')
   const answer=yes=>js('document.querySelector('+(yes?'".accept-operation"':'".operation footer button"')+').click()')
+  const inProgress=async()=>{
+    const end=await js('!document.querySelector("[aria-label=\'Hentikan agent\']") && document.querySelector(".message.assistant:last-child .markdown-body, .message.assistant:last-child .error-box")?.innerText')
+    if(end)throw Error('Form response ended early: '+end.slice(0,210))
+  }
   const wait=()=>until(()=>js('!!document.querySelector(".accept-operation")'),'permission card')
   try{
     await js('window.hermes.saveSettings({mode:"agent",workspaceAccess:true})')
@@ -36,14 +40,14 @@ async function run({win,js,until,send,delay}){
     let live=[]
     const first=await send('isi nama Budi Santoso di aplikasi latihan form, pilih kota Garut, lalu periksa datanya',async()=>{
       await wait();assert.match(await card(),/Pakai LatihanForm untuk tugas ini\?[\s\S]*tetap di laptop ini/);await shot('izin');await answer(true)
-      live=await until(async()=>{const rows=await steps();return rows.length>=3&&rows},'live steps');await shot('langkah')
+      live=await until(async()=>{const rows=await steps();if(rows.length<3)await inProgress();return rows.length>=3&&rows},'live steps');await shot('langkah')
     })
     console.log('jawaban:',first.slice(0,200),'\nlangkah:',live.join(' > '),'\nnyata:',seen.replace(/\r?\n/g,' ; '))
     for(const want of ['Nama=Budi Santoso','Kota=Garut','klik=periksa'])assert.ok(seen.includes(want),want)
     await shot('selesai')
     await open()
     const refused=await send('hapus data di aplikasi latihan form',async()=>{
-      await wait();await answer(true);await until(async()=>/Hapus data/.test(await card()),'card for an important step');await shot('penting');await answer(false)
+      await wait();await answer(true);await until(async()=>{if(/Hapus data/.test(await card()))return true;await inProgress()},'card for an important step');await shot('penting');await answer(false)
     })
     console.log('ditolak:',refused.slice(0,200));assert.doesNotMatch(seen,/klik=hapus/)
     if(!real){

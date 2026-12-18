@@ -10,6 +10,12 @@ function replyMode(text){
   if(typeof text!=='string'||text.length>1600||/[\r\n]/.test(text))return ''
   const q=text.trim().replace(/\s+/g,' ')
   if(message.test(q)&&draftOnly.test(q))return 'draft'
+  // Device words inside a request for instructions are not permission to use that device.
+  if(!explicit.test(q)&&!/\b(?:lalu|kemudian|sekalian|terus|habis itu|langsung)\b/i.test(q)){
+    if(/^(?:(?:tolong|coba|boleh|bisa|kasih (?:tau|tahu)|minta|aku mau (?:tanya|tau|tahu))[, ]+)*(?:(?:gimana|bagaimana) (?:sih )?(?:cara(?:nya)?|langkah\w*)|cara(?:nya)?|tutorial|panduan|tips|jelas(?:in|kan) (?:cara|langkah)\w*)\s/i.test(q)&&/\b(?:app|aplikasi|program|tutup|paksa|volume|layar|hp|ponsel|laptop|komputer|bluetooth|wifi|alarm|pengingat|browser|terminal|ram|cpu)\b/i.test(q))return 'explain'
+    if(/\b(?:biasanya (?:kenapa|penyebab\w*)|penyebab\w* apa|(?:cuma|hanya) (?:mau )?(?:tanya|minta panduan))\b/i.test(q)&&!/\b(?:cek|periksa|cari|baca)\b/i.test(q))return 'explain'
+    if(/^(?:tolong )?(?:jangan|jgn|(?:ga|gak|nggak|tidak) (?:usah|perlu)) (?:pernah |langsung )?(?:buka|jalankan|jalanin|nyala|mati|tutup|kirim|hapus|ketik|klik|ubah|sentuh|akses)\w*\b/i.test(q))return 'explain'
+  }
   if(explicit.test(q)||context.test(q)||/\b(?:buat|bikin)(?:in|kan)? (?:fitur|bot|aplikasi|website|kode|script|skrip|program|form)\b/i.test(q))return ''
   if(drafting.test(q)&&message.test(q)&&!/\b(?:file|folder|proyek|jadwal|alarm|pengingat|timer)\b/i.test(q))return 'draft'
   if(fresh.test(q)||/\b(?:deep research|riset mendalam)\b/i.test(q)||/https?:\/\/|\b(?:proyek|repo|folder|file|terminal|berkas|kode ini|layar|tab aktif|di laptop|di komputer)\b/i.test(q))return ''

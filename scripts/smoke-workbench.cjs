@@ -8,9 +8,9 @@ const { createHash } = require('node:crypto')
 if (!process.versions.electron) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cikharmes-workbench-'))
   try {
-    for (const phase of process.argv.includes('--look-only')?['look']:process.argv.includes('--sidebar-only')?['sidebar']:process.argv.includes('--background-only')?['background']:process.argv.includes('--scheduled-only')?['scheduled']:process.argv.includes('--tui-only')?['tui']:process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--answers-only')?['answers']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--assistant-only')?['assistant']:process.argv.includes('--computer-only')?['computer']:process.argv.includes('--fallback-only')?['fallback']:process.argv.includes('--routines-only')?['routines']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume','answers']) {
+    for (const phase of process.argv.includes('--live-local')?['local-model']:process.argv.includes('--look-only')?['look']:process.argv.includes('--sidebar-only')?['sidebar']:process.argv.includes('--background-only')?['background']:process.argv.includes('--scheduled-only')?['scheduled']:process.argv.includes('--tui-only')?['tui']:process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--answers-only')?['answers']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--assistant-only')?['assistant']:process.argv.includes('--computer-only')?['computer']:process.argv.includes('--fallback-only')?['fallback']:process.argv.includes('--routines-only')?['routines']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume','answers']) {
       const run = require('node:child_process').spawnSync(require('electron'), [__filename, ...process.argv.slice(2)], {
-        stdio:'inherit', timeout:process.argv.includes('--live-lms')||phase==='native'?230000:phase==='computer'?560000:140000, env:{...process.env, CIKHARMES_TEST_PHASE:phase, CIKHARMES_TEST_ROOT:tmp, CIKHARMES_WORKSPACE:path.join(tmp,'Proyek A')},
+        stdio:'inherit', timeout:phase==='local-model'?600000:process.argv.includes('--live-lms')||phase==='native'?230000:phase==='computer'?560000:140000, env:{...process.env, CIKHARMES_TEST_PHASE:phase, CIKHARMES_TEST_ROOT:tmp, CIKHARMES_WORKSPACE:path.join(tmp,'Proyek A')},
       })
       process.exitCode = run.status ?? 1
       if (run.error) console.error(run.error.message)
@@ -42,10 +42,11 @@ if (!process.versions.electron) {
   if(process.env.CIKHARMES_TEST_PHASE==='tui')require('./exercise-tui.cjs').prepare({tmp})
   if(process.env.CIKHARMES_TEST_PHASE==='fallback')require('./exercise-fallback.cjs').prepare(root)
   if(process.env.CIKHARMES_TEST_PHASE==='computer')require('./exercise-computer-chat.cjs').prepare(root)
+  if(process.env.CIKHARMES_TEST_PHASE==='local-model')require('./exercise-language.cjs').prepare(root)
   require(path.join(root,'main.cjs'))
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
   async function until(check, label) {
-    const max=label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:150
+    const max=process.env.CIKHARMES_TEST_PHASE==='local-model'?1400:label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:150
     for (let i=0; i<(process.argv.includes('--native-only')?480:process.argv.includes('--computer-only')&&label==='completed response'?1200:max); i++) {
       const value = await check()
       if (value) return value
@@ -102,6 +103,7 @@ if (!process.versions.electron) {
       console.log('PASS: encrypted rule and queue restored after full restart, reads fresh data, isolated across projects')
       return
     }
+    if(process.env.CIKHARMES_TEST_PHASE==='local-model')return require('./exercise-language.cjs').run({js,send,first})
     if(process.env.CIKHARMES_TEST_PHASE==='learning'){
       return require('./exercise-learning.cjs')({js,send,first,until,profile:app.getPath('userData')})
     }

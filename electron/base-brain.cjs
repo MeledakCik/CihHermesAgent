@@ -21,6 +21,8 @@ function mergeKnowledge(rows){
   return [...found.values()].filter(e=>!off.has(e.id))
 }
 function knowledgeFor(text,entries=bundled){
+  // Instructions for another device are different from Cik Hermes' local alarm syntax.
+  if(typeof text==='string'&&/\b(?:hp|hape|android|ponsel|iphone)\b/i.test(text)&&/\b(?:alarm|pengingat|timer)\b/i.test(text))return null
   if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/[?+]+/g,' ').replace(/\s+/g,' ').trim()
   if(/\b(?:kode|python|javascript|react|php|java|laravel|node|script|skrip|fungsi|aplikasiku|website|proyek|project)\b/.test(q))return null

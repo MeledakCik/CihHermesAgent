@@ -114,7 +114,10 @@ const isTask=text=>wants(text)||!concept(text)&&[work,system,big,screen].some(ru
 const small=['groq','local']
 const only=({provider,model='',isolated,interaction=false})=>small.includes(provider)&&!isolated&&!interaction&&!unsupported.has(provider+'|'+model)
 const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=>{
-  if(!lanes.includes(provider)||isolated||servers||interaction||screen.test(text)&&!laptopTools(text).length||unsupported.has(provider+'|'+model))return false
+  if(isolated||servers||interaction||unsupported.has(provider+'|'+model))return false
+  // Local fast chat would otherwise answer spoken read requests without seeing the selected tool.
+  if(provider==='local'&&laptopTools(text).length)return true
+  if(!lanes.includes(provider)||screen.test(text)&&!laptopTools(text).length)return false
   if(sum(text)&&text.length<=900)return true
   const short=['light','normal'].includes(kind)&&text.length<=900||kind==='deep'&&text.length<300&&(!big.test(text)||path.test(text))
   return short&&!system.test(text)&&(wants(text)||work.test(text))
@@ -127,6 +130,12 @@ function choose(text,{agent,off=[]}){
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
   const own=laptopTools(text)
   const expert=specialist(text)?.tools||[]
+  // A spoken read-only lookup never needs the generic file editor or shell.
+  if(own.length===1&&!path.test(text)&&!project.test(text)&&!/\b(?:file|berkas|folder|kode|git|port \d+ dan|lalu|kemudian|sekalian|setelah itu|install|hapus|ubah|bikin file)\b/i.test(text)&&
+    ['proses.daftar','chat.cari','skill.daftar','port.list'].includes(own[0])){
+    const single=known.get(own[0])
+    if(single?.risk==='read')return off.includes(single.id)?[]:[single]
+  }
   // Most specific first, so the cap below drops the general file tools before the ones the sentence asked for.
   const ids=new Set([...own,...matched,...expert,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
   // Every tool offered costs tokens on every turn, and a long list confuses small models.
@@ -208,6 +217,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
 async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
   // The computer agent brings its own tools and rules. There the same step can be needed more than once.
   const offered=given||choose(asked,{agent,off})
+  const catalogueOnly=!given&&offered.length===1&&offered[0].id==='skill.daftar'&&!/\b(?:jelaskan|fungsi|bandingkan|rekomendasi|lalu|dan|urutkan|untuk|cocok|mana)\b/i.test(asked)
   const tools=offered.map(tool=>({type:'function',function:{name:apiName(tool.id),description:tool.description,parameters:tool.schema}}))
   const expert=specialist(asked)
   const messages=[{role:'system',content:system||rules(agent)+(expert?' '+expert.rules:'')+hint(asked,offered)},{role:'user',content:prompt}]
@@ -216,7 +226,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
   let count=0,all='',told=false,closing=false
   const local=provider==='local'
   if(local&&!given)steps=Math.min(steps,8)
-  const answer=part=>{all+=part;onText(part)}
+  const answer=part=>{if(!catalogueOnly){all+=part;onText(part)}}
   for(let turn=0,retries=0;;){
     trim(messages,max)
     // Every step sends the conversation again. When the next one would not fit, the model answers with what it has.
@@ -242,6 +252,8 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
       throw Object.assign(error,{text:all,count})
     }
     turn++;if(given)retries=0
+    // Present the actual inventory, not a second model completion that can invent names or counts.
+    if(catalogueOnly&&!reply.calls.length)throw Error('Daftar skill belum terbaca. Coba perintah “daftar skill”.')
     if(!reply.calls.length||last){
       if(!reply.text.trim())throw Object.assign(Error('Model berhenti tanpa jawaban setelah '+count+' langkah.'),{text:all,count})
       if(reply.finish==='length'&&turn<25&&!meter?.over){
@@ -271,6 +283,10 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
         seen.set(same,(seen.get(same)||0)+1)
         count++
         text=visibleText(await perform(tool.id,args))
+        if(catalogueOnly){
+          onText(text)
+          return {text,count}
+        }
         if(/^Dibatalkan\./.test(text)){refused.add(same);text+=' Pengguna menolak. Jangan ulangi langkah ini.'}
         const odd=auditContent(text).suspicious
         if(tool.risk==='web'){

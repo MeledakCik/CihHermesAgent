@@ -32,5 +32,15 @@ const rules=[
   [text=>!/\b(?:terbaru|terkini|rilis|di internet)\b/i.test(text)&&!/\.(?:json|lock|txt|xml|toml|kts|gradle)\b/i.test(text)&&(new RegExp('\\b'+runtime+'\\b.{0,30}\\b(?:(?:ke|ter|di)-?(?:pasang|instal{1,2})|versi|ada)\\b|\\bversi '+runtime+'\\b','i').test(text)&&/\b(?:(?:ke|ter)-?(?:pasang|instal{1,2})|laptop(?:ku)?|di sini|versi berapa|punyaku)\b/i.test(text)||/\b(?:ip(?: address)?|alamat ip)\b.{0,20}\b(?:laptop|pc|komputer)(?:ku| ini)?\b/i.test(text)),['shell.run']],
 ]
 const {explains}=require('./phrasing.cjs')
-const laptopTools=text=>typeof text!=='string'||text.length>900||explains(text)?[]:[...new Set(rules.filter(([rule])=>rule(text)).flatMap(([,ids])=>ids))]
+const {readHint}=require('./spoken-intent.cjs')
+function laptopTools(text){
+  if(typeof text!=='string'||text.length>900||explains(text))return []
+  const explicit=[...new Set(rules.filter(([rule])=>rule(text)).flatMap(([,ids])=>ids))]
+  if(explicit.length){
+    if(/\b(?:jangan|jgn|tanpa|(?:ga|gak|nggak|tidak) (?:usah|perlu))\b/i.test(text))return explicit.filter(id=>id==='proses.daftar'||id==='chat.cari'||id==='skill.daftar'||id==='port.list')
+    return explicit
+  }
+  const hinted=readHint(text)
+  return hinted?[hinted]:[]
+}
 module.exports={laptopTools}

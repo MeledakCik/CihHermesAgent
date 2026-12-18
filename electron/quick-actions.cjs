@@ -25,7 +25,22 @@ const step=value=>value===undefined?10:Math.max(1,Math.min(100,Number(value)))
 // A single word such as “next” or “pause” only counts in the mini bar. In a chat it usually means something else.
 function quickIntent(text,{loose=false}={}){
   if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
-  const q=clean(text)
+  if(!loose&&/^ss[.!?]*$/i.test(text.trim()))return null
+  const q=clean(text.replace(/^(?:kamu )?bisa (?:tolong |bantu )?(.+?) (?:gak|nggak|enggak|ga)[!?.,]*$/i,'$1').replace(/^\s*(?:bisa(?:kah)? (?:ga|gak|nggak|ngga|enggak|tidak)|boleh (?:minta )?tolong|minta tolong|bantu(?:in)? (?:saya|aku|gue|gua|gw))[, ]+/i,''))
+    .replace(/^(?:tolong |coba |bantu )?(?:aku|gue|gw|saya) (?:mau|ingin|pengen) (?=(?:kecil|gede|atur|turun|naik|pelan|redup|cerah|buka|nyala|mati)\w* )/,'')
+    .replace(/^((?:turun|naik|kecil|gede|besar|pelan|kenceng|redup|cerah|gelap|terang)\w* (?:volume|suara|layar|kecerahan|brightness|musik)\w*(?: (?:di )?(?:laptop|pc|komputer|layar|monitor)(?:nya|ku)?)?(?: dikit| sedikit)?)(?: dong| ya)?(?:,? (?:biar|supaya|soalnya|karena|aku lagi) [a-z -]{2,52})$/,'$1')
+    .replace(/^(?:mau |bisa |tolong )?di(kurangin|kecilin|naikin|turunin|gedein|pelanin|kecilkan|besarkan|turunkan|naikkan) (?=volume|suara|kecerahan)/,'$1 ')
+    .replace(/^((?:naikin|turunin|kecilin|gedein|pelanin|besarin|kurangin|naikkan|turunkan|kecilkan|set|atur|cek|lihat) (?:volume|suara|brightness|kecerahan)(?:nya)?(?: (?:di )?(?:laptop|komputer|pc|monitor|layar)(?:nya|ku)?)?(?: (?:dikit|sedikit|\d{1,3} ?%))?) (?:ga|gak|nggak)$/,'$1')
+    .replace(/^(?:dong |tolong )+/,'')
+    .replace(/^((?:buka(?:in)?|open) (?:aplikasi |app )?[\w -]+?) (?:dulu |bentar |sebentar )?(?:ga|gak|nggak)$/,'$1')
+    .replace(/^(ss|screenshot|ambilin tangkapan layar|ambil tangkapan layar)(?: layar)?(?: laptop| komputer| pc)?$/,'screenshot')
+    .replace(/^(?:cek |lihat )?(wi-?fi) (?:laptop|komputer|pc)(?: gw| gue| gua| saya| aku|ku|nya)? (?:nyambung|konek|tersambung)(?: (?:apa |atau )?(?:enggak|nggak|gak|ga|tidak))?$/,'cek wifi')
+    .replace(/^(?:setel|setelin|aturin|setting) (?=volume|kecerahan|brightness)/,'atur ')
+    .replace(/^(naikin|turunin|kecilin|pelanin|gedein|besarin|naikkan|turunkan) (?:sedikit|dikit) (?=volume|suara|kecerahan)/,'$1 ')
+    .replace(/^((?:(?:naikin|turunin|kecilin|pelanin|gedein|besarin|naikkan|turunkan|kurangin|besarkan|kecilkan|cek|lihat|atur|set) )?(?:volume|suara|kecerahan|brightness))(?:nya)?(?: (?:di )?(?:laptop|pc|komputer|layar)(?:ku|nya)?(?: (?:gw|gua|gue|saya|aku))?)?(?= |$)/,'$1')
+    .replace(/^(?:bikin|buat|atur|jadikan) (?:layar|brightness|kecerahan|cahaya)(?:nya)?(?: monitor| laptop)? (?:biar |jadi )?(?:lebih |agak )?(?:redup|gelap|(?:gak|ga|tidak) terlalu terang)(?: dikit)?$/,'redupkan layar')
+    .replace(/^(?:bikin|buat|atur|jadikan) (?:volume|suara)(?:nya)?(?: laptop)? (?:biar |jadi )?(?:lebih |agak )?(?:pelan|kecil|(?:gak|ga|tidak) terlalu (?:keras|kencang|kenceng))(?: dikit)?$/,'kecilkan volume')
+    .replace(/^(volume|suara|kecerahan|brightness) (?:tolong |bisa )?(?:di)?(kecilin|pelanin|gedein|turunin|naikin|besarin|kecilkan|turunkan|naikkan|besarkan)\b/,'$2 $1')
     .replace(/^(?:boleh |bantu dong,? |siap,? |dong,? )+(?:tolong |coba )?/,'')
     .replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|pengen|pengin|ingin) (?=(?:buka(?:in)?|pakai|pake|putar|ganti|cek|lihat) )/,'')
     .replace(new RegExp('^(?:pake|pakai) (?='+program+'$)'),'buka ')
@@ -34,6 +49,7 @@ function quickIntent(text,{loose=false}={}){
     .replace(/^puter(in|kan)?\b/,'putar').replace(/^putar(?:in|kan)? (?=(?:musik|lagu)(?:nya)?$)/,'putar ').replace(/\bsongs?\b/,'lagu').replace(/^ganti ke (?=(?:lagu|musik|video) )/,'')
     .replace(/^((?:mute|unmute|bisuin|bisukan|matikan|matiin|nyalakan|nyalain|hidupkan|aktifkan|turn on|turn off)\b.*?)\s+(?:di\s+)?(?:laptop|pc|komputer)(?:nya|ku| ini| aku| saya)?$/,'$1')
     .replace(/^(mute|unmute|bisuin|bisukan) (?:suara|volume)(?:nya)?$/,'$1').replace(/^(?:bisuin|bisukan)$/,'mute')
+  if(/\b(?:jangan|jgn|tanpa|cara(?:nya)?|gimana|bagaimana|batal|bukan|tidak usah|gak usah|nggak usah|ga usah)\b/.test(q))return null
   if(!q||!loose&&!q.includes(' ')&&!(/^(?:mute|unmute|screenshot)$/.test(q)&&(q==='screenshot'||/\s/.test(text.trim()))))return null
   const test=(pattern)=>new RegExp('^(?:'+pattern+')$').exec(q)
   const sound='(?:(?:volume|volum|vol)(?:nya)?(?: (?:suara|pengeras suara(?:nya)?|speaker(?:nya)?|(?:laptop|pc|komputer)(?:nya|ku)?|musik))?|suara(?:nya)?)(?: saya| ku)?',light='(?:kecerahan(?:nya)?(?: layar(?:nya)?)?|brightness|cahaya layar)',amount='(?:\\s+'+percent+')?'

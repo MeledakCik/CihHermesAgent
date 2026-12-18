@@ -6,6 +6,10 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ### Cik Hermes 0.41.0
 
+- Pertanyaan lisan tentang beban laptop, riwayat chat, port lokal dan daftar skill dapat memakai pencocokan contoh di perangkat. Hanya tool baca yang disarankan. Tombol dan tindakan tetap ditentukan oleh aturan khusus. Pertanyaan tentang cara melakukan sesuatu bisa dijawab tanpa membuka aplikasi.
+- Daftar skill membedakan paket aktif dan skill proyek. Hasilnya langsung diambil dari katalog agar model tidak perlu menghitung ulang.
+- Jalankan `npm run lab` untuk membandingkan contoh pengembangan `bahasa` dengan set evaluasi `qwen41` berlabel otomatis. Periksa maksud kalimat yang ambigu secara terpisah. Untuk menguji model lokal asli, arahkan `CIKHARMES_BRAIN_ROOT` ke direktori data aplikasi yang berisi `local-brain`, lalu jalankan `npm run test:language:live`. Pengujian menggunakan profil dan folder sementara.
+
 - Installer memuat 19 skill dari [Deep Research Domain Council 17.35.0](https://github.com/MeledakCik/skill-ai-deepresearch/tree/38c49a3/skills). Buka **Pengaturan → Paket skill** untuk memakai folder sendiri atau kembali ke paket bawaan.
 - Di Windows dan Android, agent bisa mencari tombol dan kolom berdasarkan label, termasuk elemen yang terpotong dari daftar awal. Pencarian hanya membaca daftar yang tersedia di layar.
 - Windows memeriksa jendela dan dokumen sebelum bertindak. Android memeriksa ulang kolom yang fokus setelah keyboard muncul dan sebelum Enter. Kalau aplikasi tidak melaporkan fokus dengan jelas, Cik Hermes menghentikan input.

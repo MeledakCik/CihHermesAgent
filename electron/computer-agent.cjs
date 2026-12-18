@@ -423,10 +423,19 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
 // “Tutup paint” and “kecilkan chrome” need no model.
 function windowIntent(text){
   // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
-  const q=tidy(text).replace(/[.?!]$/,'').replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|ingin|pengen) /i,'').replace(/,?\s+(?:udah|sudah|soalnya|karena|krn)\s+(?:ga|gak|nggak|tidak|ngga)\s+\S+(?:\s+lagi)?$/i,'').replace(/\s+(?:dulu|sebentar|bentar)$/i,'')
+  if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
+  const q=tidy(text.replace(/^(?:bisa(?:kah)? (?:ga|gak|nggak|tidak)|boleh bantu|minta tolong)[, ]+/i,'')).replace(/[.?!]$/,'')
+    .replace(/^(?:(?:bisa|bantu|tolong|coba|dong|minta|boleh|kamu|mohon|mas|bang|bro|kak|please)[, ]+)+(?=(?:mini|kecil|sembunyi|tutup|close))/i,'')
+    .replace(/^(?:minimalkan|minimalin|minimisasi|minimalisir|minimize|minimise|minim(?:ize|ise)in|sembunyi(?:kan|in))\s+(?:dulu |aja )?(?:window |jendela |aplikasi |app )?/i,phrase=>/ (?:window|jendela|aplikasi|app) /i.test(phrase)?'minimize jendela ':'minimize ')
+    .replace(/^(minimize|kecilin|kecilkan) (.+?)(?:-?nya)?(?: dulu| aja)? (?:ke|di) (?:bawah |bagian )?task ?bar$/i,'$1 $2')
+    .replace(/^((?:minimize|minimalin|minimalkan|kecilkan|kecilin) .+?),?\s+jangan (?:di)?tutup(?:in)?$/i,'$1')
+    .replace(/^([\p{L}\d ._-]{2,36}?)\s?(?:nya)? (?:tolong )?(?:di)?(?:minimize|minimalin|minimalkan)$/iu,'minimize $1')
+    .replace(/^((?:minimize|minimalkan|kecilkan|kecilin|tutup|close) )(?:dulu |aja )?(?:browser |aplikasi |jendela )?([\w ]{2,32}?)(?:-nya)?(?: dong| ya)? (?:biar|supaya|soalnya) [\w ]{2,38}$/i,'$1$2')
+    .replace(/^(minimize|minimalkan|tutup|close) (?:aja )?app /i,'$1 aplikasi ')
+    .replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|ingin|pengen) /i,'').replace(/,?\s+(?:udah|sudah|soalnya|karena|krn)\s+(?:ga|gak|nggak|tidak|ngga)\s+\S+(?:\s+lagi)?$/i,'').replace(/\s+(?:dulu|sebentar|bentar)$/i,'')
     .replace(/^(tutup(?:in)?|close|kecilkan|kecilin|minimize)\s+aja\s+/i,'$1 ').replace(/(\S)\s?nya$/i,'$1')
   const m=new RegExp('^(tutup(?:in)?|close|keluar dari|kecilkan|kecilin|minimize|minimalkan|minimalin)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
-  if(m&&/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3]))return null
+  if(m&&(/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3])||/\b(?:jangan|jgn|tanpa|nggak|gak|lalu|kemudian|terus|sekalian|dan|kecuali|selain|atau|semua)\b/i.test(m[3])))return null
   return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
 }
 async function manage({op,app},{signal,ask,link=connect}){

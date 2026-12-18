@@ -238,6 +238,15 @@ module.exports=({locate,readText,denied})=>({
   },
   async 'skill.daftar'(_,ctx){
     const rows=await skills(ctx.folder,readText)
+    // Only names, never absolute paths or untrusted instructions from SKILL.md.
+    if(ctx.listSkills){
+      const pack=await ctx.listSkills()
+      const list=(scope,items)=>{
+        const names=[...new Set(items.map(item=>cleanLine(item).replace(/[^\p{L}\d._ -]/gu,'').trim().slice(0,90)).filter(Boolean))].sort()
+        return names.length+' skill '+scope+(names.length?'\n'+names.map(name=>'- '+name).join('\n'):'')
+      }
+      return [list('di paket aktif',pack.skills.map(s=>s.id)),list('di proyek',rows.map(s=>s.name))].join('\n\n')
+    }
     if(!rows.length)return 'Belum ada skill di proyek ini. Skill adalah file SKILL.md di folder .agents/skills/<nama>/.'
     return rows.length+' skill di proyek\n'+rows.map(row=>'- '+row.name+(row.description?': '+row.description:'')+' ('+row.rel+')').join('\n')
   },

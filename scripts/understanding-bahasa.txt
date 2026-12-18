@@ -1,0 +1,56 @@
+# Contoh pengembangan bahasa lisan. Boleh dipakai untuk menyetel aturan.
+proses.daftar | Laptop gue makin lemot, app mana biang keroknya?
+proses.daftar | yang bikin PC ngadat apaan sih
+proses.daftar | di laptopku ada yg nguras ram gak
+proses.daftar | cek dong ini yg bikin berat apaan di komputer
+proses.daftar | apaan yg bikin laptop gw lambat banget
+proses.daftar | paling nyedot memori aplikasi apa
+proses.daftar | proses yg nyedot cpu siapa
+proses.daftar | pengen tau apps yang banyak make RAM
+chat.cari | tolong temuin lagi chat kita soal anggaran
+chat.cari | inget ga obrolan kita sebelumnya soal warna?
+chat.cari | tunjukin lagi percakapan kita tentang tugas
+chat.cari | carikan diskusi kita yang kemaren soal excel
+aksi cepat | bisa gak tolong kecilin volume laptop gue dikit?
+aksi cepat | bantu gue gedein suara laptop
+aksi cepat | pelanin dong suaranya sedikit
+aksi cepat | volumenya tolong dikecilin
+aksi cepat | suara laptop gw kegedean, pelanin dong
+aksi cepat | kecerahan layarnya turunin dikit
+aksi cepat | tolong dong setel volume ke 35 persen
+aksi cepat | bisa bantu bukain aplikasi Excel sebentar gak
+aksi cepat | tolong launch aplikasi Spotify sekarang
+aksi cepat | boleh minta tolong nyalakan bluetooth?
+aksi cepat | naikin sedikit volume laptopku
+aksi cepat | SS layar laptop dong
+aksi cepat | coba ambilin tangkapan layar
+aksi cepat | tolong cek wifi laptop gue nyambung apa enggak
+jendela | tolong kecilin jendela chrome dong
+jendela | bisa gak minimize aja jendela excel
+jendela | chrome nya tolong diminimize
+jendela | boleh bantu tutupin aplikasi spotify bentar
+jendela | coba minimize app notepad dulu
+jendela | minimize jendela chrome, jangan ditutup
+hp | HP gue sekarang lagi kebuka aplikasi apa?
+hp | di hape gw lagi buka app apaan
+hp | yang aktif di layar hp saya apa
+hp | cek dong hp gua lg buka apa
+hp | layar hape sekarang nampilin apa
+hp | coba lihat aplikasi yang sedang aktif di hp
+pengingat | bisa gak tolong ingetin gue minum 15 menit lagi?
+pengingat | minta tolong ingetin aku besok jam 7 buat olahraga
+pengingat | 10 menit lagi tolong ingetin gw peregangan
+pengingat | tolong pasang pengingat 5 menit lagi buat ngecek kompor
+pengingat | ingetin aku istirahat 10 mnt lg dong
+obrolan | gimana cara tutup paksa aplikasi di laptop
+obrolan | contohin chat buat izin pulang cepat, jangan dikirim
+obrolan | jelasin cara liat app paling berat di laptop
+obrolan | jangan bukain Excel, aku cuma tanya caranya
+obrolan | nggak usah jalanin apa pun, jelasin aja cara cek CPU
+obrolan | kalau mau ngecilin volume langkahnya gimana?
+obrolan | jangan matiin bluetooth
+obrolan | gimana caranya ngecek aplikasi yang kebuka di HP
+obrolan | jgn kirim apa apa, tulis draf balasan WA saja
+obrolan | cara bikin pengingat di HP gimana sih
+obrolan | kalo laptop lemot biasanya penyebabnya apa ya
+obrolan | gue lagi sedih, temenin ngobrol yuk

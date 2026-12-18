@@ -51,7 +51,11 @@ function reminderIntent(text,{now=new Date(),waiting=null}={}){
       if(time.at)return {op:'add',kind:waiting.kind,text:waiting.text,at:time.at,span:time.span,repeat:time.repeat||null,sure:time.sure,answer:true}
     }
   }
-  const raw=text.trim().replace(/^jangan lupa\s+(?=(?:tolong\s+)?ing[ae]t(?:kan|in))/i,'').replace(/^(?:(?:hey|hai|halo|oi|ok|oke|cik(?:\s?h[ae]rmes)?|tolong|coba|bisa|bantu|please|mohon|eh)[,\s]+)+/i,'').replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+(?=(?:(?:pasang|setel|set|buat|bikin|atur)\s+)?(?:alarm|timer|pengingat)\b)/i,'')
+  const raw=text.trim()
+    .replace(/^(?:(?:saya|aku|gue|gw|gua) (?:mau|ingin|pengen|butuh|minta) )?(?:tolong )?diing[ae]t(?:in|kan)(?: (?:kalau|kalo) (?:udah|sudah) lewat)?\s+(?=.*\b(?:menit|jam|detik|besok|nanti)\b)/i,'ingatkan ')
+    .replace(/^(?:saya|aku|gue|gw|gua) (?:butuh|minta) (?=pengingat\b)/i,'')
+    .replace(/^(?:tolong )?(?:setel|pasang|buatkan|buatin) notifikasi (?=.*\b(?:dalam|lagi|besok|nanti|jam)\b)/i,'ingatkan ')
+    .replace(/^jangan lupa\s+(?=(?:tolong\s+)?ing[ae]t(?:kan|in))/i,'').replace(/^(?:(?:hey|hai|halo|oi|ok|oke|cik(?:\s?h[ae]rmes)?|tolong|coba|bisa|bantu|please|mohon|eh)[,\s]+)+/i,'').replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+(?=(?:(?:pasang|setel|set|buat|bikin|atur)\s+)?(?:alarm|timer|pengingat)\b)/i,'')
   if(!/ing[ae]t(?:kan|in)|pengingat|reminder|remind|alarm|timer|bangun(?:in|kan)|hitung(?:an)? mundur|countdown|(?:kasih|kasi|beri)\s*(?:tahu|tau)|\bbilang(?:in|kan)\b|\bkabar(?:in|kan)\b/i.test(raw))return null
   // “Bilangin” is a reminder only with a time, as in “10 menit lagi bilangin cek oven”. “Bilangin ke andi …” is a message.
   if(!/ing[ae]t(?:kan|in)|pengingat|reminder|remind|alarm|timer|bangun|hitung(?:an)? mundur|countdown|(?:kasih|kasi|beri)\s*(?:tahu|tau)/i.test(raw)&&(!parseTime(raw,{now})?.at||/\bbilang(?:in|kan)\s+(?:ke|sama|ama)\b/i.test(raw)))return null

@@ -13,7 +13,7 @@ const {spawnSync}=require('node:child_process')
 const {read,route,judge}=require('./exercise-understanding.cjs')
 
 const quick=process.argv.includes('--quick')
-const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model']
+const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model','bahasa','qwen41']
 const gated=['exam','release','fresh2','fresh4','noise']
 
 // Changes a person makes while typing fast. Each keeps the meaning, so the route must stay the same.

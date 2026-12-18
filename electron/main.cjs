@@ -1408,7 +1408,7 @@ function startChat(event, request, {internal=false}={}) {
     const outcome=async(key,ok)=>{
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
-    const controls={folder:workspace,learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
+    const controls={folder:workspace,listSkills,learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
       chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),

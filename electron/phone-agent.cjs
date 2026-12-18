@@ -57,7 +57,16 @@ async function battery({adb,preferred,signal,ask}){
 // A status question is read-only, even if the selected model can control the device.
 function statusGoal(text){
   const q=tidy(text).toLowerCase().replace(/[?!.,]+$/,'').replace(/\s+/g,' ')
-    .replace(/\b(?:hp|handphone|hape|ponsel|android)(?:ku|nya| saya| aku)?\b/g,'hp')
+    .replace(/\b(?:hp|handphone|hape|ponsel|android)(?:ku|nya| saya| aku| gue| gw| gua)?\b/g,'hp')
+    .replace(/^(?:loh|eh|oi)[, ]+/,'')
+    .replace(/^(?:(?:aku|saya|gue|gw|gua) (?:mau|pengen|ingin) (?:tanya|cek|lihat|tau|tahu)|(?:kamu )?(?:tahu|tau)(?: gak| ga| enggak)?|(?:bisa )?kasih (?:tau|tahu))[, ]+/,'')
+    .replace(/^ada (?:gak |ga )?(?=(?:app|aplikasi) apa )/,'')
+    .replace(/\bapaan\b/g,'apa').replace(/\b(?:sekarang|skrg|lagi|sedang|saat ini)\b/g,' ').replace(/\s+/g,' ').trim()
+    .replace(/\b(?:smartphone|ponsel|handphone)(?: android)?\b/,'hp').replace(/\bhp hp\b/,'hp')
+    .replace(/\b(?:tunjuk(?:in|kan)|kasih (?:tahu|tau)|liatin|lihati?n|cekin|beritahu)\b/g,'lihat')
+    .replace(/^(?:(?:ayo|cek|lihat|coba|periksa|tolong)(?:in|kan)? )+(?!(?:isi )?layar hp$)/,'')
+  if(/^(?:app|aplikasi) (?:apa|mana) (?:yang )?(?:(?:ber)?jalan|terbuka|aktif|dibuka|kebuka|muncul|buka) (?:di|pada) (?:layar )?hp$/.test(q))return true
+  if(/^(?:(?:di )?hp (?:ada )?(?:buka|kebuka|terbuka|dibuka|aktif|nampilin|menampilkan) (?:app |aplikasi )?apa|(?:di )?hp (?:app |aplikasi )?apa (?:yang )?(?:aktif|kebuka|terbuka|dibuka)|(?:yang |yg )?(?:aktif|kebuka|terbuka|tampil) di (?:layar )?hp (?:app |aplikasi )?apa|layar hp (?:nampilin|menampilkan|tampil|ada) apa|(?:aplikasi|app) (?:yang )?(?:aktif|kebuka|terbuka) di hp (?:itu )?apa)$/.test(q))return true
   return /^(?:(?:lihat|liat|cek|periksa|baca|ringkas)(?:kan|in)? (?:isi )?layar hp|(?:apa|apa aja|apa saja) (?:yang |yg )?(?:ada |terlihat |tampil )?di layar hp|(?:aplikasi|app) apa (?:yang |yg )?(?:lagi |sedang )?(?:aktif|terbuka|kebuka|dibuka) di hp|hp (?:lagi |sedang )?buka apa)(?: sekarang)?$/.test(q)
 }
 async function screenStatus({adb,preferred,signal,ask}){

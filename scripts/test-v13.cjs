@@ -24,7 +24,7 @@ async function project(t){
 }
 test('built-in tools pass their own offline practice',async()=>{
   const result=await toolkit.practice(signal)
-  assert.equal(result.passed,result.total)
+  assert.equal(result.passed,result.total,'Failed offline practice: '+result.results.filter(row=>!row.ok).map(row=>row.id+' ('+row.ms+' ms)').join(', '))
   assert.ok(result.total>=9)
 })
 test('files outside the project and secrets stay closed, and a refusal writes nothing',async t=>{

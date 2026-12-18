@@ -17,7 +17,8 @@ const server=http.createServer((request,response)=>{
   })
 })
 function prepare(){
-  const local=require('../electron/local-brain.cjs'),make=local.createLocalBrain
+  const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
+  const local=require(path.join(root,'local-brain.cjs')),make=local.createLocalBrain
   local.createLocalBrain=options=>real?make({...options,root:real}):{state:()=>({state:'ready',progress:1,size:1,name:'Uji',error:''}),ready:()=>true,stop(){},use:task=>task({base,key:'x',model:'cik-lokal'})}
 }
 async function run({win,js,until,send,delay}){

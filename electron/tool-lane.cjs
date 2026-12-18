@@ -214,7 +214,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
 }
 
 // perform(id,args) runs one tool and returns its text. steps is the most tool calls one task may make.
-async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
+async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,completion,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
   // The computer agent brings its own tools and rules. There the same step can be needed more than once.
   const offered=given||choose(asked,{agent,off})
   const catalogueOnly=!given&&offered.length===1&&offered[0].id==='skill.daftar'&&!/\b(?:jelaskan|fungsi|bandingkan|rekomendasi|lalu|dan|urutkan|untuk|cocok|mana)\b/i.test(asked)
@@ -283,6 +283,9 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
         seen.set(same,(seen.get(same)||0)+1)
         count++
         text=visibleText(await perform(tool.id,args))
+        // A verified, single-action device request ends even in a batch of model calls.
+        const completed=completion?.()
+        if(completed)return {text:completed,count}
         if(catalogueOnly){
           onText(text)
           return {text,count}

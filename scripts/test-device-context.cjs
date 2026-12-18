@@ -141,3 +141,25 @@ test('WhatsApp is not SMS or an app with a similar package name',async()=>{
   await assert.rejects(hands.start('lihat pesan di WhatsApp'),/tidak ketemu/)
   await hands.close()
 })
+
+test('a one-tab request cannot press Start, repeat a tap or claim an unverified change',async()=>{
+  const {createStandin}=require('./phone-training/standin-adb.cjs')
+  for(const unchanged of [false,true]){
+    const adb=createStandin({speed:0,overlay:false})
+    const task='buka jam di HP lalu pilih tab Stopwatch sekali'
+    const hands=phone.createHands({task,adb,signal:signal(),valid:()=>true,opening:0,settle:0,ask:async()=>true})
+    try{
+      const view=await hands.start(task)
+      const number=s=>Number(new RegExp('\\[(\\d+)\\] [^\\n]*'+s).exec(view)?.[1])
+      const target=number('Stopwatch'),start=number('Mulai')
+      assert.ok(target&&start)
+      await assert.rejects(hands.perform('hp.klik',{nomor:start}),/hanya tab/)
+      await assert.rejects(hands.perform('hp.klik',{nomor:target,tahan:true}),/hanya tab/)
+      if(unchanged)adb.tap=async()=>{adb.sent.push(['tap'])}
+      const result=await hands.perform('hp.klik',{nomor:target})
+      assert.match(result,unchanged?/Belum bisa memastikan/:/Stopwatch.*sudah dipilih/)
+      assert.equal(await hands.perform('hp.klik',{nomor:start}),result)
+      assert.equal(adb.sent.filter(([action])=>action==='tap').length,1)
+    }finally{await hands.close()}
+  }
+})

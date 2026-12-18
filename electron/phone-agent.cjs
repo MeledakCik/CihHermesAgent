@@ -287,9 +287,19 @@ const common=/^(?:akun|account|google|setelan|settings|dan|and|profil|profile)$/
 const quoted=text=>'“'+String(text).slice(0,60)+'”'
 
 // ctx: {signal,ask,emit,activity,valid,adb,serial,name,where,task,small}
+function singleTab(task){
+  const q=tidy(String(task||'').toLowerCase().replace(/[.!?]+$/,'')).replace(/\s+/g,' ')
+  const end=/(?:^| )(?:pilih|buka|ketuk|klik|pindah ke|masuk ke|ke) tab ["“]?([\p{L}\d][\p{L}\d _-]{0,38}?)["”]?(?: (?:sekali|saja|aja|doang|dulu|ya|dong|tolong|please|di hp|di android|di ponsel))*$/u.exec(q)
+  if(!end||/\b(?:lalu|kemudian|terus|dan|atau|setelah|untuk|sambil|sekalian|jangan|klik|tekan|ketuk|pilih|tahan|geser|ketik)\b/.test(end[1]))return ''
+  return end[1].trim()
+}
 function createHands(ctx){
   const {adb}=ctx,numbers=new Map(),byNumber=new Map(),rows=[],mine=new Map(),taps=new Map()
   let seen=null,packages=null,looks=0,nextNumber=0,owner='',uncertain=false
+  const tab=singleTab(ctx.task)
+  let completed=''
+  const matchesTab=item=>item.kind==='tab'&&item.label.trim().toLowerCase()===tab
+  const selected=()=>seen.items.some(item=>matchesTab(item)&&item.state==='dipilih')
   const active=()=>{
     ctx.signal.throwIfAborted()
     if(!ctx.valid())throw Object.assign(Error('Sesi berubah.'),{fatal:true})
@@ -563,6 +573,8 @@ function createHands(ctx){
       if(!ctx.valid())throw Object.assign(Error('Sesi berubah.'),{fatal:true})
       await permit()
       active()
+      if(completed)return completed
+      if(tab&&((step!=='lihat'&&step!=='klik')||(seen&&args.app)))throw Error('Hanya pilih tab yang diminta. Jangan jalankan tindakan lain.')
       if(uncertain&&(step!=='lihat'||args.app))throw Error(outcome)
       if(step==='lihat'){
         if(args.app){
@@ -580,6 +592,7 @@ function createHands(ctx){
         const last=seen
         seen=await (args.app?look():current())
         ctx.activity?.(deviceContext.observation(name(seen.pkg),seen.items),'phone',name(seen.pkg))
+        if(tab&&selected())completed='Tab '+quoted(tab)+' sudah dipilih.'
         settle('done')
         frame()
         if(args.cari)return safe(searchControls(seen.items,args.cari,line))
@@ -615,6 +628,7 @@ function createHands(ctx){
       if(item.state==='dilarang')throw Error('Tombol ini hanya boleh ditekan pengguna sendiri. Beri tahu pengguna.')
       if(item.state==='nonaktif')throw Error('Elemen itu sedang nonaktif. Jangan menggantinya dengan elemen lain; katakan itu kepada pengguna.')
       if(step==='klik'){
+        if(tab&&(args.tahan||!matchesTab(item)||seen.items.filter(matchesTab).length!==1))throw Error('Pilih hanya tab '+quoted(tab)+' yang cocok persis, tanpa tombol lain.')
         show('hpKlik','Ketuk '+label)
         ctx.activity?.('Ketuk '+label,'phone',name(seen.pkg))
         const times=(taps.get(item.key)||0)+1
@@ -625,8 +639,12 @@ function createHands(ctx){
         point(at)
         const external=item.ask&&/\b(?:kirim|send|submit|posting|unggah|upload|hapus|delete|bayar|checkout|purchase)\b/i.test(item.label+' '+item.key.split('|')[0].replace(/_/g,' '))
         if(external)uncertain=true
+        const pkg=seen.pkg
+        if(tab)completed='Belum bisa memastikan apakah tab '+label+' sudah dipilih. Saya berhenti tanpa mengetuk lagi.'
         if(args.tahan)await adb.hold(ctx.serial,at.x,at.y,opts());else await adb.tap(ctx.serial,at.x,at.y,opts())
-        return await after(uncertain?outcome:'Ketuk '+label+' terkirim.')
+        const note=await after(uncertain?outcome:'Ketuk '+label+' terkirim.')
+        if(tab&&seen.pkg===pkg&&selected())completed='Tab '+label+' sudah dipilih.'
+        return completed||note
       }
       if(step==='ketik'){
         if(item.secret||/\b(?:password|sandi|otp|pin|cvv|kode verifikasi)\b/i.test(item.label)||secretText(args.teks)!==args.teks)throw Error('Data rahasia tidak boleh diketik. Minta pengguna mengisinya sendiri.')
@@ -694,7 +712,7 @@ function createHands(ctx){
     }
     return perform('hp.lihat',target?{app:target}:{})
   }
-  return {perform,start,rows,settle,close,pending:()=>uncertain?outcome:'',screen:()=>seen,number:item=>numbers.get(item.key),reused:()=>reused,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
+  return {perform,start,rows,settle,close,completion:()=>completed,pending:()=>uncertain?outcome:completed,screen:()=>seen,number:item=>numbers.get(item.key),reused:()=>reused,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
 }
 
 // “Siapa aja yang ngechat di WA”, “berapa chat yang belum dibales”: read-only, answered from the chat list without a model.
@@ -827,8 +845,9 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
     onModel(row)
     const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();if(error.blocked||error.chooseApp||error.fatal)throw error;return 'Belum terlihat: '+error.message})
     if(/^Dibatalkan/.test(first))return {text:'Oke, HP-nya tidak kusentuh.',count:0,model:row}
+    if(hands.completion())return {text:hands.completion(),count:hands.rows.length,model:row}
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
-    const go=source=>lane({...source,asked:task,agent:true,offered:tools,system:rules(task),repeat:12,turns:45,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
+    const go=source=>lane({...source,asked:task,agent:true,offered:tools,completion:hands.completion,system:rules(task),repeat:12,turns:45,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
       prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari layar sekarang.':'')+(first?'\n\nLayar HP sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{const result=await hands.perform(id,args);const said=ctx.steer?.();return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)

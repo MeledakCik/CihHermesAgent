@@ -130,7 +130,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       if(op==='cloud'&&value===true)await consent.resume()
       return change(s=>{
         if(op==='forgetJob'&&value===scope){delete s.job;return}
-        if(op==='resetAdaptive'&&value===scope){s.adaptive=[];s.plans=[];s.trials=[];s.runs=[];s.agentLab=[];s.reused=0;s.saved=0;s.repairs=0;s.rollbacks=0;s.routes=[];if(s.knowledge){s.knowledge.outcomes={};s.knowledge.routes={}}s.wipe=true;return}
+        if(op==='resetAdaptive'&&value===scope){s.adaptive=[];s.plans=[];s.trials=[];s.runs=[];s.agentLab=[];delete s.agentRound;s.reused=0;s.saved=0;s.repairs=0;s.rollbacks=0;s.routes=[];if(s.knowledge){s.knowledge.outcomes={};s.knowledge.routes={}}s.wipe=true;return}
         if(op==='resetTools'&&value===scope){library?.clear(scope);return}
         if(op==='forgetMemory'&&value===scope){s.memory={};s.notes=[];delete s.council;delete s.knowledge;delete s.examples;s.wipe=true;syncMemory.changed(s,now());return}
         if(['enabled','cloud','autoRead','useMemory','shareMemory','mcpTools'].includes(op) && typeof value==='boolean'){
@@ -423,10 +423,12 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       finishJob:id=>change(s=>{if(s.job?.id===id)delete s.job}),
       async practiceAgent(signal,activity){
         const state=await load()
-        const {results,text}=await agentPractice.practice(signal,state.enabled?state.agentLab:[],activity)
+        const round=Number.isSafeInteger(state.agentRound)&&state.agentRound>=0?state.agentRound:0
+        const {results,text}=await agentPractice.practice(signal,state.enabled?state.agentLab:[],activity,round)
         const saved=await change(s=>{
           if(!s.enabled||signal.aborted)return false
           s.agentLab=results
+          s.agentRound=round+1
           s.trials=[...(s.trials||[]),{at:now(),passed:results.filter(r=>r.ok).length,total:results.length}].slice(-12)
           toolSync.addRun(s,'agent',results.filter(r=>r.ok).length,results.length,now())
           return true

@@ -4,6 +4,15 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.41.2
+
+- Sebelum kontrol komputer, asisten mencocokkan permintaan dengan jendela yang terbuka dan nama aplikasi di menu Mulai Windows. Saat targetnya ganda atau ambigu, asisten meminta pilihan. Perintah minimize dan tutup tidak lagi mengubah beberapa jendela sekaligus.
+- Sesudah izin untuk tugas di HP, asisten memeriksa perangkat, kunci layar dan daftar aplikasi melalui ADB. Pemeriksaan aplikasi aktif hanya menjelaskan layar paling depan.
+- Coba “aplikasi apa saja yang terbuka di Windows?”, “daftar aplikasi di laptop” atau “lihat daftar aplikasi di HP”. Daftar disaring, dibatasi 60 nama dan ditampilkan lokal. Nama paket Android dapat muncul jika nama aplikasi belum dikenali.
+- Selama tugas berjalan, chat menunjukkan aktivitas, status izin dan jumlah kontrol yang terdeteksi. Ringkasan pengamatan tidak memuat isi ketikan atau pesan. Tombol Hentikan tetap tersedia saat daftar langkah terbuka.
+- Ketik “latihan agent” untuk menguji 41 kelompok kemampuan dengan 16 variasi bahasa bergilir dari 176 contoh. Selama penyimpanan latihan aktif, nomor putaran disimpan per proyek. Latihan menguji pengarah lokal dan mengutamakan kelompok yang gagal. Bobot model tetap sama.
+- qwen43, qwen44 dan qwen46 adalah soal pengembangan. qwen45 adalah evaluasi terpisah dengan label otomatis. Skor pengarah mencakup permintaan klarifikasi. Uji Windows lengkap tersedia melalui `node scripts/smoke-workbench.cjs --computer-only --device-analysis` setelah build.
+
 ### Cik Hermes 0.41.1
 
 - “Kecilin tampilan Word” menanyakan zoom, ukuran jendela, atau taskbar. “Iya” saja belum memilih salah satunya. Jawaban “ke taskbar” berlaku untuk aplikasi pada pertanyaan terakhir.
@@ -11,7 +20,7 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 - Pertanyaan lisan tentang beban laptop, riwayat chat, port lokal dan daftar skill dapat memakai pencocokan contoh di perangkat. Hanya tool baca yang disarankan. Tombol dan tindakan tetap ditentukan oleh aturan khusus. Pertanyaan tentang cara melakukan sesuatu bisa dijawab tanpa membuka aplikasi.
 - Daftar skill membedakan paket aktif dan skill proyek. Hasilnya langsung diambil dari katalog agar model tidak perlu menghitung ulang.
-- Jalankan `npm run lab` untuk memeriksa set pengembangan `bahasa`, `qwen41`, dan `qwen42`. Set pembanding terpisah `qwen43` tetap di luar latihan. Label Qwen dibuat otomatis dan dapat keliru ketika maksud pengguna ambigu. Skor mengukur pemilihan jalur atau ketersediaan tool. Sebagian jalur akan bertanya lebih dulu. Untuk menguji model lokal asli, arahkan `CIKHARMES_BRAIN_ROOT` ke direktori data aplikasi yang berisi `local-brain`, lalu jalankan `npm run test:language:live`. Pengujian menggunakan profil dan folder sementara.
+- Jalankan `npm run lab` untuk memeriksa set pengembangan `bahasa`, `qwen41`, dan `qwen42`. Pada versi 0.41.1, `qwen43` adalah set pembanding terpisah. Label Qwen dibuat otomatis dan dapat keliru ketika maksud pengguna ambigu. Skor mengukur pemilihan jalur atau ketersediaan tool. Sebagian jalur akan bertanya lebih dulu. Untuk menguji model lokal asli, arahkan `CIKHARMES_BRAIN_ROOT` ke direktori data aplikasi yang berisi `local-brain`, lalu jalankan `npm run test:language:live`. Pengujian menggunakan profil dan folder sementara.
 
 - Installer memuat 19 skill dari [Deep Research Domain Council 17.35.0](https://github.com/MeledakCik/skill-ai-deepresearch/tree/38c49a3/skills). Buka **Pengaturan → Paket skill** untuk memakai folder sendiri atau kembali ke paket bawaan.
 - Di Windows dan Android, agent bisa mencari tombol dan kolom berdasarkan label, termasuk elemen yang terpotong dari daftar awal. Pencarian hanya membaca daftar yang tersedia di layar.

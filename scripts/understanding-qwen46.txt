@@ -1,0 +1,51 @@
+# Qwen3.5 4B, Indonesian practice only. Intent reviewed by hand. Separate from the held-out qwen45 set.
+jendela | hai ai, kasih tau aku semua aplikasi apa aja yang udah terinstall di laptop ini dong
+jendela | coba cek daftar program yang ada di komputer gue ya, jangan kasih saran dulu
+jendela | cek aja semua aplikasi yang ada di komputer ini, aku mau lihat daftarnya
+jendela | apa aja program yang udah terinstall di laptop gue, kasih tau ya
+jendela | tunjukkan daftar semua aplikasi yang ada di laptop gue dong, jangan cuma saran
+jendela | coba kasih tau aku semua software yang udah terpasang di laptop windows ini
+hp | helo bro cek aja list app apa yang udah terinstall di hp aku
+hp | mau tau aplikasi apa aja yang ada di android gue?
+hp | bisa kasih daftar semua program yang udah diinstal di HP aku gak?
+hp | mau tauin aja list aplikasi apa yang udah terpasang di HP aku
+hp | apa aja sih app yang udah terinstall di android aku?
+hp | tolong cek dulu, aplikasi apa aja yang ada di HP aku
+hp | bisa kasih tauin daftar semua program yang udah masuk ke HP aku gak
+jendela | tolong tolong minimize spotify biar aku fokus ngerjain tugas
+jendela | minimize excel dulu dong, lagi bosen banget lihat rumus
+jendela | mau di-minimize word aja ya, mau ketik skripsi yang panjang
+obrolan | minimize spotify dan word biar laptopnya gak ribet buat belajar
+jendela | tolong minimize excel dulu, aku mau nonton video tutorial
+obrolan | mau minimize word dan spotify ya, aku butuh ketenangan buat belajar
+hp | maaf ya, tolong sebutin nama aplikasi apa yang ada di layar HP aku sekarang?
+hp | eh iya, coba kasih tauin nama aplikasi apa yang lagi aktif di layar hape aku?
+hp | tolong kasih tauin nama aplikasi apa yang lagi dibuka di layar HP aku dong?
+hp | maaf ya bro, tolong sebutin nama aplikasi apa yang ada di layar hp aku?
+hp | siap, kasih tauin nama aplikasi apa yang lagi jalan di layar hape aku ya?
+obrolan | gimana cara cek list aplikasi yang udah terinstall di laptop aku?
+obrolan | ada gak cara liat semua program yang ada di hp android aku?
+obrolan | bagus dong mau tau cara ngetik perintah buat lihat daftar aplikasi apa aja di komputer.
+obrolan | siapa tau cara check aplikasi apa yang udah terpasang di HP aku?
+obrolan | mau tanya cara liat list aplikasi yang udah terinstall di laptop, tolong kasih tau ya.
+obrolan | gimana sih cara cek semua aplikasi yang ada di hp aku biar gak pusing?
+obrolan | ada gak cara ngetik command buat lihat daftar aplikasi yang terinstal di komputer?
+obrolan | tolong kasih tau cara check aplikasi apa aja yang udah terpasang di HP aku dong.
+chat.cari | hai ai coba cariin lagi obrolan kita soal libur kuliah yang tadi
+chat.cari | cek aja chat kita tentang proyek akhir semester yang baru
+chat.cari | apa sih obrolan kita waktu lalu soal liburan kan?
+chat.cari | cariin dulu chat kita tentang deadline tugas kelompok
+chat.cari | mau lihat obrolan kita sebelumnya soal jadwal proyek gak?
+chat.cari | apa ada chat kita yang membahas libur kuliah tadi?
+chat.cari | coba cek lagi obrolan kita tentang tugas kelompok
+port.list | siapa tau port 3000 ini dipake proses apa lagi?
+port.list | coba lihat port 5432, pasti ada yang jalan di sana.
+port.list | port 6379 itu Redis kan? mau tau prosesnya apa.
+port.list | cek dulu port 11211, mungkin elasticsearch lagi jalan.
+obrolan | Jangan tutup aplikasi ini dong bro, aku lagi ngetik tugas!
+obrolan | Tolong jangan close app ya, masih ada yang belum selesai.
+obrolan | Ayo jangan matikan laptopnya dulu, baru deh kita lanjutin.
+obrolan | Duh jangan tutup aja, masih banyak ide yang mau kasi ke AI.
+obrolan | Maafin ya, tolong jangan close aplikasi ini dulu lagi dong.
+obrolan | Jangan tutup aja bro, aku lagi ngecek data penting nih.
+obrolan | Tolong jangan close app dulu, masih ada yang perlu ditanyakan.

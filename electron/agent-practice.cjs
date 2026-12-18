@@ -164,7 +164,9 @@ function score(rows=[]){
   const last=rows.filter(r=>Object.hasOwn(names,r?.id)&&typeof r.ok==='boolean').slice(-Object.keys(names).length)
   return {passed:last.filter(r=>r.ok).length,total:last.length,items:last.map(r=>({id:r.id,title:names[r.id],ok:r.ok}))}
 }
-async function practice(signal,previous,activity){
+async function practice(signal,previous,activity,round=0){
+  signal.throwIfAborted()
+  const cases=require('./device-drills.cjs').drills(round)
   const failed=score(previous).items.filter(r=>!r.ok).map(r=>r.id)
   const results=[]
   for(const id of new Set([...failed,...Object.keys(names)])){
@@ -172,10 +174,15 @@ async function practice(signal,previous,activity){
     activity(names[id])
     let ok=false
     try{ok=await exercises[id](signal)===true}catch{signal.throwIfAborted()}
+    const extra=cases.filter(row=>row.id===id)
+    if(extra.length){
+      activity('Menguji '+extra.length+' variasi · '+names[id])
+      ok=ok&&extra.every(row=>row.ok)
+    }
     results.push({id,ok})
   }
   signal.throwIfAborted()
   const report=score(results)
-  return {results,text:'Latihan agent · '+report.passed+'/'+report.total+' lulus\n\n'+report.items.map(r=>'- '+r.title+' · '+(r.ok?'Lulus':'Gagal')).join('\n')}
+  return {results,text:'Latihan agent · '+report.passed+'/'+report.total+' lulus\nVariasi bahasa · '+cases.filter(row=>row.ok).length+'/'+cases.length+' lulus (putaran '+(round+1)+')\n\n'+report.items.map(r=>'- '+r.title+' · '+(r.ok?'Lulus':'Gagal')).join('\n')}
 }
 module.exports={practice,score}

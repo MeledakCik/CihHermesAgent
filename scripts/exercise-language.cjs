@@ -10,8 +10,12 @@ function prepare(root){
   local.createLocalBrain=options=>{
     const instance=create({...options,root:data,graphics:false})
     assert.ok(instance.ready(),'Download the local model before starting this test.')
-    const use=instance.use.bind(instance)
-    instance.use=(fn,signal)=>use(config=>{calls++;return fn(config)},signal)
+    const infer=instance.use.bind(instance)
+    instance.use=async(fn,signal)=>{
+      try{
+        return await infer(config=>{calls++;return fn(config)},signal)
+      }catch(error){console.error('Inference:',error.message.slice(0,140));throw error}
+    }
     console.log('Local model:',instance.state().name)
     return instance
   }
@@ -29,7 +33,7 @@ async function run({js,send,first}){
   fs.writeFileSync(path.join(dest,'SKILL.md'),'---\nname: '+marker+'\ndescription: Pemeriksa jadwal rapat.\n---\nUji lokal.\n')
   await js('window.hermes.saveSettings({provider:"auto",cikMode:"base",autoFallback:false,workspaceAccess:true,mode:"agent"})')
   const guide=await send('gimana cara tutup paksa aplikasi di laptop Windows? Jawab pendek aja.')
-  assert.ok(calls>0,'expected the real model to answer')
+  assert.ok(calls>0,'expected the real model to answer: '+guide.slice(0,140))
   assert.deepEqual(tools,[])
   console.log('Panduan:',guide.slice(0,190))
   assert.match(guide,/task manager|pengelola tugas|ctrl|end task/i)

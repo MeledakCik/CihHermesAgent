@@ -121,6 +121,24 @@ function AgentActivity({ status, kind }: { status: string; kind?: ActivityKind }
   </div>
 }
 
+function WorkStatus({message,waiting,onStop}:{message:Message;waiting:boolean;onStop:()=>void}) {
+  const {status,activityKind:kind,steps=[]}=message
+  const remote=!!kind&&['browser','desktop','terminal'].includes(kind)
+  const active=message.plan?.find(row=>row.state==='active')
+  const current=waiting?'Menunggu izinmu di Cik Hermes':active?.label||status
+  if(!current||message.paused)return null
+  // The plan already shows individual actions. Keep the last measured observation
+  // next to the current step, even when a permission card or the plan is folded.
+  const observed=steps.slice().reverse().find(s=>/ (?:terbaca|terdeteksi di HP|terdeteksi di menu Mulai)$/.test(s))
+  return <div className="work-now">
+    <div className={remote?'live-remote-card':''}>
+      <AgentActivity status={current} kind={kind}/>
+      {remote&&<button type="button" className="stop-live" onClick={onStop}><Square size={10} fill="currentColor"/>Hentikan</button>}
+    </div>
+    {observed&&observed!==current&&<small className="work-observation">{observed}</small>}
+  </div>
+}
+
 function redactCredentialText(text: string) {
   return text
     .replace(/(\b(?:password|passwd|pwd|pw|sandi|kata\s+sandi)\b\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1[disamarkan]')
@@ -574,7 +592,7 @@ function App() {
         ? hermesModelLabels[boot.settings.hermesProvider]
         : effectiveProviderKey ? providerLabels[effectiveProviderKey] : 'Auto provider'
     // Notes, calendar and mail answers stay on this laptop: they never become context for a model.
-    const onlyHere = new Set(['Catatan lokal', 'Google', 'Rutinitas'])
+    const onlyHere = new Set(['Catatan lokal', 'Google', 'Rutinitas', 'Aplikasi perangkat'])
     const conversationHistory = context
       .filter((message,index) => !message.error && message.text.trim()&&!onlyHere.has(message.provider||'')&&!(message.role==='user'&&onlyHere.has(context[index+1]?.provider||''))&&!message.hasAttachment&&!(message.role==='assistant'&&context[index-1]?.hasAttachment))
       .slice(-96)
@@ -1103,11 +1121,8 @@ function ChatPage(props: {
                 <summary>Hasil langkah yang selesai</summary>
                 <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.partial}</ReactMarkdown></div>
               </details>}
-              {message.status && !message.plan?.length && <div className={message.activityKind && ['browser','desktop','terminal'].includes(message.activityKind) ? 'live-remote-card' : ''}>
-                <AgentActivity status={message.status} kind={message.activityKind} />
-                {message.activityKind && ['browser','desktop','terminal'].includes(message.activityKind) && <button className="stop-live" onClick={props.onCancel}><Square size={10} fill="currentColor"/>Hentikan</button>}
-              </div>}
-              {message.trace?.length&&!message.plan?.some(row=>row.key.startsWith('komputer'))?<ActivityTrail rows={message.trace} latest={message===messages.at(-1)} onTraining={props.onTraining}/>:!message.status && !message.plan?.length && Boolean(message.steps?.length) && <details className="work-steps"><summary><Activity size={13}/>{message.steps?.length} langkah <ChevronDown size={12}/></summary><ol>{message.steps?.map((step,i) => <li key={i}>{step}</li>)}</ol></details>}
+              {activeChat===message.id&&<WorkStatus message={message} waiting={!!props.operation?.token&&props.operation.id===message.id} onStop={props.onCancel}/>}
+              {message.trace?.length&&!message.plan?.some(row=>/^(komputer|hp)/.test(row.key))?<ActivityTrail rows={message.trace} latest={message===messages.at(-1)} onTraining={props.onTraining}/>:!message.status && !message.plan?.length && Boolean(message.steps?.length) && <details className="work-steps"><summary><Activity size={13}/>{message.steps?.length} langkah <ChevronDown size={12}/></summary><ol>{message.steps?.map((step,i) => <li key={i}>{step}</li>)}</ol></details>}
               {props.operation?.id===message.id&&<OperationView key={props.operation.token||message.id} task={props.operation} onClose={props.closeOperation}
                 onPick={draft||activeChat?undefined:command=>{
                   pendingPick.current=command

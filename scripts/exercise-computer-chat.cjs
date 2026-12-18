@@ -39,8 +39,18 @@ async function run({win,js,until,send,delay}){
     await open()
     let live=[]
     const first=await send('isi nama Budi Santoso di aplikasi latihan form, pilih kota Garut, lalu periksa datanya',async()=>{
-      await wait();assert.match(await card(),/Pakai LatihanForm untuk tugas ini\?[\s\S]*tetap di laptop ini/);await shot('izin');await answer(true)
-      live=await until(async()=>{const rows=await steps();if(rows.length<3)await inProgress();return rows.length>=3&&rows},'live steps');await shot('langkah')
+      await wait()
+      if(process.argv.includes('--device-analysis'))await until(()=>js('document.querySelector(".message.assistant:last-child .work-now")?.innerText.includes("Menunggu izin")'),'waiting in chat')
+      assert.match(await card(),/Pakai LatihanForm untuk tugas ini\?[\s\S]*tetap di laptop ini/);await shot('izin');await answer(true)
+      live=await until(async()=>{const rows=await steps();if(rows.length<3)await inProgress();return rows.length>=3&&rows},'live steps')
+      if(process.argv.includes('--device-analysis')){
+        const status=await js('document.querySelector(".message.assistant:last-child .work-now")?.innerText')
+        assert.match(status,/LatihanForm.*terbaca/i)
+        assert.doesNotMatch(status,/Budi Santoso/)
+        assert.match(status,/Hentikan/)
+        console.log('PASS: in-chat permissions, observation count and stop control during plan')
+      }
+      await shot('langkah')
     })
     console.log('jawaban:',first.slice(0,200),'\nlangkah:',live.join(' > '),'\nnyata:',seen.replace(/\r?\n/g,' ; '))
     for(const want of ['Nama=Budi Santoso','Kota=Garut','klik=periksa'])assert.ok(seen.includes(want),want)
@@ -59,9 +69,32 @@ async function run({win,js,until,send,delay}){
       await stopped;hang=false;await delay(1500)
       assert.doesNotMatch(seen,/Kota=|klik=/);console.log('PASS: Stop ends the work in the window')
     }
+    if(process.argv.includes('--device-analysis')){
+      const inventory=await send('aplikasi apa aja yang terbuka di Windows?')
+      assert.match(inventory,/Terbuka di Windows/i)
+      assert.match(inventory,/Latihan ?Form/i)
+      assert.doesNotMatch(inventory,/Budi Santoso|Data Warga|Garut/i)
+      const vague=await send('minimize app ini ke taskbar please')
+      assert.match(vague,/mana yang mau diminimalkan/i)
+      assert.match(vague,/Latihan ?Form/i)
+      const minimized=await send('minimize aplikasi latihan form')
+      assert.match(minimized,/sudah dikecilkan/i)
+      console.log('PASS: local inventory, ambiguous target, minimized only practice window')
+    }
     const closed=await send('tutup aplikasi latihan form',async()=>{await wait();await answer(true)})
     console.log('tutup:',closed);assert.match(closed,/sudah ditutup/)
     console.log('PASS: task from the chat done in a real window, permissions asked, steps shown, refusal respected, app closed')
+    if(process.argv.includes('--device-analysis')){
+      const firstRound=await send('latihan agent')
+      const nextRound=await send('latihan agent')
+      for(const report of [firstRound,nextRound]){
+        assert.match(report,/41\/41 lulus/)
+        assert.match(report,/16\/16 lulus/)
+      }
+      const round=text=>Number(/putaran (\d+)/.exec(text)?.[1])
+      assert.equal(round(nextRound),round(firstRound)+1)
+      console.log('PASS: two practice rounds from chat, 41/41 groups with 16/16 rotating prompts each')
+    }
   }finally{form?.kill();server.closeAllConnections();server.close();await delay(300);fs.rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:250})}
 }
 module.exports={prepare,run}

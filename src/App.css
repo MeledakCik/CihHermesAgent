@@ -214,3 +214,9 @@
 .conversation-row .recent-chat b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:920px){ .progress-panel { position:absolute; top:0; bottom:0; right:0; z-index:5; width:min(310px,85%); box-shadow:-10px 0 24px #0004; } }
 .voice-note button { margin-left: 8px; }
+
+.work-now { margin:6px 0 10px; max-width:100%; }
+.work-now .remote-activity { font-size:13px; line-height:1.5; min-width:0; }
+.work-now .agent-activity-label { white-space:normal; overflow-wrap:anywhere; }
+.work-now .agent-activity-icon { flex:none; }
+.work-observation { display:block; color:var(--chat-quiet,#9caebe); margin:2px 0 0 27px; font-size:12px; overflow-wrap:anywhere; }

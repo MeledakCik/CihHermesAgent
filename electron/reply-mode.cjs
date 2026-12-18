@@ -36,6 +36,7 @@ function replyMode(text){
   if(typeof text!=='string'||text.length>1600||/[\r\n]/.test(text))return ''
   const q=text.trim().replace(/\s+/g,' ')
   if(message.test(q)&&draftOnly.test(q))return 'draft'
+  if(/^(?:(?:maaf(?:in)?|ya|tolong|mohon|duh|ayo|bro|eh|kak|coba)[, ]+)*(?:jangan|jgn|(?:ga|gak|nggak|tidak) (?:usah|perlu)) (?:langsung |dulu )?(?:tutup|close|matikan|minimi[sz]e|kecilin|buka|ketik|klik|tap)\w*\b/i.test(q))return 'explain'
   const core=q.replace(polite,'').replace(/[.!?]+$/,'').replace(/ (?:aja|saja|dulu|ya|dong)$/i,'')
   if(/^(?:jangan|jgn|(?:ga|gak|nggak|tidak) (?:usah|perlu)) (?:langsung |dulu )?(?:cek|cari|baca|lihat|periksa|kecil|minim|turun|naik|pelan|pencet|tekan)\w*\b/i.test(core))return 'explain'
   if(/^(?:(?:aku|saya|gue|gw) (?:mau|pengen|ingin) )?(?:belajar (?:cara|gimana)|ajari(?:n)?|ajarkan|kasih (?:tau|tahu) (?:cara|gimana)|pandu(?:an)? (?:cara|untuk))\b/i.test(core)&&/\b(?:aplikasi|app|program|jendela|laptop|komputer|windows|macet|hang|hp|tutup|buka|minimize)\b/i.test(core)&&!explicit.test(q))return 'explain'
@@ -43,7 +44,11 @@ function replyMode(text){
   if(/\b(?:(?:mau|pengen|ingin|boleh|bisa|kasih|beri) (?:tau|tahu|tanya) (?:gimana |bagaimana )?(?:cara\w*|langkah\w*)|apa (?:aja |saja )?(?:cara\w*|langkah\w*)|gimana (?:sih )?(?:kalau|kalo))\b/i.test(core)&&/\b(?:app|aplikasi|program|proses|ngehang|macet|hang|force close|windows|task ?manager)\b/i.test(core)&&!explicit.test(q))return 'explain'
   const how=/\b(?:ajari(?:n)?|ajarkan|tutorial|panduan|langkah\w*|cara(?:nya)?|secara manual)\b/i.test(core)
   const manual=/\b(?:stop|end task|henti\w*|menghentikan|tutup\w*|menutup|force close|macet|hang|ngehang|stuck|riwayat chat|chat (?:lama|sebelumnya|lampau))\b/i.test(core)
+  if(how&&/\b(?:apps?|aplikasi|software|program)\b/i.test(core)&&/\b(?:laptop|komputer|hp|android|ponsel|windows|hape|pc)(?:ku|nya)?\b/i.test(core)&&!explicit.test(q))return 'explain'
   if(how&&manual&&!explicit.test(q))return 'explain'
+  if(how&&/\b(?:minimi[sz]e|kecil(?:kan|in)|task ?bar|close|hide|layar|tab|kontrol|mengecilkan)\b/i.test(core)&&!explicit.test(q))return 'explain'
+  if(/\b(?:tutup|close|minimize|kecilin)\b.+\b(?:tapi )?(?:jangan|batal)\b/i.test(core)&&!/\bjangan (?:di)?tutup(?:in)?[.?! ]*$/i.test(core))return 'chooseTarget'
+  if(!how&&/^(?:(?:mau|tolong|coba|aku|ingin|bantu|bisa) )*(?:minimi[sz]e|tutup(?:in)?|close|kecilkan|kecilin)\b.+\b(?:semua|kecuali|dan|atau|sama|serta)\b/i.test(core)&&!/\b(?:lalu|buka|kemudian|terus|setelah)\b/i.test(core))return 'chooseTarget'
   if(closeSequence(q))return 'closeGuide'
   if(!how&&needsDevice(core))return 'chooseDevice'
   if(!how&&!externalChat(core)&&/\b(?:akses|lihat|info|baca|cari|tampilkan)\b/i.test(core)&&/\b(?:riwayat )?(?:chat|obrolan|percakapan|diskusi)(?: lama| sebelumnya| lampau)? (?:sama|dengan|bersama) (?:asisten|cikharmes)(?: laptop)?$/i.test(core))return 'chooseHistory'

@@ -13,8 +13,8 @@ const {spawnSync}=require('node:child_process')
 const {read,route,judge}=require('./exercise-understanding.cjs')
 
 const quick=process.argv.includes('--quick')
-// qwen41 and qwen42 are development regressions. Keep qwen43 out of training.
-const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model','bahasa','qwen41','qwen42','qwen43']
+// qwen41 through qwen44 are now development regressions. Keep qwen45 out of training.
+const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model','bahasa','qwen41','qwen42','qwen43','qwen44','qwen45','qwen46']
 const gated=['exam','release','fresh2','fresh4','noise']
 
 // Changes a person makes while typing fast. Each keeps the meaning, so the route must stay the same.

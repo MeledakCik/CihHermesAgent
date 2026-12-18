@@ -4,6 +4,7 @@
 const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
+const deviceContext=require('./device-context.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
 
 const secretText=redact.redactCredentialText
@@ -59,18 +60,23 @@ async function battery({adb,preferred,signal,ask}){
 // intact so a multi-step request cannot be mistaken for a status check.
 function foregroundQuestion(text){
   if(typeof text!=='string'||text.length>155||/[\r\n:;/"“]/.test(text))return false
-  let s=text.toLowerCase().replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
+  let s=deviceContext.lead(text).toLowerCase().replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
     .replace(/\b(?:hp|handphone|gawai|hape|ponsel|android|smartphone)(?:ku|nya| saya| aku| gue| gw| gua| ini)?\b/g,'hp')
     .replace(/\b(?:perangkat hp|hp hp|hp ini)\b/g,'hp')
     .replace(/\b(?:aplikasi|apps?|aplikasinya|appnya)\b/g,'app')
     .replace(/\b(?:dong|ya|nih|sih|deh|skrg|sekarang|lagi|sedang|saat ini|barusan|tuh)\b/g,' ').replace(/\s+/g,' ').trim()
-    .replace(/^(?:(?:eh|hai|hey|halo|maaf|tolong|coba|bisa|boleh|kamu|aku|saya|gue|gw|ingin|mau|pengen|tanya|kasih|beri|tau|tahu|cek|lihat|liat|info|sebutkan|tunjuk(?:in|kan)|beritahu|bantu) )+/,'')
+    .replace(/^(?:(?:eh|iya|siap|hai|hey|halo|maaf|tolong|coba|bisa|boleh|kamu|aku|saya|gue|gw|ingin|mau|pengen|tanya|kasih|beri|tauin|tau|tahu|cek|lihat|liat|info|sebutin|sebutkan|tunjuk(?:in|kan)|beritahu|bantu) )+/,'')
   if(/^(?:(?:apa|apa yang|yang mana) (?:muncul |tampil |ada )?(?:paling (?:atas|depan)|terdepan) di (?:layar )?hp|(?:di )?(?:layar )?hp (?:yang )?(?:paling (?:atas|depan)|terdepan) (?:itu )?apa)$/.test(s))return true
-  if(!/\bhp\b/.test(s)||!/\bapp\b/.test(s))return false
+  if(!/\bhp\b/.test(s))return false
+  if(/^(?:nama )?app apa (?:yang )?ada di layar hp$/.test(s))return true
+  if(!/\bapp\b/.test(s)){
+    return /^(?:(?:di )?(?:layar )?hp )?(?:apa|siapa) (?:yang )?(?:aktif|nyala|terbuka|kebuka|dibuka|buka|tampil|muncul|kelihatan|terlihat)(?: di (?:layar )?hp)?$/.test(s)
+  }
   s=s.replace(/\b(?:(?:di|pada|dari) )?(?:layar |screen )?hp\b/g,' ')
     .replace(/\b(?:ada )?(?:di |pada )?(?:paling |bagian )?(?:depan|terdepan|muka|atas)(?: sendiri| layar)?\b/g,'aktif')
-    .replace(/\b(?:terlihat|terbuka|dibuka|kebuka|terpampang|ditampilkan|berjalan|jalan|tampil|muncul|jadi fokus|fokus|foreground)\b/g,'aktif')
-    .replace(/\b(?:nama|namanya|apa|apaan|mana|siapa|yang|yg|itu|ada)\b/g,' ').replace(/\s+/g,' ').trim()
+    .trim().replace(/^(?:gimana |bagaimana |apakah |ada (?:gak|ga|nggak) |mau (?:tau|tahu|tanya) )/,'')
+    .replace(/\b(?:terlihat|terbuka|dibuka|kebuka|terpampang|ditampilkan|berjalan|jalan|tampil|muncul|jadi fokus|fokus|foreground|nyala|menyala|on)\b/g,'aktif')
+    .replace(/\b(?:nama|namanya|apa|apaan|mana|siapa|yang|yg|itu|ada|lain|aja|saja|masih)\b/g,' ').replace(/\s+/g,' ').trim()
   return /^(?:app aktif|aktif app|app buka|app aktif aktif|aktif aktif app)$/.test(s)
 }
 function statusGoal(text){
@@ -90,7 +96,26 @@ function statusGoal(text){
   if(/^(?:(?:di )?hp (?:ada )?(?:buka|kebuka|terbuka|dibuka|aktif|nampilin|menampilkan) (?:app |aplikasi )?apa|(?:di )?hp (?:app |aplikasi )?apa (?:yang )?(?:aktif|kebuka|terbuka|dibuka)|(?:yang |yg )?(?:aktif|kebuka|terbuka|tampil) di (?:layar )?hp (?:app |aplikasi )?apa|layar hp (?:nampilin|menampilkan|tampil|ada) apa|(?:aplikasi|app) (?:yang )?(?:aktif|kebuka|terbuka) di hp (?:itu )?apa)$/.test(q))return true
   return /^(?:(?:lihat|liat|cek|periksa|baca|ringkas)(?:kan|in)? (?:isi )?layar hp|(?:apa|apa aja|apa saja) (?:yang |yg )?(?:ada |terlihat |tampil )?di layar hp|(?:aplikasi|app) apa (?:yang |yg )?(?:lagi |sedang )?(?:aktif|terbuka|kebuka|dibuka) di hp|hp (?:lagi |sedang )?buka apa)(?: sekarang)?$/.test(q)
 }
-async function screenStatus({adb,preferred,signal,ask}){
+function packageNames(packages){
+  const listed=[]
+  for(const pkg of packages){
+    if(!/^[a-z][\w]*(?:\.[\w]+)+$/i.test(pkg)||isBlocked(pkg))continue
+    const exact=Object.keys(appNames).filter(key=>appNames[key]===pkg).sort((a,b)=>b.length-a.length)[0]
+    listed.push(exact||pkg)
+  }
+  return deviceContext.names(listed)
+}
+async function inventory({adb,preferred,signal,ask}){
+  const device=await choose(adb,preferred,signal)
+  if(!await ask({kind:'phone',title:'Lihat daftar aplikasi HP?',info:'Hanya nama atau ID aplikasi yang diperiksa di perangkat ini. Tidak membaca pesan atau isi layar.',button:'Periksa'}))return 'Pemeriksaan aplikasi dibatalkan.'
+  signal.throwIfAborted()
+  const state=await adb.state(device.serial,{signal})
+  if(state.locked||!state.awake)throw Error('Buka kunci HP dulu sebelum memeriksa aplikasi.')
+  const found=packageNames(await adb.packages(device.serial,{signal}))
+  signal.throwIfAborted()
+  return deviceContext.catalog('Terdeteksi di HP',found)
+}
+async function screenStatus({adb,preferred,signal,ask,task=''}){
   const device=await choose(adb,preferred,signal)
   const options={signal}
   if(!await ask({kind:'phone',title:'Cek layar HP?',info:'Membaca aplikasi aktif dan menghitung kontrol layar di laptop. Isi isian dan pesan tidak ditampilkan.',button:'Periksa'}))return 'Pemeriksaan layar dibatalkan.'
@@ -108,7 +133,8 @@ async function screenStatus({adb,preferred,signal,ask}){
   const label=Object.keys(appNames).filter(k=>appNames[k]===pkg).sort((a,b)=>b.length-a.length)[0]||pkg.replace(/[^a-z0-9_.-]/gi,'').slice(0,100)
   const visible=view.items.filter(i=>!i.secret&&i.state!=='dilarang')
   const count=kind=>visible.filter(i=>i.kind===kind).length
-  return 'Aplikasi aktif di HP adalah **'+label+'**. Layar menampilkan '+count('tombol')+' tombol, '+count('kolom')+' kolom isian dan '+count('tab')+' tab yang terbaca.'
+  const scope=/\b(?:lain|semua|saja|aja|background|latar belakang)\b/i.test(task)?'Saya hanya bisa memastikan aplikasi di depan layar, belum semua proses latar belakang. ':''
+  return scope+'Aplikasi aktif di HP adalah **'+label+'**. Layar menampilkan '+count('tombol')+' tombol, '+count('kolom')+' kolom isian dan '+count('tab')+' tab yang terbaca.'
 }
 function goal(text){
   const value=String(text||'').trim()
@@ -308,8 +334,23 @@ function createHands(ctx){
   async function permit(){
     const reader=ctx.where||''
     if(agreed.has(reader)||ctx.small&&agreed.size)return
-    if(!await ctx.ask({kind:'phone',...(ctx.consent||{title:'Kendalikan '+(ctx.name||'HP')+' untuk tugas ini?',info:'Cik Hermes membaca tulisan dan tombol di layar HP, lalu mengetuk dan mengetik sendiri sampai tugasnya selesai. '+(ctx.where||'')+' Aplikasi bank, dompet digital, dan sandi yang dikenali tidak disentuh. Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'})}))
+    if(!await ctx.ask({kind:'phone',...(ctx.consent||{title:'Kendalikan '+(ctx.name||'HP')+' untuk tugas ini?',info:'Cik Hermes memeriksa aplikasi yang tersedia, membaca tulisan dan tombol di layar HP, lalu mengetuk dan mengetik sendiri sampai tugasnya selesai. '+(ctx.where||'')+' Aplikasi bank, dompet digital, dan sandi yang dikenali tidak disentuh. Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'})}))
       throw Object.assign(Error('Pengguna tidak mengizinkan HP dipakai.'),{refused:true})
+    active()
+    if(!packages){
+      ctx.activity?.('Memeriksa layar dan aplikasi HP','phone')
+      const state=await adb.state(ctx.serial,opts())
+      if(state.locked)throw Object.assign(locked(),{blocked:true})
+      if(isBlocked(state.pkg)){
+        await adb.key(ctx.serial,'beranda',opts()).catch(()=>{})
+        throw Object.assign(Error('Aplikasi sensitif tidak boleh dikendalikan.'),{blocked:true})
+      }
+      const found=typeof adb.packages==='function'?await adb.packages(ctx.serial,opts()).catch(()=>[]):[]
+      packages=found.length&&state.pkg?[...new Set([...found,state.pkg])]:found
+      active()
+      const visible=packageNames(packages)
+      ctx.activity?.(visible.length?visible.length+' aplikasi terdeteksi di HP':'Daftar aplikasi HP belum terbaca','phone')
+    }
     agreed.add(reader)
     await touches()
     live()
@@ -457,16 +498,17 @@ function createHands(ctx){
   let reused=0
   async function resolve(app){
     const wanted=String(app).trim().toLowerCase().replace(/^(?:aplikasi|app)\s+/,'')
-    if(actions[wanted])return {action:actions[wanted]}
+    if(isBlocked(wanted))throw Object.assign(Error('Aplikasi ini tidak boleh dikendalikan.'),{blocked:true})
+    if(Object.hasOwn(actions,wanted))return {action:actions[wanted]}
     packages=packages||await adb.packages(ctx.serial,opts()).catch(()=>[])
     if(/^[a-z][\w]*(?:\.[\w]+)+$/.test(wanted)&&(!packages.length||packages.includes(wanted)))return {pkg:wanted}
-    const known=appNames[wanted]
-    if(known&&(!packages.length||packages.includes(known)))return {pkg:known}
+    const known=Object.hasOwn(appNames,wanted)&&appNames[wanted]
+    if(known)return !packages.length||packages.includes(known)?{pkg:known}:null
     const flat=wanted.replace(/[^a-z\d]/g,'')
-    const pattern=words[wanted]&&new RegExp(words[wanted])
+    const pattern=Object.hasOwn(words,wanted)&&new RegExp(words[wanted])
     for(const test of [p=>pattern&&pattern.test(p),p=>flat.length>2&&p.split('.').includes(flat),p=>flat.length>3&&p.replace(/\./g,'').includes(flat)]){
-      const matches=packages.filter(test)
-      if(matches.length>1)throw Error('Beberapa aplikasi cocok. Gunakan nama paket yang tepat dari '+matches.slice(0,4).join(', ')+'.')
+      const matches=packages.filter(pkg=>!isBlocked(pkg)&&test(pkg))
+      if(matches.length>1)throw Object.assign(Error('Beberapa aplikasi cocok. Gunakan nama paket yang tepat dari '+matches.slice(0,4).join(', ')+'.'),{chooseApp:true})
       if(matches.length)return {pkg:matches[0]}
     }
     return null
@@ -525,8 +567,9 @@ function createHands(ctx){
       if(step==='lihat'){
         if(args.app){
           const target=await resolve(args.app)
-          if(!target)throw Error('Aplikasi '+args.app+' tidak ketemu di HP. Buka beranda dengan hp_tombol lalu cari ikonnya, atau pakai nama lain.')
-          if(target.pkg&&isBlocked(target.pkg))throw Error('Aplikasi '+args.app+' tidak boleh dikendalikan. Pengguna harus mengerjakannya sendiri.')
+          active()
+          if(!target)throw Object.assign(Error('Aplikasi '+args.app+' tidak ketemu di HP. Sebutkan nama aplikasi lain atau cek daftar aplikasi HP.'),{chooseApp:true})
+          if(target.pkg&&isBlocked(target.pkg))throw Object.assign(Error('Aplikasi '+args.app+' tidak boleh dikendalikan. Pengguna harus mengerjakannya sendiri.'),{blocked:true})
           show('hpBuka','Membuka '+args.app)
           ctx.activity?.('Membuka '+args.app+' di HP','phone',args.app)
           active()
@@ -536,6 +579,7 @@ function createHands(ctx){
         show('hpLihat','Melihat layar HP')
         const last=seen
         seen=await (args.app?look():current())
+        ctx.activity?.(deviceContext.observation(name(seen.pkg),seen.items),'phone',name(seen.pkg))
         settle('done')
         frame()
         if(args.cari)return safe(searchControls(seen.items,args.cari,line))
@@ -546,6 +590,7 @@ function createHands(ctx){
       if(step==='tombol'){
         await navigation()
         show('hpTombol','Tombol '+args.nama)
+        ctx.activity?.('Menekan tombol '+args.nama,'phone',name(seen.pkg))
         await adb.key(ctx.serial,args.nama,opts())
         return await after('Tombol '+args.nama+' ditekan.')
       }
@@ -561,6 +606,7 @@ function createHands(ctx){
         const [x1,y1,x2,y2]=box,cx=(x1+x2)/2,cy=(y1+y2)/2,dx=(x2-x1)*0.35,dy=(y2-y1)*0.35
         const move={bawah:[{x:cx,y:cy+dy},{x:cx,y:cy-dy}],atas:[{x:cx,y:cy-dy},{x:cx,y:cy+dy}],kanan:[{x:cx+dx,y:cy},{x:cx-dx,y:cy}],kiri:[{x:cx-dx,y:cy},{x:cx+dx,y:cy}]}[args.arah]
         show('hpGulir','Menggulir ke '+args.arah)
+        ctx.activity?.('Menggulir ke '+args.arah,'phone',name(seen.pkg))
         await adb.swipe(ctx.serial,move[0],move[1],350,opts())
         const moved=await after('Digulir ke '+args.arah+'.')
         return /Tidak ada perubahan/.test(moved)?'Digulir ke '+args.arah+', tapi layarnya tidak bergerak: sudah di ujung. Cari lewat menu lain atau kolom pencarian di aplikasinya.':moved
@@ -627,8 +673,26 @@ function createHands(ctx){
   // The app named in the request is opened first, so the model starts from the right screen.
   async function start(task){
     const q=tidy(task).toLowerCase()
-    const named=Object.keys({...appNames,...words,...actions}).sort((a,b)=>b.length-a.length).find(n=>new RegExp('\\b'+n.replace(/[-]/g,'\\-')+'\\b').test(q)&&(n.length>2||/^(?:wa|ig|yt|fb)$/.test(n)))
-    return perform('hp.lihat',named?{app:named}:{})
+    // Prefer the named destination in 'lihat pesan di WA' over the SMS app.
+    const options=Object.keys({...appNames,...words,...actions}).filter(n=>n.length>2||/^(?:wa|ig|yt|fb)$/.test(n)).sort((a,b)=>b.length-a.length)
+    const match=(prefix,n)=>new RegExp('\\b'+prefix+n+'\\b').test(q)
+    const named=options.find(n=>match('(?:di|via|pakai|pake|lewat|dari) (?:aplikasi |app )?',n))
+      ||options.find(n=>match('(?:buka|jalankan) (?:aplikasi |app )?',n))
+      ||options.find(n=>Object.hasOwn(appNames,n)&&match('',n))||options.find(n=>match('',n))
+    const requested=/^(?:buka|jalankan|pakai|gunakan|lihat|cek) (?:aplikasi |app )?([a-z][\w.-]{2,50})(?= (?:di (?:hp|android|ponsel)|lalu|dan|untuk|terus|kemudian|buat)\b|[.!?]?$)/i.exec(q)?.[1]
+    const extra=requested&&!/^(?:layar|hp|pesan|chat|notifikasi|beranda|isi|tugas|status|jam|aplikasi|app|apa|yang|foto|kontak)$/.test(requested)?requested:null
+    const target=extra&&/^(?:buka|jalankan) (?:aplikasi |app )/i.test(q)?extra:named||extra
+    if(/\b(?:atau|ataupun)\b/i.test(q)&&target&&Object.keys(appNames).some(n=>n!==target&&appNames[n]!==appNames[target]&&new RegExp('\\b'+n+'\\b').test(q)))throw Object.assign(Error('Ada beberapa aplikasi di permintaanmu. Sebutkan satu nama aplikasi HP yang ingin dipakai dulu.'),{chooseApp:true})
+    if(target&&Object.hasOwn(appNames,target)&&!/^(?:buka|jalankan|mulai)\b/i.test(q)){
+      try{await permit()}catch(error){if(error.refused)return 'Dibatalkan. '+error.message;throw error}
+      active()
+      const state=await adb.state(ctx.serial,opts())
+      if(!state.locked&&state.awake&&state.pkg===appNames[target]){
+        ctx.activity?.('Menggunakan aplikasi aktif di HP','phone',target)
+        return perform('hp.lihat',{})
+      }
+    }
+    return perform('hp.lihat',target?{app:target}:{})
   }
   return {perform,start,rows,settle,close,pending:()=>uncertain?outcome:'',screen:()=>seen,number:item=>numbers.get(item.key),reused:()=>reused,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
 }
@@ -761,7 +825,7 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
   for(let row;(row=queue.shift());){
     set({where:row.provider==='local'?'Isi layar tetap di laptop ini.':'Isi layar dikirim ke '+row.label+'.',small:row.provider==='local'})
     onModel(row)
-    const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();if(error.blocked)throw error;return 'Belum terlihat: '+error.message})
+    const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();if(error.blocked||error.chooseApp||error.fatal)throw error;return 'Belum terlihat: '+error.message})
     if(/^Dibatalkan/.test(first))return {text:'Oke, HP-nya tidak kusentuh.',count:0,model:row}
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
     const go=source=>lane({...source,asked:task,agent:true,offered:tools,system:rules(task),repeat:12,turns:45,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
@@ -786,4 +850,4 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
   throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas di HP belum selesai. '+failure.message.slice(0,200))
 }
 
-module.exports={readStrip,png,goal,battery,screenStatus,chats,chatGoal,parseChats,chatAnswer,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames}
+module.exports={readStrip,png,goal,battery,screenStatus,chats,chatGoal,parseChats,chatAnswer,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames,inventory,packageNames}

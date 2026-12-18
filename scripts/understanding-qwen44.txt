@@ -1,0 +1,63 @@
+# Qwen3.5 4B. Uji akhir bahasa, label otomatis belum dikoreksi. Jangan gunakan untuk melatih pengarah.
+jendela | helo bro, tolong kuncin Chrome di taskbar ya gpp aja
+jendela | mau tau cara nge-minimize Edge biar gak nyetop?
+jendela | saya mau tutup browser tapi jangan deh, tinggal kecilin aja ke taskbar
+jendela | tolong kasih tau cara hide Google Chrome atau Edge di taskbar dong
+jendela | bro, gimana caranya kuncing Edge tanpa close tabnya ya?
+jendela | maaf bro, saya mau minimize Chrome ke taskbar doang, tolong bantuin
+jendela | saya butuh cara nge-minimize Edge biar gak hilang total, tolong kasih tau
+jendela | tolong kasih tau cara kecilin Google Chrome atau Edge di taskbar aja
+hp | helo bro, hp aku mau tau app apa yg paling depan?
+hp | eh guys, di hp gue mana aplikasi yang paling atas?
+hp | hai kak, tolong kasih tau HP gue app mana yang paling depan ya?
+hp | guys, di HP aku mana aplikasi yang paling depan?
+hp | hey bro, di HP aku app mana yang paling depan?
+hp | helo, di HP aku mau tau app apa yang paling depan?
+hp | eh guys, di HP gue mana aplikasi yang paling depan?
+jendela | helo bro, tolong minimize excel ya biar aku bisa kerja di notepad
+jendela | maaf kak, word ini ngangin banget, tolong minimize dong
+jendela | siapa tau excel itu apa? oh iya, tolong minimize excel ya
+jendela | kakak, tolong minimize notepad dulu ya, nanti aku pakai word
+jendela | tolong minimize excel dong, aku lagi ngetik di word
+jendela | mau minimize word gak kak? ya tolong minimize word aja
+jendela | helo bro, tolong minimize notepad ya biar aku bisa buka excel
+jendela | siapa tau word itu apa? oh iya, tolong minimize word ya
+hp | helo bro, mau tanya apa yg buka di layar hape aku?
+hp | siapa yang lagi terbuka di hp gue sekarang ya?
+hp | mau tau apa yg sedang aktif di android aku?
+hp | gimana cara cek apa yg dibuka di layar hape ini?
+hp | tolong kasih tau apa yg muncul di layar hp aku.
+hp | mau tau aplikasi apa yang buka di hape aku?
+hp | apa yang sedang aktif di layar android aku?
+hp | siapa yang lagi terbuka di layar hape gue?
+obrolan | helo bro, gimana caranya tutup window ini?
+obrolan | maaf ya kak, tolong kasih tau cara mengecilin ukuran jendelanya dong.
+obrolan | apa sih langkah-langkahnya buat nge-close tab browser yang sekarang?
+obrolan | tolong jelaskan cara resize window biar gak terlalu gede lagi.
+obrolan | bagaimana cara menutup jendela aplikasi ini tanpa force close?
+obrolan | kak, mau tanya cara mengecilkan ukuran window di sini gimana ya?
+obrolan | apa aja langkahnya buat tutup atau kecilin jendelanya dong kak?
+obrolan | maaf tolong kasih tau cara nge-minimize window yang sekarang.
+proses.daftar | helo bro, cek aja aplikasi apa lagi yang ngebutin ram dan cpu sekarang?
+proses.daftar | siapa yang lagi ngambil resource paling banyak di windows ini ya?
+proses.daftar | mau tau aplikasi apa yang bikin laptop aku panas sekarang?
+proses.daftar | cek dulu program mana yang pake cpu atau ram paling banyak.
+proses.daftar | apakah ada aplikasi background yang lagi nguras resource sistem?
+proses.daftar | tolong kasih tau aku aplikasi apa yang paling berat di komputer ini.
+proses.daftar | siapa yang lagi ngebutin resource windows sekarang ya?
+proses.daftar | mau tau aplikasi apa yang paling boros cpu dan ram saat ini.
+skill.daftar | Halo bro, mau tau skill apa aja yang kamu punya?
+skill.daftar | Hai kak, bisa kasih tau aku kemampuan apa yang ada di sini?
+skill.daftar | Yo, gimana sih fitur-fiturnya? Mau tau skill apa yang tersedia?
+skill.daftar | Hey, coba kasih tau aku semua kemampuan yang kamu punya ya.
+skill.daftar | Oke bro, mau tanya skill apa saja yang bisa kamu lakukan?
+skill.daftar | Halo, bisa kasih tau aku kemampuan apa aja yang kamu punya?
+skill.daftar | Hai, mau tau skill apa aja yang ada di sini?
+aksi cepat | maap bro, tolong turunkan volumenya dikit ya
+aksi cepat | eh maafin aku, bisa kekecilkan volume sedikit gak?
+aksi cepat | tolong dikurangi volumenya dong, makasih
+aksi cepat | maaf ya, bisa di-down volume-nya dikit?
+aksi cepat | helo kak, tolong kecilin volumenya ya
+aksi cepat | maaf bro, bisa turunkan volumenya dikit?
+aksi cepat | eh maaf, tolong dikurangi volumenya dikit ya
+aksi cepat | maap kak, bisa kekecilkan volumenya dikit?

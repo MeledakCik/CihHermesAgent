@@ -3,6 +3,7 @@ const os=require('node:os')
 const fs=require('node:fs/promises')
 const {execFile}=require('node:child_process')
 const {bin}=require('./native-control.cjs')
+const deviceContext=require('./device-context.cjs')
 
 // Quick Windows actions the person asks for in plain words. They run on this PC only and never reach a model.
 const polite=/^(?:(?:hey|hai|halo|oi|ok|oke|maaf|sori|sorry|permisi|eh|aduh|wih|bro|kak|gan|min)[,\s]+)*(?:cik(?:harmes)?[,\s]+)?(?:(?:tolong|coba|bisa|bantu|please|pls|mohon)\s+)*/i
@@ -26,16 +27,19 @@ const step=value=>value===undefined?10:Math.max(1,Math.min(100,Number(value)))
 // targets, quoted examples and follow-up actions to the explicit parsers.
 function softer(text){
   if(!/\b(?:volume|suara|sound|audio)(?:nya)?\b/i.test(text)||/[\d%:;/"“\n]/.test(text))return false
-  const s=text.toLowerCase().replace(/-nya\b/g,'nya').replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
+  const s=deviceContext.lead(text).toLowerCase().replace(/-nya\b/g,'nya').replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:(?:maaf|maafin|sorry|permisi|hey|hai|halo|bro|gan|bang|kak|min|eh|ayo|yuk|kita|minta|mohon|tolong|bisa|bantu|boleh|coba|dong|kamu|cik|cikharmes|asisten|please|pls|excuse me|(?:can|could) you) )+/,'')
-    .replace(/ (?:terima kasih|makasih|thanks)(?: banyak)?$/,'')
+    .replace(/ (?:terima kasih|makasih|thanks|ayo)(?: banyak)?$/,'')
+    .replace(/^(?:buat|bikin|atur) (?:volume|suara)(?:nya)? (?:jadi )?(?:lebih |agak )?(?:pelan|kecil)(?: ya| dong)?$/,'turunkan volume')
     .replace(/\b(?:sedikit|dikit|bentar|sebentar|dong|ya|deh|nih|bro|kak|bang|please|plis|a little bit|a little|a bit)\b/g,' ')
+    .replace(/\s+/g,' ').trim()
+    .replace(/^(?:di-down|kekecilkan) (volume|suara)(?:nya)?(?: (?:gak|ga|nggak))?$/,'turunkan $1')
     .replace(/\b(?:volume|suara|audio|sound)(?:nya)?\b/g,'volume')
     .replace(/\b(?:di |dari )?(?:pc|laptop|komputer)(?:nya|ku| saya| aku| gw| gue)?\b/g,' ')
     .replace(/\b(?:turun(?:kan|in)|pelan(?:kan|in)|kecil(?:kan|in)|kurang(?:in|i)|rendah(?:kan|in)|lower|turn down)\b/g,'turunkan')
     .replace(/\bdi(?:turun(?:kan|in)|pelan(?:kan|in)|kecil(?:kan|in)|kurang(?:in|i))\b/g,'turunkan')
     .replace(/\s+/g,' ').trim()
-  return /^(?:turunkan (?:the )?volume(?: tolong)?|volume (?:(?:(?:agak |terlalu |kebeneran )?(?:keras|kencang|kenceng|kegedean|kekencengan|berisik)(?: banget)? )?(?:bisa |tolong )?)turunkan(?: (?:ga|nggak|gak|enggak))?)$/.test(s)
+  return /^(?:turunkan (?:the )?volume(?: tolong)?|volume (?:(?:(?:agak |(?:udah |sudah )?terlalu |kebeneran )?(?:keras|tinggi|kencang|kenceng|kegedean|kekencengan|berisik)(?: banget)? )?(?:bisa |tolong )?)turunkan(?: (?:ga|nggak|gak|enggak))?)$/.test(s)
 }
 // A single word such as “next” or “pause” only counts in the mini bar. In a chat it usually means something else.
 function quickIntent(text,{loose=false}={}){
@@ -288,4 +292,8 @@ function installed(){
   if(process.platform==='win32')void startApps().catch(()=>{})
   return (appCache?.apps||[]).map(app=>app?.Name).filter(Boolean)
 }
-module.exports={quickIntent,runQuick,pickApp,clean,request,installed}
+async function installedNames(){
+  const apps=await startApps()
+  return apps.map(app=>app?.Name).filter(Boolean)
+}
+module.exports={quickIntent,runQuick,pickApp,clean,request,installed,installedNames}

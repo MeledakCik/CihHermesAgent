@@ -7,6 +7,7 @@ const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
 const {casual}=require('./casual.cjs')
+const device=require('./device-context.cjs')
 const toolLane=require('./tool-lane.cjs')
 const intent=require('./computer-intent.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
@@ -171,8 +172,12 @@ function createHands(ctx){
     const flat=value=>value.toLowerCase().replace(/[^\p{L}\d]/gu,''),want=flat(same)
     const exact=list.find(a=>flat(a)===want)
     const partial=exact||want.length<=2?[]:[...new Set(list.filter(a=>flat(a).includes(want)||flat(a).length>3&&want.includes(flat(a))))]
-    if(partial.length>1)throw Error('Ada beberapa aplikasi yang cocok. Pilih nama lengkap dari '+partial.slice(0,5).join(', ')+'.')
+    if(partial.length>1)throw Object.assign(Error('Ada beberapa aplikasi yang cocok. Pilih nama lengkap dari '+device.names(partial).slice(0,5).join(', ')+'.'),{chooseApp:true})
     const found=exact||partial[0]
+    if(!found&&ctx.inventory?.installed.length){
+      const options=ctx.inventory.installed.filter(n=>flat(n).startsWith(want))
+      if(options.length>1&&!options.some(n=>flat(n)===want))throw Object.assign(Error('Ada beberapa pilihan di menu Mulai. Sebutkan salah satu dari '+options.slice(0,5).join(', ')+'.'),{chooseApp:true})
+    }
     const own=/^(?:google )?chrome$/i.test(found||wanted)?'chrome':found||destination(name)?.app||name
     return {name:String(own).replace(/[^\p{L}\d ._-]/gu,'').trim().slice(0,60),open:!!found}
   }
@@ -234,7 +239,7 @@ function createHands(ctx){
         if(!open){
           show('komputerBuka','Membuka '+args.app)
           ctx.activity('Membuka '+args.app,'desktop',args.app)
-          if(!await ctx.open(args.app)){current=before;throw Error('Aplikasi '+args.app+' tidak ditemukan di laptop ini. Yang terbuka: '+list.join(', ')+'.')}
+          if(!await ctx.open(args.app)){current=before;throw Error('Aplikasi '+args.app+' tidak ditemukan di laptop ini.')}
           for(let n=0;n<14&&!open;n++){await delay(500,undefined,{signal:ctx.signal});({name:current,open}=await resolve(args.app))}
           ctx.opening=true
         }
@@ -243,6 +248,7 @@ function createHands(ctx){
         if(before!==current){chat='';mine.clear();byNumber.clear();opened.clear()}
         const last=seen,again=before===current&&last
         seen=await look()
+        ctx.activity?.(device.observation(current,seen.items),'desktop',current)
         settle('done')
         if(args.cari)return safe(searchControls(seen.items,args.cari,line))
         if(again&&looks++>0&&difference(last,seen).startsWith('Tidak ada'))return 'Jendelanya masih sama seperti tadi. Jangan melihat lagi, langsung pilih langkah berikutnya dengan komputer_klik atau komputer_ketik, atau jawab kalau sudah selesai.'
@@ -251,6 +257,7 @@ function createHands(ctx){
       if(!seen)throw Error('Lihat jendelanya dulu dengan komputer_lihat.')
       if(step==='gulir'){
         show('komputerGulir','Menggulir ke '+args.arah)
+        ctx.activity?.('Menggulir ke '+args.arah,'desktop',current)
         const result=await act(null,'gulir',args.arah)
         return await done(result.changed?'Digulir.':'Sudah sampai ujung.')
       }
@@ -373,10 +380,13 @@ function createHands(ctx){
     const q=tidy(task)
     // “Jalankan dan tes” names no app: the app from the last turns of this chat is meant.
     const earlier=(ctx.history||[]).filter(t=>t?.role==='user'&&typeof t.text==='string').map(t=>intent.appOf(tidy(t.text))?.app).filter(Boolean).at(-1)
-    const named=intent.appOf(q)?.app||/\b(?:aplikasi|jendela)\s+([\p{L}\d][\p{L}\d ._-]{1,40})/iu.exec(q)?.[1]||earlier
-    const open=await openApps(ctx.signal,link).catch(()=>[]),flat=value=>value.toLowerCase().replace(/[^\p{L}\d]/gu,'')
-    const here=open.find(a=>flat(a).length>3&&flat(q).includes(flat(a))),app=here||named
-    if(!app||!here&&!intent.appOf('di '+app))return ''
+    const inventory=ctx.inventory
+    const selected=intent.appOf(q,inventory?.installed||[])
+    const named=selected?.app||/\b(?:aplikasi|jendela)\s+([\p{L}\d][\p{L}\d ._-]{1,40})/iu.exec(q)?.[1]||earlier
+    const open=inventory?.open||await openApps(ctx.signal,link).catch(()=>[])
+    const here=inventory?.browser||device.selectNamed(q,open)[0]
+    const app=inventory?.browser||selected?.app||here||named
+    if(!app||!here&&!intent.appOf('di '+app,inventory?.installed||[])&&!selected)return ''
     return perform('komputer.lihat',{app})
   }
   return {perform,start,truth,rows,checks,settle,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
@@ -385,19 +395,33 @@ function createHands(ctx){
 async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,lane=toolLane.run}){
   if(intent.blocked({task}))return {text:money,count:0,model:null}
   if(!models.length)throw Error('Tugas di aplikasi perlu model yang bisa memakai tool. Simpan API key Groq atau Gemini, atau unduh otak lokal, di Pengaturan → Akun & model.')
-  const list=(await openApps(ctx.signal,ctx.link).catch(()=>[])).filter(a=>!/^(?:cik hermes|claude|codex)$/i.test(a))
+  ctx.activity?.('Memeriksa aplikasi dan jendela Windows','desktop')
+  const [open,installed]=await Promise.all([
+    openApps(ctx.signal,ctx.link).then(device.names,()=>[]),
+    ctx.installedNames?ctx.installedNames().then(device.names,()=>[]):[]
+  ])
+  ctx.signal.throwIfAborted()
+  if(!ctx.valid())throw Error('Proyek atau sesi berubah.')
+  const inventory={open,installed}
+  const list=device.selectNamed(task,open)
+  ctx.activity?.(open.length+' aplikasi terbuka · '+installed.length+' terdeteksi di menu Mulai','desktop')
+  if(/\b(?:browser|peramban)\b/i.test(task)&&!/\b(?:chrome|edge|firefox|brave|opera|vivaldi)\b/i.test(task)){
+    const browsers=open.filter(n=>browserName.test(n))
+    if(browsers.length!==1)return {text:'Browser mana yang ingin dipakai? '+(browsers.length?browsers:installed.filter(n=>browserName.test(n))).slice(0,6).join(', ')+'. Belum ada yang saya buka.',model:null,count:0,local:true}
+    inventory.browser=browsers[0]
+  }
   let failure
-  const hands=createHands(new Proxy(ctx,{get:(target,name)=>name==='where'?where:name==='task'?task:name==='small'?small:target[name]}))
+  const hands=createHands(new Proxy(ctx,{get:(target,name)=>name==='inventory'?inventory:name==='where'?where:name==='task'?task:name==='small'?small:target[name]}))
   let where='',small=false
   const queue=[...models]
   for(let row;(row=queue.shift());){
     where=row.provider==='local'?'Isinya tetap di laptop ini.':'Isi jendela dikirim ke '+row.label+'.'
     small=row.provider==='local'
     onModel(row)
-    const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();return 'Belum terlihat: '+error.message})
+    const first=await hands.start(task).catch(error=>{ctx.signal.throwIfAborted();if(error.chooseApp||error.fatal)throw error;return 'Belum terlihat: '+error.message})
     if(/^Dibatalkan/.test(first))return {text:'Oke, jendelanya tidak kusentuh.',count:0,model:row}
     // The laptop's own model guesses an app when none is named, and then talks about it. Asking is better.
-    if(small&&!first)return {text:'Aplikasi mana yang mau dipakai? Sebutkan namanya, misalnya “jalankan tes di aplikasi Kalkulator”.'+(list.length?' Yang sedang terbuka: '+list.slice(0,8).join(', ')+'.':'')+' Kalau maksudnya menjalankan proyek, tulis saja “jalankan proyek ini”.',count:0,model:row}
+    if(small&&!first)return {local:true,text:'Aplikasi mana yang mau dipakai? Sebutkan namanya, misalnya “jalankan tes di aplikasi Kalkulator”.'+(open.length?' Yang sedang terbuka: '+open.slice(0,8).join(', ')+'.':'')+' Kalau maksudnya menjalankan proyek, tulis saja “jalankan proyek ini”.',count:0,model:row}
     // A small model keeps looking when it can. It already has the window, so it only gets the tools that do something.
     const usable=row.provider==='local'&&/^Jendela:/.test(first)?tools.filter(t=>t.id!=='komputer.lihat'):tools
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
@@ -439,7 +463,15 @@ function sizeRequest(text){
   const mini=appMinimize.exec(q)||minimizeFirst.exec(q.replace(/ window$/i,''))
   return mini?{op:'kecilkan',app:mini[1]}:null
 }
-function windowReply({op,app}){
+const browserName=/\b(?:chrome|msedge|edge|firefox|brave|opera|vivaldi)\b/i
+async function windowChoices(task,{signal,link}){
+  const open=device.names(await openApps(signal,link).catch(()=>[])).filter(n=>!task.browser||browserName.test(n))
+  signal.throwIfAborted()
+  return windowReply(task)+(open.length?' Yang terbuka sekarang: '+open.slice(0,8).join(', ')+'.':'')
+}
+function windowReply({op,app,browser}){
+  if(op==='chooseWindow')return (browser?'Browser':'Aplikasi')+' mana yang mau diminimalkan? Sebutkan namanya, misalnya “minimize Chrome”.'
+  if(op==='confirmMinimize')return 'Maksudnya minimalkan '+app+' ke taskbar dan tetap biarkan aplikasinya berjalan? Ketik “minimize '+app+'” untuk melanjutkan. Belum ada yang saya tutup.'
   if(op==='clarifySize')return 'Untuk '+app+', maksudnya perkecil zoom isi, ubah ukuran jendela, atau minimalkan ke taskbar? Belum ada yang saya ubah.'
   if(op==='zoomGuide')return 'Untuk memperkecil isi di '+app+', cari pengaturan Zoom atau Perbesar/Perkecil di menu Tampilan. Jendela tetap terbuka.'
   if(op==='resizeGuide')return 'Untuk mengubah ukuran jendela '+app+', pulihkan dulu jika tampil layar penuh, lalu tarik sudut jendela ke dalam.'
@@ -463,6 +495,10 @@ function pendingSize(history){
 function windowIntent(text,history=[]){
   // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
   if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
+  if(/\b(?:hp|handphone|smartphone|android|ponsel|hape)(?:ku|nya)?\b/i.test(text))return null
+  const specific=device.classifyWindow(text)
+  if(specific?.op==='candidate'&&new RegExp('^(?:'+apps+'|explorer|file explorer)$','i').test(specific.app))return {op:'kecilkan',app:specific.app}
+  if(specific&&specific.op!=='candidate')return specific
   const sizeTask=sizeRequest(text)
   if(sizeTask)return sizeTask
   const prev=pendingSize(history)
@@ -485,7 +521,7 @@ function windowIntent(text,history=[]){
     .replace(/^(?:(?:aku|saya|gue|gw) )?(?:mau|ingin|pengen) /i,'').replace(/,?\s+(?:udah|sudah|soalnya|karena|krn)\s+(?:ga|gak|nggak|tidak|ngga)\s+\S+(?:\s+lagi)?$/i,'').replace(/\s+(?:dulu|sebentar|bentar)$/i,'')
     .replace(/^(tutup(?:in)?|close|kecilkan|kecilin|minimize)\s+aja\s+/i,'$1 ').replace(/(\S)\s?nya$/i,'$1')
   const m=new RegExp('^(tutup(?:in)?|close|keluar dari|kecilkan|kecilin|minimize|minimalkan|minimalin)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
-  if(m&&(/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3])||/\b(?:jangan|jgn|tanpa|nggak|gak|lalu|kemudian|terus|sekalian|dan|kecuali|selain|atau|semua)\b/i.test(m[3])))return null
+  if(m&&(/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3])||/\b(?:jangan|jgn|tanpa|nggak|gak|lalu|kemudian|terus|sekalian|dan|sama|serta|kecuali|selain|atau|semua|tadi|itu|ini|yang|bukan)\b/i.test(m[3])))return null
   return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
 }
 async function manage({op,app},{signal,ask,link=connect}){
@@ -497,8 +533,9 @@ async function manage({op,app},{signal,ask,link=connect}){
   let result
   try{result=await channel.inspect()}finally{channel.close()}
   signal.throwIfAborted()
+  if(result.error==='multiple')return 'Ada '+result.count+' jendela '+app+'. Saya belum mengubah apa pun. Sisakan satu jendela yang ingin dikendalikan.'
   if(result.error)throw Error('Aplikasi '+app+' tidak sedang terbuka.')
-  if(op==='kecilkan')return result.label+' sudah dikecilkan.'
+  if(op==='kecilkan')return result.done?result.label+' sudah dikecilkan.':'Jendela '+app+' belum terlihat di taskbar sebagai jendela yang diminimalkan.'
   return result.done?result.label+' sudah ditutup.'+(result.count>1?' Masih ada jendela '+result.label+' lain yang terbuka.':''):result.label+' belum tertutup. Mungkin ada pertanyaan simpan di jendelanya, jadi cek di sana.'
 }
-module.exports={goal,run,createHands,tools,windowIntent,windowReply,manage}
+module.exports={goal,run,createHands,tools,windowIntent,windowReply,windowChoices,manage}

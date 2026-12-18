@@ -29,7 +29,8 @@ const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
 const {replyMode,localReplies}=require('./reply-mode.cjs')
 const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
-const {quickIntent,runQuick,installed:installedApps}=require('./quick-actions.cjs')
+const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./quick-actions.cjs')
+const deviceContext=require('./device-context.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const conversation=require('./conversation.cjs')
@@ -51,7 +52,7 @@ const mcpCatalog=require('./mcp-catalog.cjs')
 const {operator,decide}=require('./operator.cjs')
 const {terminalIntent,runTask}=require('./agent-terminal.cjs')
 const {visionIntent,screenPreview,browserAction}=require('./visual-control.cjs')
-const {nativeIntent,runNative}=require('./native-control.cjs')
+const {nativeIntent,runNative,openApps}=require('./native-control.cjs')
 const {practiceNative,describeNative}=require('./native-practice.cjs')
 const router=require('./smart-router.cjs')
 const cikHermes=require('./cik-hermes.cjs')
@@ -1431,6 +1432,19 @@ function startChat(event, request, {internal=false}={}) {
     const respondLocal=(source,text)=>{send('provider',source);send('chunk',text);send('done')}
     if(!request.attachment&&/^\s*(?:latihan|latih|uji) tool(?: bawaan)?[.!]?\s*$/i.test(request.prompt))
       return respondLocal('Latihan tool',await runPractice(learning,requestId,'tools',label=>send('activity',label,'agent')))
+    const inventory=actionable&&!builtin&&!publishTask&&!googleTask&&deviceContext.inventoryIntent(request.prompt)
+    if(inventory){
+      if(!controls.agent)throw Error('Pilih mode Agent untuk memeriksa aplikasi perangkat.')
+      const label='Aplikasi perangkat'
+      send('activity',inventory.device==='phone'?'Memeriksa aplikasi HP':'Memeriksa aplikasi Windows','desktop')
+      if(inventory.device==='phone'){
+        const adb=await phoneBridge(ask,controller.signal)
+        return respondLocal(label,await phoneAgent.inventory({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask}))
+      }
+      const names=inventory.open?await openApps(controller.signal):await installedNames()
+      controller.signal.throwIfAborted()
+      return respondLocal(label,deviceContext.catalog(inventory.open?'Terbuka di Windows':'Tersedia di menu Mulai',names))
+    }
     if(builtin){
       if(builtin.id==='list')return respondLocal('Tool bawaan',toolkit.describe())
       send('provider','Tool bawaan')
@@ -1447,9 +1461,11 @@ function startChat(event, request, {internal=false}={}) {
     }
     const windowTask=actionable&&!phoneTask&&computerAgent.windowIntent(request.prompt,request.conversationHistory)
     if(windowTask){
+      if(controls.agent&&windowTask.op==='chooseWindow')return respondLocal('Aplikasi perangkat',await computerAgent.windowChoices(windowTask,controls))
       const message=computerAgent.windowReply(windowTask)
       if(message)return respondLocal('Kontrol komputer',message)
       if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
+      send('activity','Memeriksa jendela '+windowTask.app,'desktop',windowTask.app)
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }
     if(computerTask||phoneTask||webTask){
@@ -1457,7 +1473,7 @@ function startChat(event, request, {internal=false}={}) {
       if(phoneTask?.battery||phoneTask?.status){
         const adb=await phoneBridge(ask,controller.signal)
         const inspect=phoneTask.status?phoneAgent.screenStatus:phoneAgent.battery
-        return respondLocal('HP',await inspect({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask}))
+        return respondLocal('HP',await inspect({adb,preferred:settings.phoneSerial||'',signal:controller.signal,ask,task:phoneTask.task}))
       }
       const spent=await quotaStore.busy(),models=[]
       for(const id of [settings.modelProvider,...cikHermes.order.deep].filter((id,i,all)=>toolLane.lanes.includes(id)&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)){
@@ -1527,6 +1543,7 @@ function startChat(event, request, {internal=false}={}) {
           await outcome('phone.agent',true)
           send('chunk',result.text);send('done');return
         }catch(error){
+          if(error.chooseApp&&!controller.signal.aborted)return respondLocal('Aplikasi perangkat',error.message)
           if(!controller.signal.aborted)await outcome('phone.agent',false)
           throw error
         }finally{await book()}
@@ -1560,7 +1577,7 @@ function startChat(event, request, {internal=false}={}) {
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
-          open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
+          installedNames,open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
             // The person may be working in another window.
@@ -1568,9 +1585,11 @@ function startChat(event, request, {internal=false}={}) {
             if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
             try{return await ask(card)}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.flashFrame(false)}
           }}})
+        if(result.local)return respondLocal('Aplikasi perangkat',result.text)
         await outcome('computer.agent',true)
         send('chunk',result.text);send('done');return
       }catch(error){
+        if(error.chooseApp&&!controller.signal.aborted)return respondLocal('Aplikasi perangkat',error.message)
         if(!controller.signal.aborted)await outcome('computer.agent',false)
         throw error
       }finally{release();await book()}

@@ -2,7 +2,7 @@
 // It can only *offer* read tools. It never supplies arguments or an approval.
 const examples={
   'proses.daftar':[
-    'program mana yang paling banyak menghabiskan ram','aplikasi apa saja yang menguras memori laptop','apa aja yang makan ram laptop',
+    'siapa yang mengambil resource paling banyak di Windows','aplikasi mana yang bikin resource penuh','mana app yang pakai cpu dan ram paling banyak','proses apa saja yang pakai ram dan cpu hari ini','cek aplikasi apa yang paling boros ram di komputer','program mana yang paling banyak menghabiskan ram','aplikasi apa saja yang menguras memori laptop','apa aja yang makan ram laptop',
     'cek proses yang pakai ram paling besar','app apa yang nyedot cpu laptop','program apa yang paling rakus di laptop','siapa paling rakus memori di laptop','program apa yg bikin ram kepake','siapa pemakai memori terbanyak di pc',
     'apa yang bikin laptop gue ngelag','app mana yang bikin pc lamban','cek kenapa komputer lelet','apaan yang bikin laptop berat',
     'cek aplikasi mana paling nguras ram','proses mana paling nyedot cpu','program yang makan banyak memory','ram banyak kepake apa',
@@ -16,7 +16,7 @@ const examples={
     'kamu ingat tidak chat kita soal kerjaan','temukan diskusi kita yang kemarin','tampilkan riwayat obrolan lama','cek lagi obrolan kita','topik apa yang kita bahas di chat terakhir',
     'ingat obrolan kita sebelumnya tentang kuliah','mana chat kita waktu itu','bisa munculkan chat lama','coba cek percakapan terdahulu',
   ],
-  'skill.daftar':['semua kemampuan asisten laptop','cek daftar kemampuan kamu','apa aja yang bisa kamu bantu','kemampuan lengkapnya di sini','list skill yang bisa kamu kerjain','daftar fitur yang sudah didukung','list semua kemampuan yang ada di sini','daftar kemampuan botnya','fitur apa yang bisa kamu kerjain','semua fitur yang ada di sini','sebutkan semua kemampuanmu','apa aja kemampuan yang kamu punya','skill apa yang kamu kuasai','daftar keahlianmu apa aja','kamu bisa sebutin skillmu','skill apa yang kamu punya','opsi skill yang tersedia','skill apa aja yang ada','sebutkan semua skillmu','punya skill apa','list skill bawaan'],
+  'skill.daftar':['lihat skill kamu','tampilkan katalog kemampuan kamu','skill yang ada di akunmu','fitur kamu saat ini','semua kemampuan asisten laptop','cek daftar kemampuan kamu','apa aja yang bisa kamu bantu','kemampuan lengkapnya di sini','list skill yang bisa kamu kerjain','daftar fitur yang sudah didukung','list semua kemampuan yang ada di sini','daftar kemampuan botnya','fitur apa yang bisa kamu kerjain','semua fitur yang ada di sini','sebutkan semua kemampuanmu','apa aja kemampuan yang kamu punya','skill apa yang kamu kuasai','daftar keahlianmu apa aja','kamu bisa sebutin skillmu','skill apa yang kamu punya','opsi skill yang tersedia','skill apa aja yang ada','sebutkan semua skillmu','punya skill apa','list skill bawaan'],
   'port.list':['port 3000 dipakai siapa','cek port 8080 yang lagi kepake','apa yang jalan di port 5000','yang pakai port 9000 proses apa','program mana pakai port 3000'],
   // Negative neighbours keep definitions, complaints and general advice out.
   chat:['apa itu memori komputer','ram laptop bagusnya berapa','apa penyebab laptop lemot','cara supaya pc tidak lambat','berapa harga ram laptop',
@@ -28,7 +28,7 @@ const synonyms={
   memory:'ram',memori:'ram',ramnya:'ram',processor:'cpu',prosesor:'cpu',
   apps:'app',aplikasi:'app',software:'app',program:'app',proses:'app',
   ngelag:'lemot',slow:'lemot',lemotnya:'lemot',lag:'lemot',lelet:'lemot',lamban:'lemot',lambat:'lemot',ngadat:'lemot',berat:'lemot',
-  ngurasin:'boros',ngabis:'boros',habisin:'boros',lampau:'lama',terakhirnya:'terakhir',riwayatnya:'riwayat',rakus:'boros',memakan:'boros',menguras:'boros',menghabiskan:'boros',memakai:'pakai',menggunakan:'pakai',nyedotin:'boros',nyita:'boros',menyedot:'boros',
+  windows:'laptop',ngambil:'pakai',mengambil:'pakai',ngeborosin:'boros',ngehabisin:'boros',ngebutuin:'pakai',membutuhkan:'pakai',pake:'pakai',makek:'pakai',ngurasin:'boros',ngabis:'boros',habisin:'boros',lampau:'lama',terakhirnya:'terakhir',riwayatnya:'riwayat',rakus:'boros',memakan:'boros',menguras:'boros',menghabiskan:'boros',memakai:'pakai',menggunakan:'pakai',nyedotin:'boros',nyita:'boros',menyedot:'boros',
   pemakai:'pakai',terbanyak:'paling',dicari:'cari',cariin:'cari',miliki:'punya',dimiliki:'punya',kuasai:'punya',keahlianmu:'skill',sebutin:'sebutkan',kemampuanmu:'skill',fiturmu:'skill',ngobrolin:'chat',ngobrol:'chat',bahasan:'chat',bahas:'chat',membahas:'chat',dulu:'lama',
   nguras:'boros',nyedot:'boros',makan:'boros',ngabisin:'boros',kepake:'pakai',kepakai:'pakai',dipake:'pakai',make:'pakai',dipakai:'pakai',
   obrolan:'chat',diskusi:'chat',percakapan:'chat',chatku:'chat',kemaren:'kemarin',inget:'ingat',
@@ -66,6 +66,9 @@ function readHint(text){
   // "Ngebutin RAM" alone can mean optimization. An app consuming RAM is a different question.
   if(/\b(?:app|aplikasi|program|proses) (?:apa|mana)\b/i.test(text))text=text.replace(/\bngebutin (?=ram\b)/i,'makan ')
   if(/^(?:mau (?:tau|tahu) )?apa (?:saja |aja )?(?:yang )?bisa (?:kamu|kalian) (?:bantu|lakukan|kerjakan|kerjain)(?: di sini)?[?!. ]*$/i.test(text))return 'skill.daftar'
+  if(/\b(?:kemampuan|skill)(?:mu| yang kamu (?:punya|kuasai|miliki))\b/i.test(text)&&/\b(?:lihat|semua|daftar|apa|tampilkan|sebutkan)\b/i.test(text))return 'skill.daftar'
+  if(/^(?:(?:aku|gue|biar|mau|pengen|ingin|tau|tahu|cek|lihat|coba|tolong|dulu|kasih|beri|minta|daftar|semua|aja|saja|apa-apa|apa|sih|dong|yang|bisa) ){1,12}kamu (?:kerjain|kerjakan|lakuin|lakukan|bantu)(?:,? (?:kasih tau|beri tahu) (?:aku|saya))?[.?! ]*$/i.test(text)&&/\b(?:semua|apa)\b/i.test(text))return 'skill.daftar'
+  if(/^(?:(?:lihat|cek|tampilkan|tunjuk(?:in|kan)|aja|saja|tolong|coba|katalog|daftar|semua|dulu) )+(?:skill|kemampuan)(?:mu| kamu| asisten)(?: sekarang| di sini)?[.?! ]*$/i.test(text))return 'skill.daftar'
   const words=tokens(text),has=(...choices)=>choices.some(w=>words.includes(w))
   if(words.length>15||!has('laptop','app','cpu','ram','chat','skill','fitur','kemampuan','port'))return ''
   if(has('skill')&&has('apa','daftar','list')&&has('punya','kerjain','lakukan','daftar','list','tersedia','sini')&&!has('buat','bikin','pelajari','kerja','cari','skillset'))return 'skill.daftar'
@@ -73,7 +76,7 @@ function readHint(text){
   if(id==='proses.daftar'&&has('laptop','app','cpu','ram')&&has('lemot','boros','penuh','jalan','pakai','pemakaian','aktif','habis')&&has('apa','mana','cek','siapa','ada','tampilkan','daftar','pakai','paling'))return id
   if(id==='chat.cari'&&has('chat')&&has('kita','lama','riwayat','terakhir','sebelumnya','terdahulu','kemarin','pernah')&&has('cari','mana','ingat','cek','tampilkan','munculkan','pernah','info','akses'))return id
   const aboutAssistant=has('fitur','kemampuan')&&/\b(?:kamu|asisten|botnya|cikharmes|di sini)\b/i.test(text)
-  if(id==='skill.daftar'&&(has('skill')||aboutAssistant)&&has('apa','tersedia','sebutkan','list','daftar','semua','lengkapnya'))return id
+  if(id==='skill.daftar'&&(has('skill')||aboutAssistant)&&has('apa','tersedia','sebutkan','list','daftar','semua','lengkapnya','akunmu'))return id
   if(id==='port.list'&&has('port')&&/\bport\s+(\d{1,5})\b/i.test(text)&&has('pakai','jalan','cek','siapa'))return id
   return ''
 }

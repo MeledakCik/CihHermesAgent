@@ -1,0 +1,64 @@
+# Qwen3.5 4B. Uji akhir bahasa, label otomatis belum dikoreksi. Jangan gunakan untuk melatih pengarah.
+jendela | hai bro, tolong kecilin aja Chrome di taskbar ya
+jendela | guys, bisa kasih tau cara minimize window Chrome gak?
+jendela | aku mau mengecilkan Chrome biar luang, tolong dong
+jendela | tolong bantu aku minimize browser Chrome ke taskbar
+jendela | maaf ya, tolong kecilkan jendela Chrome ini dong
+jendela | bantu deh, gimana cara minimize Chrome ke taskbar?
+jendela | sudah coba tapi belum berhasil, tolong kecilin Chrome ya
+jendela | aku mau Chrome jadi kecil di taskbar, tolong bantu
+jendela | minimize excel dong bro, aku lagi ngetik di word
+jendela | close spotify ya kak, suara udah kebisingin
+jendela | minimize word dulu biar fokus kerja Excel-nya
+jendela | tutup excel aja sih, mau denger lagu Spotify
+jendela | minimize spotify dulu, laptop panas banget
+jendela | close word ya, baru bisa buka excel
+jendela | minimize excel dong, aku lagi edit file penting
+jendela | tutup word dulu bro, mau nonton di Spotify
+hp | helo bro, cek dulu nama app android apa yg lagi muncul di hp aku?
+hp | eh guys, mau tanya aplikasi android apa yang sekarang tampil di layar HP aku?
+hp | siapa tau sih, bisa kasih tau nama app android apa yang sedang aktif di HP aku?
+hp | maaf ya, tolong sebutin nama aplikasi android apa yang lagi muncul di layar HP aku?
+hp | oke bro, kasih tau dong nama app android apa yang sekarang ada di HP aku?
+hp | hey, mau tanya aplikasi android apa yang tampil di layar HP aku sekarang?
+hp | tolong kasih tau nama app android apa yang sedang muncul di HP aku ya?
+hp | Halo, cek dulu aplikasi apa yang lagi jalan di hape aku?
+hp | Gue mau tau aplikasi apa yang aktif di smartphone sekarang ya?
+hp | Liat aja aplikasi apa yang sedang dibuka di ponsel ini dong.
+hp | Siapa sih aplikasi yang lagi jalan di hape gue sekarang?
+hp | Cek dulu aplikasi apa yang aktif di HP aku ya.
+hp | Aplikasi apa yang lagi jalan di smartphone ini, tolong kasih tau.
+hp | Gue mau tau aplikasi apa yang aktif di ponsel sekarang nih.
+hp | Liat aja aplikasi apa yang sedang dibuka di hape aku dong.
+obrolan | gimana sih cara tutup aplikasi kayak gini?
+obrolan | mau ngapain ya, coba kasih tau dong cara mengecilinnya.
+obrolan | ada cara apa buat close window ini?
+obrolan | bisa kasih tau cara mengecilin aplikasi di laptop gak?
+obrolan | cara apa aja buat menutup aplikasi yang lagi jalan?
+obrolan | mau tanya cara mengecilin aplikasi kayak gini gimana?
+obrolan | gimana sih caranya buat tutup atau kecilin aplikasi ini?
+obrolan | ada cara apa buat close dan minimize aplikasi di laptop?
+proses.daftar | hai ai, cek aplikasi apa yang lagi ngemilin ram di laptop aku?
+proses.daftar | mau tau aplikasi mana yang bikin ram laptop aku penuh sekarang?
+proses.daftar | tolong kasih tau aplikasi apa yang ngebutuhin ram paling banyak saat ini ya?
+proses.daftar | siapa sih aplikasi yang lagi bikin ram laptopku lemot banget?
+proses.daftar | cek dulu aplikasi apa yang bikin penggunaan ram laptop tinggi, tolong.
+proses.daftar | maaf kalau nanya lagi, tapi mau tau aplikasi mana yang nguras ram laptop aku?
+proses.daftar | tolong kasih tau aplikasi apa yang bikin ram laptop aku penuh sekarang ya?
+proses.daftar | siapa aplikasi yang lagi bikin ram laptopku lemot banget, tolong cek dulu.
+skill.daftar | eh bro, mau tau skill apa aja yang kamu punya?
+skill.daftar | mau tanya skill apa sih yang bisa kamu kerjain?
+skill.daftar | gimana sih daftar skill kamu semua?
+skill.daftar | mau tahu skill apa aja yang kamu pake?
+skill.daftar | list skill kamu gimana ya?
+skill.daftar | apa saja skill yang kamu punya?
+skill.daftar | mau cek skill apa aja yang kamu kuasai?
+skill.daftar | siapin dulu list skill kamu dong
+aksi cepat | mau turunkan volume laptop dong, aku lagi bising banget
+aksi cepat | volume laptopnya terlalu keras ya? tolong turunkan sedikit
+aksi cepat | bikin volume laptop turunin ya, aku mau dengerin musik pelan-pelan
+aksi cepat | turunkan volume laptopnya dong, suara kayak gini bikin pusing
+aksi cepat | maaf ya, tapi tolong turunkan volume laptopnya biar gak nyebelin
+aksi cepat | volume laptopnya terlalu keras banget, tolong turunkan sedikit ya
+aksi cepat | bikin volume laptop turunin dong, aku lagi nonton film pelan-pelan aja
+aksi cepat | turunkan volume laptopnya ya, suara kayak gini bikin sakit kepala

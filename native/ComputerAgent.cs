@@ -233,8 +233,10 @@ static partial class CikControls {
     static void Manage(){
         var hits=Taskbar(true);
         if(hits.Count==0){Reply(new{error="missing"});return;}
+        if(hits.Count>1){Reply(new{error="multiple",count=hits.Count});return;}
+        if(q.op!="kecilkan"&&q.op!="tutup"){Reply(new{error="unsupported"});return;}
         var h=hits[0].Key;
-        if(q.op=="kecilkan"){foreach(var w in hits)ShowWindowAsync(w.Key,6);Thread.Sleep(250);Reply(new{done=IsIconic(h),label=hits[0].Value,count=hits.Count});return;}
+        if(q.op=="kecilkan"){ShowWindowAsync(h,6);Thread.Sleep(250);Reply(new{done=IsIconic(h),label=hits[0].Value,count=hits.Count});return;}
         // The app itself asks about unsaved work. Nothing is forced.
         PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);
         for(int i=0;i<20;i++){Thread.Sleep(120);if(!IsWindow(h)||!IsWindowVisible(h)){Reply(new{done=true,label=hits[0].Value,count=hits.Count});return;}}

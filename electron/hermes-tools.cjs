@@ -278,6 +278,7 @@ module.exports=({locate,readText,denied})=>({
   }
 })
 
+const {externalChat}=require('./spoken-intent.cjs')
 const unquote=text=>text.trim().replace(/^["“]([\s\S]*)["”]$/,'$1')
 function parse(text,line){
   let m
@@ -286,7 +287,7 @@ function parse(text,line){
   if((m=/^(?:hentikan|matikan|tutup paksa|kill) (?:proses|program) (?:pid )?(\d{1,10})$/i.exec(line)))return {id:'proses.hentikan',args:{pid:Number(m[1])}}
   if((m=/^(?:hentikan|matikan|tutup paksa|kill) (?:proses|program) ([\w.()+-][\w .()+-]{0,78})$/i.exec(line)))return {id:'proses.hentikan',args:{nama:m[1].trim()}}
   if((m=/^(?:jalankan|run|eksekusi) (?:kode )?(?:js|javascript|node)(?: ini)?:\s*([\s\S]+)$/i.exec(text)))return {id:'kode.jalankan',args:{kode:m[1].replace(/^```(?:js|javascript)?\n?([\s\S]*?)\n?```$/,'$1')}}
-  if((m=/^(?:cari (?:di )?(?:chat|percakapan|obrolan) (?:lama|sebelumnya)|cari riwayat chat):? (\S[^\n]{1,198})$/i.exec(text)))return {id:'chat.cari',args:{kata:unquote(m[1])}}
+  if(!externalChat(text)&&(m=/^(?:cari (?:di )?(?:chat|percakapan|obrolan) (?:lama|sebelumnya)|cari riwayat chat):? (\S[^\n]{1,198})$/i.exec(text)))return {id:'chat.cari',args:{kata:unquote(m[1].replace(/^(?:kita )?(?:soal|mengenai|tentang|terkait) (?=\S{2})/i,''))}}
   if(/^(?:daftar|lihat) skill(?: proyek)?$/i.test(line))return {id:'skill.daftar',args:{}}
   if((m=/^(?:lihat|buka|baca) skill ([\w .-]{1,120})$/i.exec(line)))return {id:'skill.lihat',args:{nama:m[1].trim()}}
   if((m=/^(?:jadikan|ubah jadi|buat) (?:file )?suara(?: (inggris|english))?:\s*([\s\S]{1,5000})$/i.exec(text)))return {id:'suara.buat',args:{teks:m[2].trim(),...(m[1]?{bahasa:'en'}:{})}}

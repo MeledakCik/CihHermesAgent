@@ -27,7 +27,7 @@ const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
 const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
-const {replyMode}=require('./reply-mode.cjs')
+const {replyMode,localReplies}=require('./reply-mode.cjs')
 const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps}=require('./quick-actions.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
@@ -1331,6 +1331,13 @@ function startChat(event, request, {internal=false}={}) {
     const promptAudit = auditText(request.prompt)
     // A built-in tool asks with its own card before it writes or runs anything.
     const reply = !request.attachment && replyMode(request.prompt)
+    if(localReplies[reply]&&!promptAudit.fatal){
+      await checkpoint('started','task_received')
+      send('provider','Panduan')
+      send('chunk',localReplies[reply])
+      send('done')
+      return
+    }
     const actionable = !request.attachment && !reply
     const builtin = actionable && toolkit.parse(request.prompt)
     // Publishing has its own card, so it needs no “approve” first.
@@ -1438,8 +1445,10 @@ function startChat(event, request, {internal=false}={}) {
       const text=await runQuick(quick)
       if(text)return respondLocal('Aksi cepat',text)
     }
-    const windowTask=actionable&&!phoneTask&&computerAgent.windowIntent(request.prompt)
+    const windowTask=actionable&&!phoneTask&&computerAgent.windowIntent(request.prompt,request.conversationHistory)
     if(windowTask){
+      const message=computerAgent.windowReply(windowTask)
+      if(message)return respondLocal('Kontrol komputer',message)
       if(!controls.agent)throw Error('Pilih mode Agent untuk menutup atau mengecilkan aplikasi.')
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }

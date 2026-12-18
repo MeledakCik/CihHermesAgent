@@ -22,10 +22,32 @@ const opening=/^(?:(?:hey|hei|hai|halo|oi|ok|oke|cik(?:\s?h[ae]rmes)?|siri|alexa
 const request=text=>clean(String(text||'').replace(/\?+/g,' ')).replace(opening,'').trim()
 const level=value=>Math.max(0,Math.min(100,Number(value)))
 const step=value=>value===undefined?10:Math.max(1,Math.min(100,Number(value)))
+// For short relative changes, only accept a complete utterance. Leave percentages,
+// targets, quoted examples and follow-up actions to the explicit parsers.
+function softer(text){
+  if(!/\b(?:volume|suara|sound|audio)(?:nya)?\b/i.test(text)||/[\d%:;/"“\n]/.test(text))return false
+  const s=text.toLowerCase().replace(/-nya\b/g,'nya').replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
+    .replace(/^(?:(?:maaf|maafin|sorry|permisi|hey|hai|halo|bro|gan|bang|kak|min|eh|ayo|yuk|kita|minta|mohon|tolong|bisa|bantu|boleh|coba|dong|kamu|cik|cikharmes|asisten|please|pls|excuse me|(?:can|could) you) )+/,'')
+    .replace(/ (?:terima kasih|makasih|thanks)(?: banyak)?$/,'')
+    .replace(/\b(?:sedikit|dikit|bentar|sebentar|dong|ya|deh|nih|bro|kak|bang|please|plis|a little bit|a little|a bit)\b/g,' ')
+    .replace(/\b(?:volume|suara|audio|sound)(?:nya)?\b/g,'volume')
+    .replace(/\b(?:di |dari )?(?:pc|laptop|komputer)(?:nya|ku| saya| aku| gw| gue)?\b/g,' ')
+    .replace(/\b(?:turun(?:kan|in)|pelan(?:kan|in)|kecil(?:kan|in)|kurang(?:in|i)|rendah(?:kan|in)|lower|turn down)\b/g,'turunkan')
+    .replace(/\bdi(?:turun(?:kan|in)|pelan(?:kan|in)|kecil(?:kan|in)|kurang(?:in|i))\b/g,'turunkan')
+    .replace(/\s+/g,' ').trim()
+  return /^(?:turunkan (?:the )?volume(?: tolong)?|volume (?:(?:(?:agak |terlalu |kebeneran )?(?:keras|kencang|kenceng|kegedean|kekencengan|berisik)(?: banget)? )?(?:bisa |tolong )?)turunkan(?: (?:ga|nggak|gak|enggak))?)$/.test(s)
+}
 // A single word such as “next” or “pause” only counts in the mini bar. In a chat it usually means something else.
 function quickIntent(text,{loose=false}={}){
   if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
   if(!loose&&/^ss[.!?]*$/i.test(text.trim()))return null
+  // A complaint has no requested direction or amount. Do not call native volume controls.
+  const audio=clean(text).replace(/^(?:maafin(?: aku(?: dulu)?)?|toong|kayak apa sih)[?, ]+/,'')
+  if(/^(?:volume|suara)(?:nya)? (?:dari )?(?:laptop|komputer|pc)(?:nya|ku)? (?:agak )?(?:terlalu |kelewat )?(?:keras|tinggi|kenc[ae]ng|kegedean|kekenc[ae]ngan|berisik)$/.test(audio))return {op:'clarifyVolume'}
+  if(/^(?:volume|suara)(?:nya)? (?:ini |kayaknya |kayanya |agak |kok )*(?:(?:terlalu |kelewat )?(?:keras|tinggi|kenceng|kencang|kegedean|berisik)|(?:udah |sudah )?bikin pusing|harusnya (?:turun|lebih pelan))$/.test(audio))return {op:'clarifyVolume'}
+  if(/^(?:mau|pengen|ingin) (?:turunkan|turunin|kurangi|kecilin|pelanin) (?:volume|suara)(?:nya)?$/.test(audio))return {op:'clarifyVolume'}
+  if(/^(?:bikin(?:in)?|buat(?:in|kan)?) (?:volume|suara)(?:nya)? (?:kecil-kecil|kecil|pelan-pelan)$/.test(audio)||/^(?:turunin|turunkan|pelanin|kurangin) (?:volume|suara)(?:nya)?.*\b(?:gak|ga|nggak|tidak) perlu\b/.test(audio))return {op:'clarifyVolume'}
+  if(softer(text))return {op:'volume',mode:'down',value:10}
   const q=clean(text.replace(/^(?:kamu )?bisa (?:tolong |bantu )?(.+?) (?:gak|nggak|enggak|ga)[!?.,]*$/i,'$1').replace(/^\s*(?:bisa(?:kah)? (?:ga|gak|nggak|ngga|enggak|tidak)|boleh (?:minta )?tolong|minta tolong|bantu(?:in)? (?:saya|aku|gue|gua|gw))[, ]+/i,''))
     .replace(/^(?:tolong |coba |bantu )?(?:aku|gue|gw|saya) (?:mau|ingin|pengen) (?=(?:kecil|gede|atur|turun|naik|pelan|redup|cerah|buka|nyala|mati)\w* )/,'')
     .replace(/^((?:turun|naik|kecil|gede|besar|pelan|kenceng|redup|cerah|gelap|terang)\w* (?:volume|suara|layar|kecerahan|brightness|musik)\w*(?: (?:di )?(?:laptop|pc|komputer|layar|monitor)(?:nya|ku)?)?(?: dikit| sedikit)?)(?: dong| ya)?(?:,? (?:biar|supaya|soalnya|karena|aku lagi) [a-z -]{2,52})$/,'$1')
@@ -177,6 +199,7 @@ function stamp(date=new Date()){
 }
 // Returns the reply text, or null when the request turned out not to be a quick action (an app that is not installed).
 async function runQuick(action,options={}){
+  if(action.op==='clarifyVolume')return 'Mau saya kecilkan volumenya? Bilang “turunkan volume 10 persen” atau “atur volume ke 30 persen”. Belum ada perubahan.'
   const call=options.native||native
   if(process.platform!=='win32'&&!options.native)throw Error('Aksi cepat hanya tersedia di Windows.')
   if(action.op==='volume'){

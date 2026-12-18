@@ -6,6 +6,7 @@ const {planIntent}=require('./planner.cjs')
 const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
+const {casual}=require('./casual.cjs')
 const toolLane=require('./tool-lane.cjs')
 const intent=require('./computer-intent.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
@@ -421,9 +422,58 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
   throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas belum selesai. '+failure.message.slice(0,200))
 }
 // “Tutup paint” and “kecilkan chrome” need no model.
-function windowIntent(text){
+// "Kecilin tampilan" might mean zoom, window size or minimizing. Resolve only
+// the immediately preceding question, and only for a named desktop target.
+const target='(?:(?:app|aplikasi|jendela|window) )?('+apps+'|explorer|file explorer)'
+const shrink='(?:kecil(?:kan|in)|mengecilkan|kurangi|kurangin|perkecil(?:kan)?|dikecil(?:kan|in)|dikurang(?:i|in))'
+const size='(?:ukuran|tampilan|layar)(?:nya)?'
+const sizeFirst=new RegExp('^'+shrink+' '+size+' '+target+'$','i')
+const appFirst=new RegExp('^'+target+',? (?:tolong |bisa )?'+shrink+' '+size+'$','i')
+const appMinimize=new RegExp('^'+target+'(?:nya)?,? (?:tolong |bisa |mau )?(?:(?:di ?)?(?:minimalisasi|minimisasi|minimi[sz]e|minimalkan|minimalin|sembunyikan)(?: ke task ?bar)?|(?:di |ke )task ?bar)$','i')
+const minimizeFirst=new RegExp('^(?:mau )?(?:hide|minimi[sz]e|minimalkan|sembunyikan) '+target+'(?:nya)?(?: ke task ?bar)?$','i')
+function sizeRequest(text){
+  if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
+  const q=tidy(text.trim().replace(/[.?!]+$/,'')).replace(/ (?:dulu|sebentar|bentar|dikit|sedikit|please)$/i,'')
+  const m=sizeFirst.exec(q)||appFirst.exec(q)
+  if(m)return {op:'clarifySize',app:m[1]}
+  const mini=appMinimize.exec(q)||minimizeFirst.exec(q.replace(/ window$/i,''))
+  return mini?{op:'kecilkan',app:mini[1]}:null
+}
+function windowReply({op,app}){
+  if(op==='clarifySize')return 'Untuk '+app+', maksudnya perkecil zoom isi, ubah ukuran jendela, atau minimalkan ke taskbar? Belum ada yang saya ubah.'
+  if(op==='zoomGuide')return 'Untuk memperkecil isi di '+app+', cari pengaturan Zoom atau Perbesar/Perkecil di menu Tampilan. Jendela tetap terbuka.'
+  if(op==='resizeGuide')return 'Untuk mengubah ukuran jendela '+app+', pulihkan dulu jika tampil layar penuh, lalu tarik sudut jendela ke dalam.'
+}
+const vagueChoice=/^(?:ya|iya|oke|ok|lanjut|gas|itu)$/i
+function pendingSize(history){
+  if(!Array.isArray(history))return null
+  const question=history.at(-1)?.text
+  if(typeof question!=='string'||!question.startsWith('Untuk '))return null
+  // A repeated question after "iya" is still pending. Never look past a topic change.
+  for(let i=history.length-1;i>0&&i>=history.length-5;i-=2){
+    const user=history[i-1],answer=history[i]
+    if(user?.role!=='user'||typeof user.text!=='string'||answer?.role!=='assistant'||answer.text!==question)return null
+    const prior=casual(user.text)
+    if(vagueChoice.test(tidy(prior.replace(/[.!?]+$/,''))))continue
+    const task=sizeRequest(prior)
+    return task?.op==='clarifySize'&&windowReply(task)===question.trim()?task:null
+  }
+  return null
+}
+function windowIntent(text,history=[]){
   // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
   if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
+  const sizeTask=sizeRequest(text)
+  if(sizeTask)return sizeTask
+  const prev=pendingSize(history)
+  if(prev){
+    const choice=tidy(text.replace(/[!.?]+$/,'')).replace(/ (?:aja|saja|dong|dulu)$/i,'')
+    const app=prev.app
+    if(/^(?:minimi[sz]e|minimalkan|minimalin|(?:minimalkan )?(?:ke )?task ?bar)$/i.test(choice))return {op:'kecilkan',app}
+    if(/^(?:perkecil )?zoom(?: isi)?$/i.test(choice))return {op:'zoomGuide',app}
+    if(/^(?:ubah )?(?:ukuran )?jendela$/i.test(choice))return {op:'resizeGuide',app}
+    if(vagueChoice.test(choice))return prev
+  }
   const q=tidy(text.replace(/^(?:bisa(?:kah)? (?:ga|gak|nggak|tidak)|boleh bantu|minta tolong)[, ]+/i,'')).replace(/[.?!]$/,'')
     .replace(/^(?:(?:bisa|bantu|tolong|coba|dong|minta|boleh|kamu|mohon|mas|bang|bro|kak|please)[, ]+)+(?=(?:mini|kecil|sembunyi|tutup|close))/i,'')
     .replace(/^(?:minimalkan|minimalin|minimisasi|minimalisir|minimize|minimise|minim(?:ize|ise)in|sembunyi(?:kan|in))\s+(?:dulu |aja )?(?:window |jendela |aplikasi |app )?/i,phrase=>/ (?:window|jendela|aplikasi|app) /i.test(phrase)?'minimize jendela ':'minimize ')
@@ -439,6 +489,7 @@ function windowIntent(text){
   return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
 }
 async function manage({op,app},{signal,ask,link=connect}){
+  if(op!=='kecilkan'&&op!=='tutup')throw Error('Operasi jendela belum dipilih.')
   if(op==='tutup'&&/^cik hermes$/i.test(app))throw Error('Untuk menutup Cik Hermes, pakai menu di ikon dekat jam.')
   const known={calculator:'Kalkulator',kalkulator:'Kalkulator','file explorer':'explorer','cik hermes':'CikHarmes Agent'}[app.toLowerCase()]||destination(app)?.app||app
   if(op==='tutup'&&!await ask({kind:'desktop',title:'Tutup '+app+'?',info:'Aplikasinya sendiri yang akan bertanya kalau ada pekerjaan yang belum disimpan.',button:'Tutup'}))return 'Dibatalkan. '+app+' tetap terbuka.'
@@ -450,4 +501,4 @@ async function manage({op,app},{signal,ask,link=connect}){
   if(op==='kecilkan')return result.label+' sudah dikecilkan.'
   return result.done?result.label+' sudah ditutup.'+(result.count>1?' Masih ada jendela '+result.label+' lain yang terbuka.':''):result.label+' belum tertutup. Mungkin ada pertanyaan simpan di jendelanya, jadi cek di sana.'
 }
-module.exports={goal,run,createHands,tools,windowIntent,manage}
+module.exports={goal,run,createHands,tools,windowIntent,windowReply,manage}

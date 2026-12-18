@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const webAgent=require('../electron/web-agent.cjs')
 const path=require('node:path')
 const need=name=>require('../electron/'+name+'.cjs')
-const {replyMode}=need('reply-mode'),{casual}=need('casual')
+const {replyMode,localReplies={}}=need('reply-mode'),{casual}=need('casual')
 const toolkit=need('toolkit'),toolLane=need('tool-lane'),fastLane=need('fast-lane'),router=need('smart-router')
 const {reminderIntent}=need('reminders'),{routineIntent}=need('routines'),{scheduleIntent}=need('schedule-parse'),{googleIntent}=need('google-work')
 const {personalIntent}=need('personal-memory'),{quickIntent,pickApp}=need('quick-actions'),{publishIntent,splitPublish}=need('site-publish')
@@ -30,7 +30,9 @@ function route(said){
   const text=casual(said)
   if(sessionIntent(text,[]))return {got:'sesi privat'}
   if(auditText(text).fatal)return {got:'ditolak'}
-  if(replyMode(text))return {got:baseIntent(text)||knowledgeFor(text)?'dasar':'obrolan'}
+  const reply=replyMode(text)
+  if(localReplies[reply])return {got:'obrolan',clarify:reply!=='phoneRam'}
+  if(reply)return {got:baseIntent(text)||knowledgeFor(text)?'dasar':'obrolan'}
   const exact=toolkit.parse(text)
   const publish=!exact&&publishIntent(text)
   if(!exact&&!publish){
@@ -51,8 +53,9 @@ function route(said){
   if(exact)return {got:exact.id}
   if(publish)return {got:'depup'}
   const quick=quickIntent(text)
-  if(quick&&(quick.op!=='open'||pickApp(quick.name,apps))&&!(quick.op==='screenshot'&&visionIntent(text)))return {got:'aksi cepat'}
-  if(computer.windowIntent(text))return {got:'jendela'}
+  if(quick&&(quick.op!=='open'||pickApp(quick.name,apps))&&!(quick.op==='screenshot'&&visionIntent(text)))return {got:'aksi cepat',clarify:quick.op==='clarifyVolume'}
+  const window=computer.windowIntent(text)
+  if(window)return {got:'jendela',clarify:window.op==='clarifySize'}
   if(webGoal)return {got:'browser'}
   if(goal)return {got:'komputer'}
   // Like main.cjs: WhatsApp chats without the phone named are read on the laptop when no phone is connected, as here.

@@ -32,14 +32,26 @@ const rules=[
   [text=>!/\b(?:terbaru|terkini|rilis|di internet)\b/i.test(text)&&!/\.(?:json|lock|txt|xml|toml|kts|gradle)\b/i.test(text)&&(new RegExp('\\b'+runtime+'\\b.{0,30}\\b(?:(?:ke|ter|di)-?(?:pasang|instal{1,2})|versi|ada)\\b|\\bversi '+runtime+'\\b','i').test(text)&&/\b(?:(?:ke|ter)-?(?:pasang|instal{1,2})|laptop(?:ku)?|di sini|versi berapa|punyaku)\b/i.test(text)||/\b(?:ip(?: address)?|alamat ip)\b.{0,20}\b(?:laptop|pc|komputer)(?:ku| ini)?\b/i.test(text)),['shell.run']],
 ]
 const {explains}=require('./phrasing.cjs')
-const {readHint}=require('./spoken-intent.cjs')
+const {readHint,externalChat}=require('./spoken-intent.cjs')
 function laptopTools(text){
-  if(typeof text!=='string'||text.length>900||explains(text))return []
+  if(typeof text!=='string'||text.length>900)return []
+  if(explains(text)){
+    const direct=text.replace(/^(?:gimana|bagaimana)(?: sih)?[, ]+/i,'')
+    if(direct!==text&&/\b(?:skill|kemampuan|ram|cpu)\b/i.test(direct)&&!/\b(?:cara\w*|tips|kalau|kalo|solusi|sebaiknya|kenapa|tutorial)\b/i.test(direct)){
+      const id=readHint(direct)
+      if(id==='skill.daftar'||id==='proses.daftar')return [id]
+    }
+    return []
+  }
+  const external=externalChat(text)
+  const phone=/\b(?:hp|hape|android|handphone|ponsel)(?:nya|ku)?\b/i.test(text)&&!/\b(?:laptop|pc|komputer|windows)\b/i.test(text)
   const explicit=[...new Set(rules.filter(([rule])=>rule(text)).flatMap(([,ids])=>ids))]
+    .filter(id=>!(external&&id==='chat.cari')&&!(phone&&id.startsWith('proses.')))
   if(explicit.length){
     if(/\b(?:jangan|jgn|tanpa|(?:ga|gak|nggak|tidak) (?:usah|perlu))\b/i.test(text))return explicit.filter(id=>id==='proses.daftar'||id==='chat.cari'||id==='skill.daftar'||id==='port.list')
     return explicit
   }
+  if(external||phone)return []
   const hinted=readHint(text)
   return hinted?[hinted]:[]
 }

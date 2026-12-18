@@ -25,6 +25,7 @@ function timelineIntent(value, history = []) {
 function sessionIntent(value, history = []) {
   const text = String(value || '')
   if (hasCredentials(text)) return 'login'
+  if (/\bkeluar dari aplikasi\b/i.test(text) && require('./reply-mode.cjs').closeSequence(text)) return null
   if (lessonCommand(text)) return null
   // “Ingetin aku masuk kerja jam 8” is a reminder, not a login.
   // Loaded here because those files use this one too.

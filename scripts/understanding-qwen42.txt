@@ -1,0 +1,57 @@
+# Qwen3.5 4B. Evaluasi awal 20/56, tahap 1 mencapai 25/56. Dipakai untuk pengembangan tahap 2. Label asli tetap.
+hp | gimana sih appnya di depan?
+hp | mau tau apa yang muncul di atas?
+hp | apa yang paling depan di layar hp aku?
+hp | show me the top app bro
+hp | mana aplikasi yang paling atas ya?
+hp | apa yang paling depan di layar aku?
+hp | tell me what's on top
+proses.daftar | helo bro cekin aplikasi apa yang ngebutin ram laptop aku sekarang?
+proses.daftar | gimana sih status ram laptop aku, ada aplikasi apa yang lagi makan banyak?
+proses.daftar | tolong kasih tau aku aplikasi mana yang paling berat di ram laptop ini ya.
+proses.daftar | cek dong aplikasi apa yang lagi ngurasin RAM laptop aku parah banget.
+proses.daftar | maaf typo, maksudnya cek aplikasi apa yang paling ngebutin ram laptop sekarang?
+proses.daftar | bro, mau tau aplikasi apa yang lagi bikin laptop aku panas karena makan ram?
+proses.daftar | siapa sih aplikasi yang paling boros ram di laptop aku sekarang ya?
+aksi cepat | mau turunkan volumenya dong bro
+aksi cepat | volume kayaknya terlalu keras sih
+aksi cepat | tolong dikurangi suara laptopnya ya
+aksi cepat | bikinin volume kecil-kecil aja
+aksi cepat | maafin aku dulu, volume ini udah bikin pusing
+aksi cepat | turunin suaranya dong, gak perlu lagi
+aksi cepat | kayak apa sih? volume harusnya turun
+obrolan | Gak tau kenapa browser ini lag banget, tolong ajarin cara manual stop dulu ya bro.
+obrolan | Aplikasi excelnya beku total, gimana caranya paksa tutup manual-nya?
+obrolan | Laptop saya macet terus, butuh tutorial cara stop aplikasi yang stuck tanpa auto restart.
+obrolan | Buat aku cari cara manual matin app yang hang, jangan pakai fitur otomatis dong.
+obrolan | Gak bisa buka file lagi karena appnya dead, tolong ajarin cara stop manual-nya ya kak.
+obrolan | Aplikasi ini jalan di tempat, gimana cara paksa tutup manual-nya tanpa auto kill?
+obrolan | Bantu aku cari cara stop aplikasi yang macet manual, jangan pakai fitur otomatis ya.
+chat.cari | Gue mau cek chat lama sama laptop tadi pas lagi ngerjain tugas.
+chat.cari | Loh, gimana cara ngobrol sama laptop buat cari riwayat chat?
+chat.cari | Bantu aku akses percakapan lampau sama asisten laptop dong.
+chat.cari | Coba kasih tau gue cara buka chat sebelumnya di laptop.
+chat.cari | Aku butuh info soal riwayat obrolan sama asisten laptop.
+chat.cari | Gue mau cek dulu chat lama sama asisten laptop sebelum lanjut kerja.
+chat.cari | Loh, gimana cara ngecek chat lampau sama asisten laptop?
+skill.daftar | gimana sih skill apa aja yang ada di sini?
+skill.daftar | mau tau list kemampuan asisten laptop ini gak?
+skill.daftar | ada skill apa lagi yang bisa kamu kerjain?
+skill.daftar | cek dulu daftar fitur apa aja yang udah support.
+skill.daftar | skill apa aja yang bisa kamu lakukan sekarang?
+skill.daftar | mau tau apa aja yang bisa kamu bantu?
+skill.daftar | gimana sih kemampuan lengkapnya di sini?
+jendela | minimize word aja bro
+jendela | kalo mau tutup word klik dulu ya
+jendela | word di minimize dong
+jendela | close word please
+jendela | minimize word window
+jendela | tutup word aja
+jendela | word minimize dong
+obrolan | gimana sih bikin WA buat bilang gak bisa masuk besok?
+obrolan | tolong buatkan draft izin sakit ya bro, biar aku copy paste aja.
+obrolan | bantu susun teks izin cuti hari ini dong, jangan terlalu formal.
+obrolan | apaan aja formatnya buat ngirim pesan izin absen ke bos?
+obrolan | buatkan draf WA izin pulang dini hari, tolong ya kak.
+obrolan | gimana cara nulis pesan izin tidak hadir yang simpel dan jelas?
+obrolan | tolong buatkan template izin sakit buat dikirim ke grup kelas.

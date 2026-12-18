@@ -22,6 +22,8 @@ jobs:
       - run: node --test scripts/test-memory-bridge.mjs
       - run: npm run lint
       - run: npm run build
+      - run: npm run check:skills
+      - run: node --test scripts/test-windows-shell.cjs
       - run: npm run test:training
       - run: npm run test:phone
       - run: node scripts/verify-cloud.mjs --repo-only

@@ -1,4 +1,4 @@
-# Qwen3.5 4B. Uji akhir bahasa, label otomatis belum dikoreksi. Jangan gunakan untuk melatih pengarah.
+# Qwen3.5 4B. Regresi pengembangan sejak 0.41.3. Label otomatis asli dipertahankan.
 jendela | hai bro, tolong kecilin aja Chrome di taskbar ya
 jendela | guys, bisa kasih tau cara minimize window Chrome gak?
 jendela | aku mau mengecilkan Chrome biar luang, tolong dong

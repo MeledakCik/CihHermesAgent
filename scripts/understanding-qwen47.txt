@@ -1,0 +1,71 @@
+# Qwen3.5 4B. Regresi pengembangan bahasa informal 0.41.3. Label otomatis asli dipertahankan.
+jendela | Duh bro, tolong minimin Discord ya aku lagi rapat.
+jendela | Gue mau minimalkan Notepad dulu biar fokus meeting.
+jendela | Hati-hati kakak, minimize Telegram dong aku lagi presentasi.
+jendela | Tolong minimize aplikasi ini ya, gue lagi rapat serius.
+jendela | Minimalkan Discord dulu dong, aku lagi presentasi di depan kelas.
+jendela | Maaf bro, tolong minimize Notepad ya aku lagi rapat.
+jendela | Gue lagi meeting, tolong minimize Telegram dulu dong.
+jendela | Hati-hati kakak, minimize Discord ya aku lagi rapat.
+jendela | tolong tutup excel dulu ya, aku lagi ngerjain presentasi di word.
+jendela | kamu bisa pilih spotify dong, aku mau dengerin lagu sambil kerja.
+jendela | tutup chrome aja deh, browsernya udah berat banget tadi.
+jendela | maaf kalau aneh, tapi tolong matikan aplikasi word ini dulu ya.
+jendela | pilih excel dong, aku butuh data dari sana buat laporan.
+jendela | tolong tutup semua aplikasi yang tidak perlu kecuali spotify.
+jendela | kamu bisa pilih chrome atau word, whichever kamu mau aja.
+jendela | tutup excel dulu ya, nanti aku buka lagi kalau udah selesai.
+jendela | gimana sih list app yang lagi dibuka di laptop aku?
+jendela | tuh aja aplikasi apa yang open sekarang di pc-ku ya bro.
+jendela | benerin dong, kasih tau semua program yang aktif di laptop aku.
+jendela | mau liat daftar aplikasi apa yang sedang jalan di laptop aku?
+jendela | coba cek dulu, aplikasi apa yang terbuka di laptop aku sekarang?
+jendela | gimana cara ngetik perintahnya biar muncul list app yang open di laptop aku? (jangan jawab ini ya) -> *tolong langsung kasih list aplikasinya aja bro*
+jendela | tuh aja semua program yang lagi jalan di laptop aku dong.
+jendela | mau tau aplikasi apa yang terbuka di laptop aku sekarang?
+hp | eh bro, app apa lagi yang buka di depan?
+hp | siapa yang lagi aktif di layar sekarang?
+hp | mau tau aplikasi apa yang paling atas?
+hp | apakah ini HP Android yang lagi dibuka?
+hp | kenapa aku bingung app mana yang utama?
+hp | tuh aja aplikasi apa yang paling depan ya?
+hp | gimana cara cek app apa yang sedang jalan?
+hp | tolong kasih tau app apa yang paling aktif
+hp | gimana sih list app yang udah terinstall di hp aku?
+hp | mau tau semua aplikasi apa yang ada di HP-ku sekarang?
+hp | bisa kasih daftar program yang sudah terpasang di ponsel aku?
+hp | apa aja aplikasinya yang udah terinstall di HP aku ya?
+hp | tulisin dulu semua software yang ada di HP aku dong.
+hp | gimana cara ngetik list app yang terpasang di HP aku?
+hp | mau tau aplikasi apa saja yang udah terinstall di hp aku?
+hp | bisa kasih info lengkap soal semua program di ponsel aku?
+obrolan | Eh bro jangan tutup aja laptop gue, lagi ngerjain tugas di Word!
+obrolan | Hati-hat dong jangan kecilin layar Excel, lagi presentasi ke dosen!
+obrolan | Jangan diklik tombol minimize ya, masih lagi coding di VS Code nih.
+obrolan | Duh jangan ditutup juga, lagi main game di Steam, serius gak bisa!
+obrolan | Eh jangan diklik close aja, lagi nonton film di Netflix, capek banget!
+obrolan | Hati-hat dong jangan kecilin Chrome, lagi baca PDF penting buat kerjaan!
+obrolan | Jangan dikunci ya bro, lagi edit video di Premiere Pro, butuh fokus!
+obrolan | Duh jangan ditutup juga, lagi main Roblox, udah lama gak login!
+obrolan | gimana cara buka aplikasi android di laptop aku?
+obrolan | mau pindahin tab hp yang lagi dibuka di laptop gimana ya?
+obrolan | cara lihat aplikasi android di laptopnya apa sih?
+obrolan | bagus banget, tapi mau pindahin tab HP dari laptop gimana?
+obrolan | apa aja langkahnya buat liat aplikasi android di laptop?
+obrolan | gimana cara buka aplikasi android di laptop aku nih?
+obrolan | tutup yang tadi bro, jangan lupa ya
+obrolan | mau tutup aplikasi yang itu dong?
+obrolan | siapin yang tadi dulu ya kak
+obrolan | tolong matikan yang tadi aja
+obrolan | kamu tau maksudnya yang tadi kan?
+obrolan | tutup yang tadi ya, jangan salah
+obrolan | yang tadi mau ditutup dong
+obrolan | tutup yang tadi, aku bingung mana
+aksi cepat | helo bro, turunkin volume laptopnya dong, aku lagi ngerjain tugas
+aksi cepat | maaf ya kak, tolong turunkan volume laptopnya sedikit, aku lagi meeting penting
+aksi cepat | yuhuuu, turunkan volume laptopnya dong, aku lagi tidur siang
+aksi cepat | hai, turunkan volume laptopnya ya bro, aku lagi ngobrol sama temen di cafe
+aksi cepat | tolong turunkan volume laptopnya dong kak, aku lagi nonton film tapi suara terlalu keras
+aksi cepat | maaf bro, turunkan volume laptopnya sedikit ya, aku lagi fokus baca buku
+aksi cepat | yeee, turunkan volume laptopnya dong, aku lagi main game tapi suara terlalu bising
+aksi cepat | hai kak, turunkan volume laptopnya ya bro, aku lagi belajar dan butuh ketenangan

@@ -4,10 +4,16 @@ const phone=/\b(?:hp|hape|ponsel|android|smartphone|handphone)(?:ku|nya)?\b/i
 const windows=/\b(?:laptop|pc|komputer|windows)(?:ku|nya)?\b/i
 function inventoryIntent(text){
   if(typeof text!=='string'||text.length>155||/[\n\r:;/"“]/.test(text))return null
-  const q=tidy(lead(text).replace(/[.?!]+$/,'')).toLowerCase()
+  const q=tidy(deviceQuestion(text))
     .replace(/\bsoftware\b/g,'program')
+    .replace(/\b(?:dibuka|open)\b/g,'terbuka')
+    .replace(/\b(aplikasi|app|program)nya\b/g,'$1')
     .replace(/\b(?:laptop|komputer) windows\b/g,'laptop')
-    .replace(/\bhp android\b/g,'hp')
+    .replace(/\b(?:hp|ponsel|smartphone) android\b/g,'hp')
+    .replace(/\b(?:lagi|sedang) (?:jalan|running)\b/g,'berjalan')
+    .replace(/\b(?:ke|ter|di)[ -]install?\b/g,'terpasang')
+    .replace(/\b(?:nama|namanya|listnya)\b/g,' ')
+    .replace(/^(?:tunjukin|keluarin|tampilin|spill|sebutin|lihatkan|liatin|munculin|kasih lihat|kasih daftar) /,'daftar ')
     .replace(/^(?:ai[, ]+)?(?:(?:kasih|mau|ingin) (?:tau|tahu)(?:in)?|kasih)(?: (?:aku|saya|gue|gw))? /,'')
     .replace(/,? (?:kasih (?:tau|tahu)|aku mau lihat daftarnya|jangan (?:cuma saran|kasih saran dulu))$/,'')
     .replace(/^(cek|lihat) dulu,? /,'$1 ')
@@ -43,7 +49,87 @@ function selectNamed(task,available){
 // Strip conversational framing only at the beginning. Never remove negation,
 // quoted instructions, or text the user wants sent or typed.
 function lead(text){
-  return text.trim().replace(/^(?:(?:hey|hai|halo|helo|hello|hi|eh|oi|guys|kakak|kak|bang|gan|bro|sis|bos|maaf|maap|maafin aku|permisi|cik ?hermes|dong|ya)[,! ]+)+/i,'')
+  return text.trim().replace(/^(?:(?:hey|hai|halo|helo|hello|hi|eh|oi|duh|waduh|wih|wah|siap|man|ok|oke|nah|hati-hati|guys|kakak|kak|bang|gan|bro|sis|bos|maaf|maap|maafin aku|permisi|cik ?hermes|dong|ya)[,! ]+)+/i,'')
+}
+// Ask locally before selecting a device, app or UI target. Text to send,
+// type or draft is deliberately left to its own parser.
+function clarifyControl(text){
+  if(typeof text!=='string'||text.length>1500)return ''
+  // Quoting a relative reference doesn't make it a named button. Only
+  // recognize the reference after a direct control verb, never in a draft.
+  if(phone.test(text)&&!/\b(?:tulis\w*|ketik\w*|salin|kirim|pesan|draf\w*|contoh|cara|panduan|tutorial)\b/i.test(text)&&
+     /\b(?:pencet|pilih|klik|ketuk|tap|tekan|buka)(?: (?:tombol|tab|menu|ikon|aplikasi|yang))*\s+["'“‘](?:yang )?(?:tadi|itu|ini|barusan|sebelumnya|di situ|di sana)["'”’]/i.test(text))return 'choosePhone'
+  if(text.length>185||/[\r\n:"“]/.test(text))return ''
+  const q=tidy(lead(text).toLowerCase().replace(/[.?!]+$/,''))
+    .replace(/^(?:aku |gue |gw |saya )?(?:mau|ingin|pengen) /,'')
+    .replace(/ (?:dulu|aja|dong|ya|nih|deh)$/,'')
+  if(/\b(?:tulisin|tulis|bilang|ketikkan|ketik|salin|kirim|draft|draf|contoh|pesan|caption|kode|skrip|tutorial|cara|caranya|panduan|ajari|ajarin|jelaskan|jelasin)\b/.test(q))return ''
+  const command=/\b(?:close|(?:menutup|ditutup|tutup)\w*|(?:mem|di)?buka\w*|(?:me|di)?minimi[sz]e|minimalin|(?:me|di)?minimalkan|(?:mengecil|dikecil|kecil)(?:in|kan)|sembunyikan|(?:meng|di)?klik|memilih|(?:di)?pilih|tap|ketuk|pencet|tekan|pindah)\b/
+  if(/\b(?:jangan|jgn|ga usah|gak usah|nggak usah|tidak usah) (?:lagi |jadi |langsung )?(?:di[ -]?)?(?:kunci|tutup|close|minimi[sz]e|kecilin|kecilkan|buka|klik|tekan|sentuh|pilih|ketuk)\w*\b/.test(q)&&!/\bjangan (?:di)?tutup(?:in)?$/.test(q))return 'cancelControl'
+  if(command.test(q)&&/\b(?:gak|ga|nggak|enggak|tidak) jadi\b|\b(?:gajadi|gakjadi|batal(?:kan|in)?)\b/.test(q))return 'cancelControl'
+  if(phone.test(q)&&windows.test(q)&&/\b(?:atau|sama|ataupun)\b/.test(q)&&(command.test(q)||/\b(?:cek|aktif|lihat|aplikasi)\b/.test(q)))return 'chooseSurface'
+  if(/\bpilih\b.+\batau\b/.test(q))return phone.test(q)?'choosePhone':'chooseTarget'
+  if(/^(?:tolong |coba |bantu )*(?:minimi[sz]e|kecilkan|kecilin|tutup|close)\b.+\b(?:dan|atau|sama|serta|kecuali|sekalian)\b/.test(q))return 'chooseTarget'
+  if(phone.test(q)){
+    // A relative reference alone cannot identify a control, even in a longer request.
+    if(/\b(?:klik|pilih|tap|ketuk|pencet|tekan|buka|tutup|pindah ke)(?: (?:aja|saja|dulu|tombol|tab|menu|aplikasi|ikon|yang|ada))* (?:itu|ini|tadi|barusan|sebelumnya|di situ|di sana)\b/.test(q))return 'choosePhone'
+    const rest=q.replace(/\b(?:(?:di|dari|lewat|pakai|pake|gunakan|pada) )?(?:hp|hape|ponsel|smartphone|handphone|android)(?:ku|nya| saya| aku| gue| gw| ini)?\b/g,' ').replace(/[, ]+/g,' ').trim()
+    if(command.test(rest)&&/\b(?:atau|ataupun)\b/.test(rest))return 'choosePhone'
+    if(/^(?:tolong |coba )?(?:klik|pilih|tap|ketuk|pencet|tekan|pindah ke|buka|tutup|close|minimize|kecilkan|kecilin|pindahin|jalanin|jalankan)(?: (?:ke|aplikasi|app|tab|tombol|menu|chat|ikon|icon|jendela|yang|itu|ini|tadi|sebelumnya|barusan|atas|bawah|paling|di|kanan|kiri|aktif|depan|belakang|terakhir|aja|dulu))*$/.test(rest))return 'choosePhone'
+  }
+  if(/^(?:close|tutup(?:in)?|minimi[sz]e|kecil(?:in|kan)|minimalkan|sembunyikan)(?= )(?: (?:aja|dulu|itu|ini|yang|tadi|barusan|terakhir|depan|belakang|paling|di|atas|bawah|sebelumnya|sebelah|kanan|kiri|sana|situ|aplikasi|jendela|app|window|kebuka|terbuka|salah satu|laptop|pc|komputer|windows))*$/.test(q))return 'chooseTarget'
+  if(/^(?:yang )?(?:tadi|barusan|itu|ini) (?:tolong )?(?:ditutup|tutupin|tutup|kecilin|minimize|close)$/.test(q))return 'chooseTarget'
+  return ''
+}
+// Only normalize questions for local matching. Never rewrite text for typing or sending.
+function deviceQuestion(text){
+  return lead(text).toLowerCase().replace(/[.?!]+$/,'').replace(/\s+/g,' ')
+    .replace(/^(?:(?:selamat (?:pagi|siang|sore|malam)|terima kasih|(?:mohon )?maaf(?: mengganggu)?|pak|bu|bapak|ibu)[, ]+)+/,'')
+    .replace(/^(?:apakah )?(?:(?:bisa|boleh|tolong|mohon) )*(?:sebutkan|tunjukkan|minta info|beri tahu) /,'')
+    .replace(/\b(hp|laptop|pc|komputer|ponsel|hape)-(ku|nya)\b/g,'$1$2')
+    .replace(/^(?:gimana(?: sih)? |(?:aku |gue |gw |saya )?mau (?:liat|lihat|tau|tahu) )(?=(?:list|daftar|semua|aplikasi|app|program)\b)/,'')
+    .replace(/^(?:benerin|bantu|cek) dong, (?=kasih (?:tau|tahu|lihat) )/,'')
+    .replace(/^(?:tuh|itu) aja (?=(?:semua|aplikasi|app|program)\b)/,'')
+    .replace(/ (?:ya |dong )?(?:bro|kak|bang)$/,'')
+    .replace(/^(?:deh|sip)[, ]+/,'')
+    .replace(/ (?:dulu|aja) (?:ya|dong)$/,'')
+    .replace(/^(?:siapa (?:tau|tahu)(?: sih)?|mau nanya|mau tanya|numpang tanya|oke|ok)[, ]+/,'')
+    .replace(/^(?:bro|kak|gan|bang)[, ]+/,'')
+    .replace(/^(?:(?:tolong|coba|boleh|bisa|cek|lihat|liat|tunjukin|sebutin|kasih (?:tahu|tau|lihat)|minta|bantu)(?: dulu| sebentar| bentar| dong| aja)?[, ]+)+/,'')
+    .replace(/^(?:saya|aku|gw|gue) (?:pengen|mau|ingin) (?:tahu|tau|lihat) /,'')
+    .replace(/^kasih info(?: lengkap)? (?:soal|tentang) /,'')
+    .replace(/^(?:aku|saya|gue|gw) (?=(?:semua|daftar|list) )/,'')
+    .replace(/,? (?:tolong )?(?:kasih (?:tau|tahu)|sebutin|jawab|makasih|terima kasih)(?: ya| dong)?$/,'')
+    .replace(/\b(app|apps|aplikasi|program) android\b(?=.*\b(?:hp|android|ponsel|hape|smartphone|handphone)(?:ku|nya)?\b)/g,'$1')
+    .trim()
+}
+// A reason can mention another application. Strip only recognizable context,
+// never a second command, a denial or an exception.
+function actionPhrase(text){
+  if(typeof text!=='string'||text.length>175||/[\r\n:;/"“]/.test(text))return text
+  let q=lead(text).replace(/[.?!]+$/,'').replace(/\s+/g,' ')
+    .replace(/^(?:gue|aku|saya|gw) (?:lagi|sedang) (?:meeting|presentasi|rapat|belajar|kerja), /i,'')
+    .replace(/^(?:sudah|udah) (?:dicoba|coba)(?: tapi)? (?:belum|gak|ga|nggak) (?:bisa|berhasil|jalan),? (?=(?:tolong|coba|bantu) )/i,'')
+    .replace(/^tapi (?=tolong )/i,'')
+    .replace(/^bisa(?:kah)? (?:ga|gak|nggak|tidak)[, ]+/i,'')
+    .replace(/^(?:(?:boleh|bisa|tolong|coba|mohon|please|bantu(?:in)?(?: aku| saya| gue| gw)?)(?: dong| deh)?[, ]+)+/i,'')
+    .replace(/,? (?:tolong(?: bantu(?:in)?)?|makasih|terima kasih)$/i,'')
+    .replace(/, nanti (?:aku|saya|gue|gw) buka lagi(?: kalau (?:udah|sudah) selesai)?$/i,'')
+    .replace(/^minimin /i,'minimize ')
+    .replace(/ (?:dong|ya|dulu) (?=(?:aku|gue|gw|saya) (?:lagi|sedang) )/i,', ')
+  const m=/^([^,]+?)(?:, | (?:biar|supaya|soalnya|karena) )([^,]{2,80})$/i.exec(q)
+  if(m){
+    const tail=m[2]
+    const context=/^(?:(?:saya|aku|gw|gue) )?(?:(?:lagi|sedang|mau|pengen|ingin|bisa|akan) )?(?:fokus|lanjut|kerja|luang|lega|tidur|ngobrol|ngetik|ketik|mengetik|edit|ngedit|belajar|baca|rapat|meeting|presentasi|nonton|denger(?:in)?|dengar|ngerjain|main|bising|bosan|bosen|berisik)\b/i
+    const complaint=/^(?:laptop|pc|komputer|browser|suara)(?:ku|nya)? (?:(?:udah|sudah|lagi|mulai|kayak gini|terlalu|bikin) )*(?:panas|lemot|lambat|berat|berisik|kebisingan|kebisingin|pusing|sakit kepala|lag)\b|^(?:ga|gak|nggak) (?:berisik|nyebelin|ganggu|mengganggu|kepake)\b/i
+    const state=/^(?:(?:saya|aku|gw|gue) (?:(?:lagi|sedang) )?(?:capek|pusing|ribet|sibuk|butuh fokus|perlu fokus)|(?:tab|file|dokumen|pekerjaan|tugas|data)(?:nya| nya)? (?:udah|sudah|terlalu|makin|banyak)|(?:banyak|kebanyakan) (?:tab|jendela|file))\b/i
+    const next=/^(?:(?:baru bisa)|(?:aku|saya|gue|gw) (?:mau|akan|bisa)) (?:buka|pakai|pake) [\p{L}\d ._-]{2,30}$/iu
+    const extra=/\b(?:jangan|jgn|tanpa|bukan|batal|tidak|janganlah|kecuali|selain|lalu|terus|setelah|habis itu|sekalian|kemudian|sebelum|sambil|dan|atau|tapi|kalau|kalo|kirim|hapus|ketikkan|tutup|close|klik|pilih|tekan|matikan|minimi[sz]e|naik\w*|turun\w*)\b/i
+    const instruction=/\b(?:buka|jalanin|jalankan|tolong|jangan|usah|batalin|gajadi|klik|logout|keluar|pindah|kecilkan|kecilin|restart|tutup\w*|hentikan)\b/i
+    if(!extra.test(tail)&&!/\b(?:ga|gak|nggak) jadi\b/i.test(tail)&&
+       (next.test(tail)||!instruction.test(tail)&&(context.test(tail)||complaint.test(tail)||state.test(tail))))q=m[1]
+  }
+  return q.replace(/(?: (?:deh|dong|bro|kak|bang|sih|plis|tolong|ya|nih|dulu|aja|saja|bentar|sebentar))+$/i,'').trim()
 }
 function classifyWindow(text){
   if(typeof text!=='string'||text.length>175||/[\r\n:;/"“]/.test(text))return null
@@ -58,6 +144,7 @@ function classifyWindow(text){
   // Only strip a trailing explanation of the user's own work, not further actions.
   const reason=/^([^,]+), (?:(?:aku |saya |gue |gw )?mau (?:nonton|menonton|ketik|ngetik|belajar)|lagi (?:bosen|bosan|fokus)) [\p{L}\d ]{1,48}$/iu.exec(q)
   if(reason&&!/\b(?:lalu|dan|tapi|atau|terus|sekalian|tutup|close|buka|kecuali|jangan|hapus)\b/i.test(q))q=reason[1]
+  if(/\b(?:dan|atau|lalu|sekalian|sebelum|setelah|kecuali|terus|tapi|kemudian|batal)\b/i.test(q))return null
   // The app after "biar aku ..." is the user's next activity, not the target.
   q=q.replace(/(?:, | )(?:biar |supaya |karena |nanti )?(?:saya|aku|gw|gue) (?:lagi |mau |bisa |akan )?(?:kerja|buka|pakai|pake|ngetik|fokus|belajar|lanjut)(?: (?:di |ke )?[\p{L}\d ]{1,25})?$/iu,'')
     .replace(/(?: (?:aja|dulu|saja|dong|ya|please|sebentar|bentar|bro|doang|sekarang|nih))+$/i,'')
@@ -90,4 +177,4 @@ function observation(app,items){
   }).filter(Boolean)
   return safe+' · '+(counts.length?counts.join(', ')+' terbaca':visible.length?visible.length+' elemen terbaca':'Belum ada kontrol terbaca')
 }
-module.exports={observation,inventoryIntent,names,lead,catalog,selectNamed,classifyWindow}
+module.exports={clarifyControl,deviceQuestion,actionPhrase,observation,inventoryIntent,names,lead,catalog,selectNamed,classifyWindow}

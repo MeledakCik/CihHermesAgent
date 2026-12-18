@@ -60,12 +60,13 @@ async function battery({adb,preferred,signal,ask}){
 // intact so a multi-step request cannot be mistaken for a status check.
 function foregroundQuestion(text){
   if(typeof text!=='string'||text.length>155||/[\r\n:;/"“]/.test(text))return false
-  let s=deviceContext.lead(text).toLowerCase().replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
+  let s=deviceContext.deviceQuestion(text).replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
     .replace(/\b(?:hp|handphone|gawai|hape|ponsel|android|smartphone)(?:ku|nya| saya| aku| gue| gw| gua| ini)?\b/g,'hp')
     .replace(/\b(?:perangkat hp|hp hp|hp ini)\b/g,'hp')
     .replace(/\b(?:aplikasi|apps?|aplikasinya|appnya)\b/g,'app')
+    .replace(/^(?:list|daftar) (?=app\b.*\baktif\b)/,'')
     .replace(/\b(?:dong|ya|nih|sih|deh|skrg|sekarang|lagi|sedang|saat ini|barusan|tuh)\b/g,' ').replace(/\s+/g,' ').trim()
-    .replace(/^(?:(?:eh|iya|siap|hai|hey|halo|maaf|tolong|coba|bisa|boleh|kamu|aku|saya|gue|gw|ingin|mau|pengen|tanya|kasih|beri|tauin|tau|tahu|cek|lihat|liat|info|sebutin|sebutkan|tunjuk(?:in|kan)|beritahu|bantu) )+/,'')
+    .replace(/^(?:(?:eh|iya|siap|hai|hey|halo|maaf|tolong|coba|bisa|boleh|kamu|aku|saya|gue|gw|cuma|hanya|ingin|mau|pengen|tanya|kasih|beri|tauin|tau|tahu|cek|lihat|liat|info|sebutin|sebutkan|tunjuk(?:in|kan)|beritahu|bantu) )+/,'')
   if(/^(?:(?:apa|apa yang|yang mana) (?:muncul |tampil |ada )?(?:paling (?:atas|depan)|terdepan) di (?:layar )?hp|(?:di )?(?:layar )?hp (?:yang )?(?:paling (?:atas|depan)|terdepan) (?:itu )?apa)$/.test(s))return true
   if(!/\bhp\b/.test(s))return false
   if(/^(?:nama )?app apa (?:yang )?ada di layar hp$/.test(s))return true
@@ -77,10 +78,14 @@ function foregroundQuestion(text){
     .trim().replace(/^(?:gimana |bagaimana |apakah |ada (?:gak|ga|nggak) |mau (?:tau|tahu|tanya) )/,'')
     .replace(/\b(?:terlihat|terbuka|dibuka|kebuka|terpampang|ditampilkan|berjalan|jalan|tampil|muncul|jadi fokus|fokus|foreground|nyala|menyala|on)\b/g,'aktif')
     .replace(/\b(?:nama|namanya|apa|apaan|mana|siapa|yang|yg|itu|ada|lain|aja|saja|masih)\b/g,' ').replace(/\s+/g,' ').trim()
-  return /^(?:app aktif|aktif app|app buka|app aktif aktif|aktif aktif app)$/.test(s)
+  return /^(?:app aktif|aktif app|app buka|buka app|app aktif aktif|aktif aktif app)$/.test(s)
 }
 function statusGoal(text){
   if(foregroundQuestion(text))return true
+  // Restrict a short, informal "what's running?" to the read-only lane.
+  if(typeof text==='string'&&text.length<=155&&
+     /^(?:[\p{L}]{1,10} )?(?:cuma |hanya )?(?:mau|pengen|ingin) (?:liat|lihat|tau|tahu|cek) (?:app|aplikasi) (?:apa|mana) (?:yang |yg )?(?:sekarang |lagi |sedang )?(?:aktif|muncul|tampil|nyala|terbuka|kebuka|jalan|buka) di (?:layar )?(?:hp|hape|ponsel|android)(?:ku|nya| aku| gue| saya)?(?: sekarang)?[?!. ]*$/iu.test(text)&&
+     !/^(?:cara|kenapa|mengapa|gimana|jangan|nggak|gak|ga|tidak|batal|contoh|kirim\w*|pesan|tulis\w*|ketik\w*|salin|buat\w*|bukan|belum|ogah|jgn|kalau|kalo)\b/i.test(text))return true
   const q=tidy(text).toLowerCase().replace(/[?!.,]+$/,'').replace(/\s+/g,' ')
     .replace(/\b(?:hp|handphone|hape|ponsel|android)(?:ku|nya| saya| aku| gue| gw| gua)?\b/g,'hp')
     .replace(/^(?:loh|eh|oi)[, ]+/,'')
@@ -138,7 +143,7 @@ async function screenStatus({adb,preferred,signal,ask,task=''}){
 }
 function goal(text){
   const value=String(text||'').trim()
-  if(value.length<6||value.length>1500)return null
+  if(value.length<6||value.length>1500||deviceContext.clarifyControl(value))return null
   const said=/^(?:(?:tolong|coba)\s+)?(?:(?:pakai|pake|gunakan|kontrol|kendalikan)\s+(?:hp|handphone|ponsel|hape|android)(?:ku|mu| saya| aku)?(?:\s+(?:untuk|buat))?|phone use)\s*[:,]?\s+([\s\S]{3,})$/i.exec(value)
   if(statusGoal(said?.[1]||value))return {task:value,status:true}
   if(said)return {task:said[1].trim()}

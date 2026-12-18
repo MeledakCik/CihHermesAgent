@@ -4,6 +4,14 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.41.3
+
+- “Minimize Excel dong, aku lagi ngetik di Word” menargetkan Excel. Bila asisten belum yakin dengan maksud atau nama jendela, ia meminta penjelasan. Menutup jendela tetap membutuhkan izin. Pertanyaan tentang cara melakukan sesuatu dijawab dengan panduan.
+- “App apa yang muncul di layar?” diikuti “HP aja” atau “laptop” melanjutkan pemeriksaan aplikasi aktif. Jawaban singkat hanya berlaku setelah pertanyaan pemilihan perangkat. Membaca status HP memerlukan izin dan tidak mengetuk atau mengetik. “Pilih tab yang tadi di HP” memerlukan nama tab.
+- “Latihan agent” menguji 41 kelompok kemampuan dan 24 contoh bergilir dari 256 variasi. Pengembangan ini memperbaiki pemilihan alat lokal. Bobot model tetap sama.
+- Jalankan `npm run test:training` dan `npm run lab`. Set bahasa qwen45 dan qwen47–49 kini dipakai dalam pengembangan. Pada uji pertama qwen50, sebelum perbaikan pengaman HP, hasilnya 25/48 dibanding 16/48 pada 0.41.2. Setelah kasus ambigu diperiksa, qwen50 menjadi uji regresi. Label awal otomatis tetap dipertahankan, termasuk bila model menulis contoh yang menyimpang dari instruksi. Skor mengukur kecocokan jalur dan mencakup klarifikasi.
+- Uji aplikasi hasil pengemasan di Windows dengan `$env:CIKHARMES_PACKAGED_TEST=(Resolve-Path release\win-unpacked).Path` dan `$env:CIKHARMES_BRAIN_ROOT=Join-Path $env:APPDATA 'cikharmes-agent'` sesudah memasang model lokal. Jalankan `node scripts/smoke-workbench.cjs --computer-only --device-analysis` untuk chat dan formulir Windows. Jalankan `node scripts/exercise-phone-language.cjs` untuk model lokal dengan simulasi ADB. Uji terakhir tidak mengendalikan HP fisik.
+
 ### Cik Hermes 0.41.2
 
 - Sebelum kontrol komputer, asisten mencocokkan permintaan dengan jendela yang terbuka dan nama aplikasi di menu Mulai Windows. Saat targetnya ganda atau ambigu, asisten meminta pilihan. Perintah minimize dan tutup tidak lagi mengubah beberapa jendela sekaligus.

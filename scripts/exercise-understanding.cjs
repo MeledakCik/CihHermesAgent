@@ -57,7 +57,7 @@ function route(said){
   const quick=quickIntent(text)
   if(quick&&(quick.op!=='open'||pickApp(quick.name,apps))&&!(quick.op==='screenshot'&&visionIntent(text)))return {got:'aksi cepat',clarify:quick.op==='clarifyVolume'}
   const window=computer.windowIntent(text)
-  if(window)return {got:'jendela',clarify:['clarifySize','chooseWindow','confirmMinimize'].includes(window.op)}
+  if(window)return {got:'jendela',clarify:['clarifySize','chooseWindow','confirmMinimize','confirmClose'].includes(window.op)}
   if(webGoal)return {got:'browser'}
   if(goal)return {got:'komputer'}
   // Like main.cjs: WhatsApp chats without the phone named are read on the laptop when no phone is connected, as here.

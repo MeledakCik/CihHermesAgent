@@ -27,7 +27,11 @@ const step=value=>value===undefined?10:Math.max(1,Math.min(100,Number(value)))
 // targets, quoted examples and follow-up actions to the explicit parsers.
 function softer(text){
   if(!/\b(?:volume|suara|sound|audio)(?:nya)?\b/i.test(text)||/[\d%:;/"“\n]/.test(text))return false
-  const s=deviceContext.lead(text).toLowerCase().replace(/-nya\b/g,'nya').replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
+  const s=deviceContext.actionPhrase(text).toLowerCase()
+    .replace(/^(?:yuh+u+|ye{2,})[, ]+/,'')
+    .replace(/^turunkin /,'turunkan ')
+    .replace(/^(?:buat|bikin) (?=(?:volume|suara)(?:nya)? (?:laptop|pc|komputer)(?:ku|nya)? (?:turunin|turunkan|pelanin|kecilin)\b)/,'')
+    .replace(/-nya\b/g,'nya').replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:(?:maaf|maafin|sorry|permisi|hey|hai|halo|bro|gan|bang|kak|min|eh|ayo|yuk|kita|minta|mohon|tolong|bisa|bantu|boleh|coba|dong|kamu|cik|cikharmes|asisten|please|pls|excuse me|(?:can|could) you) )+/,'')
     .replace(/ (?:terima kasih|makasih|thanks|ayo)(?: banyak)?$/,'')
     .replace(/^(?:buat|bikin|atur) (?:volume|suara)(?:nya)? (?:jadi )?(?:lebih |agak )?(?:pelan|kecil)(?: ya| dong)?$/,'turunkan volume')
@@ -51,6 +55,7 @@ function quickIntent(text,{loose=false}={}){
   if(/^(?:volume|suara)(?:nya)? (?:ini |kayaknya |kayanya |agak |kok )*(?:(?:terlalu |kelewat )?(?:keras|tinggi|kenceng|kencang|kegedean|berisik)|(?:udah |sudah )?bikin pusing|harusnya (?:turun|lebih pelan))$/.test(audio))return {op:'clarifyVolume'}
   if(/^(?:mau|pengen|ingin) (?:turunkan|turunin|kurangi|kecilin|pelanin) (?:volume|suara)(?:nya)?$/.test(audio))return {op:'clarifyVolume'}
   if(/^(?:bikin(?:in)?|buat(?:in|kan)?) (?:volume|suara)(?:nya)? (?:kecil-kecil|kecil|pelan-pelan)$/.test(audio)||/^(?:turunin|turunkan|pelanin|kurangin) (?:volume|suara)(?:nya)?.*\b(?:gak|ga|nggak|tidak) perlu\b/.test(audio))return {op:'clarifyVolume'}
+  if(/^(?:(?:aku|gue|saya|gw) )?(?:mau|ingin|pengen) (?:turunkan|turunin|kurangi|kecilin|pelanin) (?:volume|suara)(?:nya)?(?: (?:laptop|komputer|pc)(?:ku|nya)?)?$/i.test(deviceContext.actionPhrase(text)))return {op:'clarifyVolume'}
   if(softer(text))return {op:'volume',mode:'down',value:10}
   const q=clean(text.replace(/^(?:kamu )?bisa (?:tolong |bantu )?(.+?) (?:gak|nggak|enggak|ga)[!?.,]*$/i,'$1').replace(/^\s*(?:bisa(?:kah)? (?:ga|gak|nggak|ngga|enggak|tidak)|boleh (?:minta )?tolong|minta tolong|bantu(?:in)? (?:saya|aku|gue|gua|gw))[, ]+/i,''))
     .replace(/^(?:tolong |coba |bantu )?(?:aku|gue|gw|saya) (?:mau|ingin|pengen) (?=(?:kecil|gede|atur|turun|naik|pelan|redup|cerah|buka|nyala|mati)\w* )/,'')

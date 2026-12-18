@@ -27,7 +27,7 @@ const { research } = require('./research.cjs')
 const localTools = require('./workspace-tools.cjs')
 const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
-const {replyMode,localReplies}=require('./reply-mode.cjs')
+const {replyMode,localReplies,followDevice}=require('./reply-mode.cjs')
 const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./quick-actions.cjs')
 const deviceContext=require('./device-context.cjs')
@@ -1328,7 +1328,7 @@ function startChat(event, request, {internal=false}={}) {
     const workspace = path.resolve(request.workspacePath || settings.workspacePath || DEFAULT_WORKSPACE)
     taskWorkspace=workspace
     // Short chat shorthand is spelled out before routing. Content after a colon or in quotes stays as typed.
-    if (!request.attachment) request.prompt = casual(request.prompt)
+    if (!request.attachment) request.prompt = followDevice(casual(request.prompt),request.conversationHistory)
     const promptAudit = auditText(request.prompt)
     // A built-in tool asks with its own card before it writes or runs anything.
     const reply = !request.attachment && replyMode(request.prompt)

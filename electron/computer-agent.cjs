@@ -14,11 +14,11 @@ const {setTimeout:delay}=require('node:timers/promises')
 
 const {redactCredentialText}=redact
 
-const apps='kalkulator|calculator|paint|notepad|word|excel|powerpoint|(?:google )?chrome|spotify|whatsapp|telegram|discord|figma|vs code|vlc|obs(?: studio)?|blender|photoshop|canva|zoom|(?:microsoft )?teams|steam|xampp|winamp|obsidian|capcut|postman|sqlyog|sublime text|android studio|roblox studio|virtualbox|netbeans|tiktok|netflix|outlook|edge|notepad\\+\\+'
+const apps='kalkulator|calculator|paint|notepad|word|excel|powerpoint|(?:google )?chrome|spotify|whatsapp|telegram|discord|slack|figma|vs code|vlc|obs(?: studio)?|blender|photoshop|canva|zoom|(?:microsoft )?teams|steam|xampp|winamp|obsidian|capcut|postman|sqlyog|sublime text|android studio|roblox studio|virtualbox|netbeans|tiktok|netflix|outlook|edge|notepad\\+\\+'
 // “Pakai komputer: …” always. Otherwise the sentence and the turn before it decide, see computer-intent.cjs.
 function goal(text,{history,installed}={}){
   const value=String(text||'').trim()
-  if(value.length<8||value.length>1500)return null
+  if(value.length<8||value.length>1500||device.clarifyControl(value))return null
   const said=/^(?:(?:tolong|coba)\s+)?(?:(?:pakai|pake|gunakan)\s+(?:komputer|laptop)(?:ku|mu| ini)?(?:\s+(?:untuk|buat))?|(?:kerjakan|lakukan)\s+(?:sendiri\s+)?di\s+(?:komputer|laptop)(?:ku| ini)?|computer use)\s*[:,]?\s+([\s\S]{4,})$/i.exec(value)
   if(said)return {task:said[1].trim()}
   const q=tidy(value)
@@ -471,12 +471,18 @@ async function windowChoices(task,{signal,link}){
 }
 function windowReply({op,app,browser}){
   if(op==='chooseWindow')return (browser?'Browser':'Aplikasi')+' mana yang mau diminimalkan? Sebutkan namanya, misalnya “minimize Chrome”.'
+  if(op==='confirmClose')return 'Maksudnya tutup jendela '+app+'? Ketik “tutup '+app+'” untuk melanjutkan. Belum ada yang saya tutup.'
   if(op==='confirmMinimize')return 'Maksudnya minimalkan '+app+' ke taskbar dan tetap biarkan aplikasinya berjalan? Ketik “minimize '+app+'” untuk melanjutkan. Belum ada yang saya tutup.'
   if(op==='clarifySize')return 'Untuk '+app+', maksudnya perkecil zoom isi, ubah ukuran jendela, atau minimalkan ke taskbar? Belum ada yang saya ubah.'
   if(op==='zoomGuide')return 'Untuk memperkecil isi di '+app+', cari pengaturan Zoom atau Perbesar/Perkecil di menu Tampilan. Jendela tetap terbuka.'
   if(op==='resizeGuide')return 'Untuk mengubah ukuran jendela '+app+', pulihkan dulu jika tampil layar penuh, lalu tarik sudut jendela ke dalam.'
 }
 const vagueChoice=/^(?:ya|iya|oke|ok|lanjut|gas|itu)$/i
+function spokenSize(text){
+  const q=text.replace(/^(?:(?:aku|gue|gw|saya) )?(?:mau|ingin|pengen) /i,'')
+  const m=new RegExp('^(?:mengecilkan|ngecilin|perkecil|bikin kecil) '+target+'$','i').exec(q)
+  return m?{op:'clarifySize',app:m[1]}:null
+}
 function pendingSize(history){
   if(!Array.isArray(history))return null
   const question=history.at(-1)?.text
@@ -487,16 +493,35 @@ function pendingSize(history){
     if(user?.role!=='user'||typeof user.text!=='string'||answer?.role!=='assistant'||answer.text!==question)return null
     const prior=casual(user.text)
     if(vagueChoice.test(tidy(prior.replace(/[.!?]+$/,''))))continue
-    const task=sizeRequest(prior)
+    const task=sizeRequest(prior)||spokenSize(device.actionPhrase(prior))
     return task?.op==='clarifySize'&&windowReply(task)===question.trim()?task:null
   }
   return null
+}
+// A known app followed by an unfamiliar explanation is a question, never
+// permission to close or minimize. Match the entire app, not an arbitrary prefix.
+const contextualWindow=new RegExp('^(?:cek |coba )?(close|tutup|minimi[sz]e|minimalkan|kecilkan|kecilin) '+target+
+  '(?: ini)?(?: aja| dulu| dong| ya| saja)*(?:, | (?:biar|supaya|soalnya|karena|udah|sudah|aku|gue|gw|saya) )(.{3,95})$','iu')
+function confirmContext(phrase){
+  if(/[\n\r:;"“]|\b(?:jangan|tanpa|tidak|nggak|gak|bukan|kecuali|kalau|kalo|sebelum|dan|lalu|kirim|hapus|klik|ketik|tutorial|cara|contoh|semua|lainnya)\b/i.test(phrase))return null
+  const m=contextualWindow.exec(phrase)
+  if(!m||/\b(?:close|tutup|minimi[sz]e|kecilkan|kecilin|atau|sekalian)\b/i.test(m[3]))return null
+  return {op:/^(?:close|tutup)$/i.test(m[1])?'confirmClose':'confirmMinimize',app:m[2]}
 }
 function windowIntent(text,history=[]){
   // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
   if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
   if(/\b(?:hp|handphone|smartphone|android|ponsel|hape)(?:ku|nya)?\b/i.test(text))return null
-  const specific=device.classifyWindow(text)
+  if(device.clarifyControl(text)||/\b(?:lalu|kemudian|sekalian|setelah itu|habis itu|terus|sebelum|kecuali|jgn|batal(?:kan|in)?)\b/i.test(text))return null
+  const phrase=device.actionPhrase(text)
+    .replace(/^(minimi[sz]e|kecil(?:kan|in)|sembunyikan|tutup|close) (?:si |browser )(?=(?:google )?(?:chrome|firefox|edge|brave|opera)\b)/i,'$1 ')
+    .replace(/^(?:(?:aku|gue|gw|saya) )?(?:mau |ingin |pengen )?(.+?) (?:jadi |dibikin )?kecil (?:ke|di) task ?bar$/i,'minimize $1')
+  // A misspelt verb needs confirmation. Never execute a fuzzy match.
+  const typo=new RegExp('^(?:minimun|minimze|minimzie) '+target+'(?: ini| itu)?(?:, (?:aku|gue|gw|saya) (?:lagi|mau) [\\p{L} -]{2,60})?$','iu').exec(phrase)
+  if(typo)return {op:'confirmMinimize',app:typo[1]}
+  const size=spokenSize(phrase)
+  if(size)return size
+  const specific=device.classifyWindow(phrase)
   if(specific?.op==='candidate'&&new RegExp('^(?:'+apps+'|explorer|file explorer)$','i').test(specific.app))return {op:'kecilkan',app:specific.app}
   if(specific&&specific.op!=='candidate')return specific
   const sizeTask=sizeRequest(text)
@@ -510,7 +535,7 @@ function windowIntent(text,history=[]){
     if(/^(?:ubah )?(?:ukuran )?jendela$/i.test(choice))return {op:'resizeGuide',app}
     if(vagueChoice.test(choice))return prev
   }
-  const q=tidy(text.replace(/^(?:bisa(?:kah)? (?:ga|gak|nggak|tidak)|boleh bantu|minta tolong)[, ]+/i,'')).replace(/[.?!]$/,'')
+  const q=tidy(phrase.replace(/^(?:bisa(?:kah)? (?:ga|gak|nggak|tidak)|boleh bantu|minta tolong)[, ]+/i,'')).replace(/[.?!]$/,'')
     .replace(/^(?:(?:bisa|bantu|tolong|coba|dong|minta|boleh|kamu|mohon|mas|bang|bro|kak|please)[, ]+)+(?=(?:mini|kecil|sembunyi|tutup|close))/i,'')
     .replace(/^(?:minimalkan|minimalin|minimisasi|minimalisir|minimize|minimise|minim(?:ize|ise)in|sembunyi(?:kan|in))\s+(?:dulu |aja )?(?:window |jendela |aplikasi |app )?/i,phrase=>/ (?:window|jendela|aplikasi|app) /i.test(phrase)?'minimize jendela ':'minimize ')
     .replace(/^(minimize|kecilin|kecilkan) (.+?)(?:-?nya)?(?: dulu| aja)? (?:ke|di) (?:bawah |bagian )?task ?bar$/i,'$1 $2')
@@ -522,7 +547,7 @@ function windowIntent(text,history=[]){
     .replace(/^(tutup(?:in)?|close|kecilkan|kecilin|minimize)\s+aja\s+/i,'$1 ').replace(/(\S)\s?nya$/i,'$1')
   const m=new RegExp('^(tutup(?:in)?|close|keluar dari|kecilkan|kecilin|minimize|minimalkan|minimalin)\\s+(?:(aplikasi|jendela)\\s+)?('+apps+'|explorer|file explorer|cik hermes|(?<=(?:aplikasi|jendela)\\s)[\\p{L}\\d ._-]{2,50})$','iu').exec(q)
   if(m&&(/^(?:ini|itu|yang aktif|aktif|sekarang|semua|tadi)$/i.test(m[3])||/\b(?:jangan|jgn|tanpa|nggak|gak|lalu|kemudian|terus|sekalian|dan|sama|serta|kecuali|selain|atau|semua|tadi|itu|ini|yang|bukan)\b/i.test(m[3])))return null
-  return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:null
+  return m?{op:/^(?:tutup|close|keluar)/i.test(m[1])?'tutup':'kecilkan',app:m[3].trim()}:confirmContext(phrase)
 }
 async function manage({op,app},{signal,ask,link=connect}){
   if(op!=='kecilkan'&&op!=='tutup')throw Error('Operasi jendela belum dipilih.')

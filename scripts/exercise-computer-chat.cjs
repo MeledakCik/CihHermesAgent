@@ -77,7 +77,17 @@ async function run({win,js,until,send,delay}){
       const vague=await send('minimize app ini ke taskbar please')
       assert.match(vague,/mana yang mau diminimalkan/i)
       assert.match(vague,/Latihan ?Form/i)
-      const minimized=await send('minimize aplikasi latihan form')
+      const devicePrompt=await send('app apa yang muncul di layar?')
+      assert.match(devicePrompt,/HP atau di laptop/i)
+      const onLaptop=await send('laptop aja')
+      assert.match(onLaptop,/sedang aktif|Fokus Windows belum terbaca/i)
+      console.log('PASS: short reply continues only a screen question')
+      const unclear=await send('pilih tab yang tadi di HP dong')
+      assert.match(unclear,/belum menyentuh HP/i)
+      const cancelled=await send('lagi rapat, jangan tutup aplikasi latihan form dulu')
+      assert.match(cancelled,/tidak menjalankan tindakan/i)
+      console.log('PASS: unclear phone target and cancelled close answered without action')
+      const minimized=await send('minimize aplikasi latihan form, aku lagi rapat di Word')
       assert.match(minimized,/sudah dikecilkan/i)
       console.log('PASS: local inventory, ambiguous target, minimized only practice window')
     }
@@ -89,11 +99,11 @@ async function run({win,js,until,send,delay}){
       const nextRound=await send('latihan agent')
       for(const report of [firstRound,nextRound]){
         assert.match(report,/41\/41 lulus/)
-        assert.match(report,/16\/16 lulus/)
+        assert.match(report,/24\/24 lulus/)
       }
       const round=text=>Number(/putaran (\d+)/.exec(text)?.[1])
       assert.equal(round(nextRound),round(firstRound)+1)
-      console.log('PASS: two practice rounds from chat, 41/41 groups with 16/16 rotating prompts each')
+      console.log('PASS: two practice rounds from chat, 41/41 groups with 24/24 rotating prompts each')
     }
   }finally{form?.kill();server.closeAllConnections();server.close();await delay(300);fs.rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:250})}
 }

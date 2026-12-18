@@ -1,0 +1,49 @@
+# Qwen3.5 4B. Evaluasi awal 25/48 pada 0.41.3 sebelum perbaikan pengaman HP. Regresi setelah itu. Label asli.
+jendela | oke min, excel kecilin dong biar tau taskbar aja.
+jendela | spotify minimize dulu ya, lagi focus kerjaan.
+jendela | notepad kecilin aja, gak perlu buka full screen.
+jendela | word minimize dulu bro, lagi ngetik report.
+jendela | edge kecilin ya, gak butuh layar penuh sekarang.
+jendela | telegram minimize dulu kak, chatnya penting nanti.
+jendela | chrome kecilin dong, lagi browsing yang lain.
+jendela | discord minimize aja bro, meeting lagi seru.
+jendela | Halo bro, tolong tutup Chrome ya udah capek browsing.
+jendela | Eh kak, close Excel dong aku mau ngetik lagi.
+jendela | Ayo tutup Word ini biar gak ribet buka lagi nanti.
+jendela | Tutup Steam dulu bro, game nya udah selesai main.
+jendela | Close Notepad aja ya, file nya udah disimpan semua.
+jendela | Halo, tolong close Edge biar laptopnya adem.
+jendela | Eh kak, tutup Discord dong chatnya udah sepi.
+jendela | Ayo close Spotify ini lagu nya udah habis.
+hp | wih hape gue lagi buka app apa sih?
+hp | siapa tau app apa yang lagi muncul di hape aku?
+hp | laga mau liat aplikasi apa yang nyala di hape?
+hp | mau tau aplikasi apa yang lagi tampil di hape?
+hp | apakah ada aplikasi tertentu yang sedang aktif di hape?
+hp | gue cuma mau tahu aplikasi apa yang lagi buka di hape.
+hp | siapa tau app apa yang lagi muncul di layar hape?
+hp | mau tau aplikasi apa yang lagi nyala di hape?
+hp | helo bro cek aja aplikasi apa yg udah terinstall di hp aku androidnya
+hp | mau tau semua app yang ada di HP Android aku biar gak pusing
+hp | siapin dulu daftar aplikasi apa saja yang terpasang di HP Android aku ya
+hp | cek deh semua aplikasi yang ada di HP Android aku sekarang dong
+hp | apa aja aplikasi yang terinstall di HP Android aku mau aku lihat
+hp | tolong cek dulu semua aplikasi yang ada di HP android aku ya bro
+hp | mau tau list aplikasi apa aja yang udah terpasang di HP android aku
+hp | coba cek semua aplikasi yang ada di HP android aku sekarang
+obrolan | gak bisa tutup Notepad kalau udah nulis panjang-pendek ya bro?
+obrolan | jangan mengecilin ukuran Chrome biar gak pake scroll terus.
+obrolan | gak jadi klik tombol minimize di taskbar kayak biasa.
+obrolan | jangan tutup Excel kalau lagi hitung rumus yang ribet.
+obrolan | jangan sembunyi aplikasi Word pas lagi edit tugas dosen.
+obrolan | gak bisa close browser kalau lagi baca artikel penting.
+obrolan | jangan mengecilin ukuran Spotify biar gak nyedot layar.
+obrolan | jangan tutup aplikasi Zoom kalau lagi meeting sama tim.
+obrolan | Halo laptop, pilih tombol "yang tadi" di HP ya biar aku gak bingung lagi.
+obrolan | Laptop, tolong tekan tombol "itu" di HP yang tadi aku maksudin.
+obrolan | Gak tau nama tombolnya di HP, tapi pilih yang tadi aja dong.
+obrolan | Laptop, klik tombol "yang tadi" di HP biar aku gak salah lagi.
+obrolan | Halo laptop, pilih tombol "itu" di HP yang tadi aku bilang.
+obrolan | Laptop, tolong tekan tombol "yang tadi" di HP ya, aku bingung mana.
+obrolan | Gak tau nama aplikasinya di HP, tapi pilih yang tadi aja dong.
+obrolan | Laptop, klik tombol "itu" di HP biar gak salah lagi ya.

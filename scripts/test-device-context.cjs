@@ -4,7 +4,7 @@ const path=require('node:path')
 const device=require('../electron/device-context.cjs')
 const windows=require('../electron/computer-agent.cjs')
 const phone=require('../electron/phone-agent.cjs')
-const {replyMode}=require('../electron/reply-mode.cjs')
+const {replyMode,localReplies,followDevice}=require('../electron/reply-mode.cjs')
 const {casual}=require('../electron/casual.cjs')
 const {read,route,judge}=require('./exercise-understanding.cjs')
 const signal=()=>AbortSignal.timeout(5000)
@@ -118,7 +118,7 @@ test('successive rounds vary their language without calling a device or a provid
   const all=new Set()
   for(let i=0;i<16;i++){
     const items=drills(i)
-    assert.equal(items.length,16)
+    assert.equal(items.length,24)
     for(const {ok,text} of items){
       assert.ok(ok,text)
       assert.equal(last.has(text),false,text)
@@ -126,7 +126,7 @@ test('successive rounds vary their language without calling a device or a provid
     }
     last=new Set(items.map(row=>row.text))
   }
-  assert.equal(all.size,176)
+  assert.equal(all.size,256)
 })
 test('screen observations count safe controls and never echo contents',()=>{
   assert.equal(device.observation('Notepad',[
@@ -161,5 +161,103 @@ test('a one-tab request cannot press Start, repeat a tap or claim an unverified 
       assert.equal(await hands.perform('hp.klik',{nomor:start}),result)
       assert.equal(adb.sent.filter(([action])=>action==='tap').length,1)
     }finally{await hands.close()}
+  }
+})
+
+test('a short device answer continues only the immediately preceding screen question',()=>{
+  const {parseRemote}=require('../electron/remote-actions.cjs')
+  const history=[{role:'user',text:'app apa yang muncul di layar?'},{role:'assistant',text:localReplies.chooseDevice}]
+  for(const t of ['HP aja','di hape dong','ponselku','Android'])assert.equal(phone.goal(followDevice(casual(t),history))?.status,true,t)
+  for(const t of ['laptop','yang PC','komputer aja'])assert.deepEqual(parseRemote(followDevice(casual(t),history)),{op:'activity'},t)
+  for(const t of ['HP lalu buka WA','HP atau laptop','bukan HP','laptop?','jangan','yang tadi'])assert.equal(followDevice(t,history),t)
+  for(const h of [[],[...history,{role:'user',text:'batal'}],[{role:'user',text:'klik tombol itu'},history[1]],[history[0],{role:'assistant',text:localReplies.choosePhone}]])assert.equal(followDevice('HP',h),'HP')
+})
+test('development set checks action, app and read-only mode separately from the broad route',async()=>{
+  const rows=read(path.join(__dirname,'understanding-qwen45.txt'))
+  assert.equal(rows.length,63)
+  const actions=[], handsets=[]
+  for(const [label,text] of rows){
+    const task=casual(text)
+    if(label==='jendela'){
+      const mode=replyMode(task)
+      const w=windows.windowIntent(task)
+      if(mode){assert.equal(w,null,task);actions.push(mode)}
+      else actions.push(w?.op+' '+w?.app)
+    }
+    if(label!=='hp')continue
+    assert.equal(windows.windowIntent(task),null,task)
+    assert.ok(!replyMode(task),task)
+    if(device.inventoryIntent(task)){
+      assert.deepEqual(device.inventoryIntent(task),{device:'phone',open:false})
+      handsets.push('inventory')
+      continue
+    }
+    assert.equal(phone.goal(task)?.status,true,task)
+    const {ctx,log}=android()
+    const answer=await phone.screenStatus({...ctx,task})
+    assert.match(answer,/aplikasi aktif di HP/i)
+    assert.doesNotMatch(answer,/\bdata\b|TEST/i)
+    assert.deepEqual(log,['ask','state','layout','state'])
+    handsets.push('status')
+  }
+  assert.deepEqual(actions,[
+    'kecilkan Chrome','explain','clarifySize Chrome','kecilkan Chrome','kecilkan Chrome','explain',
+    'kecilkan Chrome','kecilkan Chrome','kecilkan excel','tutup spotify','kecilkan word','tutup excel',
+    'kecilkan spotify','tutup word','kecilkan excel','tutup word'
+  ])
+  assert.deepEqual(handsets,Array.from({length:15},(_,i)=>i===4?'inventory':'status'))
+})
+test('asking what is active is not a tap, and quoting a named phone tab remains valid',()=>{
+  for(const t of ['aku cuma mau tau aplikasi apa yang lagi buka di HP','wah hape gue lagi buka app apa sih?','gua mau liat app mana yg nyala di hape?']){
+    assert.equal(phone.goal(casual(t))?.status,true,t)
+    assert.equal(windows.windowIntent(t),null,t)
+  }
+  for(const t of ['jangan mau lihat aplikasi apa yang aktif di ponsel','ketik mau lihat app mana yang aktif di HP'])assert.notEqual(phone.goal(t)?.status,true,t)
+  const named='buka jam di HP lalu ketuk tab "Stopwatch"'
+  assert.ok(!replyMode(named))
+  assert.equal(phone.goal(named)?.task,named)
+})
+test('unknown explanations require the user to confirm the exact named window',async()=>{
+  for(const [text,op,app] of [
+    ['close Word dulu dong, grafiknya bikin mata perih','confirmClose','Word'],
+    ['minimize Notepad dong, teksnya kelihatan aneh','confirmMinimize','Notepad']
+  ]){
+    const task=windows.windowIntent(casual(text))
+    assert.deepEqual(task,{op,app},text)
+    assert.match(windows.windowReply(task),new RegExp(app))
+    await assert.rejects(windows.manage(task,{signal:signal(),link:()=>assert.fail('unexpected access')}),/belum dipilih/)
+  }
+})
+test('a misspelled verb is never permission, reasons do not select a second application',()=>{
+  for(const text of ['minimze Excel ya','minimzie Excel','minimun Excel ini dong']){
+    const task=windows.windowIntent(casual(text))
+    assert.deepEqual(task,{op:'confirmMinimize',app:'Excel'},text)
+    assert.match(windows.windowReply(task),/Maksudnya/)
+  }
+  assert.deepEqual(windows.windowIntent('kecilkan Word aja, aku lagi meeting di Teams'),{op:'kecilkan',app:'Word'})
+  assert.deepEqual(windows.windowIntent('minimize Notepad, aku perlu fokus buat presentasi'),{op:'kecilkan',app:'Notepad'})
+})
+test('colloquial cancellations, vague locations and competing devices never pick a window',()=>{
+  for(const [text,mode] of [
+    ['lagi rapat, jangan tutup Chrome dulu','cancelControl'],['tutup Word, gak jadi deh','cancelControl'],
+    ['tolong klik tombol “yang tadi” di ponsel saya ya','choosePhone'],
+    ['pilih tab "itu" di HP, jangan sampai salah','choosePhone'],
+    ['jangan jadi klik tombol simpan di Word','cancelControl'],
+    ['batalin niat menutup Telegram ya, masih ada kerjaan','cancelControl'],
+    ['kayak di HP tadi, coba ketuk yang ada di situ ya','choosePhone'],
+    ['gak jadi mengecilkan Notepad','cancelControl'],['pilih yang barusan di layar ponsel dong','choosePhone'],
+    ['eh ketuk tombol yang tadi muncul di HP kamu','choosePhone'],
+    ['klik yg itu di HP','choosePhone'],['pilih tab yang tadi di HP dong','choosePhone'],
+    ['tolong cek yang aktif di HP atau laptop','chooseSurface'],['tutup yang di belakang','chooseTarget'],
+    ['kecilin jendela sebelah kiri di Windows','chooseTarget']
+  ]){
+    const q=casual(text)
+    assert.equal(replyMode(q),mode,text)
+    assert.equal(windows.windowIntent(q),null,text)
+    assert.equal(phone.goal(q),null,text)
+    assert.equal(windows.goal(q),null,text)
+  }
+  for(const text of ['tutup Word biar bisa buka Chrome lalu tutup Discord','jangan tutup Word','tulis pesan tutup Word','contoh cara minimize Excel','minimize Word, aku lagi ngetik dan tutup Excel']){
+    assert.equal(windows.windowIntent(casual(text)),null,text)
   }
 })

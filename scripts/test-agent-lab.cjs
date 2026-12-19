@@ -153,7 +153,7 @@ test('practice uses synthetic data, remembers outcomes only and prioritizes the 
   assert.match(await user.practiceAgent(signal,()=>{}),/41\/41 lulus/)
   const snapshot=await user.snapshot()
   assert.equal(snapshot.agentLab.passed,41)
-  assert.match(await user.practiceAgent(signal,()=>{}),/32\/32 lulus \(putaran 2\)/)
+  assert.match(await user.practiceAgent(signal,()=>{}),/42\/42 lulus \(putaran 2\)/)
   assert.equal(snapshot.memory.attempts,0)
   assert.deepEqual(snapshot.rows,[])
   assert.doesNotMatch(JSON.stringify([...saved.values()]),/sample-module|sentinel|package\.json/)

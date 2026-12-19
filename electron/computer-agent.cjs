@@ -91,6 +91,11 @@ function sum(text){
 function createHands(ctx){
   const link=ctx.link||connect,allowed=new Set(),numbers=new Map(),byNumber=new Map(),rows=[]
   let current='',seen=null,host=''
+  const stalled=()=>{
+    const message='Jendela '+current+' tidak berubah setelah dua kali pemeriksaan. Saya hentikan remote agar tidak mengulang langkah. Buka tampilan yang dituju atau sebutkan nama tombolnya.'
+    ctx.activity?.('Remote berhenti · tampilan tidak berubah','desktop',current)
+    throw Object.assign(Error(message),{fatal:true})
+  }
   const call=async query=>{
     const channel=link({app:current,...query},ctx.signal)
     try{const result=await channel.inspect();ctx.signal.throwIfAborted();return result}finally{channel.close()}
@@ -138,7 +143,7 @@ function createHands(ctx){
     if(allowed.has(key+'|'+ctx.where)||ctx.small&&allowed.has(key))return
     const name=current+(view.host?' di '+view.host:'')
     const chats=intent.isChat(current,view.host),personal=intent.isPrivate(current,view.host)
-    if(!await ctx.ask({kind:'desktop',title:personal?'Baca '+(chats?'chat pribadimu':'isi pribadi')+' di '+name+'?':'Pakai '+name+' untuk tugas ini?',info:personal?'Cik Hermes membaca nama dan isi '+(chats?'pesan':'catatan')+' yang terlihat di jendela ini. '+ctx.where+(chats?' Membuka satu chat dan mengirim pesan':' Aksi penting')+' tetap ditanyakan lagi.':'Cik Hermes membaca tulisan dan tombol di jendela ini, lalu mengklik dan mengetik sendiri sampai tugasnya selesai. '+ctx.where+' Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'}))
+    if(!await ctx.ask({[require('./operator.cjs').routine]:ctx.small&&!personal&&!view.host,kind:'desktop',title:personal?'Baca '+(chats?'chat pribadimu':'isi pribadi')+' di '+name+'?':'Pakai '+name+' untuk tugas ini?',info:personal?'Cik Hermes membaca nama dan isi '+(chats?'pesan':'catatan')+' yang terlihat di jendela ini. '+ctx.where+(chats?' Membuka satu chat dan mengirim pesan':' Aksi penting')+' tetap ditanyakan lagi.':'Cik Hermes membaca tulisan dan tombol di jendela ini, lalu mengklik dan mengetik sendiri sampai tugasnya selesai. '+ctx.where+' Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'}))
       throw Object.assign(Error('Pengguna tidak mengizinkan '+name+'.'),{refused:true})
     allowed.add(key).add(key+'|'+ctx.where)
   }
@@ -154,6 +159,7 @@ function createHands(ctx){
     ctx.opening=false
     if(view.error)throw problem(view.error)
     await permit(view)
+    ctx.preview?.(current,view)
     // Some apps draw everything themselves (games, canvas editors, some Electron apps), so Windows lists almost nothing.
     // Then the window's picture is read with Windows OCR on this laptop. That text can be read, not clicked.
     if(ctx.ocr&&view.items.length<3&&view.text.replace(/\s+/g,'').length<40){
@@ -193,7 +199,7 @@ function createHands(ctx){
     }
     // The same step that changed nothing before is not tried a third time. Something else has to be done.
     const same=op+'|'+(item?.key||'')+'|'+(text||'')
-    if(op!=='gulir'&&!/^kalkulator$/i.test(current)&&idle.get(same)>=2)throw Error('Langkah yang sama sudah dua kali dicoba tanpa perubahan. Jangan ulangi. Coba jalan lain, misalnya menu, tab, gulir atau elemen lain, atau katakan kepada pengguna apa yang menghalangi.')
+    if(op!=='gulir'&&!/^kalkulator$/i.test(current)&&idle.get(same)>=2)stalled()
     const original=seen
     const expected=op==='enter'?mine.get(item.key):item?.value
     const send=key=>{
@@ -222,6 +228,7 @@ function createHands(ctx){
   async function perform(id,args){
     const step=id.split('.')[1],done=async(note,check)=>{
       const before=seen
+      looks=0
       seen=await look(true)
       // A window that says it is loading gets a moment before its state counts.
       for(let i=0;i<4&&busy(seen);i++){await delay(700,undefined,{signal:ctx.signal});seen=await look(true)}
@@ -233,6 +240,7 @@ function createHands(ctx){
     try{
       if(step==='lihat'){
         const before=current
+        ctx.preview?.('',null)
         let open
         ;({name:current,open}=await resolve(args.app))
         if(/^(?:cik ?ha?e?rmes(?: agent)?|claude|codex)$/i.test(current)){current=before;throw Error('Jendela itu bukan bagian dari tugas ini.')}
@@ -249,9 +257,14 @@ function createHands(ctx){
         const last=seen,again=before===current&&last
         seen=await look()
         ctx.activity?.(device.observation(current,seen.items),'desktop',current)
+        // Scope retries to one surface and search. A new query can reveal other controls.
+        const query=String(args.cari||'').trim().toLowerCase()
+        looks=again&&query===lastQuery&&difference(last,seen).startsWith('Tidak ada')?looks+1:0
+        lastQuery=query
+        if(looks>=2)stalled()
         settle('done')
         if(args.cari)return safe(searchControls(seen.items,args.cari,line))
-        if(again&&looks++>0&&difference(last,seen).startsWith('Tidak ada'))return 'Jendelanya masih sama seperti tadi. Jangan melihat lagi, langsung pilih langkah berikutnya dengan komputer_klik atau komputer_ketik, atau jawab kalau sudah selesai.'
+        if(looks)return 'Jendelanya masih sama seperti tadi. Pilih langkah lain atau jelaskan apa yang menghalangi. Jangan melihat lagi.'
         return full(seen)
       }
       if(!seen)throw Error('Lihat jendelanya dulu dengan komputer_lihat.')
@@ -361,7 +374,7 @@ function createHands(ctx){
     return ok?'Terverifikasi: pesannya terlihat di chat dan kolomnya kosong.':'Belum terverifikasi: pesannya belum terlihat di chat.'
   }
   const mentioned=label=>{const said=String(ctx.task||'').toLowerCase();return label.toLowerCase().split(/[^\p{L}\d]+/u).some(w=>w.length>2&&said.includes(w))}
-  let looks=0,sendAttempt=null,chat=''
+  let looks=0,lastQuery='',sendAttempt=null,chat=''
   // A click is never a receipt. Never retry a send after a timeout or an unchanged view.
   function markSend(){
     if(sendAttempt)throw Error('Sudah ada percobaan kirim. Jangan kirim ulang. Minta pengguna memeriksa chat.')
@@ -377,6 +390,9 @@ function createHands(ctx){
   }
   // The app named in the request is looked at first, so the model starts from what is on the screen.
   async function start(task){
+    // A fallback provider gets its own first observation and permission.
+    looks=0
+    lastQuery=null
     const q=tidy(task)
     // “Jalankan dan tes” names no app: the app from the last turns of this chat is meant.
     const earlier=(ctx.history||[]).filter(t=>t?.role==='user'&&typeof t.text==='string').map(t=>intent.appOf(tidy(t.text))?.app).filter(Boolean).at(-1)
@@ -389,7 +405,7 @@ function createHands(ctx){
     if(!app||!here&&!intent.appOf('di '+app,inventory?.installed||[])&&!selected)return ''
     return perform('komputer.lihat',{app})
   }
-  return {perform,start,truth,rows,checks,settle,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
+  return {perform,start,truth,rows,checks,settle,app:()=>current,finish:()=>{for(const row of rows)if(row.state==='active')row.state='done';ctx.emit?.(rows.slice(-40))}}
 }
 // models: [{provider,model,key,base?,label,use?}], best first. When one is out of quota, the next goes on from the same window.
 async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,lane=toolLane.run}){
@@ -425,8 +441,31 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
     // A small model keeps looking when it can. It already has the window, so it only gets the tools that do something.
     const usable=row.provider==='local'&&/^Jendela:/.test(first)?tools.filter(t=>t.id!=='komputer.lihat'):tools
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
-    const go=source=>lane({...source,asked:task,agent:true,offered:usable,system:rules(task,list),repeat:12,turns:45,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
-      prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari keadaan jendela sekarang.':'')+(first?'\n\nKeadaan jendela sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{const result=await hands.perform(id,args);const said=ctx.steer?.();return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
+    // Bound each model decision, excluding native actions and time spent awaiting consent.
+    const go=async source=>{
+      const stop=new AbortController(),signal=AbortSignal.any([ctx.signal,stop.signal])
+      let notice,deadline
+      function pause(){clearTimeout(notice);clearTimeout(deadline)}
+      function waiting(){
+        if(signal.aborted)return
+        notice=setTimeout(()=>{if(!signal.aborted)ctx.activity?.('Menunggu '+row.label+' memilih langkah berikutnya','desktop',hands.app())},12000)
+        deadline=setTimeout(()=>stop.abort(Object.assign(Error('Model terlalu lama memilih langkah berikutnya. Remote dihentikan.'),{fatal:true})),ctx.decisionMs??120000)
+      }
+      waiting()
+      try{
+        const result=await lane({...source,asked:task,agent:true,offered:usable,system:rules(task,list),repeat:12,turns:45,steps,signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
+          prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari keadaan jendela sekarang.':'')+(first?'\n\nKeadaan jendela sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{
+          signal.throwIfAborted()
+          pause()
+          let result
+          try{result=await hands.perform(id,args)}finally{waiting()}
+          const said=ctx.steer?.()
+          return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
+        signal.throwIfAborted()
+        return result
+      }catch(error){signal.throwIfAborted();throw error}
+      finally{pause()}
+    }
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)
       hands.finish()
@@ -464,6 +503,14 @@ function sizeRequest(text){
   return mini?{op:'kecilkan',app:mini[1]}:null
 }
 const browserName=/\b(?:chrome|msedge|edge|firefox|brave|opera|vivaldi)\b/i
+async function windowStatus({app},{signal,link}){
+  const open=device.names(await openApps(signal,link))
+  signal.throwIfAborted()
+  const normalize=s=>s.toLowerCase().replace(/^(?:microsoft|google) /,'').trim()
+  const aliases={chrome:'chrome',winword:'word',powerpnt:'powerpoint',msedge:'edge',mspaint:'paint',calculatorapp:'kalkulator'}
+  const key=name=>aliases[normalize(name)]||normalize(name)
+  return open.some(name=>key(name)===key(app))?'Jendela '+app+' masih terbuka.':'Jendela '+app+' tidak terlihat di daftar Windows. Aplikasinya mungkin masih berjalan di latar belakang.'
+}
 async function windowChoices(task,{signal,link}){
   const open=device.names(await openApps(signal,link).catch(()=>[])).filter(n=>!task.browser||browserName.test(n))
   signal.throwIfAborted()
@@ -500,8 +547,9 @@ function pendingSize(history){
 }
 // A known app followed by an unfamiliar explanation is a question, never
 // permission to close or minimize. Match the entire app, not an arbitrary prefix.
-const contextualWindow=new RegExp('^(?:cek |coba )?(close|tutup|minimi[sz]e|minimalkan|kecilkan|kecilin) '+target+
-  '(?: ini)?(?: aja| dulu| dong| ya| saja| bro| kak| bang| deh)*(?:, | (?:biar|supaya|soalnya|karena|udah|sudah|aku|gue|gw|saya) )(.{3,95})$','iu')
+const contextualWindow=new RegExp('^(?:cek |coba )?(close|tutup|minimi[sz]e|minimalkan|kecilkan|kecilin|sembunyikan) '+target+
+  '(?: yang (?:tadi |baru |lagi |sedang )*(?:dibuka|terbuka|kebuka|(?:putar|muter|memutar) (?:lagu|musik)))?'+
+  '(?: ini)?(?: aja| dulu| dong| ya| saja| bro| kak| bang| deh)*(?:, | (?:biar|supaya|soalnya|karena|udah|sudah|nanti|meetingnya|rapatnya|aku|gue|gw|saya) )(.{3,95})$','iu')
 // An app name can come first. Only the first complete name is eligible.
 const appFirstCommand=new RegExp('^'+target+'(?:nya| ini| itu)?,? (?:tolong |coba |mohon |bantu )?(?:di[ -]?)?(minimi[sz]e|minimalkan|kecilin|kecilkan|sembunyikan|close|tutup)(?: aja| saja| dulu| dong| bro| kak| ya| deh)*(.*)$','iu')
 function appFirstWindow(phrase){
@@ -518,7 +566,7 @@ function appFirstWindow(phrase){
 }
 function confirmContext(phrase){
   // A negative adjective in a reason only permits a question, never an action.
-  const reason=phrase.replace(/\b(?:gak|nggak|ga|tidak) (?=(?:penting(?: lagi)?|(?:ribet|susah|repot) (?:buka|pakai)(?: lagi)?(?: nanti)?)$)/i,'')
+  const reason=phrase.replace(/,? (?:biar|supaya) (?:ga|gak|nggak|tidak) (?:ganggu|mengganggu)$/i,', fokus').replace(/\b(?:gak|nggak|ga|tidak) (?=(?:penting(?: lagi)?|(?:ribet|susah|repot) (?:buka|pakai)(?: lagi)?(?: nanti)?)$)/i,'')
   if(/[\n\r:;"“]|\b(?:jangan|tanpa|tidak|nggak|gak|bukan|kecuali|kalau|kalo|sebelum|dan|lalu|kirim|hapus|klik|ketik|tutorial|cara|contoh|semua|lainnya)\b/i.test(reason))return null
   const m=contextualWindow.exec(phrase)
   if(!m||/\b(?:close|tutup|minimi[sz]e|kecilkan|kecilin|atau|sekalian)\b/i.test(m[3]))return null
@@ -528,11 +576,26 @@ function windowIntent(text,history=[]){
   // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
   if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
   if(/\b(?:hp|handphone|smartphone|android|ponsel|hape)(?:ku|nya)?\b/i.test(text))return null
+  const status=device.lead(text).replace(/[.!?]+$/,'').replace(/ (?:ya|juga kan|kan|atau belum)$/i,'')
+  const about=new RegExp('^(?:(?:sudah|udah) (?:di[ -]?)?(?:tutup|close) '+target+'|'+target+' (?:sudah|udah) (?:di[ -]?)?(?:tutup|close))$','i').exec(status)
+  if(about)return {op:'checkWindow',app:about[1]||about[2]}
   if(device.clarifyControl(text)||/\b(?:lalu|kemudian|sekalian|setelah itu|habis itu|terus(?!-terusan)|sebelum|kecuali|jgn|batal(?:kan|in)?)\b/i.test(text))return null
   const phrase=device.actionPhrase(text)
+    .replace(new RegExp('^((?:close|tutup|kecilin|kecilkan|minimi[sz]e|minimalkan|sembunyikan) '+target+')-nya(?=,| |$)','i'),'$1')
     .replace(/^(minimi[sz]e|kecil(?:kan|in)|sembunyikan|tutup|close) (?:si |browser )(?=(?:google )?(?:chrome|firefox|edge|brave|opera)\b)/i,'$1 ')
     .replace(/^(?:(?:aku|gue|gw|saya) )?(?:mau |ingin |pengen )?(.+?) (?:jadi |dibikin )?kecil (?:ke|di) task ?bar$/i,'minimize $1')
   // A misspelt verb needs confirmation. Never execute a fuzzy match.
+  // In a multi-clause sentence, only ask about the explicitly requested
+  // target. A statement about another app is never permission to act on it.
+  const contextOnly=new RegExp('^layar (?:laptop|komputer|pc) (?:sudah|udah) penuh (?:sama|oleh) '+target+', (?:tolong |coba |bantu )?(?:minimi[sz]e|minimalkan|kecilin|sembunyikan)$','i').exec(phrase)
+  if(contextOnly)return {op:'confirmMinimize',app:contextOnly[1]}
+  const request=/(?:^|[?,!] )(?:(?:tolong|bantu|coba|mohon) )+(?:kecilin|kecilkan|sembunyikan|minimalkan|minimi[sz]e|hide)(?: aja| dulu)? (.+)$/i.exec(device.lead(text))
+  if(request&&request.index>0&&/[,?]/.test(phrase)&&!/[\r\n;"“]|\b(?:batal\w*|tutorial|jangan|gak|tidak|nggak|ga|kalau|cara|kecuali|kirim\w*|tulis\w*|ketik\w*|salin|contoh|atau|panduan|tanpa)\b/i.test(text)){
+    const named=new RegExp('^'+target+'(?:-?nya)?(?: dong| dulu| aja| ya)*[.?!]*$','i').exec(request[1])
+    if(named)return {op:'confirmMinimize',app:named[1]}
+  }
+  const intended=new RegExp('^'+target+'(?: ini| itu)? (?:mau|ingin) di[ -]?(close|tutup|minimi[sz]e|kecilin|minimalkan)$','i').exec(phrase)
+  if(intended)return {op:/^(?:tutup|close)$/i.test(intended[2])?'confirmClose':'confirmMinimize',app:intended[1]}
   const typo=new RegExp('^(?:minimun|minimze|minimzie) '+target+'(?: ini| itu)?(?:, (?:aku|gue|gw|saya) (?:lagi|mau) [\\p{L} -]{2,60})?$','iu').exec(phrase)
   if(typo)return {op:'confirmMinimize',app:typo[1]}
   const named=appFirstWindow(phrase)
@@ -581,4 +644,4 @@ async function manage({op,app},{signal,ask,link=connect}){
   if(op==='kecilkan')return result.done?result.label+' sudah dikecilkan.':'Jendela '+app+' belum terlihat di taskbar sebagai jendela yang diminimalkan.'
   return result.done?result.label+' sudah ditutup.'+(result.count>1?' Masih ada jendela '+result.label+' lain yang terbuka.':''):result.label+' belum tertutup. Mungkin ada pertanyaan simpan di jendelanya, jadi cek di sana.'
 }
-module.exports={goal,run,createHands,tools,windowIntent,windowReply,windowChoices,manage}
+module.exports={goal,run,createHands,tools,windowIntent,windowReply,windowChoices,windowStatus,manage}

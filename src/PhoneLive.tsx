@@ -3,7 +3,7 @@
 import {useState} from 'react'
 import {CircleStop, Smartphone} from 'lucide-react'
 
-export type PhoneFrame={image?:string|null;w?:number;h?:number;tap?:{x:number;y:number};step?:string}
+export type PhoneFrame={clear?:boolean;image?:string|null;w?:number;h?:number;tap?:{x:number;y:number};step?:string}
 
 export function PhoneLive({frame,running,onStop}:{frame:PhoneFrame|null;running:boolean;onStop:()=>void}){
   const [view,setView]=useState<{seen:PhoneFrame|null;image:string|null;w:number;h:number;step:string;pointer:{x:number;y:number}|null;taps:number}>({seen:null,image:null,w:720,h:1600,step:'',pointer:null,taps:0})

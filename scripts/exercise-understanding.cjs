@@ -48,7 +48,8 @@ function route(said){
   }
   const phoneGoal=!exact&&!publish&&phone.goal(text)
   const webGoal=!exact&&!publish&&!phoneGoal&&webAgent.goal(text)
-  const goal=!exact&&!publish&&!phoneGoal&&!webGoal&&computer.goal(text,{installed})
+  const deck=!exact&&!publish&&!phoneGoal&&!webGoal&&need('presentation-task').match(text)
+  const goal=!deck&&!exact&&!publish&&!phoneGoal&&!webGoal&&computer.goal(text,{installed})
   if(!exact&&!publish&&!goal&&!phoneGoal&&!webGoal&&requiresApproval(text))return {got:'kartu approve'}
   if(exact)return {got:exact.id}
   if(publish)return {got:'depup'}
@@ -58,6 +59,7 @@ function route(said){
   if(quick&&(quick.op!=='open'||pickApp(quick.name,apps))&&!(quick.op==='screenshot'&&visionIntent(text)))return {got:'aksi cepat',clarify:quick.op==='clarifyVolume'}
   const window=computer.windowIntent(text)
   if(window)return {got:'jendela',clarify:['clarifySize','chooseWindow','confirmMinimize','confirmClose'].includes(window.op)}
+  if(deck)return {got:deck.clarify?'obrolan':'presentasi',clarify:!!deck.clarify}
   if(webGoal)return {got:'browser'}
   if(goal)return {got:'komputer'}
   // Like main.cjs: WhatsApp chats without the phone named are read on the laptop when no phone is connected, as here.

@@ -28,6 +28,8 @@ const localTools = require('./workspace-tools.cjs')
 const toolkit = require('./toolkit.cjs')
 const {parseRemote,runRemote}=require('./remote-actions.cjs')
 const {replyMode,localReplies,followDevice}=require('./reply-mode.cjs')
+const presentations=require('./presentation-task.cjs')
+const permissions=require('./operator.cjs')
 const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./quick-actions.cjs')
 const deviceContext=require('./device-context.cjs')
@@ -723,6 +725,7 @@ async function loadSettings() {
     settingsCache = { ...defaultSettings(), ...JSON.parse(decoded) }
     if(typeof settingsCache.skillRoot!=='string'||(path.basename(settingsCache.skillRoot)==='deep-research-domain-council-plugin'&&!fsSync.existsSync(settingsCache.skillRoot)))settingsCache.skillRoot=''
     if (!['auto', 'codex', 'hermes', 'copilot'].includes(settingsCache.provider)) settingsCache.provider = 'auto'
+    settingsCache.mode = permissions.normalize(settingsCache.mode)
     settingsCache.cikMode = cikHermes.modeOf(settingsCache.cikMode)
     for (const key of ['codexModel', 'hermesModel']) {
       if (typeof settingsCache[key] !== 'string' || (settingsCache[key] && !/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(settingsCache[key]))) settingsCache[key] = ''
@@ -772,6 +775,8 @@ async function saveSettings(next) {
     }
   })
   const candidate = { ...current, ...next, mcpServers }
+  candidate.mode=permissions.normalize(candidate.mode)
+  if(candidate.mode==='full'&&candidate.workspacePath!==current.workspacePath)candidate.mode='agent'
   if (!['','none','minimal','low','medium','high','xhigh','max','ultra'].includes(candidate.thinking)) candidate.thinking = ''
   candidate.projectFolders = [...new Set([candidate.workspacePath, ...(Array.isArray(candidate.projectFolders) ? candidate.projectFolders : [])]
     .filter(folder => typeof folder === 'string' && path.isAbsolute(folder)).map(folder => path.resolve(folder)))].slice(0,50)
@@ -1343,7 +1348,8 @@ function startChat(event, request, {internal=false}={}) {
     const builtin = actionable && toolkit.parse(request.prompt)
     // Publishing has its own card, so it needs no “approve” first.
     const publishTask = actionable && !builtin && publishIntent(request.prompt)
-    const split = actionable && !builtin && !publishTask && request.mode === 'agent' && settings.mode === 'agent' && splitPublish(request.prompt)
+    const {agent,full}=permissions.access(settings,request,workspace,internal)
+    const split = actionable && !builtin && !publishTask && agent && splitPublish(request.prompt)
     if (split) {
       publishAfter = { ...split.publish, since: Date.now() }
       request.prompt = split.build
@@ -1382,7 +1388,8 @@ function startChat(event, request, {internal=false}={}) {
     }
     // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
     const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt)
-    const computerTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
+    const deckTask=actionable&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
+    const computerTask = actionable && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1412,7 +1419,7 @@ function startChat(event, request, {internal=false}={}) {
     localRuns.set(requestId,controller)
     if(cancelledRuns.has(requestId))controller.abort()
     const valid=()=>!privateSessions.busy&&trainingAuth.owner===account.owner&&path.resolve(settingsCache.workspacePath)===workspace&&settings.mode===settingsCache.mode
-    const {ask,update}=operator({id:requestId,sender:event.sender,signal:controller.signal,valid})
+    const {ask,update}=operator({id:requestId,sender:event.sender,signal:controller.signal,valid,full})
     const outcome=async(key,ok)=>{
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
@@ -1421,7 +1428,7 @@ function startChat(event, request, {internal=false}={}) {
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),
       indicatorReady:()=>remoteIndicator.ready(requestId),
-      activity:(label,kind,targetApp,tracked)=>send('activity',label,kind,targetApp,tracked),agent:request.mode==='agent'&&settings.mode==='agent',
+      activity:(label,kind,targetApp,tracked)=>send('activity',label,kind,targetApp,tracked),agent,
       timeout:Math.min(settings.budgetMinutes,15)*60000}
     publishControls=controls
     if(!request.attachment&&/^\s*(?:latihan|latih|uji|training) (?:agent|agen)(?: lokal)?[.!]?\s*$/i.test(request.prompt)){
@@ -1461,6 +1468,11 @@ function startChat(event, request, {internal=false}={}) {
     }
     const windowTask=actionable&&!phoneTask&&computerAgent.windowIntent(request.prompt,request.conversationHistory)
     if(windowTask){
+      if(windowTask.op==='checkWindow'){
+        if(!controls.agent)throw Error('Pilih mode Agent untuk memeriksa jendela.')
+        send('activity','Memeriksa jendela Windows','desktop',windowTask.app)
+        return respondLocal('Kontrol komputer',await computerAgent.windowStatus(windowTask,controls))
+      }
       if(controls.agent&&windowTask.op==='chooseWindow')return respondLocal('Aplikasi perangkat',await computerAgent.windowChoices(windowTask,controls))
       const message=computerAgent.windowReply(windowTask)
       if(message)return respondLocal('Kontrol komputer',message)
@@ -1468,7 +1480,9 @@ function startChat(event, request, {internal=false}={}) {
       send('activity','Memeriksa jendela '+windowTask.app,'desktop',windowTask.app)
       return respondLocal('Kontrol komputer',await computerAgent.manage(windowTask,controls))
     }
-    if(computerTask||phoneTask||webTask){
+    if(deckTask?.clarify)return respondLocal('Presentasi','Sebutkan topik dan jumlah slide yang diinginkan, antara 2 dan 12 slide.')
+    if(deckTask&&!controls.agent)return respondLocal('Rencana','Saya akan menyusun '+deckTask.count+' slide, memeriksa isinya, lalu menyimpan PPTX baru di folder proyek. Pilih mode Agent atau Akses penuh untuk membuat file.')
+    if(computerTask||phoneTask||webTask||deckTask){
       if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':webTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di browser.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
       if(phoneTask?.battery||phoneTask?.status){
         const adb=await phoneBridge(ask,controller.signal)
@@ -1506,10 +1520,24 @@ function startChat(event, request, {internal=false}={}) {
         if(rest.length&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'briefs',data:rest})
       }
       const waitFor=async card=>{
+        if(permissions.automatic(full,card))return ask(card)
         // The person may be working in another window.
         send('activity','Menunggu izinmu di Cik Hermes','desktop')
         if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
         try{return await ask({...card,kind:'desktop'})}finally{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.flashFrame(false)}
+      }
+      if(deckTask){
+        const model=models[0]
+        send('provider','Presentasi'+(model?' · '+model.label:''))
+        used=model?.provider
+        try{
+          const result=await presentations.run({task:deckTask,model,ctx:controls,meter:counter})
+          if(result.file){
+            send('output',result.file)
+            await outcome('presentation.create',true)
+          }
+          send('chunk',result.text);send('done');return
+        }finally{await book()}
       }
       if(phoneTask?.chats){
         // Read-only and without a model: the chat list never leaves the laptop.
@@ -1571,15 +1599,18 @@ function startChat(event, request, {internal=false}={}) {
       send('provider','Komputer')
       // Another chat may be working in a window right now. This one waits its turn instead of taking the mouse away.
       const release=await desktopTurn(controller.signal,()=>send('activity','Menunggu tugas komputer di chat lain selesai','desktop'))
+      let preview
       try{
+        preview=require('./window-preview.cjs').start({id:requestId,sender:event.sender,signal:controller.signal,valid,ipc:ipcMain,images:require('electron').desktopCapturer})
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
           used=row.provider
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
-          installedNames,open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
+          preview:preview.observe,installedNames,open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
+            if(permissions.automatic(full,card))return ask(card)
             // The person may be working in another window.
             send('activity','Menunggu izinmu di Cik Hermes','desktop')
             if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.isFocused())mainWindow.flashFrame(true)
@@ -1592,7 +1623,7 @@ function startChat(event, request, {internal=false}={}) {
         if(error.chooseApp&&!controller.signal.aborted)return respondLocal('Aplikasi perangkat',error.message)
         if(!controller.signal.aborted)await outcome('computer.agent',false)
         throw error
-      }finally{release();await book()}
+      }finally{preview?.close();release();await book()}
     }
     const basic=!attachment&&await baseAnswer(request.prompt,workspace)
     if(basic)return respondLocal('Cik Hermes lokal',basic)
@@ -2276,10 +2307,10 @@ function startChat(event, request, {internal=false}={}) {
       await remoteIndicator.ready(requestId)
       if(cancelledRuns.has(requestId))throw Error('Dihentikan.')
     } else {
-      send('status', `Menjalankan ${providerLabel} dalam mode ${mode === 'plan' ? 'Rencana' : 'Agent'}…`)
+      send('status', `Menjalankan ${providerLabel} dalam mode ${mode === 'plan' ? 'Rencana' : full ? 'Akses penuh' : 'Agent'}…`)
     }
     const editing=promptNeedsWorkspaceEdits(request.prompt)||/\b(?:perbarui|tambah(?:kan)?|fix|patch|rapi(?:kan)?|update|ganti|implementasi)\b/i.test(request.prompt)
-    if(mode==='agent'&&settings.mode==='agent'&&editing)await trace.prepare(controller.signal).catch(()=>{})
+    if(mode==='agent'&&controls.agent&&editing)await trace.prepare(controller.signal).catch(()=>{})
     controller.signal.throwIfAborted()
     if (!lane) { counter.guess(prompt); if (chosen === 'hermes') counter.guess(22000) }
     const child = lane ? null : spawn(command, args, {
@@ -3289,7 +3320,7 @@ app.whenReady().then(async () => {
   const currentStudio=()=>{
     if(!settingsCache?.workspacePath||isQuitting)return
     const folder=path.resolve(settingsCache.workspacePath)
-    return {folder,learning:trainingSession(folder,trainingAuth.owner),ready:!privateSessions.busy&&settingsCache.mode==='agent'}
+    return {folder,learning:trainingSession(folder,trainingAuth.owner),ready:!privateSessions.busy&&permissions.enabled(settingsCache.mode)}
   }
   backlog=require('./backlog.cjs').createBacklog(currentStudio,crew.evaluate,(row,scope)=>{
     if(!mainWindow||mainWindow.isDestroyed()||scope!==currentStudio()?.learning.scope)return

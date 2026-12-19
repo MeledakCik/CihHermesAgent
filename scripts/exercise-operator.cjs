@@ -163,8 +163,9 @@ async function testOperator({js,send,win,until,first,delay}){
   turns.push({err:'fetch failed',events:[{type:'item.started',item:{type:'command_execution'}}]})
   assert.match(await send('Jelaskan pola antrean secara singkat'),/Koneksi/)
   assert.equal(calls.length,3)
-  await click('.mode-pill')
-  await until(()=>js('document.querySelector(".mode-pill").innerText==="Rencana"'),'plan mode')
+  await click('.access-select .app-select-trigger')
+  await click('.access-select [role="option"]')
+  await until(()=>js('document.querySelector(".access-select .app-select-value").innerText==="Rencana"'),'plan mode')
   // Hermes is offered only when it does not share the spent ChatGPT account.
   await js('window.hermes.saveSettings({hermesProvider:"gemini"})')
   turns.push({err:'HTTP 429'},{events:[{type:'result',text:'Plan berhasil dipulihkan.'}]})

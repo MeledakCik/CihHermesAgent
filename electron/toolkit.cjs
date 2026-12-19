@@ -95,7 +95,7 @@ function patch(rel,before,after){
 }
 async function save(file,before,after,ctx){
   if(before===after)return 'Isi **'+file.rel+'** sudah sama. Tidak ada yang diubah.'
-  if(!await ctx.ask({kind:'terminal',title:before===null?'Buat file '+file.rel+'?':'Ubah file '+file.rel+'?',info:'Hanya file ini yang ditulis di '+ctx.folder,detail:patch(file.rel,before||'',after),button:before===null?'Buat file':'Simpan perubahan'}))return denied('Dibatalkan. File tidak diubah.')
+  if(!await ctx.ask({[require('./operator.cjs').routine]:before===null&&/\.(?:txt|md|csv|tsv)$/i.test(file.rel),kind:'terminal',title:before===null?'Buat file '+file.rel+'?':'Ubah file '+file.rel+'?',info:'Hanya file ini yang ditulis di '+ctx.folder,detail:patch(file.rel,before||'',after),button:before===null?'Buat file':'Simpan perubahan'}))return denied('Dibatalkan. File tidak diubah.')
   ctx.signal.throwIfAborted()
   // The approval covers the content that was shown, so a file that changed meanwhile is left alone.
   const again=await locate(ctx.folder,file.rel,true)

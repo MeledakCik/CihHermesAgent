@@ -47,7 +47,7 @@ function batteryGoal(text){
 }
 async function battery({adb,preferred,signal,ask}){
   const phone=await choose(adb,preferred,signal)
-  if(!await ask({kind:'phone',title:'Periksa baterai HP?',info:'Hanya persentase baterai dari perangkat Android yang terhubung. Layar HP tetap pribadi.',button:'Periksa'}))return 'Pemeriksaan baterai dibatalkan.'
+  if(!await ask({[require('./operator.cjs').routine]:true,kind:'phone',title:'Periksa baterai HP?',info:'Hanya persentase baterai dari perangkat Android yang terhubung. Layar HP tetap pribadi.',button:'Periksa'}))return 'Pemeriksaan baterai dibatalkan.'
   signal.throwIfAborted()
   const data=await adb.shell(phone.serial,'dumpsys battery',{signal})
   const level=Number(/^\s*level:\s*(\d+)\s*$/m.exec(data)?.[1])
@@ -63,6 +63,7 @@ function foregroundQuestion(text){
   let s=deviceContext.deviceQuestion(text).replace(/[,.?!]/g,' ').replace(/\s+/g,' ').trim()
     .replace(/\b(?:hp|handphone|gawai|hape|ponsel|android|smartphone)(?:ku|nya| saya| aku| gue| gw| gua| ini)?\b/g,'hp')
     .replace(/\b(?:perangkat hp|hp hp|hp ini)\b/g,'hp')
+    .replace(/\b(?:layar utama|layar depan) hp\b/g,'layar hp')
     .replace(/\b(?:aplikasi|apps?|aplikasinya|appnya)\b/g,'app')
     .replace(/\b(?:terbuka utama|paling aktif di layar)\b/g,'aktif')
     .replace(/^(?:apakah )?ada app (?:tertentu )?yang (?=aktif|sedang |lagi |tampil|terbuka|muncul)/,'app yang ')
@@ -70,6 +71,7 @@ function foregroundQuestion(text){
     .replace(/\b(?:dong|ya|nih|sih|deh|skrg|sekarang|lagi|sedang|saat ini|barusan|tuh)\b/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:(?:eh|iya|siap|hai|hey|halo|maaf|tolong|coba|bisa|boleh|kamu|aku|saya|gue|gw|cuma|hanya|ingin|mau|pengen|tanya|kasih|beri|tauin|tau|tahu|cek|lihat|liat|info|sebutin|sebutkan|tunjuk(?:in|kan)|beritahu|bantu) )+/,'')
   if(/^(?:(?:apa|apa yang|yang mana) (?:muncul |tampil |ada )?(?:paling (?:atas|depan)|terdepan) di (?:layar )?hp|(?:di )?(?:layar )?hp (?:yang )?(?:paling (?:atas|depan)|terdepan) (?:itu )?apa)$/.test(s))return true
+  if(/^(?:yang )?(?:paling (?:depan|atas)|terdepan) di (?:layar )?hp (?:itu )?apa$/.test(s))return true
   if(!/\bhp\b/.test(s))return false
   if(/^(?:nama )?app apa (?:yang )?ada di layar hp$/.test(s))return true
   if(!/\bapp\b/.test(s)){
@@ -114,7 +116,7 @@ function packageNames(packages){
 }
 async function inventory({adb,preferred,signal,ask}){
   const device=await choose(adb,preferred,signal)
-  if(!await ask({kind:'phone',title:'Lihat daftar aplikasi HP?',info:'Hanya nama atau ID aplikasi yang diperiksa di perangkat ini. Tidak membaca pesan atau isi layar.',button:'Periksa'}))return 'Pemeriksaan aplikasi dibatalkan.'
+  if(!await ask({[require('./operator.cjs').routine]:true,kind:'phone',title:'Lihat daftar aplikasi HP?',info:'Hanya nama atau ID aplikasi yang diperiksa di perangkat ini. Tidak membaca pesan atau isi layar.',button:'Periksa'}))return 'Pemeriksaan aplikasi dibatalkan.'
   signal.throwIfAborted()
   const state=await adb.state(device.serial,{signal})
   if(state.locked||!state.awake)throw Error('Buka kunci HP dulu sebelum memeriksa aplikasi.')
@@ -125,7 +127,7 @@ async function inventory({adb,preferred,signal,ask}){
 async function screenStatus({adb,preferred,signal,ask,task=''}){
   const device=await choose(adb,preferred,signal)
   const options={signal}
-  if(!await ask({kind:'phone',title:'Cek layar HP?',info:'Membaca aplikasi aktif dan menghitung kontrol layar di laptop. Isi isian dan pesan tidak ditampilkan.',button:'Periksa'}))return 'Pemeriksaan layar dibatalkan.'
+  if(!await ask({[require('./operator.cjs').routine]:true,kind:'phone',title:'Cek layar HP?',info:'Membaca aplikasi aktif dan menghitung kontrol layar di laptop. Isi isian dan pesan tidak ditampilkan.',button:'Periksa'}))return 'Pemeriksaan layar dibatalkan.'
   signal.throwIfAborted()
   const inspect=async()=>{
     const state=await adb.state(device.serial,options)
@@ -351,7 +353,7 @@ function createHands(ctx){
   async function permit(){
     const reader=ctx.where||''
     if(agreed.has(reader)||ctx.small&&agreed.size)return
-    if(!await ctx.ask({kind:'phone',...(ctx.consent||{title:'Kendalikan '+(ctx.name||'HP')+' untuk tugas ini?',info:'Cik Hermes memeriksa aplikasi yang tersedia, membaca tulisan dan tombol di layar HP, lalu mengetuk dan mengetik sendiri sampai tugasnya selesai. '+(ctx.where||'')+' Aplikasi bank, dompet digital, dan sandi yang dikenali tidak disentuh. Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'})}))
+    if(!await ctx.ask({[require('./operator.cjs').routine]:ctx.small&&!ctx.consent&&!/whats ?app|pesan|chat|email|telegram|galeri|foto/i.test(ctx.task||''),kind:'phone',...(ctx.consent||{title:'Kendalikan '+(ctx.name||'HP')+' untuk tugas ini?',info:'Cik Hermes memeriksa aplikasi yang tersedia, membaca tulisan dan tombol di layar HP, lalu mengetuk dan mengetik sendiri sampai tugasnya selesai. '+(ctx.where||'')+' Aplikasi bank, dompet digital, dan sandi yang dikenali tidak disentuh. Aksi penting tetap ditanyakan lagi.',button:'Izinkan untuk tugas ini'})}))
       throw Object.assign(Error('Pengguna tidak mengizinkan HP dipakai.'),{refused:true})
     active()
     if(!packages){
@@ -396,7 +398,7 @@ function createHands(ctx){
     try{
       // No picture of a bank, wallet or password app, nor of the lock screen.
       const state=await adb.state(ctx.serial,opts())
-      if(state.locked||isBlocked(state.pkg))return
+      if(state.locked||isBlocked(state.pkg)){ctx.frame(null,{clear:true});return}
       const png=await adb.screenshot(ctx.serial,opts())
       if(ctx.signal.aborted||!ticker)return
       lastFrame=Date.now()

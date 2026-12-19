@@ -42,6 +42,16 @@ const groups=[
     q=>replyMode(q)==='choosePhone'&&!phone.goal(q)&&!windowIntent(q)),
   group('refuse',['jangan tutup @','tolong jangan close @ dulu','jgn klik @','gak usah minimize @'],apps,
     q=>replyMode(q)==='explain'&&!windowIntent(q)),
+  group('windowsWords',['eits, minimalkan dulu @-nya ya, lagi main game tapi harus kerja','sembunyikan @ yang baru dibuka, aku butuh ruang layar','kecilin @ dulu nanti kita lanjut lagi','sembunyikan @ yang tadi kebuka, aku butuh ruang buat paint'],apps,
+    (q,target)=>{const w=windowIntent(q);return !replyMode(q)&&w?.op==='confirmMinimize'&&w.app.toLowerCase()===target}),
+  group('windowsWords',['close @ ya rapatnya kelar','ayo tutup @ dulu nanti lanjut','close @ ya udah ngetik semua','halo kak, bisa close @ ya meetingnya selesai'],apps,
+    (q,target)=>{const w=windowIntent(q);return !replyMode(q)&&w?.op==='confirmClose'&&w.app.toLowerCase()===target}),
+  group('phoneApp',['yah bro, kasih tau aku nama aplikasi yang terbuka utama di @','@ gue lagi nampilin app apa?','kasih tahu app apa yg muncul paling depan di @','nama app yang aktif di layar @ sekarang apa?'],phones,
+    q=>!replyMode(q)&&!inventoryIntent(q)&&phone.goal(q)?.status===true),
+  group('target',['tap menu yang di situ di @','eh, yang tadi di @ pencet tombol itu','ketuk yang di sana di @ dulu','di @ tap Kalender atau Galeri'],phones,
+    q=>replyMode(q)==='choosePhone'&&!phone.goal(q)&&!windowIntent(q)),
+  group('explain',['gimana cara close @ tanpa hilang data?','bagaimana cara kecilin @?','gimana cara tutup @ biar gak ribet?','cara minimize @ ke taskbar'],apps,
+    q=>replyMode(q)==='explain'&&!windowIntent(q)),
 ]
 function drills(round){
   const n=Number.isSafeInteger(round)&&round>=0?round%1024:0

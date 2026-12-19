@@ -4,6 +4,19 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.41.5
+
+- Pilih **Rencana**, **Agent**, atau **Akses penuh** di samping mikrofon atau lewat Pengaturan. Akses penuh berlaku untuk proyek aktif, lalu kembali ke Agent jika berpindah proyek. Tugas terjadwal dan permintaan MCP tetap memakai pemeriksaan sendiri.
+- Akses penuh mengizinkan pemeriksaan perangkat lokal, kontrol rutin aplikasi dengan model lokal, navigasi tertentu, PPTX dan dokumen teks baru tanpa kartu izin setiap kali. Data pribadi yang dilindungi, penggunaan layar oleh penyedia daring, tindakan sensitif, perintah terminal, serta penggantian file tetap mengikuti pemeriksaan masing-masing.
+- Selama kontrol komputer, buka **Progres** untuk melihat jendela yang diizinkan dan memperbesarnya. Saat menggunakan HP, tampilan HP berpindah dari chat ke panel Progres. Gunakan **Ambil alih** atau **Hentikan** untuk menghentikan tugas. Gambar pratinjau tidak disimpan dalam riwayat percakapan.
+- “Buatkan saya file ppt tentang dunia ini” menyusun lima slide dengan model yang tersedia. Untuk jumlah lain, coba “Bikin PPT tentang siklus air, 3 slide”. Mode Agent menampilkan isi untuk diperiksa sebelum menyimpan file PPTX baru di proyek. Akses penuh menyimpannya langsung. Batasnya 2 sampai 12 slide. Permintaan klik menu PowerPoint tetap memakai kontrol jendela.
+- Saat model perlu waktu, chat dan indikator remote menampilkan status menunggu. Dua pemeriksaan berulang tanpa perubahan pada tampilan dan pencarian yang sama menghentikan remote. Batas satu keputusan model adalah dua menit, di luar waktu menunggu izin dan tindakan Windows.
+- “Close Zoom ya meetingnya selesai” meminta konfirmasi untuk Zoom. “Gimana cara close Zoom?” dijawab sebagai panduan. Pertanyaan tentang aplikasi terdepan di HP hanya membaca status. Pilihan dua tombol atau dua aplikasi yang belum jelas perlu diperjelas dulu.
+- “Latihan agent” menguji 42 kalimat per putaran dari 480 variasi. Latihan menguji pemilihan tool dan sasaran tanpa menggerakkan perangkat atau mengubah bobot model.
+- Pada contoh pengembangan qwen53, hasil pemilihan jalur naik dari 53/63 ke 61/63. Windows naik dari 7/16 ke 14/16, HP dari 14/15 ke 15/15 dan obrolan tetap 32/32. Dua pertanyaan “Gimana cara…” berlabel eksekusi Windows tetap diberi panduan. Angka ini mengukur keputusan termasuk konfirmasi, bukan jumlah tindakan yang dijalankan.
+- Uji qwen54 memakai 63 pesan baru yang dihasilkan Qwen3.5 4B. Skor awal 34/63 menjadi 54/63 setelah perbaikan, termasuk 32/32 untuk obrolan, pembatalan dan ambiguitas. Label otomatis dipertahankan apa adanya. Lima contoh berlabel HP membahas laptop. Set ini sudah digunakan untuk perbaikan sehingga hasil akhirnya merupakan pengukuran regresi.
+- Uji aplikasi dari paket dengan `node scripts/smoke-workbench.cjs --computer-only --device-analysis --preview` setelah mengatur `CIKHARMES_PACKAGED_TEST` ke folder win-unpacked dan `CIKHARMES_BRAIN_ROOT` ke folder model lokal. Gunakan `node scripts/exercise-phone-language.cjs` untuk uji model dengan Android simulasi.
+
 ### Cik Hermes 0.41.4
 
 - Cik Hermes mengenali nama aplikasi di awal perintah seperti “Spotify minimize dulu ya, lagi fokus kerja”. Kalimat dengan alasan yang kurang jelas meminta konfirmasi. Untuk “Edge kecilin ya, gak butuh layar penuh sekarang”, pilih apakah ingin mengubah zoom, ukuran jendela atau memindahkannya ke taskbar.

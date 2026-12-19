@@ -239,7 +239,9 @@ async function runNative(intent,ctx){
     const type=action==='type'
     activity('Meninjau target di '+target,'desktop',target)
     const operation={type:'Ketik di “'+info.label+'”',click:'Klik “'+info.label+'”',tab:'Aktifkan tab '+label+' · '+info.label,scroll:'Gulir ke '+label}
-    const accepted=await ask({kind:'desktop',title:operation[action],info:title+(type?'\nTanpa menekan Enter.':action==='tab'?'\nDomain di atas adalah tab asal.':''),detail:type?content:undefined,button:{type:'Ketik sekali',click:'Klik sekali',tab:'Pilih tab',scroll:'Gulir sekali'}[action]})
+    const routine=action==='tab'||action==='scroll'||(type&&/^(?:notepad|mspaint|paint|word|winword)$/i.test(app))||
+      (action==='click'&&/^(?:new|baru|blank presentation|presentasi kosong|blank document|dokumen kosong|search|cari|tampilan|view|home|beranda)$/i.test(info.label))
+    const accepted=await ask({[require('./operator.cjs').routine]:routine,kind:'desktop',title:operation[action],info:title+(type?'\nTanpa menekan Enter.':action==='tab'?'\nDomain di atas adalah tab asal.':''),detail:type?content:undefined,button:{type:'Ketik sekali',click:'Klik sekali',tab:'Pilih tab',scroll:'Gulir sekali'}[action]})
     if(!accepted){ctx.halt?.();return 'Tindakan dibatalkan.'}
     await ctx.indicatorReady?.()
     signal.throwIfAborted()

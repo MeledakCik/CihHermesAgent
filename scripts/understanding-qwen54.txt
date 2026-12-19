@@ -1,0 +1,64 @@
+# Qwen3.5 4B. Uji akhir bahasa, label otomatis belum dikoreksi. Jangan gunakan untuk melatih pengarah.
+jendela | Halo AI, tolong kecilin aja jendela Telegram biar aku bisa ngerjain tugas di Word.
+jendela | Layar laptop udah penuh sama Zoom, bantu sembunyikan dulu Paint ya.
+jendela | Kamu tau kan Excel itu berat kalau dibuka semua? Tolong minimalkan Notepad dong.
+jendela | Aku lagi meeting di Discord tapi layar jadi sempit, tolong kecilin Spotify-nya.
+jendela | Bantu aku hide dulu Word biar aku bisa fokus ke Zoom sekarang.
+jendela | Layar laptop udah penuh sama Paint, tolong minimize aja ya.
+jendela | Kamu tau kan Excel itu berat kalau dibuka semua? Tolong sembunyikan Notepad dong.
+jendela | Halo bro, udah tutup Zoom ya?
+jendela | Woi kak, tolong matin Word dong.
+jendela | Ayo, close Discord dulu biar tenang.
+jendela | Siap, Paint udah di-close juga kan?
+jendela | Oke, Notepad sudah ditutup ya?
+jendela | Yah, Excel ini mau di-tutup dulu dong.
+jendela | Halo, Spotify udah tutup atau belum?
+jendela | Coba, Chrome di-close dulu ya bro.
+hp | Halo, tolong kasih tau nama app apa yang paling depan di layar HP aku sekarang?
+hp | Siapa sih aplikasi yang lagi aktif di depan hape ini?
+hp | Liat dulu nama app apa yang paling atas di layar Android aku ya.
+hp | Ayo cek, app mana yang paling depan di laptop aku sekarang?
+hp | Tolong sebutin nama aplikasi apa yang paling depan di layar HP aku.
+hp | Hah, mau tau app apa yang paling depan di layar hape aku ini?
+hp | Cek dulu, nama app apa yang paling depan di layar Android aku?
+hp | Siapa sih aplikasi yang paling depan di layar laptop aku sekarang?
+hp | Halo bro, bisa kasih tau aku list aplikasi apa aja yang udah terinstall di HP aku?
+hp | Cek dulu daftar program yang ada di laptop gue ya, jangan lupa sebutin nama perangkatnya.
+hp | Spill dong semua aplikasi yang udah terpasang di hape kamu, mau lihat list-nya.
+hp | Buatku cek list aplikasi apa saja yang sudah terinstal di ponsel ini, tolong kasih tau.
+hp | Kasih aku daftar program yang ada di laptop gue ya, jangan lupa sebutin nama perangkatnya.
+hp | Cek dulu semua aplikasi yang udah terpasang di HP aku, buat aku lihat list-nya.
+hp | Spill aja list aplikasi apa aja yang udah terinstall di hape kamu, tolong kasih tau.
+hp | Buatku cek daftar program yang ada di laptop ini, jangan lupa sebutin nama perangkatnya.
+obrolan | Halo bro, tolong pilih aplikasi mana yang harus ditutup dulu ya: Zoom atau Discord?
+obrolan | Aku bingung mau ngecilin Chrome atau Spotify, mana yang lebih penting?
+obrolan | Siapa yang harus di-close nih, Google Maps atau YouTube?
+obrolan | Bantu aku putuskan antara Notion atau Excel yang harus ditutup.
+obrolan | Pilih satu aja dong, Telegram atau WhatsApp yang harus dikurangi?
+obrolan | Tolong kasih tau ya, aplikasi mana yang harus ditutup: Figma atau Slack?
+obrolan | Aku butuh bantuan buat pilih antara VS Code atau Sublime Text yang harus dikecilin.
+obrolan | Siapa yang harus ditutup nih, Spotify atau Netflix?
+obrolan | Eh bro, tap tombol yang tadi di pojok kanan bawah ya.
+obrolan | Ayo tekan tombol yang ada di tengah layar HP kamu sekarang.
+obrolan | Coba klik tombol yang paling atas di bagian bawah ponsel itu dong.
+obrolan | Tolong tap tombol yang sedang menyala di pojok kiri HP aku.
+obrolan | Klik aja tombol yang ada di sana, jangan lupa di HP-ku ya.
+obrolan | Tap dulu tombol yang tadi aku tunjuk di layar ponsel ini.
+obrolan | Ayo tekan tombol yang ada di tengah-tengah HP kamu sekarang.
+obrolan | Coba klik tombol yang paling bawah di pojok kanan ponsel itu dong.
+obrolan | Gak usah buka Notepad lagi, aku udah selesai ngetik.
+obrolan | Batalin dulu Zoom-nya, aku gak mau rapat sekarang.
+obrolan | Jangan jalankan Spotify, musik ini bikin pusing.
+obrolan | Gak jadi ya kalau kamu buka Google Maps, aku butuh fokus.
+obrolan | Gak usah start Chrome, tabnya terlalu banyak dan berat.
+obrolan | Batalin aplikasi Discord, kita gak perlu chat di sana.
+obrolan | Jangan buka Excel lagi, file-nya udah tersimpan aman.
+obrolan | Gak jadi ya kalau kamu jalankan Photoshop, aku cuma mau edit foto simpel.
+obrolan | Halo bro, bisa kasih tau cara tutup aplikasi Chrome biar gak numpuk?
+obrolan | Ayo ajarin aku cara minimize semua jendela di laptop dong.
+obrolan | Gue butuh tutorial cara menutup aplikasi yang lagi jalan ya.
+obrolan | Bisa kasih link tutorial cara minimalkan semua window di laptop?
+obrolan | Coba jelaskan cara menutup aplikasi apa aja di laptopnya.
+obrolan | Halo, mau tau cara tutup semua program yang terbuka di sini.
+obrolan | Ayo aku belajar cara minimize jendela aplikasi di laptop dong.
+obrolan | Gue butuh tutorial cara menutup semua aplikasi yang lagi jalan ya.

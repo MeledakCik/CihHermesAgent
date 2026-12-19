@@ -1,4 +1,5 @@
 const test=require('node:test')
+require('./test-live-access.cjs')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const device=require('../electron/device-context.cjs')
@@ -54,7 +55,7 @@ function pc(open){
     ask:async()=>true,link:q=>({close(){},inspect:async()=>{
       if(q.action==='apps')return {apps:open}
       assert.equal(q.action,'look')
-      return {handle:'2',title:'Notepad',host:'',text:'hello',items:[]}
+      return {handle:'2',title:'Notepad',host:'',text:'hello',items:[{key:'a',label:'New',kind:'tombol'}]}
     }})}}
 }
 test('preflight inspects windows once for matching, asks on conflicts and keeps unrelated inventory local',async()=>{
@@ -73,6 +74,87 @@ test('preflight inspects windows once for matching, asks on conflicts and keeps 
   }})
   assert.equal(calls,1)
   assert.match(single.events[0],/Memeriksa aplikasi/)
+})
+test('requests with reasons preserve targets and never turn a guide or cancellation into a click',()=>{
+  for(const [text,app,op] of [
+    ['Eits, minimalkan dulu steam-nya ya, lagi main game tapi harus kerja sebentar','steam','confirmMinimize'],
+    ['Tolong sembunyikan Word yang tadi baru dibuka, aku butuh ruang layar buat Spotify','word','confirmMinimize'],
+    ['ayo close Discord dulu nanti kita lanjut lagi','discord','confirmClose'],
+    ['bisa tolong close Notepad ya udah ketik semua','notepad','confirmClose'],
+    ['halo kak, bisa close Zoom ya meetingnya selesai','zoom','confirmClose']
+  ]){
+    const action=windows.windowIntent(casual(text))
+    assert.equal(action?.op,op,text)
+    assert.equal(action.app.toLowerCase(),app)
+    assert.ok(windows.windowReply(action))
+    assert.equal(route(text).got,'jendela')
+  }
+  for(const text of ['Gimana cara kecilin Discord biar gak ribet lihat notif terus?', 'Gimana cara close Chrome biar gak ribet?', 'Eits, jangan tutup Chrome','Yah, batalin tutup Zoom','Close Zoom atau Word?','tap yang itu di HP']){
+    assert.equal(route(text).got,'obrolan',text)
+    assert.equal(windows.windowIntent(casual(text)),null,text)
+  }
+  for(const text of ['siapin dong info app mana yang paling depan di HP gue sekarang','apa sih nama app yang terbuka di layar utama HP ini?']){
+    assert.equal(phone.goal(casual(text))?.status,true,text)
+    assert.equal(device.inventoryIntent(text),null)
+  }
+  for(const text of ['Show me the installed apps on my phone please','Cek dulu list app apa aja yang udah di-HP aku?']){
+    assert.deepEqual(device.inventoryIntent(casual(text)),{device:'phone',open:false})
+  }
+  const said=casual('Yah bro, kasih tau aku nama aplikasi apa yang terbuka utama di HP ya?')
+  assert.equal(phone.goal(said)?.status,true)
+  assert.equal(device.inventoryIntent(said),null)
+})
+test('unchanged windows end a repeated inspection loop without switching providers',async()=>{
+  const {ctx,events}=pc(['Notepad'])
+  let calls=0
+  const lane=async({use})=>{
+    calls++
+    assert.match(await use('komputer.lihat',{app:'Notepad'}),/masih sama/)
+    await use('komputer.lihat',{app:'Notepad'})
+    assert.fail('stagnant loop continued')
+  }
+  await assert.rejects(windows.run({ctx,task:'baca isi di Notepad',models:[{provider:'local'},{provider:'other'}],lane}),
+    err=>err.fatal&&/tidak berubah/.test(err.message))
+  assert.equal(calls,1)
+  assert.ok(events.some(e=>/Remote berhenti/.test(e)))
+})
+test('a model decision timeout stops a late tool call before it can act',async()=>{
+  const {ctx}=pc(['Notepad'])
+  ctx.decisionMs=10
+  const lane=async({use,signal})=>{
+    await new Promise(resolve=>setTimeout(resolve,40))
+    assert.ok(signal.aborted)
+    await assert.rejects(use('komputer.klik',{nomor:1}),/terlalu lama/)
+    return {text:'tidak boleh sukses'}
+  }
+  await assert.rejects(windows.run({ctx,task:'baca isi di Notepad',models:[{provider:'local'}],lane}),/terlalu lama/)
+})
+test('asking whether a window closed only lists windows and never triggers close',async()=>{
+  for(const [text,name] of [['Siap, Paint udah di-close juga kan?','Paint'],['Halo bro, udah tutup Zoom ya?','Zoom'],['Oke Notepad sudah ditutup ya?','Notepad']]){
+    const action=windows.windowIntent(casual(text))
+    assert.deepEqual(action,{op:'checkWindow',app:name})
+    assert.equal(route(text).got,'jendela')
+    for(const visible of [true,false]){
+      const calls=[]
+      const answer=await windows.windowStatus(action,{signal:signal(),link:q=>({close(){},inspect:async()=>{
+        calls.push(q.action);return {apps:visible?[name]:[name+' Plus']}
+      }})})
+      assert.match(answer,visible?/masih terbuka/:/tidak terlihat/)
+      assert.deepEqual(calls,['apps'])
+    }
+  }
+})
+test('location-only taps and choices with colons never start Windows control',()=>{
+  for(const text of ['Coba klik tombol yang paling atas di bagian bawah ponsel itu dong.','Tolong tap tombol yang sedang menyala di pojok kiri HP aku.','Ayo tekan tombol yang ada di tengah layar HP kamu sekarang.']){
+    const q=casual(text)
+    assert.equal(replyMode(q),'choosePhone',text)
+    assert.equal(windows.goal(q),null)
+    assert.equal(phone.goal(q),null)
+  }
+  for(const text of ['pilih mana yang ditutup: Zoom atau Discord?', 'Batalin aplikasi Discord, kita gak perlu chat di sana.', 'Gak jadi ya kalau kamu jalankan Photoshop, aku cuma mau edit foto simpel.'])
+    assert.equal(route(text).got,'obrolan',text)
+  assert.equal(windows.windowIntent('Layar laptop udah penuh sama Zoom, bantu sembunyikan dulu Paint ya.').app,'Paint')
+  assert.equal(windows.windowIntent('Aku lagi meeting di Discord tapi layar jadi sempit, tolong kecilin Spotify-nya.').op,'confirmMinimize')
 })
 function android(){
   const log=[]
@@ -118,7 +200,7 @@ test('successive rounds vary their language without calling a device or a provid
   const all=new Set()
   for(let i=0;i<16;i++){
     const items=drills(i)
-    assert.equal(items.length,32)
+    assert.equal(items.length,42)
     for(const {ok,text} of items){
       assert.ok(ok,text)
       assert.equal(last.has(text),false,text)
@@ -126,7 +208,7 @@ test('successive rounds vary their language without calling a device or a provid
     }
     last=new Set(items.map(row=>row.text))
   }
-  assert.equal(all.size,352)
+  assert.equal(all.size,480)
 })
 test('screen observations count safe controls and never echo contents',()=>{
   assert.equal(device.observation('Notepad',[

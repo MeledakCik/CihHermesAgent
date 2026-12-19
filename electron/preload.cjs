@@ -206,6 +206,19 @@ contextBridge.exposeInMainWorld('hermes', {
   auditAgentText: (text) => ipcRenderer.invoke('security:audit', text),
   exportTrainingData: (workspacePath) => ipcRenderer.invoke('agent:training-export', safeWorkspacePath(workspacePath)),
   clearAgentLessons: (workspacePath) => ipcRenderer.invoke('agent:lesson-clear', safeWorkspacePath(workspacePath)),
+  watchWindow: (id, callback) => {
+    if(typeof id!=='string'||typeof callback!=='function')throw Error('Pratinjau tidak valid.')
+    const ready=(_,task)=>{if(task===id)ipcRenderer.send('chat:preview-watch',id,true)}
+    const frame=(_,task,data)=>{if(task===id)callback(data)}
+    ipcRenderer.on('chat:preview-ready',ready)
+    ipcRenderer.on('chat:preview-frame',frame)
+    ipcRenderer.send('chat:preview-watch',id,true)
+    return ()=>{
+      ipcRenderer.removeListener('chat:preview-ready',ready)
+      ipcRenderer.removeListener('chat:preview-frame',frame)
+      ipcRenderer.send('chat:preview-watch',id,false)
+    }
+  },
   onChatEvent: (callback) => {
     if (typeof callback !== 'function') throw new Error('Callback chat tidak valid.')
     const listener = (_, event) => callback(event)

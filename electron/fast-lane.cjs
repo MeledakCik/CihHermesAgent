@@ -61,7 +61,7 @@ async function* events(body){
   }
 }
 // Streams one answer. When the provider stops at its length limit, the same answer is continued.
-async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},meter,base,request=fetch,idle=45000}){
+async function ask({provider,key,model,prompt,format,effort='',signal,onText=()=>{},meter,base,request=fetch,idle=45000}){
   const source=base?{base}:sources[provider]
   let text=''
   for(let round=0;round<3;round++){
@@ -75,7 +75,7 @@ async function ask({provider,key,model,prompt,effort='',signal,onText=()=>{},met
     alive()
     try{
       const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
-        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true,...counted(provider),...(effort?{reasoning_effort:effort}:{})})})
+        headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({model,messages,stream:true,...(provider==='local'&&format?{response_format:format}:{}),...counted(provider),...(effort?{reasoning_effort:effort}:{})})})
       if(!response.ok)throw Error('HTTP '+response.status+' '+(await response.text().catch(()=>'')).slice(0,600))
       for await(const row of events(response.body)){
         alive()

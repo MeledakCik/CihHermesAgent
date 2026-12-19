@@ -6,7 +6,7 @@ const glyphs={
   desktop:'M4 3l16 7-7 3-3 7zM13 13l7 7',
   observe:'M3 5h18v12H3zM8 21h8M12 17v4'
 }
-const applications=new Map([['chrome','Chrome'],['code','Visual Studio Code'],['notepad','Notepad'],['winword','Word'],['excel','Excel'],['calculatorapp','Kalkulator'],['msedge','Edge']])
+const applications=new Map([['chrome','Chrome'],['code','Visual Studio Code'],['notepad','Notepad'],['winword','Word'],['powerpnt','PowerPoint'],['excel','Excel'],['calculatorapp','Kalkulator'],['msedge','Edge']])
 let current,start
 function tick(){
   if(!start)return
@@ -23,8 +23,9 @@ ipcRenderer.on('indicator:state',(_,state)=>{
   document.getElementById('heading').textContent=state.visual?'Cik Hermes sedang remote':'Cik Hermes · '+mode
   document.getElementById('mode').textContent=state.visual&&(app||['browser','practice'].includes(state.kind))?mode:''
   const label=document.getElementById('activity')
-  const suffix=app&&[' di ',' jendela ',' '].map(prefix=>prefix+app).find(text=>state.label.endsWith(text))
-  label.textContent=suffix?state.label.slice(0,-suffix.length):state.label
+  const activity=app&&state.label.startsWith(app+' · ')?state.label.slice(app.length+3):state.label
+  const suffix=app&&[' di ',' jendela ',' '].map(prefix=>prefix+app).find(text=>activity.endsWith(text))
+  label.textContent=suffix?activity.slice(0,-suffix.length):activity
   label.title=state.label
   const pause=document.getElementById('pause')
   pause.hidden=!state.pausable

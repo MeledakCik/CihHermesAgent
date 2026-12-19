@@ -48,20 +48,20 @@ async function check(query,expected){
 }
 async function main(){
   const {replyMode}=fromApp('reply-mode')
-  for(const query of ['di HP, ketuk yang tadi muncul dong','klik tombol yang itu di ponselku','di hape pencet yang di sana dong']){
+  for(const query of ['di HP, ketuk yang tadi muncul dong','klik tombol yang itu di ponselku','di hape pencet yang di sana dong','Eits, di HP ketuk tombol yang barusan','Pilih aplikasi yang tadi di ponsel dong','di HP tap Kalender atau Galeri']){
     assert.equal(replyMode(query),'choosePhone',query)
     assert.equal(phone.goal(query),null,query)
   }
   const adb=createStandin({speed:0.015,overlay:false})
   assert.equal(adb.file,'standin')
   adb.phone.app='com.transsion.deskclock'
-  const task='apakah ada aplikasi tertentu yang sedang aktif di hape?'
+  const task='Yah bro, kasih tau aku nama aplikasi apa yang terbuka utama di HP ya?'
   assert.equal(phone.goal(task)?.status,true)
   const result=await phone.screenStatus({task,adb,signal:abort,ask:async card=>card.kind==='phone'})
   assert.match(result,/aktif di HP/i)
   assert.deepEqual(adb.sent,[])
   console.log('PASS: unclear targets ask first, status is read-only.')
-  await check('buka jam di HP, terus ketuk tab Stopwatch dong','Stopwatch')
-  await check('tolong buka jam di HP lalu pilih tab Alarm aja','Alarm')
+  await check('tolong di hape buka Jam lalu ketuk tab Stopwatch ya','Stopwatch')
+  await check('buka Jam di ponsel terus pilih tab Alarm dong','Alarm')
 }
 app.whenReady().then(main).then(()=>0,e=>{console.error(e.message.slice(0,260));return 1}).then(code=>{brain.stop();app.exit(code)})

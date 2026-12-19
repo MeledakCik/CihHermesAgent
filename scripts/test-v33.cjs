@@ -65,7 +65,7 @@ test('a brief typed while the agent works reaches it after its next step',async(
 test('main keeps one computer-use task on the desktop at a time and wires briefs to every agent',()=>{
   const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/main.cjs'),'utf8')
   assert.match(main,/const release=await desktopTurn\(controller\.signal/)
-  assert.match(main,/\}finally\{release\(\);await book\(\)\}/)
+  assert.match(main,/\}finally\{preview\?\.close\(\);release\(\);await book\(\)\}/)
   assert.equal((main.match(/ctx:\{steer,/g)||[]).length,3)
   assert.match(main,/ipcMain\.handle\('chat:steer'/)
   for(const f of ['computer-agent','phone-agent','web-agent'])assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname,'../electron/'+f+'.cjs'),'utf8'),/ctx\.steer\?\.\(\)/,f)

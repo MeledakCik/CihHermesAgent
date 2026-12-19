@@ -1,5 +1,5 @@
 import { AccountSessions } from './AccountSessions'
-import {PhoneLive} from './PhoneLive'
+import {RemotePreview} from './RemotePreview'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -76,7 +76,7 @@ function applyRunEvent(list:Message[],event:HermesChatEvent):Message[]{
   const edit=(fn:(m:Message)=>Message)=>list.map(m=>m.id===event.id?fn(m):m)
   switch(event.type){
     case 'trace':return edit(m=>{const rows=m.trace||[];return {...m,trace:rows.some(r=>r.id===event.data.id)?rows.map(r=>r.id===event.data.id?event.data:r):[...rows,event.data].slice(-40)}})
-    case 'phone-frame':return edit(m=>({...m,phoneFrame:event.data}))
+    case 'phone-frame':return list
     case 'image':return edit(m=>({...m,images:[...(m.images||[]).filter(i=>i.file!==event.data.file),event.data].slice(-6)}))
     case 'plan':return edit(m=>({...m,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}))
     case 'provider':return edit(m=>({...m,provider:event.text}))
@@ -94,6 +94,12 @@ type BackgroundRun={session:string;workspacePath:string;messages:Message[];opera
 
 const providerOrder: ProviderKey[] = ['codex', 'copilot', 'hermes']
 const providerLabels: Record<ProviderKey, string> = { codex: 'Codex CLI', copilot: 'GitHub Copilot', hermes: 'Hermes Agent' }
+const accessModes = [
+  { value:'plan', label:'Rencana', description:'Baca proyek dan susun langkah.' },
+  { value:'agent', label:'Agent', description:'Tinjau izin sebelum tindakan di perangkat.' },
+  { value:'full', label:'Akses penuh', description:'Otomatis untuk tugas lokal rutin di proyek ini. Aksi sensitif tetap ditanyakan.' },
+] as const
+const accessIcons = {plan:Search,agent:Bot,full:ShieldCheck}
 const hermesModelLabels: Record<HermesSettings['hermesProvider'], string> = {
   default: 'Hermes · model default', nous: 'Nous Portal · satu langganan', 'openai-codex': 'Codex · ChatGPT',
   anthropic: 'Claude', gemini: 'Gemini', deepseek: 'DeepSeek', custom: 'Endpoint khusus',
@@ -194,7 +200,7 @@ function ChatDigest({ messages }: {messages: Message[]}) {
   </details>
 }
 
-function ProgressPanel({messages,active,onClose}:{messages:Message[];active:string|null;onClose:()=>void}) {
+function ProgressPanel({messages,active,onClose,onStop}:{messages:Message[];active:string|null;onClose:()=>void;onStop:()=>void}) {
   const taskIndex = messages.findLastIndex(message=>message.role==='user')
   const last = messages.slice(taskIndex<0 ? 0 : taskIndex+1).findLast(message=>message.role==='assistant')
   const task = messages[taskIndex]
@@ -204,6 +210,7 @@ function ProgressPanel({messages,active,onClose}:{messages:Message[];active:stri
   return <aside className="progress-panel" aria-label="Progres tugas">
     <header><div className="progress-heading-icon"><Activity size={15}/></div><div><strong>Progres</strong><small>Ringkasan tugas</small></div><IconButton label="Tutup progres" onClick={onClose}><X size={15}/></IconButton></header>
     {task ? <>
+      {active&&<RemotePreview key={active} id={active} onStop={onStop} panel/>}
       <section className="progress-summary-card"><div className={`progress-orb ${active ? 'running' : last?.error ? 'review' : last?.text ? 'done' : ''}`}><span>{active ? '...' : last?.error ? '!' : last?.text ? '✓' : '—'}</span></div><div><p className="progress-state">{stateLabel}</p><h3>{task.text.slice(0,140)}</h3></div></section>
       <section className="progress-metrics"><div><b>{completedSteps}</b><span>Langkah tercatat</span></div><div><b>{last?.outputs?.length || 0}</b><span>File terubah</span></div></section>
       {last?.plan?.length?<PlanView rows={last.plan} running={!!active} paused={last.paused}/>:steps.length > 0 && <section className="progress-timeline"><b>Aktivitas terakhir</b><ol>{steps.slice(-6).map((step,i)=><li key={i}><span>{i+1}</span><p>{step}</p></li>)}</ol></section>}
@@ -432,6 +439,7 @@ function App() {
       if(session)setQueued(q=>[...q,...event.data.map(text=>({id:crypto.randomUUID(),session,text}))])
       return
     }
+    if(event.type==='phone-frame')return
     const run = event.id !== activeChatRef.current ? background.current.get(event.id) : undefined
     if (run) {
       if (event.type === 'operation') {
@@ -455,7 +463,6 @@ function App() {
       }))
       return
     }
-    if(event.type==='phone-frame'){setMessages(current=>current.map(message=>message.id===event.id?{...message,phoneFrame:event.data}:message));return}
     if(event.type==='image'){const picture=event.data;setMessages(current=>current.map(message=>message.id===event.id?{...message,images:[...(message.images||[]).filter(i=>i.file!==picture.file),picture].slice(-6)}:message));return}
     if(event.type==='plan'){
       setMessages(current=>current.map(message=>message.id===event.id?{...message,plan:event.data.rows,paused:event.data.paused,hint:event.data.hint,partial:event.data.partial}:message))
@@ -891,10 +898,11 @@ function App() {
               if(taken)setMessages(current=>[...current,{id:crypto.randomUUID(),role:'user',text}])
               else setQueued(q=>[...q,{id:crypto.randomUUID(),session,text}])})}}
           onUnqueue={id=>setQueued(q=>q.filter(x=>x.id!==id))}
+          progressOpen={progressOpen}
           onCancel={cancel}
           onPage={setPage}
           onPersist={persist}
-        />{panelOpen && !privateDraft && <WorkspacePanel covered={!!ui.tab&&!operation} reveal={revealPage} path={settings.workspacePath} key={settings.workspacePath} folder={folderLabel(settings.workspacePath)} onClose={()=>setPanelOpen(false)} onTraining={()=>{showTraining(true);setPage('settings')}}/>}{progressOpen && <ProgressPanel messages={messages} active={activeChat} onClose={()=>setProgressOpen(false)}/>}</div>}
+        />{panelOpen && !privateDraft && <WorkspacePanel covered={!!ui.tab&&!operation} reveal={revealPage} path={settings.workspacePath} key={settings.workspacePath} folder={folderLabel(settings.workspacePath)} onClose={()=>setPanelOpen(false)} onTraining={()=>{showTraining(true);setPage('settings')}}/>}{progressOpen && <ProgressPanel messages={messages} active={activeChat} onStop={cancel} onClose={()=>setProgressOpen(false)}/>}</div>}
         {page === 'skills' && <SkillsPage skills={skills} selected={settings.selectedSkill} onSelect={(selectedSkill) => persist({ selectedSkill })} onSettings={() => setPage('settings')} onRefresh={refreshProviders} />}
         {page === 'mcp' && <McpPage
           servers={settings.mcpServers}
@@ -932,6 +940,7 @@ function App() {
 }
 
 function ChatPage(props: {
+  progressOpen: boolean
   onPreviousChat?:()=>void
   settings: HermesSettings
   skills: HermesSkill[]
@@ -1115,7 +1124,7 @@ function ChatPage(props: {
                 <button type="button" className="chat-image" title="Buka gambar" onClick={()=>void window.hermes.openImage(picture.file)}><img src={picture.src} alt="Gambar buatan Cik Hermes"/></button>
                 <figcaption><span title={picture.file}>{picture.file.split(/[\\/]/).pop()}</span><button type="button" onClick={()=>void window.hermes.openImage(picture.file,true)}>Lihat di folder</button></figcaption>
               </figure>)}</div>}
-              {message.phoneFrame&&<PhoneLive frame={message.phoneFrame} running={activeChat===message.id} onStop={props.onCancel}/>}
+              {activeChat===message.id&&!props.progressOpen&&<RemotePreview key={message.id} id={message.id} onStop={props.onCancel}/>}
               {!!message.plan?.length&&<PlanView rows={message.plan} id={message.id} running={activeChat===message.id} paused={message.paused} hint={message.hint}/>}
               {!!message.plan?.length&&message.partial&&<details className="plan-results" open={activeChat!==message.id}>
                 <summary>Hasil langkah yang selesai</summary>
@@ -1157,7 +1166,7 @@ function ChatPage(props: {
               <ModelMenu settings={settings} providers={providers} codexModels={props.codexModels} localModels={props.localModels} modelCatalog={props.modelCatalog} onPersist={props.onPersist} configure={()=>props.onPage("settings")}/>
               <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>
               <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Bicara · dikenali di PC ini dengan Whisper" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={()=>void toggleDictation()} disabled={Boolean(activeChat)}><Mic size={15} /></button>
-              <button className={`mode-pill ${settings.mode === 'agent' ? 'agent-mode' : ''}`} title={settings.mode === 'agent' ? 'Izinkan perubahan workspace sesuai tugas' : 'File workspace tetap hanya-baca; browser dan desktop tersedia untuk tugas yang diminta'} onClick={() => props.onPersist({ mode: settings.mode === 'plan' ? 'agent' : 'plan' })}><span className="mode-indicator" />{settings.mode === 'agent' ? 'Agent' : 'Rencana'}<ChevronDown size={12} /></button>
+              <AppSelect className={"access-select "+settings.mode} value={settings.mode} ariaLabel="Mode kerja" icon={accessIcons[settings.mode]} options={[...accessModes]} onChange={value=>void props.onPersist({mode:value as HermesSettings["mode"]})}/>
               {activeChat&&draft.trim()&&!attachment&&<button className="send-button queue-button" onClick={sendFromComposer} aria-label="Kirim brief lanjutan" title="Kirim brief lanjutan · dibaca setelah tugas ini selesai"><ArrowUp size={19} /></button>}
               {activeChat ? <button className="send-button stop-button" onClick={props.onCancel} aria-label="Hentikan agent"><Square size={15} fill="currentColor" /></button> : <button className="send-button" onClick={sendFromComposer} disabled={reading||!draft.trim()} aria-label="Kirim pesan"><ArrowUp size={19} /></button>}
             </div>
@@ -1575,10 +1584,12 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     </section>
     <VoiceSettings settings={settings} onPersist={onPersist}/>
     <section className="settings-card">
-      <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Mode agent</b><p>Rencana menjaga file workspace tetap hanya-baca. Browser dan desktop tetap tersedia untuk tugas yang Anda minta.</p></div></div>
-      <div className="mode-choice-row">
-        <button className={settings.mode === 'plan' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'plan' })}><Search size={16} /><span><b>Rencana</b><small>Baca workspace; browser untuk tugas yang diminta</small></span>{settings.mode === 'plan' && <Check size={15} />}</button>
-        <button className={settings.mode === 'agent' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'agent' })}><Bot size={16} /><span><b>Agent</b><small>Tools lokal dan browser</small></span>{settings.mode === 'agent' && <Check size={15} />}</button>
+      <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17}/></div><div><b>Mode kerja</b><p>Saat berganti proyek, Akses penuh kembali ke Agent.</p></div></div>
+      <div className="mode-choice-row access-choices">
+        {accessModes.map(({value,label,description})=>{
+          const Icon=accessIcons[value]
+          return <button key={value} className={settings.mode===value?'mode-choice active':'mode-choice'} aria-pressed={settings.mode===value} onClick={()=>onPersist({mode:value})}><Icon size={16}/><span><b>{label}</b><small>{description}</small></span>{settings.mode===value&&<Check size={15}/>}</button>
+        })}
       </div>
     </section>
     <AppHealth/>

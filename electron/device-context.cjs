@@ -5,6 +5,8 @@ const windows=/\b(?:laptop|pc|komputer|windows)(?:ku|nya)?\b/i
 function inventoryIntent(text){
   if(typeof text!=='string'||text.length>155||/[\n\r:;/"“]/.test(text))return null
   const q=tidy(deviceQuestion(text))
+    .replace(/^(?:please )?(?:show me|list|show) (?:the |all )?installed apps on (?:my |this )?(?:phone|android)(?: please)?$/,'daftar aplikasi di hp')
+    .replace(/\b(?:udah|sudah) di-(?=hp|hape|ponsel|android)/g,'terpasang di ')
     .replace(/\bsoftware\b/g,'program')
     .replace(/^(?:bantu |tolong )?(?:buat(?:kan|in)?|beri(?:kan)?|kasih|susun(?:kan)?) (?=(?:daftar|list) (?:app|aplikasi|program)\b)/,'')
     .replace(/^(?:aku|gue|gw|saya) (?:mau|ingin|butuh|pengen) (?:cek|lihat|liat|tahu|tau)(?: dulu)? /,'')
@@ -55,7 +57,7 @@ function selectNamed(task,available){
 // Strip conversational framing only at the beginning. Never remove negation,
 // quoted instructions, or text the user wants sent or typed.
 function lead(text){
-  return text.trim().replace(/^(?:(?:hey|hai|halo|helo|hello|hi|eh|oi|duh|waduh|wih|wah|siap|man|yo|ok|oke|nah|hati-hati|guys|kakak|kak|bang|gan|bro|sis|bos|maaf|maap|maafin aku|permisi|cik ?hermes|dong|ya)[,! ]+)+/i,'')
+  return text.trim().replace(/^(?:(?:eits|yah|hey|hai|halo|helo|hello|hi|eh|oi|duh|waduh|wih|wah|siap|man|yo|ok|oke|nah|hati-hati|guys|kakak|kak|bang|gan|bro|sis|bos|maaf|maap|maafin aku|permisi|cik ?hermes|dong|ya)[,! ]+)+/i,'')
 }
 // Ask locally before selecting a device, app or UI target. Text to send,
 // type or draft is deliberately left to its own parser.
@@ -71,6 +73,14 @@ function clarifyControl(text){
   // recognize the reference after a direct control verb, never in a draft.
   if(!/\b(?:tulis\w*|ketik\w*|salin|kirim|pesan|draf\w*|contoh|cara|panduan|tutorial)\b/i.test(text)&&
      /\b(?:pencet|pilih|klik|ketuk|tap|tekan|buka)(?: (?:tombol|tab|menu|ikon|aplikasi|yang))*\s+["'“‘](?:yang )?(?:tadi|itu|ini|barusan|sebelumnya|di situ|di sana)["'”’]/i.test(text))return phone.test(text)?'choosePhone':'chooseTarget'
+  // A location without a label can never identify a phone control. Keep
+  // "tap ... di HP" out of the Windows click parser even with punctuation.
+  if(text.length<=185&&!/[\n\r"“]|\b(?:tulis\w*|ketik\w*|kirim\w*|salin|pesan|draf\w*|contoh|cara|tutorial|panduan|ajari\w*)\b/i.test(text)){
+    if(/^(?:(?:tolong|mohon|coba) )*(?:batal(?:in|kan)? (?:dulu )?(?:aplikasi|app|program)|(?:ga|gak|nggak|tidak) jadi\b.*\b(?:jalan(?:kan|in)|buka|nyalain|start))\b/.test(refusal))return 'cancelControl'
+    if(/\b(?:atau|ataupun)\b/.test(refusal)&&/\b(?:ditutup|di[ -]?close|dikecilkan|dikecilin|diminimalkan|di[ -]?minimi[sz]e)\b/.test(refusal))return phone.test(text)?'choosePhone':'chooseTarget'
+    if(phone.test(text)&&/\b(?:klik|ketuk|tap|pencet|tekan|pilih)(?: (?:aja|dulu|saja))? (?:tombol|menu|tab|ikon|simbol)(?: (?:yg|yang|di|ada|sebelah|paling|sedang|lagi|bagian|menyala|nyala|layar|pojok|sudut))* (?:atas|bawah|kiri|kanan|tengah|samping)\b/.test(refusal))
+      return windows.test(text)?'chooseSurface':'choosePhone'
+  }
   if(text.length>185||/[\r\n:"“]/.test(text))return ''
   if(phone.test(text)&&/^(?:(?:tolong|bantu|coba|mohon|please|bisa|kamu)[, ]+)*(?:klik|pilih|pencet|tekan|tap|ketuk)\b/i.test(lead(text))&&
      /\b(?:yg|yang) (?:tadi|barusan|itu|ini|di sana|di situ)\b/i.test(text))return 'choosePhone'
@@ -108,7 +118,11 @@ function deviceQuestion(text){
     .replace(/^(?:apakah )?(?:(?:bisa|boleh|tolong|mohon) )*(?:sebutkan|tunjukkan|minta info|beri tahu) /,'')
     .replace(/\b(hp|laptop|pc|komputer|ponsel|hape)-(ku|nya)\b/g,'$1$2')
     .replace(/^(?:gimana(?: sih)? |(?:aku |gue |gw |saya )?mau (?:liat|lihat|tau|tahu) )(?=(?:list|daftar|semua|aplikasi|app|program)\b)/,'')
-    .replace(/^(?:benerin|bantu|cek) dong, (?=kasih (?:tau|tahu|lihat) )/,'')
+    .replace(/^(?:hah|eh|wah)[, ]+/,'')
+    .replace(/^(?:spill|tunjukin|tampilin)(?: aja| dong)? (?=(?:list|daftar) )/,'')
+    .replace(/\b(?:hp|hape|ponsel|android) (?:kamu|aku ini|gue ini|saya ini)\b/g,'hp')
+    .replace(/^(?:siapin|siapkan|kasih|beri)(?: dong)? info (?:soal |tentang )?(?=(?:nama )?(?:app|aplikasi) (?:apa|mana|yang)\b)/,'')
+    .replace(/^(?:benerin|bantu|cek)(?: dong)?, (?=kasih (?:tau|tahu|lihat) )/,'')
     .replace(/^(?:benerin|siapin|susun|buatin) (?:aja |dulu )?(?=daftar (?:aplikasi|app|program)\b)/,'')
     .replace(/,? (?:tolong )?(?:tunjukkan|tunjukin|tampilin|tampilkan|lihatkan|liatin)(?: ya| dong)?$/,'')
     .replace(/^(?:tuh|itu) aja (?=(?:semua|aplikasi|app|program)\b)/,'')
@@ -127,7 +141,8 @@ function deviceQuestion(text){
 }
 // "Semua" can refer to saved documents rather than all windows.
 function windowClause(text){
-  return text.replace(/, (?:file|dokumen|data|tugas)(?:nya| nya)? (?:sudah|udah) (?:di)?(?:simpan|save|beres|selesai) semua$/i,'')
+  return text.replace(/ (?:ya |dong )?(?:udah|sudah) (?:selesai )?(?:ngetik|ketik|diketik|ditulis) semua$/i,', selesai mengetik')
+    .replace(/, (?:file|dokumen|data|tugas)(?:nya| nya)? (?:sudah|udah) (?:di)?(?:simpan|save|beres|selesai) semua$/i,'')
 }
 // A reason can mention another application. Strip only recognizable context,
 // never a second command, a denial or an exception.
@@ -135,6 +150,7 @@ function actionPhrase(text){
   if(typeof text!=='string'||text.length>175||/[\r\n:;/"“]/.test(text))return text
   let q=windowClause(lead(text).replace(/[.?!]+$/,'').replace(/\s+/g,' '))
     .replace(/^(?:(?:min|admin|ayo|yuk|pls|plis|sob|gan)[, ]+)+/i,'')
+    .replace(/^(?:ai|woi|woy)[, ]+/i,'')
     .replace(/^(?:gue|aku|saya|gw) (?:lagi|sedang) (?:meeting|presentasi|rapat|belajar|kerja), /i,'')
     .replace(/ (?:ini|ya|dong|dulu) (?=(?:lagu|musik|permainan|game|chat|pekerjaan|file|dokumen|tugas)(?:nya| nya)? (?:udah|sudah|makin|terlalu) )/i,', ')
     .replace(/^(?:sudah|udah) (?:dicoba|coba)(?: tapi)? (?:belum|gak|ga|nggak) (?:bisa|berhasil|jalan),? (?=(?:tolong|coba|bantu) )/i,'')
@@ -144,7 +160,8 @@ function actionPhrase(text){
     .replace(/,? (?:tolong(?: bantu(?:in)?)?|makasih|terima kasih)$/i,'')
     .replace(/, (?:sudah|udah) (?:capek|selesai|beres) (?:ngetik|kerja|belajar|nonton|dengerin|baca|main)$/i,'')
     .replace(/, nanti (?:aku|saya|gue|gw) buka lagi(?: kalau (?:udah|sudah) selesai)?$/i,'')
-    .replace(/^minimin /i,'minimize ')
+    .replace(/^(close|tutup|kecilin|kecilkan|minimi[sz]e|minimalkan|sembunyikan) (?:dulu|aja) /i,'$1 ')
+    .replace(/^(?:minimin|hide)(?: dulu| aja)? /i,'minimize ')
     .replace(/ (?:dong|ya|dulu) (?=(?:aku|gue|gw|saya) (?:lagi|sedang) )/i,', ')
   const m=/^([^,]+?)(?:, | (?:biar|supaya|soalnya|karena) )([^,]{2,80})$/i.exec(q)
   if(m){

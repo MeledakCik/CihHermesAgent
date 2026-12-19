@@ -13,8 +13,8 @@ const {spawnSync}=require('node:child_process')
 const {read,route,judge}=require('./exercise-understanding.cjs')
 
 const quick=process.argv.includes('--quick')
-// qwen41 through qwen50 are now development regressions. Reserve a fresh set for the next blind test.
-const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model','bahasa','qwen41','qwen42','qwen43','qwen44','qwen45','qwen46','qwen47','qwen48','qwen49','qwen50']
+// qwen52 and qwen53 were scored blind before safety fixes. Use a fresh set next time.
+const sets=['practice','practice2','exam','release','fresh','fresh2','fresh3','fresh4','model','bahasa','qwen41','qwen42','qwen43','qwen44','qwen45','qwen46','qwen47','qwen48','qwen49','qwen50','qwen51','qwen52','qwen53']
 const gated=['exam','release','fresh2','fresh4','noise']
 
 // Changes a person makes while typing fast. Each keeps the meaning, so the route must stay the same.

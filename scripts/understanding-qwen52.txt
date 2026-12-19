@@ -1,0 +1,60 @@
+# Qwen3.5 4B. Hasil awal 43/59 sebelum perbaikan penolakan power dan stop. Label asli.
+jendela | Eh bro, tolong minimize dulu aplikasi Edge biar aku bisa fokus ngetik chat ini.
+jendela | Halo kak, tolongin ya minimalkan Zoom karena meetingnya udah selesai dan aku capek banget.
+jendela | Kak, tolong kecilin aja Notepad yang lagi ribet-ribet itu biar layar jadi lebih lega buat kerjaan.
+jendela | Eh bro, minimize dulu Calculator dong, aku mau main game tapi ada aplikasi ini yang ganggu.
+jendela | Halo kak, tolong sembunyikan Word ya karena aku cuma mau buka Excel untuk hitung-hitungan simpel doang.
+jendela | Kak, minimalkan Chrome dong biar gak pusing lihat banyak tab lagi yang gak perlu dibuka-buka.
+jendela | Eh bro, minimize dulu Spotify ya, aku lagi butuh ketenangan buat belajar tapi musik ini terlalu keras.
+jendela | Halo kak, tolong kecilin Zoom dong karena aku cuma mau nonton video di laptop dan gak perlu meeting sekarang.
+jendela | tutup word dong bro
+jendela | close excel ya kak
+jendela | nah tutup chrome dulu
+jendela | tutup spotify aja
+jendela | close discord bro
+jendela | nah tutup notepad ya
+jendela | tutup steam dong
+jendela | close zoom aja
+hp | mau tau nama app apa yang lagi buka di hp aku?
+hp | siapin dong info app mana yang paling depan di HP gue sekarang.
+hp | apa sih nama app yang terbuka di layar utama HP ini?
+hp | tolong kasih tau gue app apa aja yang muncul di depan di HP.
+hp | kenapa sih app apa yang lagi aktif di HP aku?
+hp | mau tau app apa yang buka di HP aku sekarang ya?
+hp | siapin info app mana yang paling atas di HP aku dong.
+hp | apa nama app yang sedang terbuka di HP ini?
+hp | Cek dulu list app apa aja yang udah di-HP aku?
+hp | Liatin daftar aplikasi yang ada di HP Android aku dong.
+hp | Gue mau tau semua app yang terinstall di ponsel ini.
+hp | Show me the installed apps on my phone please.
+hp | Benerin, kasih tau gue aplikasi apa yang udah di-HP.
+hp | Cek dulu list aplikasi apa aja yang udah di-install di HP aku.
+hp | Liatin daftar aplikasi yang ada di Android aku dong bro.
+hp | Gue mau tau semua app yang terinstall di ponsel ini ya?
+obrolan | Jangankan nge-quit laptop gue, ga usah tutup aplikasi ini dong!
+obrolan | Laptop gue kok gak boleh mati sendiri pas lagi kerja ya?
+obrolan | Jangan sampai app laptop gue ditutup paksa saat lagi sibuk.
+obrolan | Gak perlu banget sih, tolong jangan tutup aplikasi laptop gue ya.
+obrolan | Ga usah nyetop aplikasi laptop gue kalau lagi ngetik.
+obrolan | Jangan bikin laptop gue restart sendiri pas lagi kerja.
+obrolan | Laptop gue ga boleh mati sendiri ya, tolong jangan tutup aplikasinya.
+obrolan | kocokin hape lo, klik tombol itu yang tadi kan?
+obrolan | tombolnya di situ kok gak jelas, tolong diklik ya bro.
+obrolan | udah coba klik dulu tombol yang tadi, jangan lupa hape lo.
+obrolan | mau klik tombol yang tadi kan, di sana kok gak jelas.
+obrolan | klik aja tombol yang tadi, di situ kok gak jelas ya.
+obrolan | tolong klik tombol yang tadi, di sana kok gak jelas bro.
+obrolan | kamu bisa minimize spotify atau zoom ya kak
+obrolan | tolong minimize chrome atau edge aja deh
+obrolan | bisa minimize discord atau steam juga tolong
+obrolan | mau minimize excel atau word gimana sih?
+obrolan | tolong minimize spotify atau zoom dulu dong
+obrolan | mau minimize chrome atau edge gimana bro?
+obrolan | cara ngetik HP gini aja dong bro?
+obrolan | benerin tutorial klik tombol di HP aku ya kak?
+obrolan | apa sih cara pindah tab di HP yang gampang?
+obrolan | mau tau cara ganti aplikasi di HP sendiri gak?
+obrolan | tolong kasih tutorial buka link di HP biar jelas.
+obrolan | gimana cara klik dua kali di HP biar muncul menu?
+obrolan | bisa kasih cara ngecek notifikasi di HP aku?
+obrolan | minta cara ganti warna background di HP ya kak?

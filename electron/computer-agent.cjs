@@ -493,7 +493,7 @@ function pendingSize(history){
     if(user?.role!=='user'||typeof user.text!=='string'||answer?.role!=='assistant'||answer.text!==question)return null
     const prior=casual(user.text)
     if(vagueChoice.test(tidy(prior.replace(/[.!?]+$/,''))))continue
-    const task=sizeRequest(prior)||spokenSize(device.actionPhrase(prior))
+    const task=sizeRequest(prior)||spokenSize(device.actionPhrase(prior))||appFirstWindow(device.actionPhrase(prior))
     return task?.op==='clarifySize'&&windowReply(task)===question.trim()?task:null
   }
   return null
@@ -501,9 +501,25 @@ function pendingSize(history){
 // A known app followed by an unfamiliar explanation is a question, never
 // permission to close or minimize. Match the entire app, not an arbitrary prefix.
 const contextualWindow=new RegExp('^(?:cek |coba )?(close|tutup|minimi[sz]e|minimalkan|kecilkan|kecilin) '+target+
-  '(?: ini)?(?: aja| dulu| dong| ya| saja)*(?:, | (?:biar|supaya|soalnya|karena|udah|sudah|aku|gue|gw|saya) )(.{3,95})$','iu')
+  '(?: ini)?(?: aja| dulu| dong| ya| saja| bro| kak| bang| deh)*(?:, | (?:biar|supaya|soalnya|karena|udah|sudah|aku|gue|gw|saya) )(.{3,95})$','iu')
+// An app name can come first. Only the first complete name is eligible.
+const appFirstCommand=new RegExp('^'+target+'(?:nya| ini| itu)?,? (?:tolong |coba |mohon |bantu )?(?:di[ -]?)?(minimi[sz]e|minimalkan|kecilin|kecilkan|sembunyikan|close|tutup)(?: aja| saja| dulu| dong| bro| kak| ya| deh)*(.*)$','iu')
+function appFirstWindow(phrase){
+  const m=appFirstCommand.exec(phrase)
+  if(!m)return null
+  const [,app,verb,tail]=m
+  const close=/^(?:close|tutup)$/i.test(verb)
+  if(!tail||(!close&&/^ (?:ke|di) task ?bar$/i.test(tail)))return {op:close?'tutup':'kecilkan',app}
+  if(!/^(?:, | (?:karena|biar|supaya|soalnya|lagi|aku|gue|gw|saya) )/i.test(tail))return null
+  if(/[;:"“]|\b(?:batal\w*|jangan|jgn|tanpa|bukan|kalau|kalo|dan|sama|atau|selain|kecuali|semua|pilih|klik|kirim|hapus|ketik|tutorial|cara|tutup|close|minimi[sz]e|kecilkan|kecilin|volume|suara)\b/i.test(tail))return null
+  if(!close&&/\b(?:full ?screen|layar penuh|ukuran|zoom|tampilan)\b/i.test(tail))return {op:'clarifySize',app}
+  if(/\b(?:ga|gak|nggak|tidak|tolong)\b/i.test(tail))return null
+  return {op:close?'confirmClose':'confirmMinimize',app}
+}
 function confirmContext(phrase){
-  if(/[\n\r:;"“]|\b(?:jangan|tanpa|tidak|nggak|gak|bukan|kecuali|kalau|kalo|sebelum|dan|lalu|kirim|hapus|klik|ketik|tutorial|cara|contoh|semua|lainnya)\b/i.test(phrase))return null
+  // A negative adjective in a reason only permits a question, never an action.
+  const reason=phrase.replace(/\b(?:gak|nggak|ga|tidak) (?=(?:penting(?: lagi)?|(?:ribet|susah|repot) (?:buka|pakai)(?: lagi)?(?: nanti)?)$)/i,'')
+  if(/[\n\r:;"“]|\b(?:jangan|tanpa|tidak|nggak|gak|bukan|kecuali|kalau|kalo|sebelum|dan|lalu|kirim|hapus|klik|ketik|tutorial|cara|contoh|semua|lainnya)\b/i.test(reason))return null
   const m=contextualWindow.exec(phrase)
   if(!m||/\b(?:close|tutup|minimi[sz]e|kecilkan|kecilin|atau|sekalian)\b/i.test(m[3]))return null
   return {op:/^(?:close|tutup)$/i.test(m[1])?'confirmClose':'confirmMinimize',app:m[2]}
@@ -512,13 +528,15 @@ function windowIntent(text,history=[]){
   // “Tutup aja chrome nya, udah ga kepake”: the reason after the comma and the “nya” do not change which app.
   if(typeof text!=='string'||text.length>175||/[\r\n]/.test(text))return null
   if(/\b(?:hp|handphone|smartphone|android|ponsel|hape)(?:ku|nya)?\b/i.test(text))return null
-  if(device.clarifyControl(text)||/\b(?:lalu|kemudian|sekalian|setelah itu|habis itu|terus|sebelum|kecuali|jgn|batal(?:kan|in)?)\b/i.test(text))return null
+  if(device.clarifyControl(text)||/\b(?:lalu|kemudian|sekalian|setelah itu|habis itu|terus(?!-terusan)|sebelum|kecuali|jgn|batal(?:kan|in)?)\b/i.test(text))return null
   const phrase=device.actionPhrase(text)
     .replace(/^(minimi[sz]e|kecil(?:kan|in)|sembunyikan|tutup|close) (?:si |browser )(?=(?:google )?(?:chrome|firefox|edge|brave|opera)\b)/i,'$1 ')
     .replace(/^(?:(?:aku|gue|gw|saya) )?(?:mau |ingin |pengen )?(.+?) (?:jadi |dibikin )?kecil (?:ke|di) task ?bar$/i,'minimize $1')
   // A misspelt verb needs confirmation. Never execute a fuzzy match.
   const typo=new RegExp('^(?:minimun|minimze|minimzie) '+target+'(?: ini| itu)?(?:, (?:aku|gue|gw|saya) (?:lagi|mau) [\\p{L} -]{2,60})?$','iu').exec(phrase)
   if(typo)return {op:'confirmMinimize',app:typo[1]}
+  const named=appFirstWindow(phrase)
+  if(named)return named
   const size=spokenSize(phrase)
   if(size)return size
   const specific=device.classifyWindow(phrase)

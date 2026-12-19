@@ -87,7 +87,14 @@ async function run({win,js,until,send,delay}){
       const cancelled=await send('lagi rapat, jangan tutup aplikasi latihan form dulu')
       assert.match(cancelled,/tidak menjalankan tindakan/i)
       console.log('PASS: unclear phone target and cancelled close answered without action')
-      const minimized=await send('minimize aplikasi latihan form, aku lagi rapat di Word')
+      const point=await send('klik dulu yang tadi kan ada di situ, jangan sampai salah ya')
+      assert.match(point,/yang mana/i)
+      const shrunk=await send('Edge kecilin ya, gak butuh layar penuh sekarang')
+      assert.match(shrunk,/zoom isi.*ukuran jendela.*taskbar/i)
+      const cancelWindow=await send('Word jangan ditutup')
+      assert.match(cancelWindow,/tidak menjalankan tindakan/i)
+      console.log('PASS: withheld unnamed click, asked about size and respected a trailing refusal')
+      const minimized=await send('aplikasi latihan form minimize dulu ya, lagi fokus kerja di Word')
       assert.match(minimized,/sudah dikecilkan/i)
       console.log('PASS: local inventory, ambiguous target, minimized only practice window')
     }
@@ -99,11 +106,11 @@ async function run({win,js,until,send,delay}){
       const nextRound=await send('latihan agent')
       for(const report of [firstRound,nextRound]){
         assert.match(report,/41\/41 lulus/)
-        assert.match(report,/24\/24 lulus/)
+        assert.match(report,/32\/32 lulus/)
       }
       const round=text=>Number(/putaran (\d+)/.exec(text)?.[1])
       assert.equal(round(nextRound),round(firstRound)+1)
-      console.log('PASS: two practice rounds from chat, 41/41 groups with 24/24 rotating prompts each')
+      console.log('PASS: two practice rounds from chat, 41/41 groups with 32/32 rotating prompts each')
     }
   }finally{form?.kill();server.closeAllConnections();server.close();await delay(300);fs.rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:250})}
 }

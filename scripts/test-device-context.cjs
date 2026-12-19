@@ -118,7 +118,7 @@ test('successive rounds vary their language without calling a device or a provid
   const all=new Set()
   for(let i=0;i<16;i++){
     const items=drills(i)
-    assert.equal(items.length,24)
+    assert.equal(items.length,32)
     for(const {ok,text} of items){
       assert.ok(ok,text)
       assert.equal(last.has(text),false,text)
@@ -126,7 +126,7 @@ test('successive rounds vary their language without calling a device or a provid
     }
     last=new Set(items.map(row=>row.text))
   }
-  assert.equal(all.size,256)
+  assert.equal(all.size,352)
 })
 test('screen observations count safe controls and never echo contents',()=>{
   assert.equal(device.observation('Notepad',[
@@ -260,4 +260,61 @@ test('colloquial cancellations, vague locations and competing devices never pick
   for(const text of ['tutup Word biar bisa buka Chrome lalu tutup Discord','jangan tutup Word','tulis pesan tutup Word','contoh cara minimize Excel','minimize Word, aku lagi ngetik dan tutup Excel']){
     assert.equal(windows.windowIntent(casual(text)),null,text)
   }
+})
+
+test('informal window, handset and cancellation regressions reach the intended action, not just the tool family',()=>{
+  const rows=read(path.join(__dirname,'understanding-qwen50.txt'))
+  assert.equal(rows.length,48)
+  const targets=['excel','spotify','notepad','word','edge','telegram','chrome','discord','chrome','excel','word','steam','notepad','edge','discord','spotify']
+  const operations=['confirmMinimize','kecilkan','clarifySize','kecilkan','clarifySize','confirmMinimize','confirmMinimize','kecilkan',
+    'confirmClose','confirmClose','confirmClose','tutup','tutup','tutup','tutup','tutup']
+  for(const [i,[label,text]] of rows.entries()){
+    const q=casual(text)
+    assert.equal(judge(label,route(text)),'benar',text)
+    if(label==='jendela'){
+      const w=windows.windowIntent(q)
+      assert.equal(w?.app.toLowerCase(),targets[i],text)
+      assert.equal(w?.op,operations[i],text)
+      assert.equal(phone.goal(q),null,text)
+    }else if(label==='hp'){
+      assert.equal(windows.windowIntent(q),null,text)
+      if(i<24)assert.equal(phone.goal(q)?.status,true,text)
+      else assert.deepEqual(device.inventoryIntent(q),{device:'phone',open:false},text)
+    }else{
+      if(i>=40)assert.equal(replyMode(q),'choosePhone',text)
+      else assert.ok(['explain','cancelControl'].includes(replyMode(q)),text)
+      assert.equal(windows.windowIntent(q),null,text)
+      assert.equal(phone.goal(q),null,text)
+    }
+  }
+})
+test('spoken requests preserve device boundaries and do not act on complaints, quoted targets or help requests',()=>{
+  for(const [q,expected] of [
+    ['tekan tombol yang tadi gue bilang di hape','choosePhone'],
+    ['yo, minimalkan Chrome atau Spotify ya','chooseTarget'],
+    ['ga usah nyetop aplikasi laptop gue','cancelControl'],['jangan bikin komputer restart sekarang','cancelControl'],
+    ['jangan sembunyikan PowerPoint dulu','cancelControl'],['Word jangan ditutup','cancelControl'],
+    ['gak bisa close browser pas lagi ngetik','explain'],['gak perlu stop Spotify','cancelControl'],
+    ['pencet yang di sana ya','chooseTarget'],['pilih tombol "yang tadi" di hp','choosePhone'],
+    ['cari tutorial cara klik ikon jam di HP','explain']
+  ]){
+    assert.equal(replyMode(casual(q)),expected,q)
+    assert.equal(phone.goal(casual(q)),null,q)
+    assert.equal(windows.windowIntent(casual(q)),null,q)
+  }
+  for(const t of ['Word kecilin terus tutup Excel','Word atau Excel minimize','Word tutup sama Discord','Word minimize, jangan ditutup juga deh','ketik Excel kecilin di HP']){
+    assert.equal(windows.windowIntent(casual(t)),null,t)
+  }
+  for(const t of ['tolong buatin list aplikasi yang ada di HP Android aku sekarang','aku mau cek dulu aplikasi apa aja yang ada di HP, bantu kasih tau dong','buatkan daftar aplikasi yang terpasang di ponsel ini, tolong']){
+    assert.deepEqual(device.inventoryIntent(casual(t)),{device:'phone',open:false},t)
+    assert.equal(windows.windowIntent(casual(t)),null,t)
+  }
+  const question='Edge kecilin ya, gak butuh layar penuh sekarang'
+  const reply=windows.windowReply(windows.windowIntent(question))
+  const turns=[{role:'user',text:question},{role:'assistant',text:reply}]
+  assert.deepEqual(windows.windowIntent('ke taskbar',turns),{op:'kecilkan',app:'Edge'})
+  assert.equal(windows.windowIntent('iya',turns)?.op,'clarifySize')
+  assert.equal(windows.windowIntent('ke taskbar',[...turns,{role:'user',text:'bahas musik'}]),null)
+  assert.deepEqual(windows.windowIntent('bisa gak minimize aja jendela excel'),{op:'kecilkan',app:'excel'})
+  assert.equal(device.inventoryIntent('siapin daftar aplikasi di HP lalu ketuk WhatsApp'),null)
 })

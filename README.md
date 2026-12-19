@@ -4,6 +4,15 @@ Aplikasi desktop lokal untuk menjalankan skill dari plugin `deep-research-domain
 
 ## Fitur saat ini
 
+### Cik Hermes 0.41.4
+
+- Cik Hermes mengenali nama aplikasi di awal perintah seperti “Spotify minimize dulu ya, lagi fokus kerja”. Kalimat dengan alasan yang kurang jelas meminta konfirmasi. Untuk “Edge kecilin ya, gak butuh layar penuh sekarang”, pilih apakah ingin mengubah zoom, ukuran jendela atau memindahkannya ke taskbar.
+- “Gak bisa close browser” menyatakan kendala. “Word jangan ditutup” dan “ga usah nyetop aplikasi” membatalkan tindakan. Jika pengguna hanya mengatakan “klik yang tadi”, asisten meminta target yang jelas meski pengguna tidak menyebut perangkat.
+- “Siapin daftar aplikasi di HP” dan “aplikasi apa yang aktif di hape?” menggunakan dua pemeriksaan baca saja. Permintaan panduan HP dijawab lewat chat.
+- Ketik “latihan agent” untuk menjalankan 41 kelompok kemampuan dan 32 soal per putaran dari 352 variasi bahasa. Latihan menguji pengarah lokal dan tidak mengubah bobot model.
+- Pada set pengembangan qwen50, hasil pemilihan jalur naik dari 30/48 menjadi 48/48. Delapan perintah jendela meminta konfirmasi atau penjelasan ukuran. Angka ini tidak berarti semua permintaan bisa dieksekusi. Set qwen51, qwen52 dan qwen53 juga dipakai dalam pengembangan. Pada uji pertama, qwen53 mencapai 43/63 dibanding 38/63 di 0.41.3. Setelah hasilnya ditinjau dan pengaman perangkat diperbaiki, qwen53 berfungsi sebagai uji regresi. Label otomatis asli dipertahankan.
+- Gunakan perintah uji di bagian 0.41.3 di bawah. Skenario tambahan memeriksa penolakan setelah nama aplikasi, target klik tanpa nama, pilihan ukuran jendela, dan dua tab aplikasi Jam pada simulasi Android.
+
 ### Cik Hermes 0.41.3
 
 - “Minimize Excel dong, aku lagi ngetik di Word” menargetkan Excel. Bila asisten belum yakin dengan maksud atau nama jendela, ia meminta penjelasan. Menutup jendela tetap membutuhkan izin. Pertanyaan tentang cara melakukan sesuatu dijawab dengan panduan.

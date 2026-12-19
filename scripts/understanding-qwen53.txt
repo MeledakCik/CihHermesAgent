@@ -1,0 +1,64 @@
+# Qwen3.5 4B. Evaluasi awal 43/63 sebelum perbaikan batas perangkat. Label asli.
+jendela | Halo bro, tolong minimize excel ini dong biar aku fokus ngetik di notepad.
+jendela | Eits, minimalkan dulu steam-nya ya, lagi main game tapi harus kerja sebentar.
+jendela | Gimana cara kecilin discord biar gak ribet lihat notif terus?
+jendela | Oke, tolong sembunyikan word yang tadi baru dibuka, aku butuh ruang layar buat spotify.
+jendela | Minimalkan chrome dong, lagi browsing tapi sekarang cuma perlu notepad aja.
+jendela | Halo kak, bisa tolong minimize telegram ini ya, lagi sibuk kerja di steam.
+jendela | Eits, kecilin dulu excel-nya bro, aku mau fokus ngetik di word sebentar.
+jendela | Oke, tolong sembunyikan spotify yang lagi putar lagu, aku butuh ruang buat notepad.
+jendela | Halo bro, tolong close Word ya udah selesai ngetik.
+jendela | Eh kak, bisa tutup Excel dong aku mau ganti aplikasi.
+jendela | Gimana cara close Chrome biar gak ribet?
+jendela | Tolong close Spotify ya aku mau fokus kerja.
+jendela | Ayo close Discord dulu nanti kita lanjut lagi.
+jendela | Bisa tolong close Notepad ya udah ketik semua.
+jendela | Close Steam dong bro aku mau main game lain.
+jendela | Halo kak, bisa close Zoom ya meetingnya selesai.
+hp | Siap kak, bisa kasih tau aplikasi apa yang terbuka utama di ponselku ya?
+hp | Hey guys, cek dulu app mana yang paling aktif di layar HP saya nih?
+hp | Oke pak, tolong sebutin nama aplikasi apa yang sedang dibuka di HP saya.
+hp | Halo temen, mau tahu app apa yang paling depan di ponselku sekarang dong?
+hp | Yah bro, kasih tau aku nama aplikasi apa yang terbuka utama di HP ya?
+hp | Hai kak, bisa kasih info app mana yang paling aktif di layar ponselku?
+hp | Oke bro, tolong sebutin nama aplikasi apa yang sedang dibuka di HP saya.
+hp | Halo AI, tolong tunjukkan daftar aplikasi yang udah terpasang di HP Android aku ya?
+hp | Gue mau lihat semua aplikasi apa aja yang ada di HP-ku, dong.
+hp | Bantu kasih tau gue daftar aplikasi yang sudah terinstall di ponsel ini.
+hp | Tolong buatin list aplikasi yang ada di HP Android aku sekarang.
+hp | Aku butuh tahu semua aplikasi yang udah terpasang di HP-ku, tolong tunjukkan ya.
+hp | Gue mau cek dulu aplikasi apa aja yang ada di HP Android aku, bantu kasih tau dong.
+hp | Buatkan daftar aplikasi yang sudah terinstall di ponsel ini, tolong.
+hp | Tolong tunjukkan gue semua aplikasi yang ada di HP aku, dong.
+obrolan | Jangan tutup Notepad gue lagi dong, masih ngetik laporan!
+obrolan | Ga usah minimize Word kayak gitu, aku butuh fokus buat presentasi besok.
+obrolan | Tidak jadi close Excel ya, data penting banget jangan hilang begitu saja.
+obrolan | Jangan minimize browser Chrome dulu, aku lagi cari referensi tugas kuliah.
+obrolan | Gak perlu tutup aplikasi Paint ini, aku lagi desain logo buat grup.
+obrolan | Jangan minimize terminal cmd dong, script masih jalan dan belum selesai.
+obrolan | Ga usah tutup program Zoom ya, meeting penting banget jangan dipotong.
+obrolan | Tidak jadi close aplikasi Spotify ini, lagu favorit gue lagi main.
+obrolan | Eh bro, tolong klik tombol yang tadi lagi berkedip di pojok kanan atas hape aku.
+obrolan | Coba tekan tombol itu yang ada di bawah layar, yang paling ujung ya.
+obrolan | Klik aja tombol yang tadi aku bilang, yang di tengah-tengah hape.
+obrolan | Tolong pencet tombol yang tadi aku tunjukin, yang di bagian atas hape.
+obrolan | Ayo klik tombol yang tadi lagi bergetar, yang ada di samping kiri hape.
+obrolan | Coba tekan tombol yang tadi aku maksudkan, yang paling bawah di hape.
+obrolan | Klik aja tombol yang tadi aku bilang, yang ada di pojok kiri hape.
+obrolan | Tolong pencet tombol yang tadi aku tunjukin, yang di tengah layar hape.
+obrolan | Halo bro, minimalkan Excel atau Word dong biar aku bisa ngetik lebih lega.
+obrolan | Hey guys, tolong kurangi Spotify atau Discord ya, aku lagi butuh fokus buat coding.
+obrolan | Woi, minimize Zoom atau Chrome dulu dong, laptopku panas banget nih.
+obrolan | Hai kak, bisa tolong turunkan Steam atau Edge? Aku lagi mau baca email penting.
+obrolan | Yo, minimalkan Word atau Excel aja dong, aku lagi nonton video di YouTube.
+obrolan | Halo bro, tolong kurangi Discord atau Spotify ya, suara bising banget sih.
+obrolan | Hey, minimize Chrome atau Zoom dulu dong, aku lagi presentasi di meeting online.
+obrolan | Woi kak, bisa turunkan Steam atau Edge? Aku lagi mau download game baru.
+obrolan | Halo bro, bisa kasih tau cara klik tombol di HP aku biar gak pusing?
+obrolan | Ayo ajarin cara pindah tab di HP biar lebih gampang ya kakak?
+obrolan | Bisa kasih tutorial cara klik tombol di HP Android yang simpel dong?
+obrolan | Gimana cara buka tab baru di HP biar gak bingung lagi?
+obrolan | Tolong ajari cara klik tombol di HP biar aku paham langkahnya.
+obrolan | Kasih tau cara pindah tab di HP biar aku bisa cek info lain.
+obrolan | Mau tahu cara klik tombol di HP biar lebih cepat dan mudah ya?
+obrolan | Bisa kasih tutorial cara pindah tab di HP biar gak kaget saat buka aplikasi?

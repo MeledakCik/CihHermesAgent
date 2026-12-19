@@ -64,6 +64,8 @@ function foregroundQuestion(text){
     .replace(/\b(?:hp|handphone|gawai|hape|ponsel|android|smartphone)(?:ku|nya| saya| aku| gue| gw| gua| ini)?\b/g,'hp')
     .replace(/\b(?:perangkat hp|hp hp|hp ini)\b/g,'hp')
     .replace(/\b(?:aplikasi|apps?|aplikasinya|appnya)\b/g,'app')
+    .replace(/\b(?:terbuka utama|paling aktif di layar)\b/g,'aktif')
+    .replace(/^(?:apakah )?ada app (?:tertentu )?yang (?=aktif|sedang |lagi |tampil|terbuka|muncul)/,'app yang ')
     .replace(/^(?:list|daftar) (?=app\b.*\baktif\b)/,'')
     .replace(/\b(?:dong|ya|nih|sih|deh|skrg|sekarang|lagi|sedang|saat ini|barusan|tuh)\b/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:(?:eh|iya|siap|hai|hey|halo|maaf|tolong|coba|bisa|boleh|kamu|aku|saya|gue|gw|cuma|hanya|ingin|mau|pengen|tanya|kasih|beri|tauin|tau|tahu|cek|lihat|liat|info|sebutin|sebutkan|tunjuk(?:in|kan)|beritahu|bantu) )+/,'')

@@ -1,6 +1,6 @@
 // Only classify intent here. Preserve every character in the user's draft.
 const {explains}=require('./phrasing.cjs')
-const {clarifyControl}=require('./device-context.cjs')
+const {clarifyControl,windowClause}=require('./device-context.cjs')
 const {externalChat}=require('./spoken-intent.cjs')
 const drafting=/\b(?:draf(?:t)?(?:nya)?|contoh|template|ide|susun(?:kan|in)?|rangkai(?:kan)?|buat(?:in|kan)?|bikin(?:in)?|tulis(?:kan|in)?)\b.{0,45}\b(?:balasan|teks|ucapan|pesan|kalimat|kata[- ]kata|email|surat|status|caption|undangan|pengumuman)\b/i
 const draftOnly=/\b(?:draf(?:t)?(?:nya)?|teksnya|kata[- ]katanya|kalimatnya) (?:aja|saja|dulu)|\b(?:cukup|cuma|hanya) (?:draf(?:t)?|teks|kalimat)|\b(?:jangan|ga usah|gak usah|nggak usah|tanpa) (?:langsung |dulu )?(?:di)?(?:kirim|balas|buka|posting|unggah)\w*\b/i
@@ -54,7 +54,8 @@ function replyMode(text){
   if(how&&manual&&!explicit.test(q))return 'explain'
   if(how&&/\b(?:minimi[sz]e|kecil(?:kan|in)|task ?bar|close|hide|layar|tab|kontrol|mengecilkan)\b/i.test(core)&&!explicit.test(q))return 'explain'
   if(/\b(?:tutup|close|minimize|kecilin)\b.+\b(?:tapi )?(?:jangan|batal)\b/i.test(core)&&!/\bjangan (?:di)?tutup(?:in)?[.?! ]*$/i.test(core))return 'chooseTarget'
-  if(!how&&/^(?:(?:mau|tolong|coba|aku|ingin|bantu|bisa) )*(?:minimi[sz]e|tutup(?:in)?|close|kecilkan|kecilin)\b.+\b(?:semua|kecuali|dan|atau|sama|serta)\b/i.test(core)&&!/\b(?:lalu|buka|kemudian|terus|setelah)\b/i.test(core))return 'chooseTarget'
+  const targetClause=windowClause(core)
+  if(!how&&/^(?:(?:mau|tolong|coba|aku|ingin|bantu|bisa) )*(?:minimi[sz]e|tutup(?:in)?|close|kecilkan|kecilin)\b.+\b(?:semua|kecuali|dan|atau|sama|serta)\b/i.test(targetClause)&&!/\b(?:lalu|buka|kemudian|terus|setelah)\b/i.test(core))return 'chooseTarget'
   if(closeSequence(q))return 'closeGuide'
   const clarify=clarifyControl(q)
   if(clarify)return clarify

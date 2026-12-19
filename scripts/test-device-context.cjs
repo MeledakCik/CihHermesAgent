@@ -107,10 +107,10 @@ test('requests with reasons preserve targets and never turn a guide or cancellat
 test('unchanged windows end a repeated inspection loop without switching providers',async()=>{
   const {ctx,events}=pc(['Notepad'])
   let calls=0
-  const lane=async({use})=>{
+  const lane=async({use:perform})=>{
     calls++
-    assert.match(await use('komputer.lihat',{app:'Notepad'}),/masih sama/)
-    await use('komputer.lihat',{app:'Notepad'})
+    assert.match(await perform('komputer.lihat',{app:'Notepad'}),/masih sama/)
+    await perform('komputer.lihat',{app:'Notepad'})
     assert.fail('stagnant loop continued')
   }
   await assert.rejects(windows.run({ctx,task:'baca isi di Notepad',models:[{provider:'local'},{provider:'other'}],lane}),
@@ -121,10 +121,10 @@ test('unchanged windows end a repeated inspection loop without switching provide
 test('a model decision timeout stops a late tool call before it can act',async()=>{
   const {ctx}=pc(['Notepad'])
   ctx.decisionMs=10
-  const lane=async({use,signal})=>{
+  const lane=async({use:perform,signal})=>{
     await new Promise(resolve=>setTimeout(resolve,40))
     assert.ok(signal.aborted)
-    await assert.rejects(use('komputer.klik',{nomor:1}),/terlalu lama/)
+    await assert.rejects(perform('komputer.klik',{nomor:1}),/terlalu lama/)
     return {text:'tidak boleh sukses'}
   }
   await assert.rejects(windows.run({ctx,task:'baca isi di Notepad',models:[{provider:'local'}],lane}),/terlalu lama/)

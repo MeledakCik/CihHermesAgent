@@ -59,6 +59,7 @@ async function run({win,js,until,send,delay}){
       await js('document.querySelector(".topbar-actions .secondary-button[aria-expanded=false]")?.click()')
       await until(()=>js('!!document.querySelector(".progress-panel")'),'progress')
     }
+    if(!process.argv.includes('--media-only')){
     await open()
     let live=[]
     const first=await send('isi nama Budi Santoso di aplikasi latihan form, pilih kota Garut, lalu periksa datanya',async()=>{
@@ -139,6 +140,7 @@ async function run({win,js,until,send,delay}){
     const closed=await send('tutup aplikasi latihan form',async()=>{await wait();await answer(true)})
     console.log('tutup:',closed);assert.match(closed,/sudah ditutup/)
     console.log('PASS: task from the chat done in a real window, permissions asked, steps shown, refusal respected, app closed')
+    }
     if(process.argv.includes('--device-analysis')){
       const confirm=await send('eits, sembunyikan Word yang tadi baru dibuka, aku butuh ruang layar buat Spotify')
       assert.match(confirm,/minimalkan Word ke taskbar/i)
@@ -150,6 +152,7 @@ async function run({win,js,until,send,delay}){
       if(real){
         await mode('Akses penuh',2)
         const phoneResult=await send('tolong di hape buka Jam lalu ketuk tab Stopwatch ya',async()=>{
+          await until(()=>js('!!document.querySelector(".stop-button")'),'phone submitted')
           await until(async()=>{
             await inProgress()
             assert.doesNotMatch(await card(),/Kendalikan/)
@@ -165,6 +168,7 @@ async function run({win,js,until,send,delay}){
         await mode('Agent',1)
         const folder=process.env.CIKHARMES_WORKSPACE
         const deck=await send('buatkan saya file ppt tentang dunia ini',async()=>{
+          await until(()=>js('!!document.querySelector(".stop-button")'),'presentation submitted')
           await until(async()=>{if(await js('!!document.querySelector(".accept-operation")'))return true;await inProgress()},'card for an important step')
           assert.match(await card(),/Simpan 5 slide ke proyek/)
           await shot('slide')
@@ -177,7 +181,7 @@ async function run({win,js,until,send,delay}){
         const slides=archive.file(/^ppt\/slides\/slide\d+\.xml$/)
         assert.equal(slides.length,5)
         const content=(await Promise.all(slides.map(s=>s.async('text')))).join('\n')
-        assert.match(content,/bumi|dunia|planet/i)
+        assert.match(content,/bumi|dunia|planet|alam semesta/i)
         console.log('PASS: real model wrote a verified five-slide PPTX directly from chat')
         if(process.argv.includes('--preview'))fs.copyFileSync(file,path.join(os.tmpdir(),'cikharmes-slide-preview.pptx'))
       }

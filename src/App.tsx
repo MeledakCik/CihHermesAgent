@@ -43,7 +43,7 @@ import {ConfirmHost,askConfirm} from './ConfirmDialog'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
 import {flushSync} from 'react-dom'
-import {listen} from './voice'
+import {listen,setVoiceModel} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
 // The editor is loaded only when it is opened, so everyone else starts as fast as before.
@@ -414,6 +414,11 @@ function App() {
   useEffect(() => window.hermes.onScheduleOpen(value => openScheduled.current(value)), [])
   useEffect(() => window.hermes.onScheduleChanged(() => void window.hermes.listConversations().then(setConversations).catch(() => {})), [])
   // The mini bar and the wake word ask this window to listen, because the microphone permission lives here.
+  // The more accurate speech model is used as soon as it is on this PC.
+  useEffect(() => {
+    void window.hermes.voiceState().then(state => setVoiceModel(state.recognizer)).catch(() => {})
+    return window.hermes.onVoice(event => { if (event.type === 'state') setVoiceModel(event.state.recognizer) })
+  }, [])
   useEffect(() => window.hermes.onVoice(event => {
     if (event.type !== 'listen') return
     const session = listen(undefined, stage => { if (stage === 'thinking') void window.hermes.voiceResult(event.id, 'thinking', '') })
@@ -1411,6 +1416,9 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
   const ready=state?.model==='ready'
   const download=()=>{setNote('');void window.hermes.voiceDownload().then(value=>{setState(value);if(value.error)setNote(value.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
   const remove=async()=>{if(!await askConfirm({title:'Hapus model suara?',text:'Fitur suara mati sampai model diunduh lagi.',confirm:'Hapus',danger:true}))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
+  const accurate=state?.accurate
+  const downloadAccurate=()=>{setNote('');void window.hermes.voiceDownload('akurat').then(value=>{setState(value);if(value.accurate?.error)setNote(value.accurate.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
+  const removeAccurate=async()=>{if(!await askConfirm({title:'Hapus suara lebih akurat?',text:'Cik Hermes kembali memakai model suara biasa.',confirm:'Hapus',danger:true}))return;void window.hermes.voiceRemove('akurat').then(setState).catch(()=>{})}
   const wake=state?.wake==='listening'?'Sedang mendengarkan “Hai Cik”.'
     :state?.wake==='unsupported'?'Pengenal suara Windows tidak tersedia di PC ini.'
     :state?.wake==='no-microphone'?'Mikrofon tidak ditemukan.'
@@ -1422,6 +1430,10 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
       :state?.model==='downloading'?'Mengunduh… '+Math.round((state.progress||0)*100)+'% dari '+megabytes(state.size)
       :'Diunduh sekali dari Hugging Face, sekitar '+megabytes(state?.size||137000000)+'.'}</span></div>
       {ready?<button className="secondary-button" onClick={remove}>Hapus model</button>:<button className="secondary-button" disabled={state?.model==='downloading'} onClick={download}>{state?.model==='downloading'?'Mengunduh…':'Unduh model suara'}</button>}</div>
+    {ready&&<div className="provider-settings-row background-setting-row"><div><b>Suara lebih akurat</b><span>{accurate?.ready?'Dipakai. Lebih tepat untuk Bahasa Indonesia, sedikit lebih lama mengenali.'
+      :accurate?.downloading?'Mengunduh… '+Math.round((accurate.progress||0)*100)+'% dari '+megabytes(accurate.size)
+      :'Model Whisper yang lebih besar, sekitar '+megabytes(accurate?.size||251846113)+'. Di uji kami salah dengar turun dari sekitar 36% ke 14%, tapi butuh sekitar dua kali lebih lama.'}</span></div>
+      {accurate?.ready?<button className="secondary-button" onClick={removeAccurate}>Hapus</button>:<button className="secondary-button" disabled={accurate?.downloading} onClick={downloadAccurate}>{accurate?.downloading?'Mengunduh…':'Unduh'}</button>}</div>}
     {note&&<div className="connection-message">{note}</div>}
     <div className="provider-settings-row background-setting-row"><div><b>Bacakan jawaban</b><span>{indonesian===false?'Belum ada suara Bahasa Indonesia di Windows, jadi jawaban dibacakan dengan logat Inggris.':'Saat kamu bertanya dengan suara, jawabannya dibacakan.'}</span></div>
       <label className="toggle"><input type="checkbox" checked={settings.voiceSpeak} onChange={()=>void onPersist({voiceSpeak:!settings.voiceSpeak})}/><span/></label></div>

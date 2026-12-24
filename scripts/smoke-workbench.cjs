@@ -55,7 +55,7 @@ if (!process.versions.electron) {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
   async function until(check, label) {
     const deviceInference=process.env.CIKHARMES_TEST_PHASE==='computer'&&process.env.CIKHARMES_BRAIN_ROOT&&['live steps','card for an important step'].includes(label)
-    const max=deviceInference?1200:process.env.CIKHARMES_TEST_PHASE==='local-model'?1400:label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:150
+    const max=deviceInference?1200:process.env.CIKHARMES_TEST_PHASE==='local-model'?1400:label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:process.env.CIKHARMES_TEST_PHASE==='voice'?800:150
     for (let i=0; i<(process.argv.includes('--native-only')?480:process.argv.includes('--computer-only')&&label==='completed response'?1200:max); i++) {
       const value = await check()
       if (value) return value

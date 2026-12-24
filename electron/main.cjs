@@ -3444,6 +3444,58 @@ app.whenReady().then(async () => {
   const settings = await loadSettings()
   applyStartupSettings(settings)
   trustedLocalHandler('app:bootstrap', () => appBootstrap())
+  // The code editor: files of the open project, unsaved text kept encrypted, and "ask Cik Hermes" on chosen lines.
+  const editorDrafts=path.join(app.getPath('userData'),'editor-drafts.secure')
+  const editorControl=require('./editor.cjs').createEditor({
+    folder:async value=>{
+      const {workspacePath,projectFolders=[]}=await loadSettings()
+      const want=path.resolve(String(value||'')).toLowerCase()
+      return [workspacePath,...projectFolders].filter(Boolean).find(folder=>path.resolve(folder).toLowerCase()===want)
+    },
+    trash:full=>shell.trashItem(full),
+    drafts:{
+      read:async root=>(await readLocalJson(editorDrafts,{}))[path.resolve(root).toLowerCase()]||null,
+      write:(root,value)=>serializeLocalStateWrite(async()=>{
+        const store=await readLocalJson(editorDrafts,{}),key=path.resolve(root).toLowerCase()
+        delete store[key]
+        await writeLocalJson(editorDrafts,Object.fromEntries([...Object.entries(store),...(value.tabs.length?[[key,value]]:[])].slice(-20)))
+      }),
+    },
+    ask:async(prompt,{secret,signal})=>{
+      const settings=await loadSettings(),spent=await quotaStore.busy()
+      const onlyLaptop=settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base'
+      const laptop=async()=>{
+        const {text}=await localBrain.use(local=>fastLane.ask({provider:'local',base:local.base,key:local.key,model:local.model,prompt,signal,idle:240000}),signal)
+        return {text,model:'Otak lokal'}
+      }
+      if(onlyLaptop||secret){
+        if(localBrain?.ready())return laptop()
+        throw Error(secret?'File ini terlihat memuat kunci atau kata sandi, jadi tidak dikirim ke model online. Unduh otak lokal di Pengaturan untuk mengubahnya dengan bantuan AI.':'Otak lokal belum diunduh. Unduh di Pengaturan atau pilih model lain.')
+      }
+      const rows=[settings.modelProvider,...cikHermes.order[settings.cikMode==='pro'?'deep':'light']].filter((id,i,all)=>fastLane.lanes.includes(id)&&id!=='local'&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)
+      if(rows.length&&(await meter.check(settings.dailyTokens,2000)).over)throw Error('Batas token untuk tugas hari ini tercapai. Ubah batasnya di Pengaturan → Akun & model.')
+      let failure
+      for(const id of rows){
+        const key=settings.apiKeys[id],mode=settings.cikMode==='pro'?'pro':'flash'
+        const model=id===settings.modelProvider&&settings.modelId||await fastLane.modelFor(id,key,{mode}).catch(()=>'')
+        if(!model)continue
+        const counter=tokenMeter.counter(settings.budgetTokens)
+        try{
+          const {text,finish}=await fastLane.ask({provider:id,key,model,prompt,effort:fastLane.effortFor(id,model,mode,'normal'),signal,meter:counter})
+          if(finish==='length')throw Error('Jawaban model terpotong. Pilih bagian yang lebih pendek.')
+          return {text,model:cikHermes.names[id]}
+        }catch(error){
+          signal.throwIfAborted()
+          if(/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message))quotaStore.hit(id,error.message)
+          failure=error
+        }finally{if(counter.spent)await meter.record(id,counter.row(),false).catch(()=>{})}
+      }
+      if(failure&&!/^(?:HTTP|error|timed|network|stream) ?/.test(failure.message))throw failure
+      if(localBrain?.ready()&&!failure)return laptop()
+      throw Error(failure?'Model belum bisa menjawab. Coba lagi sebentar, atau kerjakan lewat chat.':'LEWAT_CHAT')
+    },
+  })
+  trustedLocalHandler('editor:control',(op,folder,value)=>editorControl(String(op),folder,value))
   ipcMain.handle('terminal:control',(event,op,id,value)=>{
     assertTrustedAuthRenderer(event)
     if(event.senderFrame!==event.sender.mainFrame)throw Error('Akses terminal ditolak.')

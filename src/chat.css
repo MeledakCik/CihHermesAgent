@@ -126,3 +126,11 @@
 .chat-images figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-images figcaption button{border:0;background:none;color:var(--blue);font:inherit;cursor:pointer;padding:2px 4px;border-radius:6px;white-space:nowrap}
 .chat-images figcaption button:hover{background:var(--hover)}
+
+/* Files a run changed open in the code editor. */
+.file-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--dim)}
+.file-links button{display:inline-flex;align-items:center;gap:6px;max-width:240px;padding:5px 10px;border:1px solid var(--edge);border-radius:8px;background:none;color:var(--ink);font:12px "Segoe UI",sans-serif;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-links button:hover{background:var(--hover)}
+.file-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.file-link:hover code{text-decoration:underline}
+.editor-loading{flex:1;margin:0;padding:24px;color:var(--dim);font-size:13px}

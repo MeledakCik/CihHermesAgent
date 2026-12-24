@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('terminal:event',listener)
     return ()=>ipcRenderer.removeListener('terminal:event',listener)
   },
+  editor:(op,folder,value)=>ipcRenderer.invoke('editor:control',safeString(op,12),safeWorkspacePath(folder),value),
   workspaceTools:(action,value)=>ipcRenderer.invoke('workspace:tools',safeString(action,20),value),
   browserPanel:(action,value)=>ipcRenderer.invoke('workspace:browser',safeString(action,20),value),
   onBrowserState:callback=>{

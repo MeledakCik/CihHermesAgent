@@ -1,6 +1,6 @@
 import { AccountSessions } from './AccountSessions'
 import {RemotePreview} from './RemotePreview'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -46,7 +46,10 @@ import {flushSync} from 'react-dom'
 import {listen} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
-type Page = 'chat' | 'library' | 'brain' | 'skills' | 'mcp' | 'settings'
+// The editor is loaded only when it is opened, so everyone else starts as fast as before.
+const CodeEditor = lazy(() => import('./editor/CodeEditor'))
+
+type Page = 'chat' | 'editor' | 'library' | 'brain' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
@@ -153,6 +156,12 @@ function redactCredentialText(text: string) {
 }
 
 const sameFolder = (a: string, b: string) => a?.replace(/[\\/]+$/, '').toLowerCase() === b?.replace(/[\\/]+$/, '').toLowerCase()
+// Runs report files as full paths or as paths inside the project. The editor only opens what lies in the project.
+function projectFile(folder: string, file: string) {
+  const root = folder.replace(/\\/g, '/').replace(/\/+$/, '') + '/', name = file.replace(/\\/g, '/')
+  if (name.toLowerCase().startsWith(root.toLowerCase())) return name.slice(root.length)
+  return /^(?:[a-z]:|\/|\.\.)/i.test(name) ? '' : name.replace(/^\.\//, '')
+}
 const folderLabel = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) || folder
 
 function IconButton({ label, onClick, children, className = '' }: { label: string; onClick: () => void; children: React.ReactNode; className?: string }) {
@@ -201,7 +210,7 @@ function ChatDigest({ messages }: {messages: Message[]}) {
   </details>
 }
 
-function ProgressPanel({messages,active,onClose,onStop}:{messages:Message[];active:string|null;onClose:()=>void;onStop:()=>void}) {
+function ProgressPanel({messages,active,onClose,onStop,onFile}:{messages:Message[];active:string|null;onClose:()=>void;onStop:()=>void;onFile:(file:string)=>void}) {
   const taskIndex = messages.findLastIndex(message=>message.role==='user')
   const last = messages.slice(taskIndex<0 ? 0 : taskIndex+1).findLast(message=>message.role==='assistant')
   const task = messages[taskIndex]
@@ -218,7 +227,7 @@ function ProgressPanel({messages,active,onClose,onStop}:{messages:Message[];acti
       {last?.status && <section className="progress-current"><b>Sedang dikerjakan</b><p role="status">{last.status}</p></section>}
       {(last?.error||last?.plan?.some(step=>step.state==='stopped'))&&<section className="progress-checkpoint"><b>Checkpoint aman</b><p>Periksa hasil di aplikasi tujuan sebelum mengulang. Langkah yang terputus tidak dijalankan ulang saat chat dibuka.</p></section>}
       {last?.text && <section className="progress-result"><b>Hasil terakhir</b><p>{toSpeechText(last.text).slice(0,380)}</p></section>}
-      {Boolean(last?.outputs?.length) && <section className="progress-files"><b>File yang diubah</b>{last?.outputs?.map(file=><p key={file}><code>{file}</code></p>)}</section>}
+      {Boolean(last?.outputs?.length) && <section className="progress-files"><b>File yang diubah</b>{last?.outputs?.map(file=><p key={file}><button type="button" className="file-link" title="Buka di editor" onClick={()=>onFile(file)}><code>{file}</code></button></p>)}</section>}
       {last?.provider && <section className="progress-provider"><b>Ditangani oleh</b><p>{last.provider}</p></section>}
     </> : <div className="progress-empty"><div>◌</div><b>Belum ada tugas aktif</b><p>Ringkasan langkah, file, dan hasil akan muncul saat Anda mengirim prompt.</p></div>}
   </aside>
@@ -240,6 +249,10 @@ function App() {
   const [revealPage,revealPanel]=useState<PanelRequest>({view:'web'})
   const [panelOpen,setPanelOpen] = useState(false)
   const [progressOpen, setProgressOpen] = useState(false)
+  const [editorChat, setEditorChat] = useState(true)
+  // Next to the file list and the chat, the sidebar only fits on a wide window. Its button still brings it back.
+  const [editorSidebar, setEditorSidebar] = useState(() => window.innerWidth >= 1400)
+  const [editorFile, setEditorFile] = useState<{path:string;line?:number;at:number}>()
   const [boot, setBoot] = useState<HermesBootstrap | null>(null)
   const [loading, setLoading] = useState(true)
   const [messages, setMessages] = useState<Message[]>([])
@@ -352,6 +365,7 @@ function App() {
   }, [conversationWorkspace,currentSessionId,messages])
   useEffect(() => {
     window.flushChatOnClose = async () => {
+      await window.flushEditor?.()
       for (const run of background.current.values()) {
         await window.hermes.saveConversation({id:run.session,workspacePath:run.workspacePath,messages:run.messages.map((message,index,all)=>message.role==='assistant'&&index===all.length-1?interrupted(message,'Tugas terputus sebelum jawaban selesai karena aplikasi ditutup. Periksa hasil sebelum melanjutkan.'):message)}).catch(()=>{})
       }
@@ -593,6 +607,8 @@ function App() {
       }
     } catch { setAppError('Pemeriksaan sesi privat gagal. Coba kirim kembali.'); return }
     finally { dispatching.current = false }
+    // The agent reads files from disk, so what is typed in the editor is saved first.
+    if (page === 'editor') await window.saveEditor?.(boot.settings.workspacePath).catch(() => 0)
     const id = crypto.randomUUID()
     const providerAtSend = boot.settings.provider === 'auto'
       ? 'cik-' + (boot.settings.cikMode || 'flash') + '-v1'
@@ -798,6 +814,7 @@ function App() {
   }
 
   const title = useMemo(() => ({
+    editor: ['Editor kode', 'Ubah file proyek bersama Cik Hermes'],
     chat: ['Ruang kerja', 'Percakapan dengan konteks skill dan MCP pilihan Anda'],
     library: ['Semua chat', 'Setiap chat yang tersimpan di perangkat ini'],
     brain: ['Otak Cik Hermes', 'Semua bagian Cik Hermes dan hubungannya'],
@@ -806,7 +823,7 @@ function App() {
     settings: ['Pengaturan', 'Akun, model, folder proyek, dan izin komputer'],
   } satisfies Record<Page, [string, string]>)[page], [page, skills.length])
 
-  const openTerminal=()=>{setPage('chat');setProgressOpen(false);setPanelOpen(true);revealPanel({view:'terminal'})}
+  const openTerminal=()=>{setPage(current=>current==='editor'?current:'chat');setProgressOpen(false);setPanelOpen(true);revealPanel({view:'terminal'})}
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
       if(!e.ctrlKey||e.altKey||e.metaKey||e.code!=='Backquote'||privateDraft||e.repeat)return
@@ -836,14 +853,21 @@ function App() {
     try { const folder = await window.hermes.chooseFolder(); if (folder && await persist({workspacePath:folder})) setPage('chat') }
     catch { setAppError('Folder proyek belum dapat dibuka.') }
   }
+  const openEditor = (file?: string) => {
+    const path = file && projectFile(settings.workspacePath, file)
+    if (file && !path) { setAppError('File ini ada di luar folder proyek, jadi tidak dibuka di editor.'); return }
+    setProgressOpen(false);setPanelOpen(false);setPage('editor')
+    setEditorFile(path ? {path,at:Date.now()} : undefined)
+  }
+  const folded = page === 'editor' ? !editorSidebar : ui.compact
   const openBrowser = () => {setPage('chat');setProgressOpen(false);setPanelOpen(true);revealPanel({view:'web'})}
 
   return (
-    <div className={'app-shell'+(ui.compact?' folded':'')}>
+    <div className={'app-shell'+(folded?' folded':'')}>
       <ConfirmHost/>
       {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()},()=>setPage('brain')]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
-      <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
+      <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal} onEditor={()=>openEditor()}
         onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={async folder=>await leaveChat()&&persist({workspacePath:folder})}
         onOpenChat={openConversation} onDeleteChat={id=>void removeConversation(id)} projects={projects} folder={settings.workspacePath} conversations={conversations}
         currentChat={currentSessionId||""} busy={!!activeChat} running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]} waiting={[...background.current.values()].filter(run=>run.operation?.token).map(run=>run.session)} locked={!!privateDraft||!!operation} advanced={!!ui.advanced} skills={skills.length} servers={enabledServers.length}
@@ -851,9 +875,9 @@ function App() {
         <UpdateNotice/>
       </Sidebar>
 
-      <main className={`main-area ${page === 'chat' ? 'chat-main' : page === 'library' ? 'library-main' : page === 'brain' ? 'brain-main' : ''}`}>
+      <main className={`main-area ${page === 'chat' || page === 'editor' ? 'chat-main' : page === 'library' ? 'library-main' : page === 'brain' ? 'brain-main' : ''}`}>
         <header className="topbar">
-          <div className="breadcrumbs"><IconButton label={ui.compact?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={ui.toggle}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
+          <div className="breadcrumbs"><IconButton label={folded?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={()=>page==='editor'?setEditorSidebar(folded):ui.toggle()}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
           <div className="topbar-actions">
             <IconButton label="Antrean" onClick={()=>ui.open('Antrean')}><ListChecks size={18}/></IconButton>
             {page === 'chat' && <button className="secondary-button" aria-expanded={progressOpen} onClick={()=>{setPanelOpen(false);setProgressOpen(!progressOpen)}}><Activity size={14}/> Progres</button>}
@@ -868,11 +892,12 @@ function App() {
           onOpen={chat=>void (async()=>{if(!sameFolder(chat.workspacePath,settings.workspacePath)&&!(await leaveChat()&&await persist({workspacePath:chat.workspacePath})))return;await openConversation(chat.id)})()}
           onDelete={id=>void removeConversation(id)} onNewChat={()=>void newChat()}/>}
         {page === 'brain' && <BrainGraphPage folder={settings.workspacePath}/>}
-        {page !== 'chat' && page !== 'library' && page !== 'brain' && <div className="page-heading">
+        {page !== 'chat' && page !== 'editor' && page !== 'library' && page !== 'brain' && <div className="page-heading">
           <div><div className="eyebrow">KONFIGURASI RUANG KERJA</div><h1>{title[0]}</h1><p>{title[1]}</p></div>
         </div>}
 
-        {page === 'chat' && <div className="task-stage"><ChatPage
+        {(page === 'chat' || page === 'editor') && <div className={'task-stage'+(page==='editor'?' editing'+(editorChat?'':' no-chat'):'')}>{page === 'editor' && <Suspense fallback={<p className="editor-loading" role="status">Membuka editor…</p>}><CodeEditor key={settings.workspacePath} folder={settings.workspacePath} name={folderLabel(settings.workspacePath)} request={editorFile} busy={Boolean(activeChat)} chat={editorChat&&!panelOpen} onChat={()=>{if(panelOpen){setPanelOpen(false);setEditorChat(true)}else setEditorChat(!editorChat)}} onTerminal={openTerminal} onDraft={text=>{setPanelOpen(false);setEditorChat(true);setDraft(text);window.setTimeout(()=>{const el=document.querySelector<HTMLTextAreaElement>('.composer-wrap textarea');el?.focus();el?.setSelectionRange(text.length,text.length)},60)}}/></Suspense>}<ChatPage
+          onFile={openEditor}
           settings={settings}
           onPreviousChat={previousChat?()=>void openConversation(previousChat.id):undefined}
           skills={skills}
@@ -905,7 +930,7 @@ function App() {
           onCancel={cancel}
           onPage={setPage}
           onPersist={persist}
-        />{panelOpen && !privateDraft && <WorkspacePanel covered={!!ui.tab&&!operation} reveal={revealPage} path={settings.workspacePath} key={settings.workspacePath} folder={folderLabel(settings.workspacePath)} onClose={()=>setPanelOpen(false)} onTraining={()=>{showTraining(true);setPage('settings')}}/>}{progressOpen && <ProgressPanel messages={messages} active={activeChat} onStop={cancel} onClose={()=>setProgressOpen(false)}/>}</div>}
+        />{panelOpen && !privateDraft && <WorkspacePanel covered={!!ui.tab&&!operation} reveal={revealPage} path={settings.workspacePath} key={settings.workspacePath} folder={folderLabel(settings.workspacePath)} onClose={()=>setPanelOpen(false)} onTraining={()=>{showTraining(true);setPage('settings')}}/>}{progressOpen && <ProgressPanel onFile={openEditor} messages={messages} active={activeChat} onStop={cancel} onClose={()=>setProgressOpen(false)}/>}</div>}
         {page === 'skills' && <SkillsPage skills={skills} selected={settings.selectedSkill} onSelect={(selectedSkill) => persist({ selectedSkill })} onSettings={() => setPage('settings')} onRefresh={refreshProviders} />}
         {page === 'mcp' && <McpPage
           servers={settings.mcpServers}
@@ -944,6 +969,7 @@ function App() {
 
 function ChatPage(props: {
   progressOpen: boolean
+  onFile:(file:string)=>void
   onPreviousChat?:()=>void
   settings: HermesSettings
   skills: HermesSkill[]
@@ -1142,6 +1168,7 @@ function ChatPage(props: {
                 }}/>}
               {!message.text && message.draft && <div className="markdown-body draft"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.draft}</ReactMarkdown></div>}
               {message.text && (message.error ? <div className="error-box"><CircleAlert size={16} /><span>{formatProviderError(message.text)}</span></div> : message.role === 'assistant' ? <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown></div> : <p className="user-text">{message.text}</p>)}
+              {activeChat!==message.id&&Boolean(message.outputs?.length)&&<div className="file-links" aria-label="File yang diubah">{message.outputs!.slice(0,5).map(file=><button type="button" key={file} title={'Buka '+file+' di editor'} onClick={()=>props.onFile(file)}><Pencil size={12}/>{folderLabel(file)}</button>)}{message.outputs!.length>5&&<small>dan {message.outputs!.length-5} file lain</small>}</div>}
               {message.error&&message===messages.at(-1)&&previousPrompt&&previousPrompt!=='Kontrol Windows · isi disamarkan'&&!activeChat&&<div className="retry-row">
                 {remaining&&<button type="button" aria-label="Siapkan sisa langkah" disabled={!!draft} title={draft?'Simpan draf Anda terlebih dahulu':remaining} onClick={()=>{props.onDraft(remaining);inputRef.current?.focus()}}><RotateCw size={13}/>Siapkan sisa langkah</button>}
                 {messages.at(-2)?.hasAttachment&&props.retryFileId!==messages.at(-2)?.id?

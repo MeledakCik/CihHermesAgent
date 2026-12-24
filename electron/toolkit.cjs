@@ -213,6 +213,9 @@ const run={
     const shut=closed.filter(name=>!base||name===base||name.startsWith(base+'/')||base.startsWith(name+'/'))
     if(base&&!inside.length)throw Error(shut.length?'Folder “'+base+'” tertutup untuk tool karena bisa berisi kunci atau kata sandi. Belum ada yang dicari di sana.':'Folder “'+base+'” tidak ditemukan di proyek.')
     const needle=text.toLowerCase(),rows=[],unread=[]
+    // One name is also found when it is written another way: batasHarian, batas_harian, BATAS-HARIAN.
+    const squash=value=>value.toLowerCase().replace(/[_\-\s]+/g,'')
+    const word=/^[A-Za-z][\w-]{3,60}$/.test(text.trim())?squash(text):''
     let total=0,files=0,bytes=0,stopped=false
     for(const name of inside){
       ctx.signal.throwIfAborted()
@@ -220,7 +223,7 @@ const run={
       if(bytes>searchLimit){stopped=true;break}
       let found=0
       const hit=(line,n)=>{
-        if(!line.toLowerCase().includes(needle))return
+        if(!line.toLowerCase().includes(needle)&&!(word&&squash(line).includes(word)))return
         found++;total++
         if(rows.length<100)rows.push(name+':'+n+'  '+cleanLine(line.trim().slice(0,220)))
       }
@@ -236,7 +239,7 @@ const run={
     const few=list=>list.slice(0,8).join(', ')+(list.length>8?', dan '+(list.length-8)+' lagi':'')
     // What was left out is always said, so nobody takes "0 baris" for "not there".
     const missed=[...(shut.length?['Folder tertutup, tidak dicari: '+few(shut)]:[]),...(unread.length?['File tidak terbaca, tidak dicari: '+few(unread)]:[]),...(partial||stopped?['Proyek terlalu besar, jadi hanya sebagian yang dicari.']:[])]
-    return total+' baris di '+files+' file'+(partial||stopped?' (pemindaian sebagian)':'')+'\n'+rows.join('\n')+(total>rows.length?'\n…':'')+(missed.length?'\n'+missed.join('\n'):'')
+    return total+' baris di '+files+' file'+(partial||stopped?' (pemindaian sebagian)':'')+(word?' (termasuk penulisan lain, misalnya dengan _ atau - atau huruf besar)':'')+'\n'+rows.join('\n')+(total>rows.length?'\n…':'')+(missed.length?'\n'+missed.join('\n'):'')
   },
   async 'file.write'({path:name,content},ctx){
     const file=await locate(ctx.folder,name,true)

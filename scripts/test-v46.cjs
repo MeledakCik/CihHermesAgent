@@ -43,3 +43,19 @@ test('tool steps carry the mode\'s thinking effort, and none when there is none'
   assert.equal(effortFor('groq','openai/gpt-oss-20b','flash'),'low')
   assert.equal(effortFor('gemini','gemini-2.5-flash','flash'),'')
 })
+
+test('a name is found however it is written, and plain text searches stay exact',async()=>{
+  const os=require('node:os'),fs=require('node:fs'),path=require('node:path')
+  const toolkit=require('../electron/toolkit.cjs')
+  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'cik-search-'))
+  fs.mkdirSync(path.join(folder,'src'))
+  fs.writeFileSync(path.join(folder,'src','kuota.js'),'export const KUOTA_MINGGUAN = 3\n')
+  fs.writeFileSync(path.join(folder,'src','atur.ts'),'const kuotaMingguan = load()\n')
+  fs.writeFileSync(path.join(folder,'catatan.md'),'kuota-mingguan dipakai di dua tempat\nkuota bulanan beda lagi\n')
+  const ctx={folder,signal:AbortSignal.timeout(5000),valid:()=>true,timeout:10000,ask:async()=>true,source:'test'}
+  const out=await toolkit.call('text.search',{text:'kuotaMingguan'},ctx)
+  for(const name of ['src/kuota.js','src/atur.ts','catatan.md'])assert.match(out,new RegExp(name.replace('.','\\.')))
+  assert.match(out,/^3 baris di 3 file \(termasuk penulisan lain/)
+  const phrase=await toolkit.call('text.search',{text:'kuota bulanan'},ctx)
+  assert.match(phrase,/^1 baris di 1 file\n/)
+})

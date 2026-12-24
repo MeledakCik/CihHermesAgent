@@ -230,6 +230,43 @@ static partial class CikControls {
         if(changed)Thread.Sleep(180);
         Reply(new{sent=true,changed=changed});
     }
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    // A named shortcut from Cik Hermes' own list (system-functions.cjs). q.op "app": the task's window is brought forward
+    // for this moment and gets the keys; "sistem": Windows itself gets them. Nothing else can be pressed.
+    static void Keys(){
+        string spec=(q.text??"").ToLowerInvariant();
+        if(!Regex.IsMatch(spec,@"^(?:(?:ctrl|alt|shift|win)\+){0,3}(?:[a-z0-9]|f(?:[1-9]|1[0-2])|tab|plus|minus|period|enter)$")){Reply(new{error="kind"});return;}
+        var codes=new List<byte>();
+        foreach(var part in spec.Split('+')){
+            byte k;
+            if(part=="ctrl")k=0x11;else if(part=="alt")k=0x12;else if(part=="shift")k=0x10;else if(part=="win")k=0x5B;
+            else if(part=="tab")k=0x09;else if(part=="plus")k=0xBB;else if(part=="minus")k=0xBD;else if(part=="period")k=0xBE;else if(part=="enter")k=0x0D;
+            else if(part.Length>1&&part[0]=='f')k=(byte)(0x6F+Int32.Parse(part.Substring(1)));
+            else k=(byte)Char.ToUpperInvariant(part[0]);
+            codes.Add(k);
+        }
+        if(q.op=="app"){
+            var hits=Taskbar(true);
+            if(hits.Count==0){Reply(new{error="missing"});return;}
+            var h=hits[0].Key;
+            if(IsIconic(h))ShowWindowAsync(h,9);
+            bool front=false;
+            for(int i=0;i<12&&!front;i++){
+                front=GetForegroundWindow()==h&&!IsIconic(h);
+                if(front)break;
+                if(i%4==0)SetForegroundWindow(h);
+                if(i==4)try{AutomationElement.FromHandle(h).SetFocus();}catch(Exception){}
+                Thread.Sleep(60);
+            }
+            if(!front){Reply(new{error="foreground"});return;}
+        }else if(q.op!="sistem"){Reply(new{error="kind"});return;}
+        sent=true;
+        foreach(var k in codes)keybd_event(k,0,k==0x5B?1u:0u,UIntPtr.Zero);
+        Thread.Sleep(30);
+        for(int i=codes.Count-1;i>=0;i--)keybd_event(codes[i],0,(codes[i]==0x5B?1u:0u)|2u,UIntPtr.Zero);
+        Thread.Sleep(450);
+        Reply(new{sent=true});
+    }
     static void Manage(){
         var hits=Taskbar(true);
         if(hits.Count==0){Reply(new{error="missing"});return;}

@@ -285,6 +285,9 @@ const scheduledJobs=createScheduledJobs({
 let localBrain
 // adb for phone use: the copy already on this laptop (Android Studio, PATH), or Google's platform-tools fetched after a yes.
 let phoneAdbFile=''
+const virtualDevices=require('./virtual-devices.cjs')
+let virtualPhone=null
+app.on('will-quit',()=>{if(virtualPhone?.serial)virtualDevices.stopAndroid(virtualPhone.serial).catch(()=>{});virtualPhone?.child?.kill?.()})
 function phoneAdb(){
   phoneAdbFile=phoneAdbFile&&require('node:fs').existsSync(phoneAdbFile)?phoneAdbFile:adbTools.locate(app.getPath('userData'))
   return phoneAdbFile?adbTools.createAdb({file:phoneAdbFile}):null
@@ -3547,8 +3550,24 @@ app.whenReady().then(async () => {
     if (adb && op === 'pair') await adb.pair(text(first, 40), text(second, 6))
     if (adb && op === 'connect') await adb.connect(text(first, 40))
     if (op === 'choose') await saveSettings({ phoneSerial: text(first, 80) })
+    // The virtual phone and the sandbox run only from these buttons, never from a chat.
+    if (op === 'vstart') {
+      if (virtualPhone) throw new Error('HP virtual sudah menyala.')
+      const status = await virtualDevices.androidStatus()
+      if (!status.ready) throw new Error(status.reason)
+      const name = status.avds.includes(text(first, 60)) ? text(first, 60) : status.avds[0]
+      virtualPhone = { name, starting: true }
+      try { virtualPhone = { name, ...(await virtualDevices.startAndroid(name)) }; await saveSettings({ phoneSerial: virtualPhone.serial }) }
+      catch (error) { virtualPhone = null; throw error }
+    }
+    if (op === 'vstop' && virtualPhone?.serial) { await virtualDevices.stopAndroid(virtualPhone.serial).catch(() => {}); virtualPhone.child?.kill?.(); virtualPhone = null }
+    if (op === 'sandbox') await virtualDevices.startSandbox({ folder: app.getPath('temp') })
     const devices = adb ? await adb.devices().catch(() => []) : []
-    return { adb: !!adb, devices, chosen: (await loadSettings()).phoneSerial || '' }
+    const virtual = await virtualDevices.androidStatus().catch(() => ({ ready:false, reason:'', avds:[] }))
+    const sandbox = virtualDevices.sandboxStatus()
+    return { adb: !!adb, devices, chosen: (await loadSettings()).phoneSerial || '',
+      virtual: { ready: virtual.ready, reason: virtual.reason, avds: virtual.avds, running: virtualPhone?.serial || '', starting: !!virtualPhone?.starting },
+      sandbox: { ready: sandbox.ready, reason: sandbox.reason } }
   })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })

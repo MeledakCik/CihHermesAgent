@@ -398,9 +398,10 @@ static partial class CikControls {
         }
         if(q!=null&&q.action=="apps"){Reply(new{apps=Taskbar(false).Select(w=>w.Value).Distinct().Take(40).ToArray()});return;}
         if(q!=null&&q.action=="front"&&Regex.IsMatch(q.app??"",@"^[\p{L}0-9 ._-]{1,64}$")){Switch();return;}
-        if(q!=null&&new[]{"look","step","manage"}.Contains(q.action)&&Regex.IsMatch(q.app??"",@"^[\p{L}0-9 ._-]{1,64}$")){
+        if(q!=null&&q.action=="keys"&&q.op=="sistem"){Keys();return;}
+        if(q!=null&&new[]{"look","step","manage","keys"}.Contains(q.action)&&Regex.IsMatch(q.app??"",@"^[\p{L}0-9 ._-]{1,64}$")){
             if(blocked.IsMatch(q.app)&&q.action!="manage"){Reply(new{error="blocked"});return;}
-            if(q.action=="look")Look();else if(q.action=="step")Step();else Manage();
+            if(q.action=="look")Look();else if(q.action=="step")Step();else if(q.action=="keys")Keys();else Manage();
             return;
         }
         if(q==null||!Regex.IsMatch(q.app,@"^[\p{L}0-9 ._-]{1,64}$")||!new[]{"list","type","click","scroll","tab"}.Contains(q.action))throw new ArgumentException();

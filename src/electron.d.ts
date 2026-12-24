@@ -95,8 +95,9 @@ type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;
 
 type DepupState = { connected:boolean; expired:boolean; waiting:boolean }
 type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
-type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'
-type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[] }
+type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'|'vstart'|'vstop'|'sandbox'
+type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[]
+  virtual?:{ ready:boolean; reason:string; avds:string[]; running:string; starting:boolean }; sandbox?:{ ready:boolean; reason:string } }
 type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string }
 
 type HermesBootstrap = {

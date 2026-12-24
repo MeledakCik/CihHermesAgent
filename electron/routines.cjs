@@ -30,6 +30,10 @@ function weatherIntent(text,now){
   // “Jogja besok dingin ga”: a place, a day and how the weather feels, with no weather word.
   const felt=/^([\p{L}]{4,20}) (besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini) (?:bakal )?(?:panas|dingin|hujan|cerah|mendung)(?: (?:ga|gak|nggak|tidak|enggak|apa (?:ga|gak|nggak|tidak)))?$/u.exec(q)
   if(felt&&!/^(?:aku|saya|gue|kamu|dia|kita|kami|badan|tubuh|kepala|rumah|kamar|kantor|laptop|hp|airnya?|teh|kopi|sup|makanan)$/.test(felt[1]))return {op:'weather',day:{besok:1,lusa:2}[felt[2]]||0,span:1,city:felt[1]}
+  // “Besok di Surabaya panas ga”, “besok Bandung cerah ga”: the day first.
+  const there=/^(?:apa(?:kah)? )?(besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini)(?: di)? ([\p{L}]{4,20}) (?:bakal |akan )?(?:panas|dingin|hujan|cerah|mendung)(?: banget)?(?: (?:ga|gak|nggak|tidak|enggak|apa (?:ga|gak|nggak|tidak)))$/u.exec(q)||
+    /^(?:apa(?:kah)? )?(besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini) (?:bakal |akan )?(?:panas|dingin|hujan|cerah|mendung)(?: banget)?(?: (?:ga|gak|nggak|tidak|enggak))? di ([\p{L}]{4,20})$/u.exec(q)
+  if(there&&!/^(?:aku|saya|kamu|dia|kita|kami|badan|tubuh|kepala|rumah|kamar|kantor|laptop|airnya?|makanan|bakal|akan|kelas|sekolah|hati|dalam|luar)$/.test(there[2]))return {op:'weather',day:{besok:1,lusa:2}[there[1]]||0,span:1,city:there[2]}
   if(!/\b(?:cuaca(?:nya)?|hujan|gerimis|payung|jas hujan|suhu(?:nya)?|temperatur(?:nya)?|prakiraan|perkiraan|ramalan cuaca|mendung)\b/.test(q)||/\b(?:kenapa|mengapa|apa itu|penyebab|artinya|proses|terjadi|aplikasi|kode|api|tahun|asam|sejarah|global|cpu|gpu|prosesor|laptop|badan|tubuh|oven|kulkas|ac|mesin|lagu|puisi|cerita|film|harga|saham|salju|celcius ke|fahrenheit)\b/.test(q))return null
   let day=0,span=1,rest=q
   const take=pattern=>{const m=new RegExp('(?:^|\\s)(?:'+pattern+')(?=\\s|$)').exec(rest);if(m)rest=(rest.slice(0,m.index)+' '+rest.slice(m.index+m[0].length)).trim();return m}

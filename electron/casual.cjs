@@ -3,7 +3,7 @@
 // URLs, paths, file names or code, because that part may be the content the person wants sent or written.
 const words={
   brp:'berapa',brapa:'berapa',bbrp:'beberapa',gmn:'gimana',gmna:'gimana',gimna:'gimana',bgmn:'bagaimana',
-  skrg:'sekarang',skrng:'sekarang',skg:'sekarang',tgl:'tanggal',mnt:'menit',mnit:'menit',dtk:'detik',
+  ujan:'hujan',makasi:'makasih',skrg:'sekarang',skrng:'sekarang',skg:'sekarang',tgl:'tanggal',mnt:'menit',mnit:'menit',dtk:'detik',
   yg:'yang',jgn:'jangan',tdk:'tidak',gak:'gak',ga:'ga',sdh:'sudah',udh:'udah',dah:'udah',blm:'belum',blom:'belum',
   krn:'karena',karna:'karena',dgn:'dengan',dg:'dengan',bs:'bisa',bsa:'bisa',hrs:'harus',lg:'lagi',dr:'dari',
   kpn:'kapan',knp:'kenapa',sy:'saya',bsk:'besok',bsok:'besok',tlg:'tolong',tolongin:'tolong',pls:'tolong',
@@ -31,7 +31,7 @@ function casual(said){
   })
   if(tail)return out+tail
   // Politeness at the end or right after the first verb (“buka dong obs”, “… plis”) carries no meaning for the route.
-  return out.replace(/(?:[\s,]+(?:dong|donk|plis|pliss|pls|please|deh|ya|yah|yaa|nih|sih|kak|bro|bang|cik))+[\s.!?]*$/i,'').replace(/^(\S+)\s+(?:dong|donk|plis|pls|deh)\s+(?=\S)/i,'$1 ')
+  return out.replace(/[\s,]+(?:makasih|terima kasih|thanks|thx)(?:\s+(?:ya|kak|bro))?[\s.!]*$/i,'').replace(/(?:[\s,]+(?:dong|donk|plis|pliss|pls|please|deh|ya|yah|yaa|nih|sih|kak|bro|bang|cik))+[\s.!?]*$/i,'').replace(/^(\S+)\s+(?:dong|donk|plis|pls|deh)\s+(?=\S)/i,'$1 ')
     // “… jadi berapa” asks the same as “… berapa”.
     .replace(/\s+jadi\s+(?=berapa[\s?!.]*$)/i,' ')
 }

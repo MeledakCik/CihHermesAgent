@@ -64,6 +64,8 @@ const needs=[
   [/\b(?:publikasi\w*|publish|tayang(?:kan|in)|terbit(?:kan|in)|deploy|link publi[ck]|url publi[ck]|depup)\b/i,['situs.terbitkan','situs.daftar','situs.hapus']],
   // “deep research: …” / “riset mendalam: …” is the Deep Research Council's own trigger: sources first, then claims.
   [/^\s*(?:deep research|riset mendalam)\s*:|\b(?:deep research|riset mendalam|riset lengkap)\b/i,['council.run','web.search','web.fetch','council.source','council.claim','council.audit','note.save']],
+  [/\b(?:cari\w*|cek\w*|lihat|browsing|telusuri)\b[^\n]{0,60}\b(?:di|lewat|dari) (?:internet|google|web)\b|\b(?:googling|browsing)\b/i,['web.search','web.fetch']],
+  [/\bhosting\b[^\n]*\b(?:project|proyek|web(?:site)?|situs) ?(?:ini|ku)\b|\b(?:project|proyek|web(?:site)?|situs) ?(?:ini|ku)\b[^\n]*\bhosting\b/i,['situs.terbitkan','situs.daftar']],
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],

@@ -1541,7 +1541,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       <div className="folder-control"><code title={settings.workspacePath}>{settings.workspacePath}</code><button className="secondary-button" onClick={() => changeFolder('workspacePath')}>Pilih folder</button></div>
     </section>
     <section className="settings-card">
-      <div className="settings-card-heading"><div className="settings-icon violet"><BookOpen size={17} /></div><div><b>Paket skill</b><p>{settings.skillRoot ? 'Paket dari folder pilihanmu.' : 'Skill bawaan tersedia tanpa unduhan.'}</p></div></div>
+      <div className="settings-card-heading"><div className="settings-icon violet"><BookOpen size={17} /></div><div><b>Paket skill</b><p>{settings.skillRoot ? 'Paket dari folder pilihanmu. Kalau versinya lebih lama dari paket bawaan, yang bawaan dipakai.' : 'Skill bawaan tersedia tanpa unduhan.'}</p></div></div>
       <div className="folder-control"><code title={settings.skillRoot}>{settings.skillRoot || 'Deep Research Domain Council · Bawaan'}</code>{settings.skillRoot && <button className="secondary-button" onClick={()=>void onPersist({skillRoot:''})}>Pakai bawaan</button>}<button className="secondary-button" onClick={() => changeFolder('skillRoot')}>Pilih folder</button></div>
     </section>
     <section className="settings-card memory-card">

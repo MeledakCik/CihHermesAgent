@@ -39,7 +39,7 @@ const conversation=require('./conversation.cjs')
 const pictures=require('./generated-images.cjs')
 // Only pictures this app showed in a chat can be opened from the chat.
 const shownPictures=new Set()
-const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor}=require('./base-brain.cjs')
+const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor,relatedFacts}=require('./base-brain.cjs')
 const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
@@ -138,14 +138,14 @@ const INTERNAL_NAME = 'CikHarmes Agent'
 const AUTH_SCHEME = 'cikharmes'
 const SUPABASE_PROJECT_REF = 'twwcpxhkubcxuafnldmk'
 const SUPABASE_AUTH_HOST = `${SUPABASE_PROJECT_REF}.supabase.co`
-const {readCatalog,chooseRelevantSkill,stageSkill,withOwn}=require('./skill-catalog.cjs')
+const {readCatalog,chooseRelevantSkill,stageSkill,withOwn,newestPack}=require('./skill-catalog.cjs')
 const skillGuides=require('./skill-guides.cjs')
 const packagedCouncil=path.basename(path.dirname(__dirname))==='app.asar'?path.resolve(__dirname,'../../council'):path.join(process.resourcesPath,'council')
 const bundledCouncil=fsSync.existsSync(path.join(packagedCouncil,'source.json'))?packagedCouncil:path.resolve(__dirname,'../resources/council')
 // Skills the user saved from chat. They stay on this laptop.
 const skillHome=()=>path.join(app.getPath('userData'),'skills')
 async function listSkills(){
-  return withOwn(await readCatalog((await loadSettings()).skillRoot||bundledCouncil),skillHome())
+  return withOwn(await readCatalog(await newestPack((await loadSettings()).skillRoot,bundledCouncil)),skillHome())
 }
 const DEFAULT_WORKSPACE = process.env.CIKHARMES_WORKSPACE || (app.isPackaged ? path.join(os.homedir(), 'Documents') : process.cwd())
 const runningChats = new Map()
@@ -2180,7 +2180,7 @@ function startChat(event, request, {internal=false}={}) {
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?(reply==='draft'?'Tulis draf saja. Jangan buka aplikasi atau mengirim pesan. Jangan mengaku sudah mengirim.\n':'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n')+redactCredentialText(request.prompt):
-      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),await personal.context(request.prompt),slim)
+      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),[await personal.context(request.prompt),relatedFacts(request.prompt,await baseKnowledge())].filter(Boolean).join('\n\n'),slim)
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta?.id)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))

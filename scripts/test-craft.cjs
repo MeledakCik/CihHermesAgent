@@ -135,5 +135,46 @@ test('built-in answers about the app do not take over other questions',()=>{
   const right=lines.filter(([id,text])=>(knowledgeFor(text)?.id||'-')===id)
   assert.ok(right.length>=65,right.length+'/'+lines.length)
   for(const [id,text] of lines)if(id==='-')assert.equal(knowledgeFor(text),null,text)
-  assert.equal(mergeKnowledge([]).length,47)
+  assert.equal(mergeKnowledge([]).length,89)
+})
+test('an older copy of the same skill pack does not hide the newer skills',async t=>{
+  const {newestPack}=require('../electron/skill-catalog.cjs'),dir=await temp(t),version=JSON.parse(await fs.readFile(path.join(council,'source.json'),'utf8')).version
+  await fs.mkdir(path.join(dir,'.claude-plugin'));await fs.mkdir(path.join(dir,'skills'))
+  const put=(name,version)=>fs.writeFile(path.join(dir,'.claude-plugin','plugin.json'),JSON.stringify({name,version}))
+  await put('deep-research-domain-council','17.35.0')
+  assert.equal(await newestPack(dir,council),council);assert.equal(await newestPack(path.join(dir,'skills'),council),council)
+  // The same version, a newer one and somebody's own pack stay the person's choice.
+  for(const [name,v] of [['deep-research-domain-council',version],['deep-research-domain-council','99.0.0'],['paket-sendiri','1.0.0']]){await put(name,v);assert.equal(await newestPack(dir,council),dir,name+v)}
+  assert.equal(await newestPack('',council),council);assert.equal(await newestPack(path.join(dir,'kosong'),council),path.join(dir,'kosong'))
+})
+test('reworded answers survive an older server copy, an edited one still wins',()=>{
+  const now=mergeKnowledge([]).find(e=>e.id==='pengingat')
+  const sql=require('node:fs').readFileSync(path.join(__dirname,'..','backend/supabase/migrations/202612160001_base_knowledge.sql'),'utf8')
+  const old=/\('pengingat', '[^']*', '(?:[^']|'')*'::jsonb, '((?:[^']|'')*)'\)/.exec(sql)[1].replaceAll("''","'")
+  assert.equal(mergeKnowledge([{...now,answer:old}]).find(e=>e.id==='pengingat').answer,now.answer)
+  assert.equal(mergeKnowledge([{...now,answer:'Diubah pemilik.'}]).find(e=>e.id==='pengingat').answer,'Diubah pemilik.')
+})
+test('a model gets matching facts about the app, other questions get none',()=>{
+  const {relatedFacts}=require('../electron/base-brain.cjs')
+  assert.match(relatedFacts('jelaskan cara kerja otak lokal di Cik Hermes waktu RAM tipis'),/Otak lokal|otak lokal/)
+  for(const text of ['bikin puisi tentang hujan','gimana cara ganti tema di wordpress','aku capek'])assert.equal(relatedFacts(text),'',text)
+})
+test('new wording reaches its place and look-alikes stay a conversation',()=>{
+  const {route,judge}=require('./exercise-understanding.cjs')
+  for(const [want,text] of [['jendela/aksi cepat','minimize semua jendela'],['jendela/aksi cepat','kecilin semua jendela'],['rutinitas','besok di surabaya panas ga'],['ingatan','catat bahwa nomor kamar hotelku 512'],['web.search/web','siapa pemenang piala dunia terakhir, cari di internet'],['dasar','berapa persen daya yang tersisa sekarang'],['aksi cepat','play musiknya lagi'],
+    ['obrolan','besok aku panas ga ya kalau pakai jaket'],['obrolan','catat bahwa buku itu mahal'],['obrolan','kenapa orang suka minimize masalah']])assert.equal(judge(want,route(text)),'benar',text)
+  assert.notEqual(judge('jendela/aksi cepat',route('minimize semua kecuali chrome')),'benar')
+})
+test('questions about something else are never answered with app help',()=>{
+  const {casual}=require('../electron/casual.cjs'),{knowledgeFor}=require('../electron/base-brain.cjs')
+  for(const text of ['cara nyambungin printer ke laptop','kenapa gemini jawabannya beda sama chatgpt','gimana cara hapus akun instagram','cara bikin rekap nilai di excel pakai rumus','berapa ram yang bagus buat gaming','kenapa jawaban soal nomor 5 salah','cara commit ke hubungan serius','cara upload foto ke instagram','kenapa wifi ga jalan','cara uninstall game di steam','cara cari kerja di jakarta','gimana cara uninstall aplikasi di windows','baca chat dari grup kelas di whatsapp','kamu bisa minimize spotify atau zoom ya kak'])assert.equal(knowledgeFor(casual(text)),null,text)
+  for(const [id,text] of [['hp-tidak-terbaca','kenapa hp ku ga kedetect'],['ekspor-jawaban','hasil jawabanmu bisa dijadiin pdf ga'],['claude-gemini','caranya nyambungin gemini gimana'],['chatgpt-plus','cara pakai chatgpt plus di sini'],['pengingat-atur','cara liat pengingat yang aktif'],['jadwal-gagal','kenapa tugas terjadwal ga jalan'],['mode-lanjutan','menu editor kode kok hilang'],['hapus-tanpa-izin','apa kamu bisa hapus file tanpa izin'],['cik-base','cik-base-v1 itu apa']])assert.equal(knowledgeFor(casual(text))?.id,id,text)
+})
+test('“catat bahwa …ku” keeps a fact and refuses codes and PINs',async()=>{
+  const {createPersonalMemory}=require('../electron/personal-memory.cjs')
+  let store={}
+  const m=createPersonalMemory({read:async()=>structuredClone(store),write:async v=>{store=structuredClone(v)}})
+  for(const text of ['catat bahwa pin atmku 1234','catat bahwa pinku 9981','catat bahwa kode otpku 551233','simpan kalau passwordku kopi99','catat bahwa cvvku 123'])assert.match((await m.handle(text))?.text||'',/tidak kusimpan/,text)
+  await m.handle('catat bahwa nomor kamar hotelku 512')
+  assert.deepEqual((await m.view()).rows.map(r=>r.text),['Nomor kamar hotelku 512'])
 })

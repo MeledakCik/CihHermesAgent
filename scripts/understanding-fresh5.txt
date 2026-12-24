@@ -1,0 +1,64 @@
+# Ditulis 24 Desember 2026 sebelum aturan diubah. Lihat totalnya saja, jangan menyetel aturan dari kalimat di sini.
+jendela/aksi cepat | minimize semua dong
+jendela/aksi cepat | tolong kecilin semua aplikasi yang kebuka
+jendela/aksi cepat | sembunyiin semua window
+jendela/aksi cepat | tampilin desktop
+aksi cepat | mute dulu
+aksi cepat | senyapin laptop
+aksi cepat | lanjutin musiknya
+aksi cepat | skip lagu ini
+aksi cepat | lagu berikutnya dong
+aksi cepat | naikin volume dikit
+aksi cepat | open discord please
+aksi cepat | bukain spotify dong
+aksi cepat | pause musiknya bentar
+rutinitas/web.search/web | nanti malam hujan ga di bekasi
+rutinitas/web.search/web | besok bandung cerah ga ya
+rutinitas/web.search/web | hari ini panas banget ga di semarang
+ingatan | catat bahwa ukuran sepatuku 42
+ingatan | inget ya, aku alergi kacang
+ingatan | simpan info kalau anakku lahir 3 maret
+dasar | batre masih cukup ga
+dasar | laptopku sisa baterainya berapa persen
+dasar | 250 dikali 12 itu berapa ya
+dasar | 144 dibagi 12 hasilnya berapa
+dasar | sisa memori laptop masih berapa
+proses.daftar | laptop ngelag nih, program apa yang makan ram
+proses.daftar | aplikasi mana yang bikin kipas laptop kenceng
+proses.daftar | apa yang bikin laptopku berat sekarang
+proses.hentikan | paksa tutup chrome yang macet
+proses.hentikan | kill aja proses notepad
+proses.hentikan | aplikasi zoom ga respon, paksa berhenti dong
+port.list | port 3000 lagi dipakai siapa
+port.list | cek program yang jalan di port 8080
+jadwal | bikin jadwal tiap senin rabu jam 7 pagi: ringkas berita ekonomi
+jadwal | setiap jumat sore ringkas progres proyekku
+pengingat | jangan lupa ingetin aku minum obat jam 8 malam
+pengingat | 20 menit lagi suruh aku angkat jemuran
+web.search/web | siapa juara liga champions tahun ini, cek di internet
+web.search/web | googling harga emas hari ini
+web.search/web | cari di web jadwal kereta jakarta surabaya
+gambar.baca | bacain tulisan di foto struk.jpg
+data.ringkas | total kolom harga di penjualan.xlsx berapa
+data.banding | apa yang berubah antara stok1.xlsx dan stok2.xlsx
+kode.fungsi/text.search | fungsi kirimEmail dipanggil di mana aja
+git.changes/git.status | file apa aja yang udah aku ubah tapi belum di commit
+ukur.ubah | 5 mil itu berapa km
+komputer | klik tombol simpan di word
+komputer | di notepad ketik daftar belanja minggu ini
+obrolan | kenapa orang suka minimize masalah
+obrolan | gimana cara main gitar buat pemula
+obrolan | menurutmu mending beli rumah atau ngontrak
+obrolan | gimana cara bilang ke pacar kalau aku butuh waktu
+obrolan | aku lagi panas banget sama temen kantor
+obrolan | lagu apa yang cocok buat nikahan
+obrolan | apa bedanya hujan asam sama hujan biasa
+obrolan | catatan kuliah yang rapi itu kayak gimana sih
+obrolan | apa itu deadlock
+obrolan | jelasin kenapa baterai lithium bisa meledak
+obrolan | bikin puisi tentang hujan
+obrolan | cara biar ga gampang lupa pelajaran
+obrolan | kenapa laptop gaming berat banget
+obrolan | gimana cara keluar dari zona nyaman
+obrolan | tolong bikinin caption buat foto wisuda
+obrolan | ceritain sejarah internet singkat aja

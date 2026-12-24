@@ -33,6 +33,17 @@ test('the graph holds every tool and file, and its links point at real parts',as
   const audit=graph.nodes.find(n=>n.id==='kode:security.cjs').rows.find(r=>r.name==='auditText')
   assert.ok(audit.line>0&&audit.by.includes('main'))
 })
+test('each built-in answer leads to the parts it is about, and skills show their guides',async()=>{
+  const need=name=>require('../electron/'+name+'.cjs'),{readCatalog}=need('skill-catalog'),knowledge=need('base-brain').mergeKnowledge([])
+  const extra=Object.fromEntries(['reminders','scheduled-jobs','site-publish','phone-agent','computer-agent','web-agent'].map(name=>[name,need(name).tools]))
+  const graph=await brainGraph({catalog,extra,knowledge,skills:(await readCatalog(path.join(root,'resources/council'))).skills,models:Object.entries(need('cik-hermes').names).map(([id,name])=>({id,name}))})
+  const ids=new Set(graph.nodes.map(n=>n.id))
+  for(const row of require('../electron/base-knowledge.json')){assert.ok(row.see?.length,row.id);for(const to of row.see)assert.ok(ids.has(to),row.id+' → '+to)}
+  assert.ok(graph.links.some(l=>l.from==='tahu:hp-sambung'&&l.to==='kode:adb.cjs'))
+  for(const node of graph.nodes.filter(n=>n.id.startsWith('skill:')))assert.ok(node.rows.length,node.id)
+  assert.equal(new Set(flow.map(row=>row[0])).size,flow.length)
+  assert.ok(!JSON.stringify(graph).includes(root.replaceAll('\\','\\\\')))
+})
 test('keys typed in lessons and notes are masked, stores show a count only',async()=>{
   const key='sk-proj-'+'a1B2c3D4'.repeat(5)
   const graph=await brainGraph({catalog:[],lessons:[{example:'deploy',instruction:'pakai '+key}],notes:[{text:'kunci '+key}],counts:{'conversations.secure':12}})

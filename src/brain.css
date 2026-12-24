@@ -40,3 +40,28 @@
 .brain-fns li{padding:5px 0;border-bottom:1px solid var(--line2)}
 .brain-fns small{display:block}
 .brain code{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+/* The 3D worlds are always at night, in the light theme too, because light only shows on dark. */
+.brain-stage.deep{background:#05070e;--surface:#0d1322e6;--edge:#2a3550;--ink:#eef2fa;--dim:#9dabc4;--hover:#1b2540;--blue:#8fbaff;color:var(--ink)}
+.brain-space{position:absolute;inset:0;cursor:grab;touch-action:none;outline-offset:-3px}
+.brain-space:active{cursor:grabbing}
+.brain-space:focus-visible{outline:2px solid var(--blue)}
+.brain-space canvas{cursor:inherit}
+.brain-space canvas+canvas{pointer-events:none}
+.brain-zoom.right{left:auto;right:16px}
+.brain-stage{container-type:inline-size}
+.brain-views{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border:1px solid var(--edge);border-radius:11px;background:var(--surface)}
+.brain-views button{display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:8px;color:var(--dim);font-size:13px;white-space:nowrap}
+.brain-views button:hover{background:var(--hover);color:var(--ink)}
+.brain-views button.on{background:var(--ink);color:var(--paper)}
+.brain-stage.deep .brain-views button.on{color:#0a1020}
+@container (max-width:800px){.brain-views button:not(.on) span{display:none}}
+.brain-step,.brain-note{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);width:min(460px,calc(100% - 48px));margin:0;text-align:center;font-size:13px;line-height:1.45;pointer-events:none}
+.brain-step{padding:9px 14px;border:1px solid var(--edge);border-radius:11px;background:var(--surface)}
+.brain-step b,.brain-step span{display:block}
+.brain-step b{font-size:14px;font-weight:600}
+.brain-step span{margin-top:2px;color:var(--dim)}
+.brain-step{top:14px;bottom:auto}
+.brain-note{top:14px;bottom:auto;color:var(--dim)}
+.brain.wide{position:fixed;inset:0;z-index:60;background:var(--paper);grid-template-rows:minmax(0,1fr)}
+.brain.wide .brain-top,.brain.wide .brain-side{display:none}
+.brain.wide .brain-body{grid-template-columns:minmax(0,1fr)}

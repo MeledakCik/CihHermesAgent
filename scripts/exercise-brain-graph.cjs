@@ -18,7 +18,8 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   const type=value=>js('(()=>{const i=document.querySelector(".brain .lib-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(i,'+JSON.stringify(value)+');i.dispatchEvent(new Event("input",{bubbles:true}))})()')
   const pick=name=>js('Array.from(document.querySelectorAll(".brain-list button")).find(b=>b.innerText.trim()==='+JSON.stringify(name)+').click()')
   const memory=()=>win.webContents.getOSProcessId&&require('electron').app.getAppMetrics().find(m=>m.pid===win.webContents.getOSProcessId())?.memory.workingSetSize
-  const before=memory()
+  const both=()=>{const rows=require('electron').app.getAppMetrics(),mb=m=>Math.round((m?.memory.privateBytes||m?.memory.workingSetSize||0)/1024);return 'page '+mb(rows.find(m=>m.pid===win.webContents.getOSProcessId()))+' GPU '+mb(rows.find(m=>m.type==='GPU'))}
+  const before=memory();console.log('MB in chat:',both())
   await js('document.querySelector(".sb-account").click()')
   await until(()=>js('!!document.querySelector(".sb-menu")'),'account menu')
   await js('Array.from(document.querySelectorAll(".sb-menu button")).find(b=>b.innerText.includes("Otak Cik Hermes")).click()')
@@ -89,9 +90,16 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   await shot('proyek')
   assert.equal(await js('!!document.querySelector(".brain-views [aria-label=\'Alur pesan\']")'),false,'a project has no message flow')
   await view('Beringin');await delay(3000);await shot('proyek-3d')
+  await js('Array.from(document.querySelectorAll(".brain [role=tab]"))[0].click()');await until(()=>js('document.querySelectorAll(".brain-groups details").length===7'),'the whole graph again')
+  await view('Pusaran');await delay(3000);console.log('MB with 3D open:',both())
+  await js('Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"))');await delay(200)
+  assert.equal(await drawn(),0,'a hidden window does not draw')
+  await js('delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))');await delay(200);assert.ok(await drawn()>5,'draws again when shown')
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true)
   // Leaving the page frees the drawing.
   await js('Array.from(document.querySelectorAll(".sb-nav button")).find(b=>b.innerText.trim()==="Chat").click()')
   await until(()=>js('!document.querySelector(".brain")&&!!document.querySelector(".composer-wrap textarea")'),'back to chat')
+  assert.equal(await drawn(),0,'a closed page does not draw')
+  await delay(3000);console.log('MB after closing the page:',both())
   console.log('PASS: base brain graph')
 }

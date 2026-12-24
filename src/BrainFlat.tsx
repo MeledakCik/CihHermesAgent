@@ -21,7 +21,8 @@ export function BrainFlat({graph,hidden,focus,picked,lit,color,theme,onHover,onP
     if(!w||!h)return
     if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){el.width=Math.round(w*dpr);el.height=Math.round(h*dpr)}
     if(!view.current.k){const k=Math.min(2,w/placed.home.w,(h-54)/placed.home.h);view.current={x:placed.home.x,y:placed.home.y-27/k,k}}
-    const c=el.getContext('2d')!,{x,y,k}=view.current,css=getComputedStyle(document.documentElement)
+    // Drawn by the processor. The graphics chip kept hundreds of MB for these thin lines.
+    const c=el.getContext('2d',{willReadFrequently:true})!,{x,y,k}=view.current,css=getComputedStyle(document.documentElement)
     const ink=css.getPropertyValue('--ink').trim(),dim=css.getPropertyValue('--dim').trim(),paper=css.getPropertyValue('--paper').trim()
     c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h)
     const at=(id:string)=>{const s=placed.spots.get(id);return s&&{x:w/2+(s.x+x)*k,y:h/2+(s.y+y)*k,r:Math.max(1.6,s.r*Math.min(1.5,Math.max(.55,k)))}}

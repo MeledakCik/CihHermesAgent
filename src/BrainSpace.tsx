@@ -1,6 +1,6 @@
 import {useEffect,useImperativeHandle,useRef} from 'react'
 import type {DrawingProps} from './BrainFlat'
-import {Space} from './brain-gl'
+import {openSpace,type Space} from './brain-gl'
 import type {Shape} from './brain-shapes'
 
 // The 3D drawing. React only says what to show, brain-gl.ts does the moving.
@@ -10,11 +10,11 @@ export function BrainSpace({graph,shape,moving,hidden,focus,picked,lit,onHover,o
   useImperativeHandle(ref,()=>({zoom:by=>space.current?.zoom(by),home:()=>space.current?.home()}),[])
   useEffect(()=>{
     const el=host.current!
-    try{space.current=new Space(el,{stage:onStage,slow:onSlow,lost:onLost})}catch{onLost();return}
+    try{space.current=openSpace(el,{stage:onStage,slow:onSlow,lost:onLost})}catch{onLost();return}
     // React listens to the wheel passively, and the page must not scroll while zooming.
     const wheel=(e:WheelEvent)=>{e.preventDefault();space.current?.zoom(Math.exp(-e.deltaY*.0013))}
     el.addEventListener('wheel',wheel,{passive:false})
-    return ()=>{el.removeEventListener('wheel',wheel);space.current?.dispose();space.current=undefined}
+    return ()=>{el.removeEventListener('wheel',wheel);space.current?.close();space.current=undefined}
   },[onStage,onSlow,onLost])
   useEffect(()=>{space.current?.motion(moving)},[moving,onStage,onSlow,onLost])
   useEffect(()=>{space.current?.show(graph,shape)},[graph,shape,onStage,onSlow,onLost])

@@ -67,12 +67,18 @@ const needs=[
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],
-  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['text.search','code.outline','file.read']],
+  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['kode.fungsi','text.search','code.outline','file.read']],
   [/\b(?:terdampak|kena dampak|bergantung|dependensi|struktur (?:proyek|kode)|arsitektur|impor melingkar|circular)\b|\bfile (?:mana|apa)(?: saja)? yang (?:pakai|memakai|import|mengimpor)\b/i,['code.map','code.outline','file.read']],
   [/\btugas\b[^\n]*\b(?:terbuka|belum (?:selesai|beres|kelar)|tersisa)\b/i,['todo.list']],
   [/\btypecheck\b|\bjalan(?:kan|in)\b[^\n]*\b(?:tes|test|lint|build|skrip|script)\b/i,['project.scripts','script.run']],
   [/\b(?:situs|website|web|[\w-]+\.(?:com|id|net|org|io|dev|app|cloud|co|me|site|store|tech|xyz|my|online))\b[^\n]*\b(?:hidup|mati|down|online|jalan|bisa diakses|up)\b/i,['site.check']],
   [/\berror\b[^\n]*\blogs?\b|\blogs?\b[^\n]*\berror\b|\blogs? (?:terakhir|terbaru)\b/i,['it.log','file.find']],
+  [/\.png\b[^\n]*\.png\b/i,['gambar.banding']],
+  [/\b(?:banding\w*|beda(?:nya)?|perbedaan|selisih|cocok(?:kan|in)|berubah)\b[^\n]*\.(?:csv|tsv|xlsx)\b[^\n]*\.(?:csv|tsv|xlsx)\b|\.(?:csv|tsv|xlsx)\b[^\n]*\.(?:csv|tsv|xlsx)\b[^\n]*\b(?:beda(?:nya)?|perbedaan|selisih|berubah)\b/i,['data.banding']],
+  [/\b(?:cek|periksa|tes|uji|lihat)\b[^\n]*\b(?:tampilan|responsif|layout|halaman)\b[^\n]*(?:\.html?\b|\blocalhost\b|127\.0\.0\.1)|(?:\.html?\b|\blocalhost\b|127\.0\.0\.1)[^\n]*\b(?:responsif|melebar|berantakan di hp|tampilan(?:nya)?)\b/i,['tampilan.cek']],
+  [/\b(?:siap|kesiapan|(?:cek|periksa|persiapan) (?:sebelum )?)\s*(?:buat |untuk |di)?rilis\b/i,['rilis.cek']],
+  [/\b(?:simpan|simpen|jadikan|jadiin|bikin|buat)\w*\b[^\n]*\b(?:jadi|sebagai|sebuah|satu) skill\b|\b(?:bikin|buat)(?:kan|in)? skill\b/i,['skill.buat']],
+  [/\bhapus(?:in|kan)? skill\b/i,['skill.hapus','skill.daftar']],
   [/\bversi\b[^\n]*\b(?:laptop|terpasang|punyaku|di sini)/i,['shell.run']],
   [/\b(?:rilis|versi)\b[^\n]*\b(?:terbaru|terkini)\b/i,['web.search','web.fetch']],
 ]
@@ -146,6 +152,8 @@ const apiName=id=>id.replace('.','_')
 const hints=[
   [/\b(?:fungsi|kelas|class|komponen|judul|bab)(?:nya)? apa\b|\bkerangka\b/i,'code.outline'],
   [/\b(?:butir soal|daya beda|tingkat kesukaran|analisis soal)\b/i,'guru.soal'],
+  [/\.(?:csv|xlsx)\b[^\n]*\.(?:csv|xlsx)\b/i,'data.banding'],
+  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,'kode.fungsi'],
   [/\b(?:kita|dulu|kemarin|waktu itu|pernah)\b[^\n]*\b(?:putus(?:kan|in)|diputus(?:kan|in)|sepakat\w*|keputusan|catat\w*)\b|\b(?:keputusan|catatan)(?: proyek)? (?:apa|soal|tentang)\b/i,'note.find'],
   [/\b(?:ringkas|rekap|rata-rata|median|total)\w*\b[^\n]*\.(?:csv|xlsx)\b/i,'data.ringkas'],
 ]

@@ -5,7 +5,7 @@ description: >-
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -55,5 +55,7 @@ Full checklist: `references/part-n-pre-delivery-error-handling.md` (open only fo
 | `references/part-n-pre-delivery-error-handling.md` | Pre-delivery error handling (full) |
 | `references/part-h-token-economy.md` | Token economy, caching, model-class profiles (H9) |
 | `references/part-y-researching-cross-platform-product-migra.md` | Research and plan migrations across web, mobile, desktop and macOS platforms |
+| `references/part-c45-when-strong-sources-disagree.md` | Two strong sources conflict; confidence, freshness and saturation |
+| `references/part-c52-playbooks-across-skills.md` | Chain skills for a feature, a full security review or research to paper |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

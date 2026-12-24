@@ -5,7 +5,7 @@ description: >-
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -42,6 +42,7 @@ Full checklist: `references/part-n-pre-delivery-error-handling.md` (open only fo
 | File | Read when |
 |:---|:---|
 | `references/part-c4-android-kotlin-architecture.md` | Android architecture details |
+| `references/part-c15-android-offline-data-performance-and-rel.md` | Offline sync and conflicts, Baseline Profiles, R8 and APK/AAB hardening |
 | `references/part-n-pre-delivery-error-handling.md` | Pre-delivery error handling (full) |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

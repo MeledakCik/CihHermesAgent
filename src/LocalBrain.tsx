@@ -10,9 +10,11 @@ export function LocalBrain({ autoFallback, localFirst, onPersist }: { autoFallba
     void window.hermes.localBrain().then(setBrain).catch(() => {})
     return window.hermes.onLocalBrain(setBrain)
   }, [])
-  const run = (op: 'download' | 'cancel' | 'remove') => { setConfirm(false); void window.hermes.localBrain(op).then(setBrain).catch(() => {}) }
+  const run = (op: 'download' | 'ringan' | 'cancel' | 'remove') => { setConfirm(false); void window.hermes.localBrain(op).then(setBrain).catch(() => {}) }
+  const light = brain?.light
   const text = !brain ? 'Memeriksa…'
-    : brain.state === 'ready' ? brain.name + ' siap. Dipakai kalau model lain tidak bisa menjawab.'
+    : brain.state === 'downloading' && light?.downloading ? 'Mengunduh versi ringan ' + Math.round(brain.progress * 100) + '% dari ' + gigabytes(light.size)
+    : brain.state === 'ready' ? (brain.full && light?.ready ? brain.name + ' dan ' + light.name + ' siap. Versi ringan dipakai otomatis kalau RAM sedang tipis.' : brain.name + ' siap. Dipakai kalau model lain tidak bisa menjawab.')
       : brain.state === 'downloading' ? 'Mengunduh ' + Math.round(brain.progress * 100) + '% dari ' + gigabytes(brain.size)
         : 'Cadangan tanpa internet dan tanpa kuota. Opsional, unduh ' + gigabytes(brain.size) + ' sekali, perlu sekitar 4 GB RAM kosong saat dipakai.'
   return <>
@@ -25,6 +27,8 @@ export function LocalBrain({ autoFallback, localFirst, onPersist }: { autoFallba
         ? <><button type="button" className="secondary-button" onClick={() => run('remove')}>Ya, hapus</button><button type="button" className="text-button" onClick={() => setConfirm(false)}>Batal</button></>
         : <button type="button" className="text-button" onClick={() => setConfirm(true)}>Hapus</button>)}</div>
       {brain?.error && <p className="model-notice" role="alert">{brain.error}</p>}</div>
+    {light && !light.ready && brain?.state !== 'downloading' && <div className="model-entry"><div className="model-provider-row"><div><b>Versi ringan</b><span>{light.name}, unduh {gigabytes(light.size)}. Cukup sekitar {light.needs} GB RAM kosong, jadi tetap jalan waktu kamu main game atau banyak aplikasi terbuka. Jawabannya lebih sederhana.</span></div>
+      <button type="button" className="secondary-button" onClick={() => run('ringan')}>Unduh</button></div></div>}
     {brain?.state === 'ready' && <div className="model-entry"><div className="model-provider-row"><div><b>Obrolan ringan di laptop</b><span>Sapaan dan pertanyaan singkat dijawab otak lokal dulu, jadi hemat kuota dan tidak keluar dari laptop. Bisa sedikit lebih lambat.</span></div>
       <label className="toggle"><input type="checkbox" aria-label="Obrolan ringan di laptop" checked={localFirst} onChange={() => void onPersist({ localFirst: !localFirst })} /><span /></label></div></div>}
   </>

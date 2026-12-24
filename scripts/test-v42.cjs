@@ -158,3 +158,31 @@ test('a tool name the model translated (computer_ for komputer_) is taken as the
   await lane.run({provider:'groq',key:'fixture',model:'fixture',asked:'lihat',prompt:'p',agent:true,offered:[...computer.tools,...phone.tools],signal:AbortSignal.timeout(5000),request:twice,use:async()=>assert.fail('no tool runs')})
   assert.match(asked,/Tool device_lihat tidak ada/)
 })
+
+test('the local brain uses the light model when free memory is short, and says what to do when even that is short',async t=>{
+  const fsp=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),{EventEmitter}=require('node:events')
+  const {createLocalBrain}=require('../electron/local-brain.cjs')
+  const root=await fsp.mkdtemp(path.join(os.tmpdir(),'brain42-'))
+  t.after(()=>fsp.rm(root,{recursive:true,force:true}))
+  await fsp.mkdir(path.join(root,'local-brain','e'),{recursive:true})
+  await fsp.writeFile(path.join(root,'local-brain','e','llama-server.exe'),'x')
+  await fsp.writeFile(path.join(root,'local-brain','big.gguf'),Buffer.alloc(1000))
+  let room=2000
+  const started=[]
+  const launch=(_exe,args)=>{const child=new EventEmitter();child.kill=()=>{child.emit('exit')};started.push(args[args.indexOf('--model')+1]);return child}
+  const engine={name:'e',file:'e.zip',size:0,sha256:'',url:'https://github.com/e.zip'}
+  const made=createLocalBrain({root,launch,idle:5,free:()=>room,request:async()=>new Response(''),engine,
+    model:{name:'Besar',file:'big.gguf',size:1000,sha256:'',url:'https://huggingface.co/b'},light:{name:'Ringan',file:'small.gguf',size:300,sha256:'',url:'https://huggingface.co/s'}})
+  t.after(()=>made.stop())
+  assert.equal(made.state().light.ready,false);assert.equal(made.state().full,true)
+  await made.use(async()=>{});assert.match(started.at(-1),/big\.gguf$/)
+  made.stop();room=900
+  await assert.rejects(made.use(async()=>{}),/Unduh versi ringan/)
+  await fsp.writeFile(path.join(root,'local-brain','small.gguf'),Buffer.alloc(300))
+  await made.use(async()=>{});assert.match(started.at(-1),/small\.gguf$/);assert.equal(made.which(),'Ringan')
+  made.stop();room=100
+  await assert.rejects(made.use(async()=>{}),/bahkan versi ringan/)
+  // With only the light model downloaded, it is ready on its own.
+  await fsp.rm(path.join(root,'local-brain','big.gguf'))
+  assert.equal(made.state().state,'ready');assert.equal(made.state().name,'Ringan')
+})

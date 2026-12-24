@@ -3609,6 +3609,7 @@ app.whenReady().then(async () => {
   // A download runs on in the background; its progress arrives through brain:state.
   trustedLocalHandler('brain:control', async op => {
     if (op === 'download') void localBrain.download()
+    else if (op === 'ringan') void localBrain.download('ringan')
     else if (op === 'cancel') return localBrain.cancel()
     else if (op === 'remove') return localBrain.remove()
     return localBrain.state()

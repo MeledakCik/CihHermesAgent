@@ -14,18 +14,24 @@ const ENGINE={name:'llama-b13335',file:'engine.zip',size:0,sha256:'fa8d292503cb3
   url:'https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-win-vulkan-x64.zip'}
 const MODEL={name:'Qwen3.5 4B',file:'Qwen3.5-4B-Q4_K_M.gguf',size:2740937888,sha256:'00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
   url:'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf'}
+// A smaller model for a laptop with little free memory, for example while a game runs. Downloaded only when asked.
+const LIGHT={name:'Qwen3.5 2B',file:'Qwen3.5-2B-Q4_K_M.gguf',size:1280835840,sha256:'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
+  url:'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf'}
 const HOSTS=/^(?:github\.com|[a-z0-9-]+\.githubusercontent\.com|huggingface\.co|[a-z0-9-]+\.huggingface\.co|[a-z0-9.-]+\.hf\.co)$/i
 const IDLE=10*60000
 const room=out=>new Promise(resolve=>{const go=()=>{out.off('drain',go);out.off('close',go);resolve()};out.once('drain',go);out.once('close',go)})
 const freePort=()=>new Promise((resolve,reject)=>{const server=net.createServer();server.once('error',reject);server.listen(0,'127.0.0.1',()=>{const {port}=server.address();server.close(()=>resolve(port))})})
 
-function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,launch=spawn,idle=IDLE,patience=90000,free=os.freemem,graphics=true}){
+function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,light=LIGHT,launch=spawn,idle=IDLE,patience=90000,free=os.freemem,graphics=true}){
   const folder=path.join(root,'local-brain'),engineDir=path.join(folder,engine.name)
   const exe=path.join(engineDir,'llama-server.exe'),weights=path.join(folder,model.file)
-  let download=null,controller,progress=0,failure='',running=null,timer,users=0
+  let download=null,controller,progress=0,failure='',running=null,timer,users=0,loading=model,active=null
   // The finished names exist only after the hash was checked.
-  const ready=()=>{try{return fsSync.existsSync(exe)&&fsSync.statSync(weights).size===model.size}catch{return false}}
-  const state=()=>({state:download?'downloading':ready()?'ready':'missing',progress,size:model.size+30_000_000,name:model.name,error:failure})
+  const has=item=>{try{return fsSync.existsSync(exe)&&fsSync.statSync(path.join(folder,item.file)).size===item.size}catch{return false}}
+  const ready=()=>has(model)||has(light)
+  const need=item=>item.size*1.4
+  const state=()=>({state:download?'downloading':ready()?'ready':'missing',progress,size:model.size+30_000_000,name:has(model)||!has(light)?model.name:light.name,error:failure,
+    full:has(model),light:{name:light.name,ready:has(light),size:light.size+30_000_000,downloading:!!download&&loading===light,needs:Math.ceil(need(light)/1e9)},needs:Math.ceil(need(model)/1e9)})
   async function fetchTo(item,target,onBytes){
     const part=target+'.part'
     for(let attempt=0;;attempt++){
@@ -67,12 +73,13 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
     if(hash.digest('hex')!==item.sha256){await fs.rm(part,{force:true});throw Error('File yang diunduh tidak cocok dengan aslinya, jadi dibuang. Coba lagi.')}
     await fs.rename(part,target)
   }
-  function fetchAll(){
-    if(ready())return Promise.resolve(state())
+  function fetchAll(which){
+    const item=which==='ringan'?light:model
+    if(has(item))return Promise.resolve(state())
     if(download)return download
-    failure='';progress=0;controller=new AbortController()
+    failure='';progress=0;controller=new AbortController();loading=item
     let told=0
-    const step=bytes=>{progress=Math.min(1,bytes/model.size);if(Date.now()-told>400){told=Date.now();notify(state())}}
+    const step=bytes=>{progress=Math.min(1,bytes/item.size);if(Date.now()-told>400){told=Date.now();notify(state())}}
     download=(async()=>{
       await fs.mkdir(folder,{recursive:true})
       if(!fsSync.existsSync(exe)){
@@ -85,7 +92,7 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
         await fs.rm(engineDir,{recursive:true,force:true});await fs.rename(staging,engineDir);await fs.rm(zip,{force:true})
         if(!fsSync.existsSync(exe))throw Error('Mesin model tidak lengkap.')
       }
-      if(!ready())await fetchTo(model,weights,step)
+      if(!has(item))await fetchTo(item,path.join(folder,item.file),step)
     })().catch(error=>{failure=error.message||'Unduhan gagal.'}).finally(()=>{download=null;notify(state())}).then(state)
     notify(state())
     return download
@@ -93,9 +100,9 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
   function stop(){clearTimeout(timer);const old=running;running=null;old?.then(r=>r.child.kill()).catch(()=>{})}
   // The graphics driver can drop the model halfway, for example while a game starts. Every later answer would fail too.
   const lost=error=>/DeviceLost|vk::|decode\(\) failed|OutOfDeviceMemory/i.test(String(error?.message))
-  async function boot(gpu,signal){
+  async function boot(gpu,signal,item=model){
     const port=await freePort(),key=randomBytes(24).toString('hex')
-    const child=launch(exe,['--model',weights,'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--temp','0.1','--repeat-penalty','1.1','--n-gpu-layers',gpu?'99':'0'],
+    const child=launch(exe,['--model',path.join(folder,item.file),'--host','127.0.0.1','--port',String(port),'--ctx-size','8192','--parallel','1','--jinja','--reasoning-budget','0','--temp','0.1','--repeat-penalty','1.1','--n-gpu-layers',gpu?'99':'0'],
       {cwd:engineDir,windowsHide:true,stdio:'ignore',env:{...process.env,LLAMA_API_KEY:key}})
     let gone=false
     child.once('error',()=>{gone=true});child.once('exit',()=>{gone=true})
@@ -114,10 +121,20 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
   async function use(task,signal){
     if(!ready())throw Error('Otak lokal belum diunduh.')
     // Starting it with too little memory would slow the whole laptop down.
-    if(!running&&free()<model.size*1.4)throw Error('RAM kosong kurang untuk otak lokal, perlu sekitar '+Math.ceil(model.size*1.4/1e9)+' GB. Tutup beberapa aplikasi, lalu coba lagi.')
+    // The bigger model when there is room for it, otherwise the light one.
+    let pick=active
+    if(!running){
+      const room=free()
+      pick=has(model)&&room>=need(model)?model:has(light)&&room>=need(light)?light:null
+      if(!pick){
+        const gb=Math.round(room/1e8)/10
+        if(!has(light))throw Error('RAM kosong kurang untuk otak lokal ('+gb+' GB, perlu sekitar '+Math.ceil(need(model)/1e9)+' GB). Unduh versi ringan di Pengaturan → Otak lokal (butuh sekitar '+Math.ceil(need(light)/1e9)+' GB), atau tutup game dan aplikasi berat.')
+        throw Error('RAM kosong kurang untuk otak lokal, bahkan versi ringan ('+gb+' GB, perlu sekitar '+Math.ceil(need(light)/1e9)+' GB). Tutup beberapa aplikasi, lalu coba lagi.')
+      }
+    }
     users++;clearTimeout(timer)
     try{
-      const start=()=>(graphics?boot(true,signal).catch(()=>{signal?.throwIfAborted();return boot(false,signal)}):boot(false,signal)).catch(error=>{running=null;throw error})
+      const start=()=>{active=pick;return (graphics?boot(true,signal,pick).catch(()=>{signal?.throwIfAborted();return boot(false,signal,pick)}):boot(false,signal,pick)).catch(error=>{running=null;throw error})}
       running??=start()
       const mine=await running
       try{return await task(mine)}
@@ -132,7 +149,7 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
       }
     }finally{if(!--users){timer=setTimeout(stop,idle);timer.unref?.()}}
   }
-  return {state,ready,download:fetchAll,use,stop,
+  return {state,ready,download:fetchAll,use,stop,which:()=>active?.name||'',
     cancel(){controller?.abort();return state()},
     async remove(){
       if(download){controller.abort();await download}

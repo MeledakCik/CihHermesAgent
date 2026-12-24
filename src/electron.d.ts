@@ -101,7 +101,8 @@ type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting
 type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'|'vstart'|'vstop'|'sandbox'
 type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[]
   virtual?:{ ready:boolean; reason:string; avds:string[]; running:string; starting:boolean }; sandbox?:{ ready:boolean; reason:string } }
-type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string }
+type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string; full?:boolean; needs?:number
+  light?:{ name:string; ready:boolean; size:number; downloading:boolean; needs:number } }
 
 type HermesBootstrap = {
   settings: HermesSettings
@@ -220,7 +221,7 @@ interface Window {
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
     depup: (op?: 'view'|'connect'|'disconnect'|'cancel') => Promise<DepupState>
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
-    localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
+    localBrain: (op?: 'view'|'download'|'ringan'|'cancel'|'remove') => Promise<LocalBrainState>
     terminalAccess: (op?: 'view' | 'on' | 'off' | 'open') => Promise<{on: boolean; node: boolean}>
     phone: (op?: PhoneOp, first?: string, second?: string) => Promise<PhoneState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void

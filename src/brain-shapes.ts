@@ -1,12 +1,12 @@
-// The four worlds of the 3D graph. Each one gives every part a fixed place and adds light dust that draws the shape.
+// The worlds of the 3D graph. Each one gives every part a fixed place and adds light dust that draws the shape.
 // All places are worked out once and the same graph always gets the same picture.
 import {layout} from './brain-layout.ts'
 
-export type Shape='pusaran'|'kepulauan'|'beringin'|'alur'
+export type Shape='hitam'|'putih'|'singularitas'|'pusaran'|'kepulauan'|'beringin'|'alur'
 export type Vec=[number,number,number]
 // One dust point: x, y, z, seed, tone (group 0 to 6, 8 core, 9 neutral), size, kind. The kinds are moved by the shader.
 export const DUST=7
-export const kind={still:0,whirl:1,sea:2,sway:3,knot:4,star:5,path:6,glow:7,leaf:8,gate:9} as const
+export const kind={still:0,whirl:1,sea:2,sway:3,knot:4,star:5,path:6,glow:7,leaf:8,gate:9,orbit:10,fall:11,rise:12,cross:13} as const
 export type World={
   at:Map<string,Vec>
   dust:Float32Array
@@ -16,17 +16,42 @@ export type World={
   bend:(a:Vec,b:Vec)=>Vec
   stages:string[]
   near:Map<string,number>
+  // A hole in the middle bends the light. Its horizon has radius 1 in these worlds.
+  hole?:'hitam'|'putih'
+  // The circles the groups go around on: the direction the circle faces, and the speed.
+  rings?:{up:Vec;speed:number}[]
 }
 const GOLDEN=Math.PI*(3-Math.sqrt(5)),TAU=Math.PI*2,CORE=8,PALE=9
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 // The same rule is in the dust shader, so the parts sit on the moving surface.
 export const sink=(r:number)=>1.6-14/(r+2.2)
+// The shape of space around a hole, cut through the middle: Flamm's paraboloid. Below zero it opens into the white hole.
+export const flamm=(r:number,side:number)=>side*2*Math.sqrt(THROAT*Math.max(0,r-THROAT))
+export const THROAT=1.05
+// Turns a point of a flat circle into the plane that faces 'up'.
+export const tilt=(up:Vec,a:number,r:number,lift:number):Vec=>{
+  const x=Math.cos(a)*r,z=Math.sin(a)*r,s=1/(1+up[1]),dot=-(up[0]*x+up[2]*z)
+  return [x+dot*up[0]*s+up[0]*lift,dot+up[1]*lift,z+dot*up[2]*s+up[2]*lift]
+}
 const spiral=(r:number)=>1.25*Math.log(r/10)
 const random=(seed:number)=>()=>{
   seed=seed+0x6d2b79f5|0
   let t=Math.imul(seed^seed>>>15,1|seed)
   t=t+Math.imul(t^t>>>7,61|t)^t
   return ((t^t>>>14)>>>0)/4294967296
+}
+
+export const ringRadius=(i:number)=>7.1+i*.62
+// Links go around the hole, not through it.
+const around=(a:Vec,b:Vec):Vec=>{
+  const x=a[0]+b[0],y=a[1]+b[1],z=a[2]+b[2],len=Math.hypot(x,y,z)||1,far=(Math.hypot(...a)+Math.hypot(...b))/2*.98
+  return [x/len*far,y/len*far,z/len*far]
+}
+
+// Where a part is now. In the world with circles 'at' holds the angle, the distance and the height above the circle.
+export function placeOf(scene:World,node:BrainNode,tone:number,orbit:number):Vec{
+  const p=scene.at.get(node.id)||[0,0,0],ring=scene.rings?.[tone]
+  return ring&&node.id!=='inti'?tilt(ring.up,p[0]+ring.speed*orbit,p[1],p[2]):p
 }
 
 export const hasStages=(graph:BrainGraph)=>graph.links.some(l=>l.kind==='alur')
@@ -43,14 +68,73 @@ export function world(shape:Shape,graph:BrainGraph):World{
     const a=roll()*TAU,h=roll()*2-1,far=38+roll()*30,flat=Math.sqrt(1-h*h)
     dust(Math.cos(a)*flat*far,h*far,Math.sin(a)*flat*far,PALE,.5+roll()*roll()*1.4,kind.star)
   }
-  // The core is one endless knot of light, the same in every world.
-  for(let i=0;i<700;i++){
+  // The core is one endless knot of light, the same in every world without a hole.
+  if(shape!=='hitam'&&shape!=='putih')for(let i=0;i<700;i++){
     const t=i/700*TAU,wide=.05*(roll()-.5)
     dust((Math.sin(t)+2*Math.sin(2*t))*.32+wide,(Math.cos(t)-2*Math.cos(2*t))*.32+wide,-Math.sin(3*t)*.32+wide,CORE,.5,kind.knot)
   }
   const made=(core:Vec,camera:World['camera'],bend:World['bend'],stages:string[]=[],near=new Map<string,number>()):World=>{
-    at.set('inti',core);dust(...core,CORE,34,kind.glow)
+    at.set('inti',core);if(shape!=='hitam'&&shape!=='putih')dust(...core,CORE,34,kind.glow)
     return {at,dust:new Float32Array(grains),camera,bend,stages,near}
+  }
+
+  if(shape==='hitam'){
+    // Every group has its own circle around the hole. The speeds follow Kepler: the inner circles go faster.
+    const rings=rows.map((_,i)=>{const lean=.1+.085*((i*3)%7),to=i*2.4,r=ringRadius(i);return {up:[Math.sin(lean)*Math.cos(to),Math.cos(lean),Math.sin(lean)*Math.sin(to)] as Vec,speed:1.5*r**-1.5,r}})
+    rows.forEach((g,i)=>{
+      const ring=rings[i],lanes=Math.max(1,Math.ceil(g.nodes.length/42)),per=Math.ceil(g.nodes.length/lanes)
+      g.nodes.forEach((n,k)=>{const lane=k%lanes,a=(Math.floor(k/lanes)+lane/lanes+.2*roll())/per*TAU*.9;at.set(n.id,[a+.35,ring.r+(lane-(lanes-1)/2)*.42+(roll()-.5)*.12,(roll()-.5)*.5])})
+      at.set('grup:'+g.id,[0,ring.r,0])
+      for(let k=0;k<800;k++)dust(roll()*TAU,ring.r+(roll()+roll()-1)*.75,(roll()+roll()-1)*.35,g.tone,.25+roll()*roll()*.7,kind.orbit)
+    })
+    for(let k=0;k<1500;k++)dust(roll()*TAU,roll(),(roll()-.5)*.3,PALE,.3+roll()*.5,kind.fall)
+    return {...made([0,0,0],{target:[0,0,0],far:23.5,pitch:.17,yaw:.5,wide:1.5},around),hole:'hitam',rings}
+  }
+  if(shape==='putih'){
+    // The same light bending, run the other way: everything streams out, and every group is one part of the sky.
+    let k=0
+    const all=rows.reduce((n,g)=>n+g.nodes.length,0)
+    const place=(part:number,far:number):Vec=>{const up=1-2*part,wide=Math.sqrt(Math.max(0,1-up*up)),a=part*all*GOLDEN;return [Math.cos(a)*wide*far,up*far,Math.sin(a)*wide*far]}
+    for(const g of rows){
+      const first=k,mid:Vec=[0,0,0],many=Math.max(1,g.nodes.length)
+      // One slice of the globe for each group, like an orange.
+      const from=first/Math.max(1,all)*TAU,wide=many/Math.max(1,all)*TAU
+      g.nodes.forEach((n,i)=>{
+        const p=place((i+.5)/many,1),a=from+((i*.618034)%1*.8+.1)*wide,flat=Math.hypot(p[0],p[2]),far=4.4+5.4*Math.pow((i*.7548777)%1,.8)
+        if(g.id==='alur'){const b=from+(i+.5)/many*wide,h=Math.sin(i*.55)*2.6;at.set(n.id,[Math.cos(b)*8.6,h,Math.sin(b)*8.6]);k++;return}
+        at.set(n.id,[Math.cos(a)*flat*far,p[1]*far*.86,Math.sin(a)*flat*far]);k++
+      })
+      const a=from+wide/2;mid[0]=Math.cos(a)*10.6;mid[2]=Math.sin(a)*10.6;mid[1]=(g.tone%3-1)*2.2
+      at.set('grup:'+g.id,mid)
+      for(let i=0;i<900;i++){const b=from+roll()*wide,up=2*roll()-1,flat=Math.sqrt(1-up*up);dust(Math.cos(b)*flat,up,Math.sin(b)*flat,roll()<.62?g.tone:CORE,.28+roll()*roll()*.9,kind.rise)}
+    }
+    return {...made([0,0,0],{target:[0,0,0],far:25,pitch:.24,yaw:.5,wide:1.4},around),hole:'putih'}
+  }
+  if(shape==='singularitas'){
+    // Space itself as a surface: the black hole above, the white hole below, one throat between them.
+    const upper:typeof rows=[],lower:typeof rows=[]
+    let high=0,low=0
+    for(const g of [...rows].sort((a,b)=>b.nodes.length-a.nodes.length)){if(high<=low){upper.push(g);high+=g.nodes.length+8}else{lower.push(g);low+=g.nodes.length+8}}
+    for(const [list,side] of [[upper,1],[lower,-1]] as const){
+      const share=list.map(g=>Math.sqrt(g.nodes.length+6)),all=share.reduce((a,b)=>a+b,0)
+      let start=side>0?0:.6
+      list.forEach((g,i)=>{
+        const wide=share[i]/all*TAU,mid=start+wide/2;start+=wide
+        const place=(r:number,off:number):Vec=>{const a=mid+off*wide*.8+side*.9*Math.log(r/9);return [Math.cos(a)*r,flamm(r,side)+side*.12,Math.sin(a)*r]}
+        g.nodes.forEach((n,k)=>at.set(n.id,place(1.9+7.2*Math.pow((k+.6)/g.nodes.length,.7),((k*.618034)%1-.5)*(1+(roll()-.5)*.4))))
+        at.set('grup:'+g.id,place(10,0))
+        for(let k=0;k<520;k++){const p=place(1.4+8.2*Math.sqrt(roll()),roll()-.5);dust(p[0],p[1],p[2],g.tone,.25+roll()*.45,kind.still)}
+        const p=place(6,0);dust(p[0],p[1],p[2],g.tone,34,kind.glow)
+      })
+      // The grid is drawn on the real shape, so its squares stretch where space does.
+      for(let ring=0;ring<11;ring++){const r=THROAT+8.9*((ring+.15)/10.15)**1.7,count=Math.round(50+r*24);for(let k=0;k<count;k++){const a=k/count*TAU;dust(Math.cos(a)*r,flamm(r,side),Math.sin(a)*r,side>0?PALE:CORE,.62,kind.still)}}
+      for(let ray=0;ray<24;ray++)for(let k=0;k<54;k++){const r=THROAT+8.9*(k/54)**1.7,a=ray/24*TAU;dust(Math.cos(a)*r,flamm(r,side),Math.sin(a)*r,side>0?PALE:CORE,.55,kind.still)}
+    }
+    for(let k=0;k<2600;k++)dust(roll()*TAU,roll(),roll()-.5,PALE,.35+roll()*roll()*.9,kind.cross)
+    return made([0,0,0],{target:[0,0,0],far:28,pitch:.34,yaw:.4,wide:1.2},(a,b)=>{
+      const x=(a[0]+b[0])*.3,z=(a[2]+b[2])*.3
+      return a[1]*b[1]<0?[x*.2,0,z*.2]:[x,(a[1]+b[1])*.36,z]
+    })
   }
 
   if(shape==='pusaran'){

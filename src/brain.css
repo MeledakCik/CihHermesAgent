@@ -54,7 +54,9 @@
 .brain-views button:hover{background:var(--hover);color:var(--ink)}
 .brain-views button.on{background:var(--ink);color:var(--paper)}
 .brain-stage.deep .brain-views button.on{color:#0a1020}
-@container (max-width:800px){.brain-views button:not(.on) span{display:none}}
+.brain-views button:nth-child(n+4):not(.on) span{display:none}
+.brain-views button:nth-child(4){margin-left:9px}
+@container (max-width:760px){.brain-views button:not(.on) span{display:none}}
 .brain-step,.brain-note{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);width:min(460px,calc(100% - 48px));margin:0;text-align:center;font-size:13px;line-height:1.45;pointer-events:none}
 .brain-step{padding:9px 14px;border:1px solid var(--edge);border-radius:11px;background:var(--surface)}
 .brain-step b,.brain-step span{display:block}
@@ -62,6 +64,7 @@
 .brain-step span{margin-top:2px;color:var(--dim)}
 .brain-step{top:14px;bottom:auto}
 .brain-note{top:14px;bottom:auto;color:var(--dim)}
+.brain-truth{position:absolute;left:18px;top:14px;max-width:min(340px,calc(100% - 36px));margin:0;color:var(--dim);font-size:12px;line-height:1.45;pointer-events:none;text-shadow:0 0 6px #05070e}
 .brain.wide{position:fixed;inset:0;z-index:60;background:var(--paper);grid-template-rows:minmax(0,1fr)}
 .brain.wide .brain-top,.brain.wide .brain-side{display:none}
 .brain.wide .brain-body{grid-template-columns:minmax(0,1fr)}

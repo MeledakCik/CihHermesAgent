@@ -29,10 +29,10 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   assert.ok(parseInt(count)>250,count)
   // Every 3D world draws a real picture. The mean light of a few rows of the window tells.
   await js('document.hasFocus=()=>true;window.dispatchEvent(new Event("focus"))')
-  for(const name of ['Pusaran','Kepulauan','Beringin','Alur pesan']){
+  for(const name of ['Lubang hitam','Lubang putih','Singularitas','Pusaran','Kepulauan','Beringin','Alur pesan']){
     await view(name)
     await until(()=>js('document.querySelector(".brain-views .on")?.innerText.trim()==='+JSON.stringify(name)+'&&document.querySelectorAll(".brain-space canvas").length===2'),name)
-    await delay(3200);win.webContents.invalidate();await delay(200)
+    await delay(2700);win.webContents.invalidate();await delay(200)
     const picture=(await win.webContents.capturePage()).crop({x:400,y:200,width:500,height:450}).toBitmap()
     let bright=0;for(let i=0;i<picture.length;i+=4)if(Math.max(picture[i],picture[i+1],picture[i+2])>70)bright++
     assert.ok(bright>1500,name+' shows light: '+bright)
@@ -43,7 +43,21 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   console.log('3D worlds, renderer and GPU MB:',Math.round(memory()/1024),Math.round((require('electron').app.getAppMetrics().find(m=>m.type==='GPU')?.memory.workingSetSize||0)/1024))
   // Paused, or behind another window such as a game, nothing is drawn.
   const drawn=async()=>{await js('(()=>{const p=WebGL2RenderingContext.prototype;window.__old??=p.clear;window.__draws=0;p.clear=function(...a){window.__draws++;return window.__old.apply(this,a)}})()');await delay(1200);return js('window.__draws')}
-  await view('Pusaran');await delay(2600)
+  // Behind bent light a part is still found where it is seen, and its clock is told.
+  await view('Lubang hitam');await delay(3200)
+  const spot=await js(`(async()=>{
+    const el=document.querySelector(".brain-space"),r=el.getBoundingClientRect(),seen=new Set()
+    for(let y=r.y+90;y<r.bottom-90;y+=16)for(let x=r.x+40;x<r.right-40;x+=16){
+      el.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:y}));await new Promise(done=>setTimeout(done))
+      const tip=document.querySelector(".brain-tip");if(tip)seen.add(tip.querySelector("b").innerText)
+      if(seen.size>25&&/Jam di orbit/.test(tip?.innerText||""))return {x:Math.round(x),y:Math.round(y),name:tip.querySelector("b").innerText}
+    }
+    return {count:seen.size}
+  })()`)
+  assert.ok(spot.name,'parts around the hole can be pointed at: '+JSON.stringify(spot));await shot('hitam-tunjuk')
+  for(const type of ['mouseDown','mouseUp'])win.webContents.sendInputEvent({type,x:spot.x,y:spot.y,button:'left',clickCount:1})
+  await until(()=>js('document.querySelector(".brain-detail h2")?.innerText.trim()==='+JSON.stringify(spot.name)),'click on '+spot.name);await delay(1500);await shot('hitam-pilih')
+  await js('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');await js('document.querySelector(".brain-space").dispatchEvent(new PointerEvent("pointerout",{bubbles:true}))');await delay(2600)
   const rate=await drawn();assert.ok(rate>5&&rate<48,'moves at a modest rate: '+rate)
   await js('document.hasFocus=()=>false;window.dispatchEvent(new Event("blur"))');await delay(150);assert.equal(await drawn(),0,'still behind another window')
   await js('document.hasFocus=()=>true;window.dispatchEvent(new Event("focus"))');await delay(150);assert.ok(await drawn()>5,'moves again in front')
@@ -91,7 +105,7 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   assert.equal(await js('!!document.querySelector(".brain-views [aria-label=\'Alur pesan\']")'),false,'a project has no message flow')
   await view('Beringin');await delay(3000);await shot('proyek-3d')
   await js('Array.from(document.querySelectorAll(".brain [role=tab]"))[0].click()');await until(()=>js('document.querySelectorAll(".brain-groups details").length===7'),'the whole graph again')
-  await view('Pusaran');await delay(3000);console.log('MB with 3D open:',both())
+  await view('Lubang hitam');await delay(3000);console.log('MB with 3D open:',both())
   await js('Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"))');await delay(200)
   assert.equal(await drawn(),0,'a hidden window does not draw')
   await js('delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))');await delay(200);assert.ok(await drawn()>5,'draws again when shown')
@@ -100,6 +114,10 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   await js('Array.from(document.querySelectorAll(".sb-nav button")).find(b=>b.innerText.trim()==="Chat").click()')
   await until(()=>js('!document.querySelector(".brain")&&!!document.querySelector(".composer-wrap textarea")'),'back to chat')
   assert.equal(await drawn(),0,'a closed page does not draw')
-  await delay(3000);console.log('MB after closing the page:',both())
+  await delay(18000);console.log('MB 18 s after closing the page:',both())
+  // Everything was let go, and the page still opens again.
+  await js('document.querySelector(".sb-account").click()');await until(()=>js('!!document.querySelector(".sb-menu")'),'account menu again')
+  await js('Array.from(document.querySelectorAll(".sb-menu button")).find(b=>b.innerText.includes("Otak Cik Hermes")).click()')
+  await until(()=>js('document.querySelectorAll(".brain-space canvas").length===2'),'3D page again');await delay(1500);assert.ok(await drawn()>5,'draws after everything was let go')
   console.log('PASS: base brain graph')
 }

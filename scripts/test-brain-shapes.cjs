@@ -5,12 +5,13 @@ const {brainGraph}=require('../electron/brain-graph.cjs')
 const {catalog}=require('../electron/toolkit.cjs')
 
 test('every world places every part once, in reach of the camera, the same way each time',async()=>{
-  const {world,DUST}=await import('../src/brain-shapes.ts')
+  const {world,placeOf,DUST}=await import('../src/brain-shapes.ts')
   const graph=await brainGraph({catalog})
-  for(const shape of ['pusaran','kepulauan','beringin','alur']){
+  for(const shape of ['hitam','putih','singularitas','pusaran','kepulauan','beringin','alur']){
     const one=world(shape,graph),two=world(shape,graph),seen=new Set()
     for(const n of graph.nodes){
-      const p=one.at.get(n.id)
+      const p=placeOf(one,n,graph.groups.findIndex(g=>g.id===n.group),40)
+      if(one.hole&&n.id!=='inti')assert.ok(Math.hypot(...p)>3,shape+' '+n.id+' is in the hole')
       assert.ok(p?.length===3&&p.every(Number.isFinite),shape+' '+n.id)
       assert.ok(Math.hypot(...p)<14,shape+' '+n.id+' is out of the picture: '+p)
       seen.add(p.map(v=>v.toFixed(2)).join())
@@ -28,6 +29,6 @@ test('a project without a message flow, and an empty one, still have a picture',
   const nodes=[{id:'inti',group:'inti',title:'P'},{id:'grup:f0',group:'f0',title:'src',hub:true},{id:'kode:a',group:'f0',title:'a'}]
   for(const graph of [{groups:[{id:'f0',title:'src',count:1}],nodes,links:[]},{groups:[],nodes:nodes.slice(0,1),links:[]}]){
     assert.equal(hasStages(graph),false)
-    for(const shape of ['pusaran','kepulauan','beringin'])for(const n of graph.nodes)assert.ok(world(shape,graph).at.get(n.id).every(Number.isFinite),shape)
+    for(const shape of ['hitam','putih','singularitas','pusaran','kepulauan','beringin'])for(const n of graph.nodes)assert.ok(world(shape,graph).at.get(n.id).every(Number.isFinite),shape)
   }
 })

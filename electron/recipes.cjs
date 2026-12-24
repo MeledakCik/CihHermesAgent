@@ -56,7 +56,7 @@ function smallTalk(text,history=[],project='',name='') {
   if(/^(?:kamu |lu |bisa bantu )?(?:bisa apa(?: aja)?|siapa kamu|siapa namamu|apa saja yang bisa kamu lakukan|bantuan|help)$/.test(t)) return 'Saya Cik Hermes. Coba **ringkas tab aktif di Chrome**, **cek tugas di tab aktif Chrome**, atau **daftar tools MCP**. Untuk situs tertentu, sebutkan nama domainnya.'
   if(/^(?:apa kabar(?:mu)?|gimana kabar(?:mu)?)$/.test(t))return 'Saya siap membantu. Kamu sendiri bagaimana hari ini?'
   // Calling out or reacting, with nothing to do yet: answered here at once instead of starting a model or an agent.
-  if(/^(?:(?:bro+|bang|bos|boss|gan|cuy|coy|sis|kak|min|cik|woi+|oi+|p+|ping|yo+|hoi|hey|hei|permisi|spada)[!?., ]*){1,3}$/.test(t))return recent?'Ya, aku di sini. Mau lanjut yang tadi?':'Ya, aku di sini. Ada yang bisa kubantu?'
+  if(/^(?:(?:bro+|bang|bos|boss|gan|cuy|coy|sis|kak|min|cik|woi+|woe+|woy+|wey+|oi+|oy+|uy+|p+|ping|yo+|hoi|hoy|hey|hei|permisi|spada)[!?., ]*){1,3}$/.test(t))return recent?'Ya, aku di sini. Mau lanjut yang tadi?':'Ya, aku di sini. Ada yang bisa kubantu?'
   if(/^(?:(?:wkwk\w*|ha(?:ha)+h*|he(?:he)+|hihi\w*|lol|lmao|ngakak)[!?., ]*){1,3}$/.test(t))return 'Haha. Ada yang lucu? Kalau ada yang mau dikerjakan, bilang aja.'
   if(/^(?:(?:mantul|gokil|keren|asik|asyik|wow+|wih+|mantap(?: banget)?|top|joss?|nice|sip mantap)[!?., ]*){1,3}$/.test(t))return 'Mantap! Ada lagi yang mau dikerjakan?'
   if(/^(?:(?:dey+m+|damn|anjay+|anjir|anjrit|njir|bjir|buset|busyet|wah+|weh+|gila|sial|duh|aduh|yah|yaelah|astaga|waduh)[!?., ]*){1,3}$/.test(t))return 'Waduh, kenapa tuh? Ceritain aja, nanti aku bantu.'

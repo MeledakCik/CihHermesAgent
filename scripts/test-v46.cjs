@@ -59,3 +59,17 @@ test('a name is found however it is written, and plain text searches stay exact'
   const phrase=await toolkit.call('text.search',{text:'kuota bulanan'},ctx)
   assert.match(phrase,/^1 baris di 1 file\n/)
 })
+
+test('asking who has not been answered only reads the chats; asking to reply still counts as sending',()=>{
+  const {wantsSend}=require('../electron/computer-agent.cjs')
+  for(const q of ['di wa siapa aja yang ngechat tapi belum aku bales','chat mana yang belum dibales di whatsapp laptop','siapa yang udah kubalas hari ini','ada yang kirim pesan ke aku belum di wa','cek chat yang belum dibaca','siapa aja yang belum ku balas dari tadi pagi','yang gak aku bales siapa aja'])
+    assert.equal(wantsSend(q),false,q)
+  for(const q of ['balesin chat dari Budi bilang oke','kirim pesan ke grup kelas: besok libur','bales yang belum aku bales, bilang nanti aku kabarin','reply ke Sari makasih ya','tolong kabarin Andi aku telat'])
+    assert.equal(wantsSend(q),true,q)
+})
+
+test('a casual call such as woe or woy gets a friendly reply, not a worried one',()=>{
+  const {smallTalk}=require('../electron/recipes.cjs')
+  for(const q of ['woe','woy!','woee cik','oy','uy','wey bro'])assert.match(smallTalk(q,[],'Proyek')||'',/aku di sini/,q)
+  assert.equal(smallTalk('woe aku lagi sedih banget',[],'Proyek'),null)
+})

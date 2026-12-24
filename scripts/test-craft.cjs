@@ -135,7 +135,7 @@ test('built-in answers about the app do not take over other questions',()=>{
   const right=lines.filter(([id,text])=>(knowledgeFor(text)?.id||'-')===id)
   assert.ok(right.length>=65,right.length+'/'+lines.length)
   for(const [id,text] of lines)if(id==='-')assert.equal(knowledgeFor(text),null,text)
-  assert.equal(mergeKnowledge([]).length,89)
+  assert.equal(mergeKnowledge([]).length,91)
 })
 test('an older copy of the same skill pack does not hide the newer skills',async t=>{
   const {newestPack}=require('../electron/skill-catalog.cjs'),dir=await temp(t),version=JSON.parse(await fs.readFile(path.join(council,'source.json'),'utf8')).version
@@ -168,7 +168,7 @@ test('new wording reaches its place and look-alikes stay a conversation',()=>{
 test('questions about something else are never answered with app help',()=>{
   const {casual}=require('../electron/casual.cjs'),{knowledgeFor}=require('../electron/base-brain.cjs')
   for(const text of ['cara nyambungin printer ke laptop','kenapa gemini jawabannya beda sama chatgpt','gimana cara hapus akun instagram','cara bikin rekap nilai di excel pakai rumus','berapa ram yang bagus buat gaming','kenapa jawaban soal nomor 5 salah','cara commit ke hubungan serius','cara upload foto ke instagram','kenapa wifi ga jalan','cara uninstall game di steam','cara cari kerja di jakarta','gimana cara uninstall aplikasi di windows','baca chat dari grup kelas di whatsapp','kamu bisa minimize spotify atau zoom ya kak'])assert.equal(knowledgeFor(casual(text)),null,text)
-  for(const [id,text] of [['hp-tidak-terbaca','kenapa hp ku ga kedetect'],['ekspor-jawaban','hasil jawabanmu bisa dijadiin pdf ga'],['claude-gemini','caranya nyambungin gemini gimana'],['chatgpt-plus','cara pakai chatgpt plus di sini'],['pengingat-atur','cara liat pengingat yang aktif'],['jadwal-gagal','kenapa tugas terjadwal ga jalan'],['mode-lanjutan','menu editor kode kok hilang'],['hapus-tanpa-izin','apa kamu bisa hapus file tanpa izin'],['cik-base','cik-base-v1 itu apa']])assert.equal(knowledgeFor(casual(text))?.id,id,text)
+  for(const [id,text] of [['hp-tidak-terbaca','kenapa hp ku ga kedetect'],['ekspor-jawaban','hasil jawabanmu bisa dijadiin pdf ga'],['model-sambung','caranya nyambungin gemini gimana'],['chatgpt-plus','cara pakai chatgpt plus di sini'],['pengingat-atur','cara liat pengingat yang aktif'],['jadwal-gagal','kenapa tugas terjadwal ga jalan'],['mode-lanjutan','menu editor kode kok hilang'],['hapus-tanpa-izin','apa kamu bisa hapus file tanpa izin'],['cik-base','cik-base-v1 itu apa']])assert.equal(knowledgeFor(casual(text))?.id,id,text)
 })
 test('“catat bahwa …ku” keeps a fact and refuses codes and PINs',async()=>{
   const {createPersonalMemory}=require('../electron/personal-memory.cjs')
@@ -177,4 +177,36 @@ test('“catat bahwa …ku” keeps a fact and refuses codes and PINs',async()=>
   for(const text of ['catat bahwa pin atmku 1234','catat bahwa pinku 9981','catat bahwa kode otpku 551233','simpan kalau passwordku kopi99','catat bahwa cvvku 123'])assert.match((await m.handle(text))?.text||'',/tidak kusimpan/,text)
   await m.handle('catat bahwa nomor kamar hotelku 512')
   assert.deepEqual((await m.view()).rows.map(r=>r.text),['Nomor kamar hotelku 512'])
+})
+test('example questions cover every answer and find it, other topics find nothing',()=>{
+  const questions=require('../electron/base-questions.json'),{knowledgeFor}=require('../electron/base-brain.cjs'),{casual}=require('../electron/casual.cjs')
+  assert.deepEqual(Object.keys(questions).sort(),mergeKnowledge([]).map(e=>e.id).sort())
+  let right=0,all=0
+  for(const [id,list] of Object.entries(questions))for(const text of list){all++;if(knowledgeFor(casual(text))?.id===id)right++}
+  assert.ok(right/all>=.9,right+'/'+all)
+  // An answer that is switched off on the server stays away, also here.
+  assert.equal(knowledgeFor('berapa lama chat disimpan',mergeKnowledge([{id:'chat-disimpan',enabled:false}])),null)
+  for(const text of ['cara ganti tema wordpress','berapa harga api openai','siapa pembuat whatsapp','cara update windows 11','cara hapus semua data di hp','internet di rumahku lemot kenapa','cara ganti nama di gojek','cara nyambungin tv ke wifi','kenapa aku sering lupa','cara bikin alarm rumah dari arduino','hapus semua chat'])assert.equal(knowledgeFor(casual(text)),null,text)
+})
+test('everyday unit questions are counted here, unknown pairs are not',()=>{
+  const {parse}=require('../electron/toolkit.cjs')
+  assert.deepEqual(parse('5 mil itu berapa kilometer'),{id:'ukur.ubah',args:{nilai:5,dari:'mil',ke:'kilometer'}})
+  assert.deepEqual(parse('berapa cm 3 inci'),{id:'ukur.ubah',args:{nilai:3,dari:'inci',ke:'cm'}})
+  for(const text of ['5 ribu berapa dolar','10 kg berapa km','2 orang berapa kamar'])assert.ok(!parse(text),text)
+})
+test('a request to delete files gets the command tool and says how, changing a line does not',async()=>{
+  const lane=require('../electron/tool-lane.cjs'),ids=(text,agent=true)=>lane.choose(text,{agent}).map(tool=>tool.id)
+  assert.ok(ids('hapus semua file .log di folder ini sekarang').includes('shell.run'))
+  assert.ok(!ids('hapus semua file .log di folder ini sekarang',false).includes('shell.run'))
+  assert.ok(!ids('hapus baris kosong di app.js').slice(0,2).includes('shell.run'))
+})
+test('days, times and places in another order still reach their place',()=>{
+  const {route,judge}=require('./exercise-understanding.cjs'),{parseSchedule}=require('../electron/schedule-parse.cjs')
+  assert.deepEqual(parseSchedule('tiap senin rabu jam 7 pagi: ringkas berita').schedule.rule.days,[1,3])
+  assert.equal(parseSchedule('tiap jumat sore jam 4 rekap tugas').schedule.rule.hour,16)
+  for(const [want,text] of [['jadwal','bikin jadwal tiap senin rabu jam 7 pagi: ringkas berita ekonomi'],['jadwal','tiap jumat sore jam 4 rekap tugas minggu ini'],['rutinitas','bogor hujan ga malam ini'],['dasar','jam berapa di sini'],['aksi cepat','senyapin laptop'],['aksi cepat','skip lagu ini'],['aksi cepat','layarnya terangin dikit'],['pengingat','20 menit lagi suruh aku angkat jemuran'],['komputer','di notepad ketik daftar belanja minggu ini'],['chat.cari','cari chat yang ngomongin diskon'],
+    ['obrolan','kemarin bos suruh aku lembur'],['obrolan','kenapa harga diri itu penting']])assert.equal(judge(want,route(text)),'benar',text)
+  assert.notEqual(route('gimana cara ketik cepat di word').got,'komputer')
+  assert.notEqual(route('cari tulisan login di folder src').got,'sesi privat')
+  assert.equal(route('masuk ke gmail').got,'sesi privat')
 })

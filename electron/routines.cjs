@@ -29,6 +29,9 @@ function weatherIntent(text,now){
   const q=request(text)
   // “Jogja besok dingin ga”: a place, a day and how the weather feels, with no weather word.
   const felt=/^([\p{L}]{4,20}) (besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini) (?:bakal )?(?:panas|dingin|hujan|cerah|mendung)(?: (?:ga|gak|nggak|tidak|enggak|apa (?:ga|gak|nggak|tidak)))?$/u.exec(q)
+  // “Bogor hujan ga malam ini”: the day last.
+  const later=/^([\p{L}]{4,20}) (?:bakal |akan )?(?:hujan|cerah|mendung) (?:ga|gak|nggak|tidak|enggak)(?: ya)? (besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini)$/u.exec(q)
+  if(later&&!/^(?:aku|saya|kamu|dia|kita|kami|rumah|kamar|kantor|hati|kelas|bakal|akan|besok|nanti|apakah|kira)$/.test(later[1]))return {op:'weather',day:{besok:1,lusa:2}[later[2]]||0,span:1,city:later[1]}
   if(felt&&!/^(?:aku|saya|gue|kamu|dia|kita|kami|badan|tubuh|kepala|rumah|kamar|kantor|laptop|hp|airnya?|teh|kopi|sup|makanan)$/.test(felt[1]))return {op:'weather',day:{besok:1,lusa:2}[felt[2]]||0,span:1,city:felt[1]}
   // “Besok di Surabaya panas ga”, “besok Bandung cerah ga”: the day first.
   const there=/^(?:apa(?:kah)? )?(besok|lusa|hari ini|nanti(?: malam| sore| pagi| siang)?|malam ini|sore ini)(?: di)? ([\p{L}]{4,20}) (?:bakal |akan )?(?:panas|dingin|hujan|cerah|mendung)(?: banget)?(?: (?:ga|gak|nggak|tidak|enggak|apa (?:ga|gak|nggak|tidak)))$/u.exec(q)||

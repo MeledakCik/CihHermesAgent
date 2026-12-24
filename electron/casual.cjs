@@ -18,7 +18,7 @@ function casual(said){
   let text=said
   if(typeof text!=='string'||text.length>200||/[\r\n]/.test(text))return text
   // A greeting in front (“bro, …”, “kak …”) says nothing about the request.
-  text=text.replace(/^\s*(?:(?:bro|kak|bang|cik(?: ?hermes)?)\b[,!\s]+|(?:min|bos|gan|sis|mas|mbak|hai|halo|hey|oi)\s*[,!]\s*)+(?=\S)/i,'')
+  text=text.replace(/^\s*(?:(?:bro|kak|bang|cik(?: ?hermes)?(?!\s+(?:hermes|itu|ini|harus|gratis|berbayar|bayar|aman|butuh|jalan|punya|ada|tetap|tetep|update|otomatis|bisa (?:dipakai|dipake|jalan|offline|bantu))\b))\b[,!\s]+|(?:min|bos|gan|sis|mas|mbak|hai|halo|hey|oi)\s*[,!]\s*)+(?=\S)/i,'')
   // The tail after a colon or an opening quote is content. Leave it exactly as typed.
   const cut=text.search(/[:"“'‘]/)
   const head=cut<0?text:text.slice(0,cut),tail=cut<0?'':text.slice(cut)
@@ -31,7 +31,7 @@ function casual(said){
   })
   if(tail)return out+tail
   // Politeness at the end or right after the first verb (“buka dong obs”, “… plis”) carries no meaning for the route.
-  return out.replace(/[\s,]+(?:makasih|terima kasih|thanks|thx)(?:\s+(?:ya|kak|bro))?[\s.!]*$/i,'').replace(/(?:[\s,]+(?:dong|donk|plis|pliss|pls|please|deh|ya|yah|yaa|nih|sih|kak|bro|bang|cik))+[\s.!?]*$/i,'').replace(/^(\S+)\s+(?:dong|donk|plis|pls|deh)\s+(?=\S)/i,'$1 ')
+  return out.replace(/[\s,]+(?:makasih|terima kasih|thanks|thx)(?:\s+(?:ya|kak|bro))?[\s.!]*$/i,'').replace(/(?:[\s,]+(?:dong|donk|plis|pliss|pls|please|deh|ya|yah|yaa|nih|sih|kak|bro|bang|(?<!\bhai )cik))+[\s.!?]*$/i,'').replace(/^(\S+)\s+(?:dong|donk|plis|pls|deh)\s+(?=\S)/i,'$1 ')
     // “… jadi berapa” asks the same as “… berapa”.
     .replace(/\s+jadi\s+(?=berapa[\s?!.]*$)/i,' ')
 }

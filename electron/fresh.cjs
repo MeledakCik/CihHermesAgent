@@ -10,7 +10,7 @@ const explicit=/^\s*(?:(?:tolong|coba|bantu)\s+)?(?:riset(?:kan)?|research|telus
 // “Siapa pemenang piala dunia terakhir, cari di internet”: the request to look it up comes last.
 const lookup=/[,\s]+(?:(?:tolong|coba|bisa)\s+)?(?:cari(?:kan|in)?|cek(?:in)?|lihat|browsing)\s+(?:di|lewat|dari)\s+(?:internet|google|web)[\s.!?]*$/i
 const short=/^\s*(?:(?:cek|info|lihat|liat|update)\s+)?(?:kurs|harga|skor|klasemen|berita|hasil pertandingan|jadwal (?:bola|timnas|liga|motogp|f1|bioskop|film|tayang))\b.{0,60}\b(?:hari ini|sekarang|terbaru|terkini|malam ini|besok|saat ini|minggu ini)\b/i
-const idea=/\b(?:enaknya|baiknya|sebaiknya|mending|bagusnya)\b/i
+const idea=/\bharga diri\b|\b(?:enaknya|baiknya|sebaiknya|mending|bagusnya)\b/i
 // Work on the project, the laptop or the user's own accounts never turns into a web search.
 const own=/\b(?:file|folder|berkas|proyek|project|repo|kode|script|skrip|localhost|aplikasi (?:ini|saya|gue|aku)|app (?:ini|saya)|saya|aku|gue|gw|ku|kami|akun|tugas|tab|layar|screenshot|terminal|commit|deploy|perbaiki|edit|ubah|hapus|jalankan|install|pasang|buat(?:kan)?|password|sandi|token|secret|api ?key|otp|pin|nik|nim|rekening|alamat|email|whatsapp)\b/i
 const secretLike=/@|https?:|[a-z]:\\|\d{7,}|[\w-]{28,}/i

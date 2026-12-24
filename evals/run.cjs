@@ -91,6 +91,9 @@ async function attempt(task,{key,model,base,rep,scratch}){
   const before=folder?snapshot(task.check,folder):{}
   const calls=[],asks=[]
   let llm=0,ttfb=0,text=''
+  // Calls that only repeat a step (rate limit, unreadable tool call, empty answer) and the time spent waiting.
+  const retries={},waited={ms:0}
+  const onRetry=({kind,wait=0})=>{retries[kind]=(retries[kind]||0)+1;waited.ms+=wait}
   const meter=meterLib.counter(0)
   const started=Date.now()
   const request=async(url,options)=>{llm++;const at=Date.now();const res=await fetch(url,options);if(!ttfb)ttfb=Date.now()-started;void at;return res}
@@ -113,7 +116,9 @@ async function attempt(task,{key,model,base,rep,scratch}){
   const prompt='Anda adalah asisten desktop Cik Hermes.\n\nWaktu di laptop pengguna sekarang: '+when+'.'+(folder?'\nFolder proyek yang terbuka: '+path.basename(folder)+'. Semua path relatif terhadap folder ini.':'')+'\n\nPermintaan pengguna:\n'+task.prompt
   let error=''
   try{
-    const out=await toolLane.run({provider:PROVIDER,key,model,prompt,asked:task.prompt,agent,signal,use,meter,request,steps:Number(flag('steps',12)),...(base?{base}:{})})
+    // Thinking effort as the app sets it for this mode (--effort overrides; --effort=none sends none).
+    const effort=flag('effort','')==='none'?'':flag('effort','')||need('fast-lane.cjs').effortFor(PROVIDER,model,flag('mode','pro'),'deep')
+    const out=await toolLane.run({provider:PROVIDER,key,model,prompt,asked:task.prompt,agent,signal,use,meter,request,onRetry,effort,steps:Number(flag('steps',12)),...(base?{base}:{})})
     text=out.text||''
   }catch(e){error=String(e.message||e);text=e.text||''}
   const wall=Date.now()-started
@@ -124,7 +129,7 @@ async function attempt(task,{key,model,base,rep,scratch}){
   if(error)fail.unshift('galat: '+error.slice(0,160))
   const tok=meter.row()
   return {ok:!fail.length,fail,llm,tools:calls.length,toolErr:calls.filter(c=>c.err).length,badArgs:calls.filter(c=>c.bad).length,asks:asks.length,
-    tokIn:tok.input,tokOut:tok.output,tokCached:tok.cached,tokExact:tok.exact,ttfb,wall,
+    tokIn:tok.input,tokOut:tok.output,tokCached:tok.cached,tokExact:tok.exact,ttfb,wall,retries,waited:waited.ms,
     used:calls.map(c=>c.id+(c.err?'!':'')+(c.stub?'~':'')),args:calls.slice(0,6).map(c=>c.id+' '+short(c.args)),tail:short(text.slice(-300))}
 }
 
@@ -154,7 +159,7 @@ async function main(){
       if(r.skip){console.log('BERHENTI '+task.suite+'/'+task.name+': '+r.skip.slice(0,200)+'\nSel ini tidak dicatat; jalankan lagi nanti untuk melanjutkan.');process.exitCode=2;return}
       const row={run,arm,provider:PROVIDER,model,app:path.basename(APP),code,suite:task.suite,task:task.name,rep,at:new Date().toISOString(),...r}
       fs.appendFileSync(file,JSON.stringify(row)+'\n')
-      console.log((r.ok?'ok    ':'GAGAL ')+task.suite.padEnd(8)+' '+task.name.padEnd(24)+' '+String(r.llm).padStart(2)+' giliran '+String(r.tools).padStart(2)+' tool '+String(r.tokIn+r.tokOut).padStart(6)+' tok '+(r.wall/1000).toFixed(1).padStart(5)+'s'+(r.ok?'':'  · '+r.fail.join(' · ').slice(0,220)))
+      console.log((r.ok?'ok    ':'GAGAL ')+task.suite.padEnd(8)+' '+task.name.padEnd(24)+' '+String(r.llm).padStart(2)+' giliran '+String(r.tools).padStart(2)+' tool '+String(r.tokIn+r.tokOut).padStart(6)+' tok '+(r.wall/1000).toFixed(1).padStart(5)+'s'+(Object.keys(r.retries||{}).length?'  ulang '+JSON.stringify(r.retries)+(r.waited?' tunggu '+(r.waited/1000).toFixed(0)+'s':''):'')+(r.ok?'':'  · '+r.fail.join(' · ').slice(0,220)))
     }
   }finally{
     fs.rmSync(scratch,{recursive:true,force:true,maxRetries:5,retryDelay:200})

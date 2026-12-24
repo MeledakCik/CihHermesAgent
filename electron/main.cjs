@@ -2464,7 +2464,8 @@ function startChat(event, request, {internal=false}={}) {
             }
             const expert=specialist(request.prompt)
             if(expert)send('activity',expert.name,'agent')
-            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls})).text
+            // Same thinking effort as a plain answer in this mode: gpt-oss otherwise thinks at medium on every tool step.
+            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
             laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text

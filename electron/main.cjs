@@ -3363,6 +3363,27 @@ app.whenReady().then(async () => {
     if(currentStudio()?.learning.scope!==learning.scope)throw Error('Proyek berubah.')
     return {scope:learning.scope,rows,feedback,tools,notes:notes||[],enabled:!!notes}
   })
+  // The page "Otak": names, descriptions and counts only, read again on each visit and never sent anywhere.
+  trustedLocalHandler('graph:load',async scope=>{
+    const {brainGraph,projectGraph}=require('./brain-graph.cjs'),settings=await loadSettings(),ctx=currentStudio()
+    const same=()=>!!ctx&&currentStudio()?.learning.scope===ctx.learning.scope
+    if(scope==='proyek'){
+      if(!ctx)throw Error('Pilih folder proyek dulu.')
+      const graph=await projectGraph({folder:ctx.folder,signal:AbortSignal.timeout(60000),valid:same})
+      if(!same())throw Error('Proyek berubah.')
+      return graph
+    }
+    const statuses=providerStatus(),learning=ctx?.learning,size=async(name,key)=>(await readLocalJson(localFile(name),{}))?.[key]?.length
+    const [chats,reminding,remembered,scheduled]=await Promise.all([size('conversations.secure','conversations'),size('reminders.secure','rows'),size('personal-memory.secure','rows'),size('scheduled-jobs.secure','jobs')])
+    return brainGraph({catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,
+      extra:{reminders:reminderTools,'scheduled-jobs':scheduledTools,'site-publish':publishTools,'phone-agent':phoneAgent.tools,'computer-agent':computerAgent.tools,'web-agent':webAgent.tools},
+      models:Object.entries(cikHermes.names).map(([id,name])=>({id,name})),
+      connected:cikHermes.ids.filter(id=>id==='local'?localBrain?.ready():settings.apiKeys?.[id]||statuses[id]?.authenticated),
+      knowledge:(await knowledge)?.entries||mergeKnowledge([]),lessons:ctx?await projectLessons(ctx.folder):[],
+      notes:await learning?.notes()||[],programs:learning?programs.overview(await learning.programs()):[],off:learning?await learning.toolsOff():[],
+      counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled},
+      exists:name=>fs.access(localFile(name)).then(()=>true,()=>false)})
+  })
   const workspace=workspaceBridge({register:trustedLocalHandler,settings:loadSettings,window:()=>mainWindow,browser:workBrowser,
     currentSession:async()=>trainingSession((await loadSettings()).workspacePath,trainingAuth.owner),
     busy:()=>privateSessions.busy||activeRuns.size>0,

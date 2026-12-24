@@ -1,6 +1,6 @@
 import type {useStudio} from './useStudio'
 import {useEffect,useEffectEvent,useRef,useState} from 'react'
-import {Check,ChevronRight,ClipboardList,Download,Globe2,MessageSquare,Monitor,Moon,Pause,Play,Plus,RotateCcw,Search,Settings2,SquareTerminal,Sun,Trash2,Workflow,X} from 'lucide-react'
+import {BrainCircuit,Check,ChevronRight,ClipboardList,Download,Globe2,MessageSquare,Monitor,Moon,Pause,Play,Plus,RotateCcw,Search,Settings2,SquareTerminal,Sun,Trash2,Workflow,X} from 'lucide-react'
 
 export type StudioTab='Perintah'|'Antrean'|'Tool proyek'|'Catatan'
 const jobs=[['project','Evaluasi proyek'],['inventory','Inventaris subfolder'],['readiness','Kesiapan tes']] as const
@@ -23,7 +23,7 @@ export function Studio({ui,folder,chats,onSelect,actions}:{ui:ReturnType<typeof 
   const close=()=>ui.open(undefined)
   const tasks=[
     ['Chat baru',Plus,actions[0]],['Evaluasi proyek di latar belakang',ClipboardList,()=>ui.open('Antrean')],
-    ['Tool proyek',Workflow,()=>ui.open('Tool proyek')],['Catatan proyek',ClipboardList,()=>ui.open('Catatan')],['Terminal',SquareTerminal,actions[1]],['Browser kerja',Globe2,actions[2]],
+    ['Tool proyek',Workflow,()=>ui.open('Tool proyek')],['Catatan proyek',ClipboardList,()=>ui.open('Catatan')],['Otak Cik Hermes',BrainCircuit,actions[5]],['Terminal',SquareTerminal,actions[1]],['Browser kerja',Globe2,actions[2]],
     ...(ui.advanced?[['Training',Settings2,actions[3]] as const]:[]),['Tambah folder proyek',Plus,actions[4]],
     ...chats.map(c=>[c.title,MessageSquare,()=>onSelect(c.id)] as const)
   ] as const

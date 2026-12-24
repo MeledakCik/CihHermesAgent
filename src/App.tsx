@@ -38,6 +38,7 @@ import { PanelLeft, PanelRight, Pencil, RotateCw, Paperclip, ListChecks } from '
 import './workbench.css'
 import {Sidebar} from './Sidebar'
 import {ChatLibrary} from './ChatLibrary'
+import {BrainGraphPage} from './BrainGraph'
 import {ConfirmHost,askConfirm} from './ConfirmDialog'
 import {PlanView,Launchpad} from './PlanView'
 import {recoveryDraft} from './recovery'
@@ -45,7 +46,7 @@ import {flushSync} from 'react-dom'
 import {listen} from './voice'
 import { PrivateSession, type SessionDraft } from './PrivateSession'
 
-type Page = 'chat' | 'library' | 'skills' | 'mcp' | 'settings'
+type Page = 'chat' | 'library' | 'brain' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
@@ -799,6 +800,7 @@ function App() {
   const title = useMemo(() => ({
     chat: ['Ruang kerja', 'Percakapan dengan konteks skill dan MCP pilihan Anda'],
     library: ['Semua chat', 'Setiap chat yang tersimpan di perangkat ini'],
+    brain: ['Otak Cik Hermes', 'Semua bagian Cik Hermes dan hubungannya'],
     skills: ['Pustaka skill', `${skills.length} skill terdeteksi dari folder plugin`],
     mcp: ['Koneksi MCP', 'Kelola tools dan sumber data yang boleh dipakai agent'],
     settings: ['Pengaturan', 'Akun, model, folder proyek, dan izin komputer'],
@@ -839,7 +841,7 @@ function App() {
   return (
     <div className={'app-shell'+(ui.compact?' folded':'')}>
       <ConfirmHost/>
-      {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()}]}/>} 
+      {ui.tab&&!privateDraft&&!operation&&<Studio key={settings.workspacePath} ui={ui} folder={folderLabel(settings.workspacePath)} chats={projectChats} onSelect={id=>void openConversation(id)} actions={[()=>void newChat(),openTerminal,openBrowser,()=>{showTraining(true);setPage('settings')},()=>{if(!activeChat)void addProject()},()=>setPage('brain')]}/>} 
       {notice&&!ui.tab&&!privateDraft&&!operation&&<button type="button" className="queue-notice" onClick={()=>{notifyQueue('');ui.open('Antrean')}}><span role="status">{notice}</span> · Lihat antrean</button>}
       <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal}
         onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={async folder=>await leaveChat()&&persist({workspacePath:folder})}
@@ -849,7 +851,7 @@ function App() {
         <UpdateNotice/>
       </Sidebar>
 
-      <main className={`main-area ${page === 'chat' ? 'chat-main' : page === 'library' ? 'library-main' : ''}`}>
+      <main className={`main-area ${page === 'chat' ? 'chat-main' : page === 'library' ? 'library-main' : page === 'brain' ? 'brain-main' : ''}`}>
         <header className="topbar">
           <div className="breadcrumbs"><IconButton label={ui.compact?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={ui.toggle}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
           <div className="topbar-actions">
@@ -865,7 +867,8 @@ function App() {
           running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]}
           onOpen={chat=>void (async()=>{if(!sameFolder(chat.workspacePath,settings.workspacePath)&&!(await leaveChat()&&await persist({workspacePath:chat.workspacePath})))return;await openConversation(chat.id)})()}
           onDelete={id=>void removeConversation(id)} onNewChat={()=>void newChat()}/>}
-        {page !== 'chat' && page !== 'library' && <div className="page-heading">
+        {page === 'brain' && <BrainGraphPage folder={settings.workspacePath}/>}
+        {page !== 'chat' && page !== 'library' && page !== 'brain' && <div className="page-heading">
           <div><div className="eyebrow">KONFIGURASI RUANG KERJA</div><h1>{title[0]}</h1><p>{title[1]}</p></div>
         </div>}
 

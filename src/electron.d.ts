@@ -3,6 +3,9 @@ type ScheduledView={jobs:{id:string;name:string;prompt:string;when:string;whenIn
 type StudioAttachment={name:string;text?:string;png?:Uint8Array}
 type StudioData={scope:string;feedback:string;enabled:boolean;notes:{id:string;text:string;time:number}[];rows:{id:string;kind:string;title:string;due:number;finished?:number;retries:number;state:'waiting'|'running'|'paused'|'failed'|'done';step:number;created:number;report?:{details:string[];next:string};error?:string}[]
   tools:{name:string;summary:string;id:string;uses:number;version:number;canRollback:boolean;history:{version:number;summary:string;passed:number;failures:number;last:number;ms:number}[]}[]}
+type BrainNode={id:string;group:string;title:string;sub?:string;text?:string;example?:string;path?:string;hub?:boolean;total?:number;rows?:{name:string;line?:number;by?:string[]}[]}
+type BrainLink={from:string;to:string;kind:'isi'|'pakai'|'alur'|'simpan'}
+type BrainGraph={groups:{id:string;title:string;count:number}[];nodes:BrainNode[];links:BrainLink[];functions:number;partial:boolean;found?:number}
 type BrowserPanelState = {recent:string[];historyError:string;tabs:{id:string;title:string}[];active:string;address:string;error:string;loading:boolean;back:boolean;forward:boolean}
 type ToolCatalog = {tasks:Record<string,string[]>; saved:{id:string;trigger:string;steps:string[];uses:number;source:string}[]}
 declare const __APP_VERSION__:string
@@ -213,6 +216,7 @@ interface Window {
     terminal:(op:'open'|'input'|'resize'|'close'|'ack',id:string,value?:unknown)=>Promise<void>
     onTerminal:(callback:(event:{id:string;type:'data';text:string}|{id:string;type:'ready';pid:number}|{id:string;type:'exit';code:number;error?:string})=>void)=>()=>void
     studio:(op?:string,id?:string,scope?:string,delay?:number)=>Promise<StudioData>
+    brainGraph:(scope:'otak'|'proyek')=>Promise<BrainGraph>
     onStudioNotice:(fn:(text:string)=>void)=>()=>void
     recordProblem:(kind:'renderer'|'view',error:{name:string;stack:string})=>Promise<boolean>
     problemSettings:(enabled?:boolean)=>Promise<{enabled:boolean;waiting:number}>

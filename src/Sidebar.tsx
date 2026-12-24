@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {BookOpen, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
+import {BookOpen, BrainCircuit, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
 import './sidebar.css'
 
-type Page='chat'|'library'|'skills'|'mcp'|'settings'
+type Page='chat'|'library'|'brain'|'skills'|'mcp'|'settings'
 type Props={
   mark:ReactNode
   page:Page
@@ -169,6 +169,7 @@ export function Sidebar(p:Props){
         <div className="sb-model"><span className={'presence-dot'+(p.model.online?' online':'')}/><div><b>{p.model.name}</b><span>{p.model.line}</span></div></div>
         <hr/>
         <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('settings')}}><Settings2 size={15}/>Pengaturan<kbd>Ctrl ,</kbd></button>
+        <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('brain')}}><BrainCircuit size={15}/>Otak Cik Hermes</button>
         <button type="button" role="menuitem" disabled={p.busy||p.locked} onClick={()=>{setMenu(false);p.onPrivate()}}><ShieldCheck size={15}/>Mulai sesi privat</button>
         <hr/>
         {user?<button type="button" role="menuitem" onClick={()=>{setMenu(false);void supabase?.auth.signOut({scope:'local'})}}><LogOut size={15}/>Keluar dari akun</button>

@@ -51,6 +51,7 @@ const stores=[
   ['security-audit.jsonl','Catatan keamanan','Aksi yang ditahan atau disetujui.',['security']],
   ['problems.secure','Laporan masalah','Error aplikasi yang belum terkirim.',['error-reports']],
   ['usage.secure','Pemakaian token','Jumlah token per hari.',['token-meter']],
+  ['editor-drafts.secure','Draf editor','Teks di editor kode yang belum disimpan, terenkripsi.',['main','editor']],
   ['quota.json','Kuota model','Penyedia yang sedang habis jatahnya.',['quota']],
   ['google.secure','Akun Google','Izin Calendar dan Gmail, terenkripsi.',['google-account']],
   ['depup.secure','Akun Depup','Izin menerbitkan website, terenkripsi.',['depup-account']],

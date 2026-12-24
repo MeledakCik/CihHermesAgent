@@ -23,9 +23,40 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   await until(()=>js('!!document.querySelector(".sb-menu")'),'account menu')
   await js('Array.from(document.querySelectorAll(".sb-menu button")).find(b=>b.innerText.includes("Otak Cik Hermes")).click()')
   await until(()=>js('document.querySelectorAll(".brain-groups details").length===7'),'seven groups')
+  const view=name=>js('document.querySelector(".brain-views [aria-label=\''+name+'\']").click()')
   const count=await js('document.querySelector(".brain-count").innerText');console.log('graph:',count,'| renderer MB before/after:',Math.round(before/1024),Math.round(memory()/1024))
   assert.ok(parseInt(count)>250,count)
-  // Something is really drawn, and an idle page does not keep drawing.
+  // Every 3D world draws a real picture. The mean light of a few rows of the window tells.
+  await js('document.hasFocus=()=>true;window.dispatchEvent(new Event("focus"))')
+  for(const name of ['Pusaran','Kepulauan','Beringin','Alur pesan']){
+    await view(name)
+    await until(()=>js('document.querySelector(".brain-views .on")?.innerText.trim()==='+JSON.stringify(name)+'&&document.querySelectorAll(".brain-space canvas").length===2'),name)
+    await delay(3200);win.webContents.invalidate();await delay(200)
+    const picture=(await win.webContents.capturePage()).crop({x:400,y:200,width:500,height:450}).toBitmap()
+    let bright=0;for(let i=0;i<picture.length;i+=4)if(Math.max(picture[i],picture[i+1],picture[i+2])>70)bright++
+    assert.ok(bright>1500,name+' shows light: '+bright)
+    assert.equal(await js('!!document.querySelector(".brain-note")'),false,name+' runs without a warning')
+    await shot(name.toLowerCase().replace(' ','-'))
+  }
+  await until(()=>js('/^\\d+\\. /.test(document.querySelector(".brain-step b")?.innerText||"")'),'the stage of the message is named')
+  console.log('3D worlds, renderer and GPU MB:',Math.round(memory()/1024),Math.round((require('electron').app.getAppMetrics().find(m=>m.type==='GPU')?.memory.workingSetSize||0)/1024))
+  // Paused, or behind another window such as a game, nothing is drawn.
+  const drawn=async()=>{await js('(()=>{const p=WebGL2RenderingContext.prototype;window.__old??=p.clear;window.__draws=0;p.clear=function(...a){window.__draws++;return window.__old.apply(this,a)}})()');await delay(1200);return js('window.__draws')}
+  await view('Pusaran');await delay(2600)
+  const rate=await drawn();assert.ok(rate>5&&rate<48,'moves at a modest rate: '+rate)
+  await js('document.hasFocus=()=>false;window.dispatchEvent(new Event("blur"))');await delay(150);assert.equal(await drawn(),0,'still behind another window')
+  await js('document.hasFocus=()=>true;window.dispatchEvent(new Event("focus"))');await delay(150);assert.ok(await drawn()>5,'moves again in front')
+  await js('document.querySelector("[aria-label=\'Jeda gerak\']").click()');await delay(300);assert.equal(await drawn(),0,'paused page does not redraw')
+  await js('document.querySelector("[aria-label=\'Putar gerak\']").click()')
+  await type('auditText');await until(async()=>/Hasil/.test(await text()),'search lights the 3D picture');await delay(400);await shot('cari')
+  await pick('security');await delay(2400);await shot('dekat')
+  await js('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');await type('')
+  await js('document.querySelector("[aria-label=\'Layar lebar\']").click()');await delay(1600)
+  assert.equal(await js('(()=>{const r=document.querySelector(".brain-space").getBoundingClientRect();return r.width===innerWidth&&r.height===innerHeight})()'),true,'wide view fills the window')
+  await shot('lebar');await js('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
+  await until(()=>js('!document.querySelector(".brain.wide")'),'Esc leaves the wide view')
+  await view('Peta ringan');await until(()=>js('!!document.querySelector(".brain-stage>canvas")&&!document.querySelector(".brain-space")'),'flat map')
+  // The flat map is really drawn, and does not keep drawing.
   assert.ok(await js('(()=>{const c=document.querySelector(".brain canvas"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=40)if(d[i])n++;return n>500})()'),'canvas has a drawing')
   await js('(()=>{const p=CanvasRenderingContext2D.prototype,old=p.clearRect;window.__draws=0;p.clearRect=function(...a){window.__draws++;return old.apply(this,a)}})()')
   await delay(1500);assert.equal(await js('window.__draws'),0,'idle page does not redraw')
@@ -56,6 +87,8 @@ module.exports=async function brainGraph({win,js,until,delay,first}){
   await js('Array.from(document.querySelectorAll(".brain [role=tab]")).at(-1).click()')
   await until(()=>js('Array.from(document.querySelectorAll(".brain-list button")).some(b=>b.textContent.includes("hitung.js"))'),'project graph')
   await shot('proyek')
+  assert.equal(await js('!!document.querySelector(".brain-views [aria-label=\'Alur pesan\']")'),false,'a project has no message flow')
+  await view('Beringin');await delay(3000);await shot('proyek-3d')
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true)
   // Leaving the page frees the drawing.
   await js('Array.from(document.querySelectorAll(".sb-nav button")).find(b=>b.innerText.trim()==="Chat").click()')

@@ -27,6 +27,7 @@ type Props={
   waiting:string[]
   locked:boolean
   advanced:boolean
+  onAdvanced:()=>void
   skills:number
   servers:number
   model:{name:string;line:string;online:boolean}
@@ -115,6 +116,8 @@ export function Sidebar(p:Props){
     onOpen={()=>void open(chat)} onDelete={()=>p.onDeleteChat(chat.id)}/>
   const initials=(user?.name||'Cik Hermes').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()
 
+  const [hinted,setHinted]=useState(()=>{try{return localStorage.getItem('hint-advanced-tools')==='1'}catch{return true}})
+  const seen=()=>{setHinted(true);try{localStorage.setItem('hint-advanced-tools','1')}catch{/* private window */}}
   return <aside className="sidebar sb">
     <div className="sb-brand">{p.mark}<b>Cik Hermes</b></div>
     <nav className="side-nav sb-nav" aria-label="Navigasi utama">
@@ -123,12 +126,15 @@ export function Sidebar(p:Props){
       <button type="button" className={p.page==='chat'?'active':''} onClick={()=>p.onPage('chat')}><MessageSquare size={16}/><span>Chat</span></button>
       <button type="button" className={p.page==='library'?'active':''} onClick={()=>p.onPage('library')} title="Lihat semua chat"><Library size={16}/><span>Semua chat</span></button>
       <button type="button" onClick={p.onBrowser}><Globe2 size={16}/><span>Browser kerja</span></button>
-      <button type="button" className={p.page==='editor'?'active':''} onClick={p.onEditor} disabled={p.locked} title="Buka dan ubah file proyek"><CodeXml size={16}/><span>Editor kode</span></button>
-      <button type="button" onClick={p.onTerminal} disabled={p.locked} title="Terminal (Ctrl+`)"><Terminal size={16}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
       {p.advanced&&<>
+        <button type="button" className={p.page==='editor'?'active':''} onClick={p.onEditor} disabled={p.locked} title="Buka dan ubah file proyek"><CodeXml size={16}/><span>Editor kode</span></button>
+        <button type="button" onClick={p.onTerminal} disabled={p.locked} title="Terminal (Ctrl+`)"><Terminal size={16}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
         <button type="button" className={p.page==='skills'?'active':''} onClick={()=>p.onPage('skills')}><BookOpen size={16}/><span>Skills</span><i>{p.skills}</i></button>
         <button type="button" className={p.page==='mcp'?'active':''} onClick={()=>p.onPage('mcp')}><Network size={16}/><span>Server MCP</span><i>{p.servers}</i></button>
       </>}
+      {/* Editor kode and Terminal moved to Mode lanjutan in 0.43.1. Said once, with the switch right here. */}
+      {!p.advanced&&!hinted&&<div className="sb-hint" role="note"><span>Editor kode dan Terminal sekarang ada di Mode lanjutan.</span>
+        <div><button type="button" onClick={()=>{seen();p.onAdvanced()}}>Nyalakan</button><button type="button" onClick={seen}>Oke</button></div></div>}
     </nav>
 
     <div className="sb-scroll">

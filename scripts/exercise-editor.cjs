@@ -31,6 +31,13 @@ async function run({win,js,until,send,delay,first}){
   try{
     await js('window.hermes.saveSettings({provider:"auto",cikMode:"flash",apiKeys:{groq:"uji"},workspaceAccess:true})')
     const before=await memory()
+    // In the simple view the editor sits in Mode lanjutan; a one-time hint turns it on.
+    if(await js('!document.querySelector(\'.sidebar button[title="Buka dan ubah file proyek"]\')')){
+      await has('.sb-hint','hint about Mode lanjutan')
+      await js('Array.from(document.querySelectorAll(".sb-hint button")).find(b=>b.innerText==="Nyalakan").click()')
+      await delay(300)
+      if(await js('!!document.querySelector(".sb-hint")'))throw Error('the hint stays after it was used')
+    }
     await click('.sidebar button[title="Buka dan ubah file proyek"]')
     await has('.code-tree .code-row[title="src"]','file tree')
     await shot('kosong')

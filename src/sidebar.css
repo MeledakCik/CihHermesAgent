@@ -97,3 +97,8 @@
 .app-shell .sidebar.sb .sb-nav button>span{margin:0;display:inline;color:inherit;font:inherit}
 .app-shell .sidebar.sb .sb-nav .new-chat{min-height:33px;border:0}
 .sb-wait{flex:none;color:#f0b86e}
+
+.sb-hint{margin:6px 4px 2px;padding:8px 10px;border:1px solid var(--border,rgba(127,127,127,.25));border-radius:8px;font-size:12px;line-height:1.4;color:var(--muted,inherit)}
+.sb-hint div{display:flex;gap:6px;margin-top:6px}
+.sb-hint button{padding:3px 8px;border-radius:6px;font-size:12px}
+.sb-hint button:first-child{font-weight:600}

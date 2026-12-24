@@ -4,7 +4,7 @@
 const picture=/[\w)-]\.(?:png|jpe?g|bmp|gif|tiff?)\b/i
 const messenger=/\b(?:wa|whats ?app|telegram|tele|discord|dc|teams|grup|group|dm|ig|instagram|email|gmail)\b/i
 const strain='(?:ram|memori|memory|cpu|prosesor|processor)'
-const hang=/\b(?:ngehang|nge-?hang|hang|nge-?freeze|freeze|not responding|macet|nyangkut|ga(?:k)? (?:bisa|mau) (?:diklik|ditutup|respon)|(?:nggak|tidak) (?:bisa|mau) (?:diklik|ditutup|respon)|ga(?:k)? respon)\b/i
+const hang=/\b(?:ngehang|nge-?hang|hang|nge-?freeze|freeze|beku|not responding|macet|nyangkut|ga(?:k)? (?:bisa|mau) (?:diklik|ditutup|respon)|(?:nggak|tidak) (?:bisa|mau) (?:diklik|ditutup|respon)|ga(?:k)? respon)\b/i
 const end=/\b(?:kill|tutup(?:in)?|close|mati(?:in|kan)|stop(?:in)?|henti(?:kan|in)|akhiri(?:n)?|berhenti(?:in|kan)?)\b/i
 const runtime='(?:node(?:js)?|npm|python3?|pip|php|composer|java|jdk|git|go|gcc|docker|mysql|dotnet|rust|ruby|powershell)'
 const rules=[

@@ -50,6 +50,19 @@ async function readCatalog(root) {
   return empty
 }
 
+// A chosen folder that holds an older version of the pack this app ships would hide its newer skills.
+async function newestPack(chosen,bundled){
+  if(!chosen||path.resolve(chosen)===path.resolve(bundled))return bundled
+  const json=file=>fs.readFile(file,'utf8').then(text=>JSON.parse(text.replace(/^\uFEFF/,''))).catch(()=>null)
+  const own=await json(path.join(bundled,'source.json'))
+  const home=path.basename(chosen).toLowerCase()==='skills'?path.dirname(chosen):chosen
+  const other=await json(path.join(home,'.claude-plugin','plugin.json'))||await json(path.join(home,'source.json'))
+  const parts=value=>/^\d+\.\d+\.\d+$/.test(value||'')?value.split('.').map(Number):null,a=parts(own?.version),b=parts(other?.version)
+  if(!a||!b||own.name!==other.name)return chosen
+  const at=a.findIndex((n,i)=>n!==b[i])
+  return at>=0&&a[at]>b[at]?bundled:chosen
+}
+
 // Skills the user saved join the pack. A pack skill keeps its name if both have it.
 async function withOwn(catalog,root){
   const own=(await readCatalog(root)).skills
@@ -117,4 +130,4 @@ function chooseRelevantSkill(prompt, skills) {
   return bestScore >= 2 ? best : null
 }
 
-module.exports={chooseRelevantSkill,readCatalog,stageSkill,withOwn}
+module.exports={chooseRelevantSkill,readCatalog,stageSkill,withOwn,newestPack}

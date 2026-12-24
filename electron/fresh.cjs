@@ -7,6 +7,8 @@ const changing=/\b(?:terbaru|terkini|ter-?update|hari ini|sekarang|saat ini|ming
 const asking=/\?|\b(?:apa(?:kah)?|siapa|kapan|berapa|di ?mana|bagaimana|gimana|kenapa|mengapa|cari(?:kan)?|riset(?:kan)?|info(?:rmasi)?|jelaskan|rekomendasi|bandingkan|what|who|when|how|which|search)\b/i
 const explicit=/^\s*(?:(?:tolong|coba|bantu)\s+)?(?:riset(?:kan)?|research|telusuri|cari tahu|google(?:kan|in)?|googling(?:in)?|cari(?:kan|in)? (?:di|lewat|dari) (?:internet|google|web))\b/i
 // “Kurs dollar hari ini” asks without a question word. “Enaknya makan siang apa” asks for an idea, not for news.
+// “Siapa pemenang piala dunia terakhir, cari di internet”: the request to look it up comes last.
+const lookup=/[,\s]+(?:(?:tolong|coba|bisa)\s+)?(?:cari(?:kan|in)?|cek(?:in)?|lihat|browsing)\s+(?:di|lewat|dari)\s+(?:internet|google|web)[\s.!?]*$/i
 const short=/^\s*(?:(?:cek|info|lihat|liat|update)\s+)?(?:kurs|harga|skor|klasemen|berita|hasil pertandingan|jadwal (?:bola|timnas|liga|motogp|f1|bioskop|film|tayang))\b.{0,60}\b(?:hari ini|sekarang|terbaru|terkini|malam ini|besok|saat ini|minggu ini)\b/i
 const idea=/\b(?:enaknya|baiknya|sebaiknya|mending|bagusnya)\b/i
 // Work on the project, the laptop or the user's own accounts never turns into a web search.
@@ -15,8 +17,8 @@ const secretLike=/@|https?:|[a-z]:\\|\d{7,}|[\w-]{28,}/i
 function question(text){
   const input=String(text||'').trim()
   if(input.length<8||input.length>300||own.test(input)||secretLike.test(input)||auditText(input).suspicious)return null
-  if(!explicit.test(input)&&(idea.test(input)||!short.test(input)&&!(changing.test(input)&&asking.test(input))))return null
-  const query=input.replace(explicit,'').replace(/^(?:\s*(?:tolong|coba|dong|bro|kak|tentang|mengenai|soal|carikan|cari)\b)+/i,'')
+  if(!explicit.test(input)&&!lookup.test(input)&&(idea.test(input)||!short.test(input)&&!(changing.test(input)&&asking.test(input))))return null
+  const query=input.replace(explicit,'').replace(lookup,'').replace(/^(?:\s*(?:tolong|coba|dong|bro|kak|tentang|mengenai|soal|carikan|cari)\b)+/i,'')
     .replace(/[^\p{L}\p{M}\p{N} .,%+#/&'-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,160)
   return query.length>3?query:null
 }

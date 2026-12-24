@@ -21,6 +21,8 @@ function goal(text,{history,installed}={}){
   if(value.length<8||value.length>1500||device.clarifyControl(value))return null
   const said=/^(?:(?:tolong|coba)\s+)?(?:(?:pakai|pake|gunakan)\s+(?:komputer|laptop)(?:ku|mu| ini)?(?:\s+(?:untuk|buat))?|(?:kerjakan|lakukan)\s+(?:sendiri\s+)?di\s+(?:komputer|laptop)(?:ku| ini)?|computer use)\s*[:,]?\s+([\s\S]{4,})$/i.exec(value)
   if(said)return {task:said[1].trim()}
+  // Counting rows of a file is reading, not clicking in Excel.
+  if(/\b(?:berapa|hitung\w*|jumlah(?:nya)?)\b[^\n]*\b(?:baris|kolom)\b[^\n]*\b(?:file|sheet|tabel)\b/i.test(value)&&!/\b(?:isi|ketik|tulis|bikin|buat|tambah)\w*\b/i.test(value))return null
   const q=tidy(value)
   const found=intent.match(value,{history,installed})
   if(!found)return null

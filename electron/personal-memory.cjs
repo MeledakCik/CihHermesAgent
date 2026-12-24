@@ -38,6 +38,8 @@ function fact(text){
   return null
 }
 const thing=/^(?:ing[ae]t(?:-ing[ae]t)?|catat|catet|simpan|hafal(?:in|kan))\b(?:\s+(?:ya|yah|dong|baik-baik))?\s*[,:]?\s*(?:(?:bahwa|kalau|kalo|ini)\b[,:]?\s*)?(.+)$/is
+// “Catat bahwa nomor kamar hotelku 512”: asked with “bahwa” or “kalau” and about something of the person's own.
+const mine=(value,body)=>/^(?:ing[ae]t|catat|catet|simpan)\S*\s+(?:\S+\s+)?(?:bahwa|kalau|kalo)\b/i.test(value)&&(body.toLowerCase().match(/\b\p{L}{3,}ku\b/gu)||[]).some(w=>!/^(?:buku|kaku|baku|suku|laku|perilaku|berlaku|pelaku|saku|siku|kuku|paku|beku|bangku|bengkel?ku|terpaku|aku)$/.test(w))
 function personalIntent(text){
   if(typeof text!=='string'||text.length>1200)return null
   const value=text.trim().replace(/^(?:(?:hey|hai|halo|oi|cik(?:\s?h[ae]rmes)?|tolong|coba)[,\s]+)+(?=(?:ing[ae]t|lupa|catat|catet|simpan|apa|siapa|panggil|nama))/i,'')
@@ -52,8 +54,8 @@ function personalIntent(text){
   if((m=thing.exec(value))&&!value.includes('\n')){
     const body=trim(m[1])
     // “Ingat” must be about the person. “Simpan file” or “catat todo” is something else.
-    if(!/(?:^|\s)(?:aku|saya|gue|gua|gw)(?:\s|$)|\b(?:ukuran\s+[a-z]+|nomor\s+[a-z]+|golongan darah)ku\b|\b(?:nama|favorit|kesukaan|kebiasaan|kantor|istri|suami|anak|adik|kakak|ibu|ayah|laptop|hobi|ulang tahun|tim|bos)(?:ku)\b/i.test(body)||asks.test(body))return null
-    if(/^(?:catat|catet|simpan)/i.test(value)&&!fact(body)&&!/\b(?:ukuran\s+\p{L}+|nomor\s+\p{L}+|golongan darah)ku\b/iu.test(body))return null
+    if(!/(?:^|\s)(?:aku|saya|gue|gua|gw)(?:\s|$)|\b(?:ukuran\s+[a-z]+|nomor\s+[a-z]+|golongan darah)ku\b|\b(?:nama|favorit|kesukaan|kebiasaan|kantor|istri|suami|anak|adik|kakak|ibu|ayah|laptop|hobi|ulang tahun|tim|bos)(?:ku)\b/i.test(body)&&!mine(value,body)||asks.test(body))return null
+    if(/^(?:catat|catet|simpan)/i.test(value)&&!fact(body)&&!mine(value,body)&&!/\b(?:ukuran\s+\p{L}+|nomor\s+\p{L}+|golongan darah)ku\b/iu.test(body))return null
     return {op:'add',asked:true,...(fact(body)||{kind:'lainnya',text:cap(body)})}
   }
   const whole=value.length<=180&&!asks.test(value)&&!value.includes('\n')&&fact(value)
@@ -122,7 +124,8 @@ function createPersonalMemory({read,write,now=Date.now}){
       await remove([found[0].id])
       return {text:'Oke, sudah kulupakan: '+safe(found[0].text)+'.'}
     }
-    if(!noteText(intent.text))return intent.asked?{text:'Yang ini tidak kusimpan karena terlalu panjang atau terlihat memuat sandi, kontak, tautan, atau nomor pribadi.'}:null
+    // “Pinku” and “otpku” carry the ending that the shared word list does not know.
+    if(!noteText(intent.text)||/\b(?:otp|pin|cvv|cvc)(?:ku|nya)?\b/i.test(intent.text))return intent.asked?{text:'Yang ini tidak kusimpan karena terlalu panjang atau terlihat memuat sandi, kontak, tautan, atau nomor pribadi.'}:null
     const {row,same}=await add(intent)
     if(intent.rest)return same?null:{saved:row.text}
     if(row.kind==='nama')return {text:same?'Iya, aku ingat, **'+safe(row.value)+'**.':'Oke, aku ingat. Salam kenal, **'+safe(row.value)+'**!'}

@@ -54,6 +54,8 @@ function replyMode(text){
   if(how&&manual&&!explicit.test(q))return 'explain'
   if(how&&/\b(?:minimi[sz]e|kecil(?:kan|in)|task ?bar|close|hide|layar|tab|kontrol|mengecilkan)\b/i.test(core)&&!explicit.test(q))return 'explain'
   if(/\b(?:tutup|close|minimize|kecilin)\b.+\b(?:tapi )?(?:jangan|batal)\b/i.test(core)&&!/\bjangan (?:di)?tutup(?:in)?[.?! ]*$/i.test(core))return 'chooseTarget'
+  // Every window at once is one known, reversible action: it shows the desktop.
+  if(/^(?:(?:tolong|coba|bantu|mau|bisa) )*(?:minimi[sz]e|minimalkan|kecilkan|kecilin|sembunyikan|sembunyiin) semua(?:nya)?(?: (?:jendela|aplikasi|windows?|app|program)(?:nya)?)?(?: (?:yang )?(?:lagi )?(?:kebuka|terbuka|dibuka|aktif))?$/i.test(core))return ''
   const targetClause=windowClause(core)
   if(!how&&/^(?:(?:mau|tolong|coba|aku|ingin|bantu|bisa) )*(?:minimi[sz]e|tutup(?:in)?|close|kecilkan|kecilin)\b.+\b(?:semua|kecuali|dan|atau|sama|serta)\b/i.test(targetClause)&&!/\b(?:lalu|buka|kemudian|terus|setelah)\b/i.test(core))return 'chooseTarget'
   if(closeSequence(q))return 'closeGuide'

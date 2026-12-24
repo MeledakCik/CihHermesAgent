@@ -13,30 +13,44 @@ const asks=/\b(?:apa|mana|cek|lihat|liat|info|kasih tau|kasih tahu|sebutkan)\b/
 const acts=/\b(?:buat(?:kan|in)?|bikin(?:in)?|hapus|ubah|ganti|perbaiki|jalankan|jalanin|jelaskan|jelasin|ringkas|tutup|install|pasang|deploy|commit|push|cara|kenapa|mengapa|kode|file|server|port|situs|website)\b/
 // What the app knows about itself. The server may send newer words for these answers, never a new kind of action.
 const bundled=require('./base-knowledge.json')
+// Answers reworded in this version. The server may still hold the earlier text, which must not come back.
+const reworded={'suara': '36fe164cc1b3c041', 'privasi': 'd8151a0296d2f5d7', 'pengingat': 'd81f8d9cc24b67eb'}
+const stale=row=>reworded[row?.id]===require('node:crypto').createHash('sha256').update(String(row?.answer)).digest('hex').slice(0,16)
 const validEntry=e=>e&&typeof e.id==='string'&&/^[a-z-]{3,40}$/.test(e.id)&&typeof e.title==='string'&&e.title.length<=80&&typeof e.answer==='string'&&e.answer.length>0&&e.answer.length<=900&&!/https?:|www\.|\]\(|[<>]/i.test(e.answer)&&
   Array.isArray(e.keys)&&e.keys.length>=2&&e.keys.length<=5&&e.keys.every(k=>typeof k==='string'&&k.length<=200&&/^[a-z0-9 |-]+$/.test(k)&&k.split('|').every(Boolean))
 // Entries from the server replace the ones with the same id. An entry that is switched off there disappears here.
 function mergeKnowledge(rows){
-  const list=Array.isArray(rows)?rows.slice(0,200):[],off=new Set(list.filter(r=>r?.enabled===false).map(r=>r.id)),found=new Map([...bundled,...list.filter(r=>r?.enabled!==false&&validEntry(r))].map(e=>[e.id,e]))
+  const list=Array.isArray(rows)?rows.slice(0,200):[],off=new Set(list.filter(r=>r?.enabled===false).map(r=>r.id)),found=new Map([...bundled,...list.filter(r=>r?.enabled!==false&&validEntry(r)&&!stale(r))].map(e=>[e.id,e]))
   return [...found.values()].filter(e=>!off.has(e.id))
 }
 // “Cara hapus chat di WhatsApp” is about WhatsApp, not about this app.
+// Only these may answer when code, a project or a website is named.
+const aboutWork=new Set(['cari-proyek','cek-website','ingatan-catatan','ganti-proyek','website-publik','balikin-perubahan'])
 const otherApp=/\b(?:wa|whatsapp|ig|instagram|tiktok|facebook|fb|telegram|youtube|shopee|tokopedia|twitter|discord|chrome|canva|figma|capcut|photoshop|photopea|vs ?code|windows ?(?:10|11)|wordpress|blogger|shopify|laravel)\b/
 function knowledgeFor(text,entries=bundled){
   // Instructions for another device are different from Cik Hermes' local alarm syntax.
   if(typeof text==='string'&&/\b(?:hp|hape|android|ponsel|iphone)\b/i.test(text)&&/\b(?:alarm|pengingat|timer)\b/i.test(text))return null
   if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/[?+]+/g,' ').replace(/\s+/g,' ').trim()
-  if(/\b(?:kode|python|javascript|react|php|java|laravel|node|script|skrip|fungsi|aplikasiku|website|proyek|project)\b/.test(q.replace(/\beditor kode\b/,'')))return null
-  if(otherApp.test(q))return null
+  const work=/\b(?:kode|python|javascript|react|php|java|laravel|node|script|skrip|fungsi|aplikasiku|website|proyek|project)\b/.test(q.replace(/\beditor kode\b/,''))
   const has=word=>new RegExp('(?:^|[^a-z0-9])(?:me|di|ter|ny)?'+word.trim()+'(?:kan|in|nya|ku)?(?=$|[^a-z0-9])').test(q)
-  return entries.find(e=>e.keys.every(group=>group.split('|').some(has)))||null
+  const other=otherApp.exec(q)?.[0]
+  return entries.find(e=>(!work||aboutWork.has(e.id))&&(!other||e.keys.some(k=>k.split('|').includes(other)))&&e.keys.every(group=>group.split('|').some(has)))||null
+}
+// Facts about the app for a question that no entry answers exactly. A model that gets them does not have to guess.
+const plainWords=text=>new Set((String(text).toLowerCase().match(/[a-z0-9]{3,}/g)||[]).map(w=>w.replace(/(?:nya|kan|in|ku)$/,'')).filter(w=>w.length>2&&!/^(?:yang|untuk|dari|dengan|dan|atau|bisa|cara|gimana|bagaimana|kenapa|apa|ada|aku|saya|kamu|ini|itu|cik|hermes|lebih|kalau|kalo|tidak|nggak|gak|buka|pengaturan|aplikasi|sudah|udah|mau|lagi|juga|akan|harus|misal|tulis|pakai|model|akun)$/.test(w)))
+const aboutApp=/\b(?:cik ?hermes|aplikasi ini|app ini|pengaturan(?:nya)? (?:kamu|cik)|fitur(?:mu| kamu)|(?:di|dari|lewat|pakai) (?:kamu|cik)|cik-(?:flash|pro|base))\b/i
+function relatedFacts(text,entries=bundled){
+  if(typeof text!=='string'||text.length>400||!aboutApp.test(text)||otherApp.test(clean(text))&&!/\bcik ?hermes\b/i.test(text))return ''
+  const query=plainWords(text)
+  const best=entries.map(e=>{const title=plainWords(e.title+' '+e.keys.join(' ')),body=plainWords(e.answer);let n=0;for(const w of query)n+=title.has(w)?3:body.has(w)?1:0;return {e,n}}).filter(row=>row.n>=3).sort((a,b)=>b.n-a.n).slice(0,3)
+  return best.length?'Fakta tentang Cik Hermes dari aplikasi ini. Pakai kalau cocok, dan bilang belum tahu kalau tidak ada di sini:\n'+best.map(({e})=>'- '+e.title+': '+e.answer.replace(/\*\*/g,'')).join('\n'):''
 }
 // “Batre laptop tinggal berapa”, “ram laptopku berapa giga”, “sisa ruang disk c berapa”, “spek laptopku apa”.
 const own='(?: (?:(?:di )?(?:laptop|pc|komputer)(?: ?(?:ku|saya|aku|gue|ini))?|ku|ini|disk|[cd]|disk [cd]|drive [cd]))*',left='(?: (?:tinggal|sisa(?:nya)?|masih|ada|kosong(?:nya)?|sekarang|sih|banyak|cukup|total(?:nya)?))*'
 const state=new RegExp('^(?:cek |lihat |liat )?(?:sisa )?(?:(?:laptop|pc|komputer)(?: ini|ku)? )?(?:kapasitas )?(?:batre|baterai|baterainya|batrenya|ram|memori|penyimpanan|storage|ruang|disk|ssd|harddisk|hardisk)'+own+left+'(?: (?:berapa(?: (?:persen|giga|gb))?|brp|banyak (?:ga|gak|nggak)|cukup (?:ga|gak|nggak)|ga|gak|nggak))+$|^(?:spek|spesifikasi)(?:nya)?'+own+'(?: (?:apa|gimana|berapa))?(?: (?:aja|saja))?$')
 // Looser words for the same question: “liat dulu sisa simpanannya di laptop ini”, “gimana kondisi penyimpanan dan ramnya”.
-const part='(?:(?:batre|baterai|batrai|ram|memori|penyimpanan|simpanan|storage|disk|ssd|hard ?disk|ruang (?:disk|kosong|penyimpanan))(?:nya|ku)?)'
+const part='(?:(?:batre|baterai|batrai|daya|ram|memori|penyimpanan|simpanan|storage|disk|ssd|hard ?disk|ruang (?:disk|kosong|penyimpanan))(?:nya|ku)?)'
 const condition=new RegExp('\\b(?:sisa|kondisi|status|keadaan)\\s+(?:(?:dari|ruang)\\s+)?'+part+'\\b|\\b'+part+'\\s+(?:(?:laptop|pc|komputer)(?:ku|nya)?\\s+)?(?:(?:masih|tinggal|sisa|kosong|lagi|yang|ke|di)\\s*)*(?:berapa|cukup|banyak|dipakai|dipake|kepakai|kepake)\\b|\\bberapa\\s+(?:sisa\\s+)?'+part+'\\b')
 const elsewhere=/\b(?:hapus|bersih\w*|kosongin|kosongkan|cara|kenapa|mengapa|kode|file|server|hosting|database|hp|ponsel|iphone|android|aplikasi|program|proses|siapa|makan|boros|rekomendasi|beli|ideal|standar|butuh|minimal)\b/
 function baseIntent(text){
@@ -52,7 +66,7 @@ function baseIntent(text){
     .replace(/^(?:apa(?:kah)? (?:hasil(?:nya)? (?:dari )?)|kalo |kalau )/,'')
     .replace(/^(hitung(?:kan|in)?) (?:dong|aja|saja) /,'$1 ')
     .replace(/\s+(?:sama-sama |itu |hasilnya |jadinya )?berapa(?: sih)?$/,'')
-    .replace(/^(?:(?:(?:aku|saya|gue|gw)\s+)?(?:mau|pengen|pengin)\s+(?=hitung|tahu|tau|\d)|gimana kalau\s+|kalau\s+)/,'').replace(/^(?:tahu|tau)\s+/,'').replace(/\s+(?:bro|ga|gak|nggak)$/,'').replace(/\s+itu(?= (?:hasilnya|jadi)? ?berapa$)/,'').replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
+    .replace(/^(?:(?:(?:aku|saya|gue|gw)\s+)?(?:mau|pengen|pengin)\s+(?=hitung|tahu|tau|\d)|gimana kalau\s+|kalau\s+)/,'').replace(/^(?:tahu|tau)\s+/,'').replace(/\s+(?:bro|ga|gak|nggak)$/,'').replace(/\s+itu(?= (?:hasilnya|jadi)? ?berapa$)/,'').replace(/\s+(?:itu|sama dengan)$/,'').replace(/^(?:gimana |bagaimana )?(?:kalau|kalo) (?=\d)/,'').replace(/(\d)\s*(ribu|juta)\b/g,(_,d,u)=>d+(u==='ribu'?'000':'000000')).replace(/^(?:berapa(?:kah)?|hitung(?:kan|in)?|hasil(?: dari)?)\s+(?:hasil(?: dari)?\s+)?/,'').replace(/\s+(?:berapa|sama dengan(?: berapa)?|jadi berapa|hasilnya(?: berapa)?)$/,'')
   // “Akar 81”, “akar kuadrat dari 225”, “2 pangkat 10”.
   const root=/^akar(?: kuadrat| dua)?(?: dari)? ([\d.,]+)$/.exec(said)
   if(root&&calculate(root[1]+'^0.5')!==null)return {op:'sum',text:root[1]+'^0.5',label:'√'+root[1]}
@@ -64,6 +78,7 @@ function baseIntent(text){
   if(!elsewhere.test(q)&&/^(?:(?:cek|lihat|berapa|persen|status|sisa) )*(?:daya|batere|batre|baterai)(?:nya)?(?: (?:laptop|pc|komputer)(?:ku| ini)?)?(?: (?:tersisa|sisa|sekarang|tinggal|masih|berapa|persen))*$/.test(cleanRequest))return {op:'pc'}
   if(/\b(?:ram|memori|cpu)\b/.test(q)&&/\b(?:chrome|discord|spotify|excel|telegram|firefox|aplikasi|proses)\b/.test(q))return null
   if(q.length<90&&condition.test(q)&&!elsewhere.test(q))return {op:'pc'}
+  if(/^(?:sekarang )?berapa (?:persen )?(?:daya|baterai|batre)(?:nya)? (?:laptop(?:ku|nya)? )?(?:yang )?(?:tersisa|sisa|tinggal)(?: sekarang)?$/.test(q))return {op:'pc'}
   if(acts.test(q))return null
   const pc=/\b(?:pc|komputer|laptop|windows)(?: ?(?:ku|saya|aku|gue|ini))?\b/
   if(/\b(?:pro[jy]ek|project|vs ?code|visual studio|cursor|editor)/.test(q)&&opened.test(q)&&asks.test(q)&&(pc.test(q)||/\b(?:vs ?code|visual studio|cursor|editor)/.test(q)||/\b(?:lagi|sedang|yang) (?:di ?)?(?:buka|aktif|terbuka|kebuka|dikerja)/.test(q)))return {op:'projects'}
@@ -132,4 +147,4 @@ async function answerBase(intent,{windows,current='',now=new Date(),battery=asyn
   }
 }
 const still='Tanpa model pun aku tetap bisa pasang pengingat, atur volume dan aplikasi, cek proyek yang terbuka, berhitung, dan menjalankan tool bawaan (ketik “daftar tool”).'
-module.exports={readBattery,mergeKnowledge,knowledgeFor,baseIntent,answerBase,calculate,projectOf,still}
+module.exports={readBattery,mergeKnowledge,knowledgeFor,relatedFacts,baseIntent,answerBase,calculate,projectOf,still}

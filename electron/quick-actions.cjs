@@ -116,13 +116,13 @@ function quickIntent(text,{loose=false}={}){
   if(test('(?:matikan|matiin|nonaktifkan|putuskan|turn off)\\s+'+wifi+'|'+wifi+'\\s+(?:off|mati|matikan)'))return {op:'wifi',mode:'off'}
   if(test('(?:nyalakan|nyalain|hidupkan|idupin|aktifkan|turn on)\\s+'+wifi+'|'+wifi+'\\s+(?:on|nyala|nyalakan)'))return {op:'wifi',mode:'on'}
   if(test('(?:cek|check|lihat|status)\\s+'+wifi+'|'+wifi+'\\s+(?:status|apa|nyambung(?: ke (?:mana|apa))?|tersambung(?: ke mana)?|konek(?: ke mana)?)'))return {op:'wifi',mode:'status'}
-  if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'(?:\\s+(?:bentar|sebentar|dulu))?|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
+  if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'(?:\\s+(?:bentar|sebentar|dulu|lagi))?|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
   if(test('(?:stop|hentikan|setop)\\s+(?:dulu\\s+)?'+media))return {op:'media',key:'stop'}
   if(test('(?:next|skip)(?:\\s+(?:ke\\s+)?'+media+'(?:\\s+(?:berikut(?:nya)?|selanjutnya))?)?|(?:lewati|ganti)\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+(?:berikut(?:nya)?|selanjutnya)'))return {op:'media',key:'next'}
   if(test('(?:previous|prev)(?:\\s+'+media+')?|balik\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+sebelum(?:nya)?'))return {op:'media',key:'previous'}
   if(test('(?:(?:ambil|simpan|tangkap|bikin|buat)\\s+)?(?:screenshot|screen shot|tangkapan layar|cuplikan layar)(?:\\s+(?:layar|desktop|sekarang))*|ss(?:in)?(?:\\s+layar)?'))return {op:'screenshot'}
   if(test('(?:kunci|lock)(?:\\s+'+device+')?'))return {op:'lock'}
-  if(test('(?:minimize|minimalkan|minimalin|kecilkan|kecilin)\\s+semua(?:\\s+(?:jendela|aplikasi|window|app)(?:nya)?)?|(?:tampilkan|lihat|show)\\s+desktop'))return {op:'desktop'}
+  if(test('(?:minimi[sz]e|minimalkan|minimalin|kecilkan|kecilin|sembunyikan|sembunyiin)\\s+semua(?:nya)?(?:\\s+(?:jendela|aplikasi|window|windows|app|program)(?:nya)?)?(?:\\s+(?:yang\\s+)?(?:lagi\\s+)?(?:kebuka|terbuka|dibuka|aktif))?|(?:tampilkan|tampilin|lihat|show|ke)\\s+desktop'))return {op:'desktop'}
   if(test('(?:sleep|tidurkan|tidurin|istirahatkan)(?:\\s+'+device+')?|tidur\\s+'+device))return {op:'sleep'}
   // A named song or artist opens that search in Spotify. “Putar musik” alone stays the play button above.
   const song=request(text).replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+/,'').replace(/\s+(?:untuk|buat)\s*(?:saya|aku|ku)$/,'')

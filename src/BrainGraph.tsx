@@ -198,7 +198,7 @@ export function BrainGraphPage({folder}:{folder:string}){
           {node.path&&<p className="brain-sub"><code>{node.path}</code></p>}
           {node.text&&<p>{node.text}</p>}
           {node.example&&<p>Contoh di chat: “{node.example}”</p>}
-          {!!node.rows?.length&&<details open={!ties.length||undefined}><summary>{node.total===undefined?'Tabel':'Fungsi'} <small>{node.total??node.rows.length}</small></summary>
+          {!!node.rows?.length&&<details open={!ties.length||undefined}><summary>{node.total!==undefined?'Fungsi':node.group==='alur'?'Yang ditentukan':node.group==='skill'?'Panduan di dalamnya':'Tabel'} <small>{node.total??node.rows.length}</small></summary>
             <ul className="brain-fns">{node.rows.map(r=><li key={r.name}><code>{r.name}</code>{r.line?<small>baris {r.line}{r.by?.length?' · dipanggil '+r.by.join(', '):''}</small>:null}</li>)}</ul>
             {(node.total||0)>node.rows.length&&<p className="brain-sub">{node.rows.length} fungsi yang paling dipakai ditampilkan.</p>}</details>}
           {kinds.map(name=>{const list=ties.filter(t=>relation(t.kind,t.out)===name).flatMap(t=>byId.get(t.id)||[]);return <div key={name}><h3>{name} <small>{list.length}</small></h3><ul className="brain-list">{list.map(item)}</ul></div>})}

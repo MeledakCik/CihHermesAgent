@@ -140,3 +140,21 @@ test('practice devices: what is missing is named, names and folders are checked'
   assert.match(virtual.sandboxStatus({env:{SystemRoot:'W'},has:()=>false,edition:'Windows 11 Home'}).reason,/Home/)
   assert.ok(virtual.sandboxStatus({env:{SystemRoot:'W'},has:()=>true}).ready)
 })
+
+test('a tool name the model translated (computer_ for komputer_) is taken as the real tool once',async()=>{
+  const lane=require('../electron/tool-lane.cjs')
+  const sse=rows=>({ok:true,status:200,headers:new Headers(),body:(async function*(){for(const row of rows)yield Buffer.from('data: '+JSON.stringify(row)+'\n\n')})()})
+  const refused={error:{code:'tool_use_failed',message:"Tool call validation failed: attempted to call tool 'computer_pengaturan' which was not in request.tools",failed_generation:JSON.stringify({name:'computer_pengaturan',arguments:{halaman:'bluetooth'}})}}
+  let calls=0
+  const request=async()=>++calls===1?sse([refused]):sse([{choices:[{delta:{content:'Halaman Bluetooth terbuka.'},finish_reason:'stop'}]}])
+  const used=[]
+  const result=await lane.run({provider:'groq',key:'fixture',model:'fixture',asked:'nyalain bluetooth laptop',prompt:'p',agent:true,offered:computer.tools,signal:AbortSignal.timeout(5000),request,use:async(id,args)=>{used.push([id,args]);return 'Bluetooth & perangkat terbuka.'}})
+  assert.deepEqual(used,[['komputer.pengaturan',{halaman:'bluetooth'}]])
+  assert.match(result.text,/Bluetooth/)
+  // Two tools that end the same way are never guessed between: the model is told the real names instead.
+  let asked
+  const twice=async(url,init)=>{asked=JSON.parse(init.body).messages.at(-1).content;return ++calls%2?sse([{error:{...refused.error,message:"attempted to call tool 'device_lihat' which was not in request.tools",failed_generation:'{"name":"device_lihat","arguments":{}}'}}]):sse([{choices:[{delta:{content:'ok'},finish_reason:'stop'}]}])}
+  calls=0
+  await lane.run({provider:'groq',key:'fixture',model:'fixture',asked:'lihat',prompt:'p',agent:true,offered:[...computer.tools,...phone.tools],signal:AbortSignal.timeout(5000),request:twice,use:async()=>assert.fail('no tool runs')})
+  assert.match(asked,/Tool device_lihat tidak ada/)
+})

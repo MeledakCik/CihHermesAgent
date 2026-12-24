@@ -110,11 +110,11 @@ export class Space{
   private watch:ResizeObserver
   drawn=0
 
-  private host:HTMLElement
-  private events:Events
-  constructor(host:HTMLElement,events:Events){
-    this.host=host;this.events=events
-    const gl=this.canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'}),pen=this.words.getContext('2d')
+  private host?:HTMLElement
+  private events!:Events
+  constructor(){
+    // The names are drawn by the processor: on the graphics chip this small layer took nearly 200 MB.
+    const gl=this.canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'}),pen=this.words.getContext('2d',{willReadFrequently:true})
     if(!gl||!pen)throw Error('WebGL tidak tersedia.')
     this.gl=gl;this.pen=pen
     this.programs={dust:this.program(dustVertex,dustFragment),node:this.program(nodeVertex,nodeFragment),link:this.program(linkVertex,linkFragment)}
@@ -129,19 +129,26 @@ export class Space{
     gl.bindVertexArray(null)
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(.018,.027,.055,1)
     this.canvas.addEventListener('webglcontextlost',this.gone)
+    this.watch=new ResizeObserver(()=>{this.measure();this.ask()})
+  }
+  open(host:HTMLElement,events:Events){
+    this.host=host;this.events=events;this.level=0;this.pace=[];this.last=0;this.look={hidden:[],focus:'',picked:''}
     host.append(this.canvas,this.words)
     document.addEventListener('visibilitychange',this.wake);window.addEventListener('focus',this.wake);window.addEventListener('blur',this.wake)
     this.awake=!document.hidden&&document.hasFocus()
-    this.watch=new ResizeObserver(()=>{this.measure();this.ask()});this.watch.observe(host);this.measure()
+    this.watch.observe(host);this.measure()
   }
-  private gone=(e:Event)=>{e.preventDefault();this.events.lost()}
+  private gone=(e:Event)=>{e.preventDefault();if(shared===this)shared=undefined;if(this.host)this.events.lost()}
   // Another window in front, such as a game, stops every movement. A still picture stays.
   private wake=()=>{this.awake=!document.hidden&&document.hasFocus();this.last=0;this.pace=[];this.touched=performance.now();this.ask()}
-  dispose(){
-    cancelAnimationFrame(this.frame);this.frame=-1;this.watch.disconnect()
+  // Nothing runs after this. The canvas keeps its size: shrinking and growing it cost the graphics process about 25 MB
+  // each time, measured over twelve visits.
+  close(){
+    cancelAnimationFrame(this.frame);this.frame=0;this.watch.disconnect();this.host=undefined
     document.removeEventListener('visibilitychange',this.wake);window.removeEventListener('focus',this.wake);window.removeEventListener('blur',this.wake)
-    this.canvas.removeEventListener('webglcontextlost',this.gone)
-    this.gl.getExtension('WEBGL_lose_context')?.loseContext()
+    this.graph=undefined;this.scene=undefined;this.weighed=undefined;this.weights.clear();this.index.clear();this.now=[];this.from=[];this.pending=undefined
+    this.nodeData=new Float32Array(0);this.linkData=this.nodeData;this.dustCount=0
+    for(const b of [this.buffers.dust,this.buffers.node,this.buffers.link]){this.gl.bindBuffer(this.gl.ARRAY_BUFFER,b);this.gl.bufferData(this.gl.ARRAY_BUFFER,4,this.gl.STATIC_DRAW)}
     this.canvas.remove();this.words.remove()
   }
   private program(vertex:string,fragment:string){
@@ -161,6 +168,7 @@ export class Space{
     return known.get(name)!
   }
   private measure(){
+    if(!this.host)return
     const w=this.host.clientWidth,h=this.host.clientHeight,dpr=Math.min(window.devicePixelRatio||1,this.level?1:1.5)
     this.size={w,h,dpr}
     for(const c of [this.canvas,this.words]){const cw=Math.max(1,Math.round(w*dpr)),ch=Math.max(1,Math.round(h*dpr));if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}}
@@ -211,7 +219,7 @@ export class Space{
   motion(on:boolean){this.moving=on;if(on){if(this.level>2){this.level=2;this.pace=[]}}else if(this.scene)this.settle();this.last=0;this.touch()}
   hold(on:boolean){this.hovering=on}
   private touch(){this.touched=performance.now();this.dirty=true;this.ask()}
-  private ask(){if(!this.frame)this.frame=requestAnimationFrame(this.tick)}
+  private ask(){if(this.host&&!this.frame)this.frame=requestAnimationFrame(this.tick)}
 
   private pour(){
     const gl=this.gl
@@ -360,4 +368,12 @@ export class Space{
     })
     return best
   }
+}
+
+// One drawing context is used again on every visit to the page, so visits do not add up.
+let shared:Space|undefined
+export function openSpace(host:HTMLElement,events:Events){
+  shared??=new Space()
+  shared.open(host,events)
+  return shared
 }

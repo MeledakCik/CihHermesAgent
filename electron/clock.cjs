@@ -21,7 +21,7 @@ function clockIntent(q){
   const city='(?:kota |negara )?([a-z]+(?: [a-z]+){0,2}?)'
   for(const pattern of ['(?:(?:cek |sekarang |di sana )?(?:jam|pukul) berapa(?: sekarang)?|waktu(?: setempat| terkini| saat ini| sekarang)?|bagaimana waktu) (?:di|untuk) '+city+now,'(?:sekarang )?di '+city+'(?: sekarang| saat ini)? (?:jam|pukul) berapa'+now])
     if((m=new RegExp('^'+pattern+'$').exec(q))){const name=m[1].replace(/ (?:sekarang|saat ini|barat|timur|utara|selatan|pusat)$/,'');if(Object.hasOwn(zones,m[1])||Object.hasOwn(zones,name))return {op:'zone',zone:zones[m[1]]||zones[name],name:m[1]}}
-  if(/^(?:(?:(?:sekarang|saat ini) )?(?:jam|pukul) berapa|(?:cek |tampilkan )?(?:jam|waktu)(?: saat ini| sekarang)?|waktu terkini)(?: sekarang| saat ini| ini)*$/.test(q)&&!/^(?:jam|waktu)$/.test(q))return {op:'time'}
+  if(/^(?:(?:(?:sekarang|saat ini) )?(?:jam|pukul) berapa|(?:cek |tampilkan )?(?:jam|waktu)(?: saat ini| sekarang)?|waktu terkini)(?: sekarang| saat ini| ini| di sini)*$/.test(q)&&!/^(?:jam|waktu)$/.test(q))return {op:'time'}
   if(/^(?:(?:hari ini|sekarang|saat ini) )?(?:hari apa|tanggal berapa|bulan apa|tahun berapa|bulan dan tahun berapa|hari dan tanggal berapa)(?: sekarang| ini| hari ini| saat ini)*$|^(?:cek |tampilkan )?tanggal(?: berapa)? (?:sekarang|hari ini)$|^tampilkan tanggal$/.test(q))return {op:'date'}
   const s=spoken(q)
   const year='(?: (?:tahun )?(\\d{4}|ini|depan))?'

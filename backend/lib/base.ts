@@ -191,7 +191,7 @@ export const base:BaseEntry[]=[
    "foto|gambar|png|jpg|screenshot",
    "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|ke sini|cara lampirin|format gambar|cara lampirkan"
   ],
-  "answer": "Klik tombol lampiran di kotak chat. Untuk gambar, formatnya PNG. Kalau hanya butuh tulisannya, taruh gambar di folder proyek lalu tulis **baca teks di gambar struk.png**. Cara itu menerima PNG, JPG, BMP, GIF, dan TIF sampai 15 MB."
+  "answer": "Tulisan di gambar bisa kubaca kalau gambarnya ada di folder proyek: tulis **baca teks di gambar struk.png**. Formatnya PNG, JPG, BMP, GIF, atau TIF sampai 15 MB. Tombol lampiran di kotak chat hanya menerima potongan PNG kecil, 10 sampai 192 piksel, untuk mencari ikon di layar."
  },
  {
   "id": "cari-proyek",
@@ -644,7 +644,7 @@ export const base:BaseEntry[]=[
    "pdf|word|excel|dokumen|file apa|lampiran",
    "cara|file apa|format apa|aja|saja"
   ],
-  "answer": "Lampirkan file di kolom chat, lalu tulis yang kamu butuhkan. Yang bisa dibaca: PDF, Word, Excel, PowerPoint, teks, Markdown, CSV, JSON, dan gambar PNG."
+  "answer": "Lampirkan satu file di kolom chat, lalu tulis yang kamu butuhkan. Yang bisa dibaca: PDF, Word, Excel, PowerPoint, teks, Markdown, CSV, TSV, dan JSON, paling besar 8 MB. Yang diambil 18.000 karakter pertama, dan untuk PDF 20 halaman pertama. File yang lebih panjang lebih baik ditaruh di folder proyek, lalu minta aku membacanya per bagian."
  },
  {
   "id": "buat-ppt",
@@ -883,5 +883,25 @@ export const base:BaseEntry[]=[
    "gimana|kenapa|kok|sering|harus"
   ],
   "answer": "Tulis bagian yang salah dan jawaban yang kamu maksud, supaya kuperbaiki di chat itu. Untuk fakta yang bisa berubah, minta **cari di web** dan cek sumbernya. Untuk tugas berat, coba **cik-pro-v1**. Hal yang harus selalu diikuti bisa disimpan sebagai catatan proyek atau skill."
+ },
+ {
+  "id": "hapus-akun",
+  "title": "Menghapus akun",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "hapus akun|menghapus akun|tutup akun|delete akun|hapus akunku",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Belum ada tombol hapus akun di aplikasi ini. Yang bisa kamu lakukan sekarang: hapus isinya lewat **Pengaturan → Akun & model → Data proyek → Hapus data cloud**, lalu pilih **Keluar dari akun** di menu akun kiri bawah."
+ },
+ {
+  "id": "chat-disimpan",
+  "title": "Berapa lama chat disimpan",
+  "keys": [
+   "berapa|apa|apakah|cara",
+   "chat lama|chatku|chat yang disimpan|riwayat chat",
+   "hilang|terhapus|kehapus|berapa lama|berapa banyak"
+  ],
+  "answer": "Chat disimpan di laptop ini sampai kamu menghapusnya, paling banyak 1.000 chat terbaru. Chat yang dihapus tidak bisa dikembalikan. Untuk menyimpan jawaban penting, klik ikon **Simpan jawaban** di bawahnya."
  }
 ]

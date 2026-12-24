@@ -343,6 +343,7 @@ const money=text=>{const m=/^(?:rp\.?\s*)?([\d.,]+)\s*(ribu|rb|juta|jt|miliar|m)
 const decimal=text=>Number(text.replace(',','.'))
 const unquote=text=>text.trim().replace(/^["“]([\s\S]*)["”]$/,'$1')
 const amount='((?:rp\\.?\\s*)?[\\d.,]+\\s*(?:ribu|rb|juta|jt|miliar|m)?)'
+const fitting=(from,to)=>!!(heat[from]&&heat[to])||Object.values(units).some(set=>Object.hasOwn(set,from)&&Object.hasOwn(set,to))
 function parse(text,line){
   const tableFile='("[^"\\n]+\\.(?:csv|xlsx)"|\\S+\\.(?:csv|xlsx))'
   const is=(source,value=line)=>new RegExp('^'+source+'$','i').exec(value)
@@ -367,6 +368,11 @@ function parse(text,line){
   if((m=is('hitung hari kerja (\\d{4}-\\d{2}-\\d{2}) sampai (\\d{4}-\\d{2}-\\d{2})')))return {id:'kantor.tanggal',args:{dari:m[1],sampai:m[2]}}
   if((m=is('(\\d{1,4}) hari kerja setelah (\\d{4}-\\d{2}-\\d{2})'))&&+m[1])return {id:'kantor.tanggal',args:{dari:m[2],hari:+m[1]}}
   if((m=is('(?:konversi|ubah satuan) (-?\\d+(?:[.,]\\d+)?) ?([a-z°/²³23]{1,12}(?: (?:persegi|kubik|per [a-z]{1,9}))?) ke ([a-z°/²³23]{1,12}(?: (?:persegi|kubik|per [a-z]{1,9}))?)')))return {id:'ukur.ubah',args:{nilai:decimal(m[1]),dari:m[2].includes(' ')?unitName(m[2]):m[2],ke:m[3].includes(' ')?unitName(m[3]):m[3]}}
+  // “5 mil itu berapa kilometer”, “berapa kg 150 pound”: counted here, only when both units are known and fit together.
+  const pair=/^(?:(?:tolong|coba|kalau|kalo)\s+)?(-?\d+(?:[.,]\d+)?)\s*(?:derajat\s+)?([a-z]{1,12})\s+(?:(?:itu|tuh|sama dengan|setara|ada|jadi|jadinya|sama|=)\s+)*berapa\s+(?:derajat\s+)?([a-z]{1,12})(?:\s+(?:ya|sih|dong|kak))*[?.!\s]*$/i.exec(text)
+  const turned=!pair&&/^berapa\s+([a-z]{1,12})\s+(?:(?:itu|dari|dalam|untuk)\s+)?(-?\d+(?:[.,]\d+)?)\s*([a-z]{1,12})(?:\s+(?:ya|sih|dong|kak))*[?.!\s]*$/i.exec(text)
+  const [much,from,to]=pair?pair.slice(1):turned?[turned[2],turned[3],turned[1]]:[]
+  if(much&&unitName(from)!==unitName(to)&&fitting(unitName(from),unitName(to)))return {id:'ukur.ubah',args:{nilai:decimal(much),dari:from.toLowerCase(),ke:to.toLowerCase()}}
   if((m=is('hitung sampel populasi ([\\d.]{1,12})(?: (?:galat|error) (\\d{1,2}(?:[.,]\\d+)?)%)?'))&&+m[1].replace(/\./g,''))return {id:'riset.sampel',args:{populasi:+m[1].replace(/\./g,''),...(m[2]?{galat:decimal(m[2])}:{})}}
   if((m=is('statistik tulisan ("[^"\\n]+"|\\S+\\.(?:md|txt))',text)))return {id:'tulis.statistik',args:{path:unquote(m[1])}}
   if((m=/^statistik tulisan: ?([\s\S]+)$/i.exec(text)))return {id:'tulis.statistik',args:{teks:m[1]}}

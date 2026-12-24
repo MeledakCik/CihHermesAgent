@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {BookOpen, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
+import {BookOpen, CodeXml, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
 import './sidebar.css'
 
-type Page='chat'|'library'|'skills'|'mcp'|'settings'
+type Page='editor'|'chat'|'library'|'skills'|'mcp'|'settings'
 type Props={
   mark:ReactNode
   page:Page
@@ -12,6 +12,7 @@ type Props={
   onSearch:()=>void
   onBrowser:()=>void
   onTerminal:()=>void
+  onEditor:()=>void
   onPrivate:()=>void
   onAddProject:()=>void
   onSwitchProject:(folder:string)=>Promise<boolean>
@@ -122,6 +123,7 @@ export function Sidebar(p:Props){
       <button type="button" className={p.page==='chat'?'active':''} onClick={()=>p.onPage('chat')}><MessageSquare size={16}/><span>Chat</span></button>
       <button type="button" className={p.page==='library'?'active':''} onClick={()=>p.onPage('library')} title="Lihat semua chat"><Library size={16}/><span>Semua chat</span></button>
       <button type="button" onClick={p.onBrowser}><Globe2 size={16}/><span>Browser kerja</span></button>
+      <button type="button" className={p.page==='editor'?'active':''} onClick={p.onEditor} disabled={p.locked} title="Buka dan ubah file proyek"><CodeXml size={16}/><span>Editor kode</span></button>
       <button type="button" onClick={p.onTerminal} disabled={p.locked} title="Terminal (Ctrl+`)"><Terminal size={16}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
       {p.advanced&&<>
         <button type="button" className={p.page==='skills'?'active':''} onClick={()=>p.onPage('skills')}><BookOpen size={16}/><span>Skills</span><i>{p.skills}</i></button>

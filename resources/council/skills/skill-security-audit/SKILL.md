@@ -5,7 +5,7 @@ description: >-
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 

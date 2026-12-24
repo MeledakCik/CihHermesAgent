@@ -20,12 +20,15 @@ function mergeKnowledge(rows){
   const list=Array.isArray(rows)?rows.slice(0,200):[],off=new Set(list.filter(r=>r?.enabled===false).map(r=>r.id)),found=new Map([...bundled,...list.filter(r=>r?.enabled!==false&&validEntry(r))].map(e=>[e.id,e]))
   return [...found.values()].filter(e=>!off.has(e.id))
 }
+// “Cara hapus chat di WhatsApp” is about WhatsApp, not about this app.
+const otherApp=/\b(?:wa|whatsapp|ig|instagram|tiktok|facebook|fb|telegram|youtube|shopee|tokopedia|twitter|discord|chrome|canva|figma|capcut|photoshop|photopea|vs ?code|windows ?(?:10|11)|wordpress|blogger|shopify|laravel)\b/
 function knowledgeFor(text,entries=bundled){
   // Instructions for another device are different from Cik Hermes' local alarm syntax.
   if(typeof text==='string'&&/\b(?:hp|hape|android|ponsel|iphone)\b/i.test(text)&&/\b(?:alarm|pengingat|timer)\b/i.test(text))return null
   if(typeof text!=='string'||text.length>120||/[\r\n]/.test(text))return null
   const q=clean(text).replace(/[?+]+/g,' ').replace(/\s+/g,' ').trim()
-  if(/\b(?:kode|python|javascript|react|php|java|laravel|node|script|skrip|fungsi|aplikasiku|website|proyek|project)\b/.test(q))return null
+  if(/\b(?:kode|python|javascript|react|php|java|laravel|node|script|skrip|fungsi|aplikasiku|website|proyek|project)\b/.test(q.replace(/\beditor kode\b/,'')))return null
+  if(otherApp.test(q))return null
   const has=word=>new RegExp('(?:^|[^a-z0-9])(?:me|di|ter|ny)?'+word.trim()+'(?:kan|in|nya|ku)?(?=$|[^a-z0-9])').test(q)
   return entries.find(e=>e.keys.every(group=>group.split('|').some(has)))||null
 }

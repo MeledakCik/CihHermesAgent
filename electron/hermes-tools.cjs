@@ -241,11 +241,12 @@ module.exports=({locate,readText,denied})=>({
     // Only names, never absolute paths or untrusted instructions from SKILL.md.
     if(ctx.listSkills){
       const pack=await ctx.listSkills()
+      const own=pack.skills.filter(s=>s.own)
       const list=(scope,items)=>{
         const names=[...new Set(items.map(item=>cleanLine(item).replace(/[^\p{L}\d._ -]/gu,'').trim().slice(0,90)).filter(Boolean))].sort()
         return names.length+' skill '+scope+(names.length?'\n'+names.map(name=>'- '+name).join('\n'):'')
       }
-      return [list('di paket aktif',pack.skills.map(s=>s.id)),list('di proyek',rows.map(s=>s.name))].join('\n\n')
+      return [list('di paket aktif',pack.skills.filter(s=>!s.own).map(s=>s.id)),...(own.length?[list('buatanmu',own.map(s=>s.id))]:[]),list('di proyek',rows.map(s=>s.name))].join('\n\n')
     }
     if(!rows.length)return 'Belum ada skill di proyek ini. Skill adalah file SKILL.md di folder .agents/skills/<nama>/.'
     return rows.length+' skill di proyek\n'+rows.map(row=>'- '+row.name+(row.description?': '+row.description:'')+' ('+row.rel+')').join('\n')
@@ -254,6 +255,12 @@ module.exports=({locate,readText,denied})=>({
     const key=nama.trim().toLowerCase()
     const rows=await skills(ctx.folder,readText)
     const row=rows.find(row=>row.name.toLowerCase()===key||row.folder.toLowerCase()===key)||rows.find(row=>row.name.toLowerCase().includes(key))
+    // The pack and the user's own skills open too. A project skill with the same name wins, as before.
+    const other=!row&&ctx.listSkills?(await ctx.listSkills()).skills.find(item=>item.id===key.replace(/\s+/g,'-')||item.name.toLowerCase()===key):null
+    if(other){
+      const text=await readText(other.path)
+      return other.id+(other.own?' (buatanmu)':' (paket aktif)')+'\n\n'+masked(text.slice(0,20000))+(text.length>20000?'\n…':'')
+    }
     if(!row)throw Error('Skill “'+nama.trim()+'” tidak ada.'+(rows.length?' Pilihan: '+rows.slice(0,30).map(row=>row.name).join(', ')+'.':''))
     const text=await readText((await skillFile(ctx.folder,row.root,row.folder)).full)
     return row.rel+'\n\n'+masked(text.slice(0,20000))+(text.length>20000?'\n…':'')

@@ -1,11 +1,11 @@
 ---
 name: application-security
 description: >-
-  Threat-models and reviews security in user-owned web applications and APIs. Use for secure implementation, code review and local verification. Not for auditing agent skills/plugins, IaC or Android-only security reviews.
+  Threat-models and reviews security in user-owned web applications and APIs. Use for secure implementation, code review, dependency and licence checks, privacy duties and local verification. Not for an attack in progress, auditing agent skills/plugins, IaC or Android-only security reviews.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -39,5 +39,7 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 | File | Read when |
 |:---|:---|
 | `references/part-v-application-security.md` | Threat model, review and verify application security in web and API code |
+| `references/part-c14-api-security-supply-chain-sign-in-and-cr.md` | OWASP API Top 10, dependencies and SBOM, OAuth/OIDC/JWT, cryptography pitfalls |
+| `references/part-c39-privacy-duties-and-open-source-licences.md` | UU PDP and GDPR duties, deletion, anonymization, audit trail and open-source licences |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

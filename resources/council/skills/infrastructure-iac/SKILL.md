@@ -1,11 +1,11 @@
 ---
 name: infrastructure-iac
 description: >-
-  Plans, writes and reviews cloud infrastructure and delivery pipelines (Terraform or OpenTofu, Kubernetes, CI/CD, observability, backups and DR) using an author/reviewer workflow with human approval before any production change. Use for IaC, deployment, cloud architecture and incident follow-up. Not for application feature code.
+  Plans, writes and reviews cloud infrastructure and delivery pipelines (Terraform or OpenTofu, Kubernetes, CI/CD, DNS, CDN, TLS, observability, backups and DR) using an author/reviewer workflow with human approval before any production change. Use for IaC, deployment, networking and cloud architecture. Not for application feature code, database schema or an active security incident.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -44,5 +44,7 @@ Full checklist: `references/part-n-pre-delivery-error-handling.md` (open only fo
 | `references/part-p-infrastructure.md` | Infrastructure details, reviewer checklist, error handling |
 | `references/part-n-pre-delivery-error-handling.md` | Pre-delivery error handling (full) |
 | `references/part-h-token-economy.md` | Token economy, caching, model-class profiles (H9) |
+| `references/part-c37-networking-and-edge.md` | DNS, TLS and certificate rotation, proxy, CDN/WAF, HTTP/3, CORS/CSP and edge latency |
+| `references/part-c47-policy-promotion-and-recovery-drills.md` | Drift, OPA/Conftest, promotion between environments and recovery drills |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

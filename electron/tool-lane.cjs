@@ -67,12 +67,18 @@ const needs=[
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],
-  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['text.search','code.outline','file.read']],
+  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,['kode.fungsi','text.search','code.outline','file.read']],
   [/\b(?:terdampak|kena dampak|bergantung|dependensi|struktur (?:proyek|kode)|arsitektur|impor melingkar|circular)\b|\bfile (?:mana|apa)(?: saja)? yang (?:pakai|memakai|import|mengimpor)\b/i,['code.map','code.outline','file.read']],
   [/\btugas\b[^\n]*\b(?:terbuka|belum (?:selesai|beres|kelar)|tersisa)\b/i,['todo.list']],
   [/\btypecheck\b|\bjalan(?:kan|in)\b[^\n]*\b(?:tes|test|lint|build|skrip|script)\b/i,['project.scripts','script.run']],
   [/\b(?:situs|website|web|[\w-]+\.(?:com|id|net|org|io|dev|app|cloud|co|me|site|store|tech|xyz|my|online))\b[^\n]*\b(?:hidup|mati|down|online|jalan|bisa diakses|up)\b/i,['site.check']],
   [/\berror\b[^\n]*\blogs?\b|\blogs?\b[^\n]*\berror\b|\blogs? (?:terakhir|terbaru)\b/i,['it.log','file.find']],
+  [/\.png\b[^\n]*\.png\b/i,['gambar.banding']],
+  [/\b(?:banding\w*|beda(?:nya)?|perbedaan|selisih|cocok(?:kan|in)|berubah)\b[^\n]*\.(?:csv|tsv|xlsx)\b[^\n]*\.(?:csv|tsv|xlsx)\b|\.(?:csv|tsv|xlsx)\b[^\n]*\.(?:csv|tsv|xlsx)\b[^\n]*\b(?:beda(?:nya)?|perbedaan|selisih|berubah)\b/i,['data.banding']],
+  [/\b(?:cek|periksa|tes|uji|lihat)\b[^\n]*\b(?:tampilan|responsif|layout|halaman)\b[^\n]*(?:\.html?\b|\blocalhost\b|127\.0\.0\.1)|(?:\.html?\b|\blocalhost\b|127\.0\.0\.1)[^\n]*\b(?:responsif|melebar|berantakan di hp|tampilan(?:nya)?)\b/i,['tampilan.cek']],
+  [/\b(?:siap|kesiapan|(?:cek|periksa|persiapan) (?:sebelum )?)\s*(?:buat |untuk |di)?rilis\b/i,['rilis.cek']],
+  [/\b(?:simpan|simpen|jadikan|jadiin|bikin|buat)\w*\b[^\n]*\b(?:jadi|sebagai|sebuah|satu) skill\b|\b(?:bikin|buat)(?:kan|in)? skill\b/i,['skill.buat']],
+  [/\bhapus(?:in|kan)? skill\b/i,['skill.hapus','skill.daftar']],
   [/\bversi\b[^\n]*\b(?:laptop|terpasang|punyaku|di sini)/i,['shell.run']],
   [/\b(?:rilis|versi)\b[^\n]*\b(?:terbaru|terkini)\b/i,['web.search','web.fetch']],
 ]
@@ -146,6 +152,8 @@ const apiName=id=>id.replace('.','_')
 const hints=[
   [/\b(?:fungsi|kelas|class|komponen|judul|bab)(?:nya)? apa\b|\bkerangka\b/i,'code.outline'],
   [/\b(?:butir soal|daya beda|tingkat kesukaran|analisis soal)\b/i,'guru.soal'],
+  [/\.(?:csv|xlsx)\b[^\n]*\.(?:csv|xlsx)\b/i,'data.banding'],
+  [/\b(?:fungsi|kelas|class|komponen)\s+[\w$]+\b[^\n]*\b(?:di ?mana|file mana|dipakai|dipanggil)\b/i,'kode.fungsi'],
   [/\b(?:kita|dulu|kemarin|waktu itu|pernah)\b[^\n]*\b(?:putus(?:kan|in)|diputus(?:kan|in)|sepakat\w*|keputusan|catat\w*)\b|\b(?:keputusan|catatan)(?: proyek)? (?:apa|soal|tentang)\b/i,'note.find'],
   [/\b(?:ringkas|rekap|rata-rata|median|total)\w*\b[^\n]*\.(?:csv|xlsx)\b/i,'data.ringkas'],
 ]
@@ -177,10 +185,14 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
   try{
     const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
       headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({...body,...counted(provider)})})
-    if(!response.ok)throw Object.assign(Error('HTTP '+response.status+' '+(await response.text().catch(()=>'')).slice(0,600)),{status:response.status,wait:Number(response.headers?.get?.('retry-after'))||0})
+    if(!response.ok){
+      const said=await response.text().catch(()=>'')
+      let failed='';try{failed=String(JSON.parse(said)?.error?.failed_generation||'').slice(0,4000)}catch{}
+      throw Object.assign(Error('HTTP '+response.status+' '+said.slice(0,600)),{status:response.status,wait:Number(response.headers?.get?.('retry-after'))||0,failed})
+    }
     for await(const row of events(response.body)){
       alive()
-      if(row.error)throw Object.assign(Error('error '+(row.error.code||'')+' '+String(row.error.message||'').slice(0,600)),{status:400})
+      if(row.error)throw Object.assign(Error('error '+(row.error.code||'')+' '+String(row.error.message||'').slice(0,600)),{status:400,failed:String(row.error.failed_generation||'').slice(0,4000)})
       usage=usageOf(row)||usage
       const choice=row.choices?.[0]
       const part=choice?.delta?.content
@@ -204,7 +216,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
     }
   }catch(error){
     signal.throwIfAborted()
-    throw Object.assign(Error(stop.signal.aborted?'timed out':error.status?error.message:'network error '+error.message),{text,status:error.status,wait:error.wait})
+    throw Object.assign(Error(stop.signal.aborted?'timed out':error.status?error.message:'network error '+error.message),{text,status:error.status,wait:error.wait,failed:error.failed})
   }finally{
     clearTimeout(timer)
     if(meter&&!meter.exact(usage)&&(text||calls.length))meter.guess(size(body.messages)+JSON.stringify(body.tools||'').length+text.length+JSON.stringify(calls).length)
@@ -244,12 +256,31 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
       if(!error.text&&error.status===429&&error.wait>0&&error.wait<=65&&retries++<4){await wait(error.wait*1000+300,undefined,{signal});continue}
       if(!error.text&&error.status===413&&retries++<2){max=Math.floor(Math.min(max,size(messages))/2);continue}
       // The model wrote a tool call the provider could not read.
-      if(/tool_use_failed|failed_generation|tool call validation/i.test(detail)&&retries++<3)continue
+      if(/tool_use_failed|failed_generation|tool call validation/i.test(detail)&&retries++<3){
+        // A tool name the model made up, such as computer_pengaturan for komputer_pengaturan: when exactly one offered
+        // tool ends the same way, the call the provider refused is taken as a call to that tool.
+        const wrong=/attempted to call tool '([\w.-]{1,80})'/.exec(detail)?.[1]
+        const names=tools.map(t=>t.function.name),tail=wrong?.split(/[_.]/).slice(1).join('_')
+        const near=tail?names.filter(n=>n.endsWith('_'+tail)):[]
+        let fixed
+        if(near.length===1)try{
+          const said=JSON.parse(error.failed||'null')
+          const call=Array.isArray(said)?said[0]:said
+          const args=call?.arguments??call?.parameters
+          if(call&&String(call.name)===wrong&&args&&typeof args==='object')fixed={text:'',finish:'tool_calls',calls:[{id:'call_fix_'+turn+'_'+retries,type:'function',function:{name:near[0],arguments:JSON.stringify(args)}}]}
+        }catch{}
+        if(!fixed){
+          if(wrong&&!told)messages.push({role:'user',content:'Tool '+wrong+' tidak ada.'+(near.length===1?' Maksudnya '+near[0]+'.':'')+' Pakai nama tool persis seperti di daftar: '+names.slice(0,12).join(', ')+'.'})
+          continue
+        }
+        reply=fixed
+      }else{
       if(!count&&!all&&[400,404,422].includes(error.status)&&/tool|function/i.test(detail)&&!/tool_use_failed|failed_generation/i.test(detail)){
         unsupported.add(provider+'|'+model)
         throw Object.assign(error,{unsupported:true})
       }
       throw Object.assign(error,{text:all,count})
+      }
     }
     turn++;if(given)retries=0
     // Present the actual inventory, not a second model completion that can invent names or counts.

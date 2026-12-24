@@ -1,11 +1,11 @@
 ---
 name: software-testing
 description: >-
-  Plans, writes, reviews and debugs tests for existing software across unit, integration, API and browser layers. Use for test strategy, test implementation or flaky-test diagnosis. Not for project scaffolding, visual design QA or security-only reviews.
+  Plans, writes, reviews and debugs tests for existing software across unit, integration, API and browser layers. Use for test strategy, test implementation, contract, load, property-based or fuzz tests, and flaky-test diagnosis. Not for finding the cause of a runtime error, project scaffolding, visual design QA or security-only reviews.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -39,5 +39,6 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 | File | Read when |
 |:---|:---|
 | `references/part-x-software-testing-quality-engineering.md` | Plan, write, review and debug software tests and flaky-test behavior |
+| `references/part-c16-contract-load-and-property-based-tests.md` | Contract, load (p95/p99), property-based and fuzz tests |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

@@ -4,6 +4,8 @@ Use for threat modeling, secure code review and verification of user-owned web a
 
 ## V1. Scope and threat model
 
+last_verified: 2026-11-21
+
 Identify the application boundary, entry points, roles, sensitive data, tenant boundaries, deployment context and relevant user workflows. Trace the request path through routing, middleware, business logic, storage and external services. Write the few plausible abuse cases that could affect confidentiality, integrity or availability. Review only the controls that apply to those paths.
 
 For web and API controls, start from the latest stable OWASP ASVS release and check its version before naming version-specific requirements. Map each relevant requirement to implementation evidence and a local verification step. ASVS 5.0.0 was the latest stable release when checked for this edition on 2026-11-21. Verify again before relying on version-specific identifiers. Use OWASP cheat sheets for focused areas such as authentication and session management. Treat a checklist as a way to find testable gaps, not as proof that the application is secure. [OWASP ASVS releases](https://github.com/OWASP/ASVS/releases) · [ASVS project](https://owasp.org/projects/asvs) · [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) · [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet)

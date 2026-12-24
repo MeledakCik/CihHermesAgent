@@ -1,11 +1,11 @@
 ---
 name: web-ui-design
 description: >-
-  Designs product UIs and adapts supplied screenshots across mobile and desktop. Use for screenshot-to-UI work, visual research, typography, grids, themes, component states, charts, usability and web performance.
+  Designs product UIs and adapts supplied screenshots across mobile and desktop. Use for screenshot-to-UI work, visual research, typography, grids, themes, component states, charts, usability, accessibility and measured Core Web Vitals. Not for the behavior or animation of one custom component, native Android code, or general runtime and cloud cost.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -39,3 +39,7 @@ Resolve vague follow-ups from the latest correction, relevant work and active co
 | `references/part-u5-screenshot-to-responsive-layout.md` | Read a supplied UI image and preserve its hierarchy, colors, components and task across widths |
 | `references/part-u6-art-direction-from-product-evidence.md` | Replace an interchangeable draft with a composition grounded in the product's real content |
 | `references/part-g-natural-writing.md` | Natural writing patterns and rewrite example |
+| `references/part-c18-measured-web-performance-container-layou.md` | LCP/INP/CLS, container queries, keyboard, screen reader and reduced motion |
+| `references/part-c20-react-and-next-js-performance.md` | React and Next.js speed, in order of effect |
+| `references/part-c21-interface-hardening.md` | Long text, empty and failed states, slow network and double clicks |
+| `references/part-c42-accessibility-levels-and-languages.md` | WCAG 2.2 AA/AAA checks and Indonesian or multilingual interfaces |

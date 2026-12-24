@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('terminal:event',listener)
     return ()=>ipcRenderer.removeListener('terminal:event',listener)
   },
+  editor:(op,folder,value)=>ipcRenderer.invoke('editor:control',safeString(op,12),safeWorkspacePath(folder),value),
   workspaceTools:(action,value)=>ipcRenderer.invoke('workspace:tools',safeString(action,20),value),
   browserPanel:(action,value)=>ipcRenderer.invoke('workspace:browser',safeString(action,20),value),
   onBrowserState:callback=>{
@@ -50,6 +51,7 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('studio:notice',notify)
     return ()=>ipcRenderer.removeListener('studio:notice',notify)
   },
+  brainGraph:scope=>ipcRenderer.invoke('graph:load',scope==='proyek'?'proyek':'otak'),
   recordProblem:(kind,error)=>ipcRenderer.invoke('problems:record',safeString(kind,12),{name:safeString(error?.name,40),stack:safeString(error?.stack,20000)}),
   problemSettings:enabled=>ipcRenderer.invoke('problems:settings',enabled),
   updateState:()=>ipcRenderer.invoke('updates:state'),

@@ -1885,6 +1885,182 @@ export const catalog:CatalogTool[]=[
   }
  },
  {
+  "id": "gambar.banding",
+  "title": "Bandingkan dua gambar",
+  "risk": "read",
+  "description": "Bandingkan dua screenshot PNG di proyek: berapa persen berubah dan di bagian mana.",
+  "example": "bandingkan gambar sebelum.png dengan sesudah.png",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "sebelum": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 260,
+     "pattern": "\\.[pP][nN][gG]$"
+    },
+    "sesudah": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 260,
+     "pattern": "\\.[pP][nN][gG]$"
+    },
+    "peka": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 128
+    }
+   },
+   "required": [
+    "sebelum",
+    "sesudah"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "kode.fungsi",
+  "title": "Lacak fungsi",
+  "risk": "read",
+  "description": "Cari tempat sebuah fungsi atau kelas dibuat dan semua tempat yang memakainya, lengkap dengan fungsi yang memanggil.",
+  "example": "lacak fungsi hitungOngkir",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nama": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 80,
+     "pattern": "^[A-Za-z_$][\\w$]*$"
+    }
+   },
+   "required": [
+    "nama"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "tampilan.cek",
+  "title": "Cek tampilan halaman",
+  "risk": "run",
+  "description": "Buka file HTML proyek atau halaman localhost secara tersembunyi di lebar HP, tablet, dan laptop, lalu laporkan isi yang melebar, tombol kekecilan, label yang hilang, dan galat konsol.",
+  "example": "cek tampilan index.html",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "halaman": {
+     "type": "string",
+     "minLength": 4,
+     "maxLength": 300
+    }
+   },
+   "required": [
+    "halaman"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "rilis.cek",
+  "title": "Cek kesiapan rilis",
+  "risk": "read",
+  "description": "Periksa versi, tag, perubahan yang belum di-commit, file rahasia, skrip tes, dan changelog sebelum rilis. Tidak merilis apa pun.",
+  "example": "cek siap rilis",
+  "schema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "data.banding",
+  "title": "Bandingkan dua tabel",
+  "risk": "read",
+  "description": "Bandingkan dua tabel CSV atau Excel berdasarkan kolom kunci: baris baru, hilang, dan nilai yang berubah.",
+  "example": "bandingkan tabel stok-lama.csv dengan stok-baru.csv",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "lama": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 260
+    },
+    "baru": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 260
+    },
+    "kunci": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    }
+   },
+   "required": [
+    "lama",
+    "baru"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "skill.buat",
+  "title": "Simpan skill sendiri",
+  "risk": "write",
+  "description": "Simpan langkah kerja pengguna sebagai skill pribadi supaya bisa dipakai lagi, setelah pengguna membaca dan menyetujui isinya.",
+  "example": "simpan skill rekap mingguan: 1. baca file kasir 2. tulis total per hari",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nama": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 60
+    },
+    "deskripsi": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 300
+    },
+    "isi": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 6000
+    }
+   },
+   "required": [
+    "nama",
+    "deskripsi",
+    "isi"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "id": "skill.hapus",
+  "title": "Hapus skill sendiri",
+  "risk": "write",
+  "description": "Hapus skill pribadi yang pernah disimpan pengguna. Skill bawaan tidak bisa dihapus.",
+  "example": "hapus skill rekap mingguan",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nama": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 60
+    }
+   },
+   "required": [
+    "nama"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "id": "git.status",
   "title": "Status Git",
   "risk": "read",

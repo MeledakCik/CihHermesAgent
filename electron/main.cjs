@@ -138,11 +138,14 @@ const INTERNAL_NAME = 'CikHarmes Agent'
 const AUTH_SCHEME = 'cikharmes'
 const SUPABASE_PROJECT_REF = 'twwcpxhkubcxuafnldmk'
 const SUPABASE_AUTH_HOST = `${SUPABASE_PROJECT_REF}.supabase.co`
-const {readCatalog,chooseRelevantSkill,stageSkill}=require('./skill-catalog.cjs')
+const {readCatalog,chooseRelevantSkill,stageSkill,withOwn}=require('./skill-catalog.cjs')
+const skillGuides=require('./skill-guides.cjs')
 const packagedCouncil=path.basename(path.dirname(__dirname))==='app.asar'?path.resolve(__dirname,'../../council'):path.join(process.resourcesPath,'council')
 const bundledCouncil=fsSync.existsSync(path.join(packagedCouncil,'source.json'))?packagedCouncil:path.resolve(__dirname,'../resources/council')
+// Skills the user saved from chat. They stay on this laptop.
+const skillHome=()=>path.join(app.getPath('userData'),'skills')
 async function listSkills(){
-  return readCatalog((await loadSettings()).skillRoot||bundledCouncil)
+  return withOwn(await readCatalog((await loadSettings()).skillRoot||bundledCouncil),skillHome())
 }
 const DEFAULT_WORKSPACE = process.env.CIKHARMES_WORKSPACE || (app.isPackaged ? path.join(os.homedir(), 'Documents') : process.cwd())
 const runningChats = new Map()
@@ -285,6 +288,9 @@ const scheduledJobs=createScheduledJobs({
 let localBrain
 // adb for phone use: the copy already on this laptop (Android Studio, PATH), or Google's platform-tools fetched after a yes.
 let phoneAdbFile=''
+const virtualDevices=require('./virtual-devices.cjs')
+let virtualPhone=null
+app.on('will-quit',()=>{if(virtualPhone?.serial)virtualDevices.stopAndroid(virtualPhone.serial).catch(()=>{});virtualPhone?.child?.kill?.()})
 function phoneAdb(){
   phoneAdbFile=phoneAdbFile&&require('node:fs').existsSync(phoneAdbFile)?phoneAdbFile:adbTools.locate(app.getPath('userData'))
   return phoneAdbFile?adbTools.createAdb({file:phoneAdbFile}):null
@@ -1423,7 +1429,7 @@ function startChat(event, request, {internal=false}={}) {
     const outcome=async(key,ok)=>{
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
-    const controls={folder:workspace,listSkills,learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
+    const controls={folder:workspace,listSkills,skillHome:skillHome(),learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
       chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),
@@ -2149,7 +2155,9 @@ function startChat(event, request, {internal=false}={}) {
     await fs.mkdir(runtimeDirectory, { recursive: true })
     const skillsSnapshot = isolated?{skills:[]}:await listSkills()
     const requestedSkill = isolated?null:request.skillId === undefined ? settings.selectedSkill : request.skillId
-    const selectedSkillId = requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
+    // In automatic mode a skill the user saved comes first, then a short guide, then a whole skill of the pack.
+    const ownSkill = requestedSkill === 'auto' ? skillGuides.chooseOwn(request.prompt,skillsSnapshot.skills) : null
+    const selectedSkillId = ownSkill ? null : requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
       ? chooseRelevantSkill(request.prompt, skillsSnapshot.skills)?.id || null
       : requestedSkill
     const skill = await stageSkill(skillsSnapshot,selectedSkillId,runtimeDirectory)
@@ -2161,12 +2169,19 @@ function startChat(event, request, {internal=false}={}) {
       const guide=await fs.readFile(path.join(skill.directory,'references',ref),'utf8').catch(()=>'')
       if(guide)skillContents+='\n'+guide.slice(0,4500)
     }
-    const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId)
+    // A guide is one page of text. It does not turn a quick answer into a long agent run.
+    const guide = isolated||ownSkill||requestedSkill!=='auto'&&!skill ? null : skill ? skillGuides.GUIDES.find(g=>g===skillGuides.choose(request.prompt,{light:false})&&g.skill===selectedSkillId) : skillGuides.choose(request.prompt,{light:true})
+    const guideText = ownSkill ? skillGuides.body(await fs.readFile(ownSkill.path,'utf8').catch(()=>'')).slice(0,6000) : guide ? await skillGuides.read(guide,skillsSnapshot.skills) : ''
+    if(guideText){
+      skillContents+=(skillContents?'\n\n':'')+guideText
+      send('activity','Panduan · '+(ownSkill?ownSkill.name:guide.label),'agent')
+    }
+    const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId) || (guideText ? {id:null,name:ownSkill?ownSkill.name:guide.label} : undefined)
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?(reply==='draft'?'Tulis draf saja. Jangan buka aplikasi atau mengirim pesan. Jangan mengaku sudah mengirim.\n':'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n')+redactCredentialText(request.prompt):
       makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),await personal.context(request.prompt),slim)
-    if(!isolated&&reuse?.tool.action==='skill' && !skillMeta)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
+    if(!isolated&&reuse?.tool.action==='skill' && !skillMeta?.id)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
     const index=choices.map((row,i)=>i+' '+row.tool.trigger+' ['+row.tool.steps.join(',')+']').join('\n')
@@ -2296,7 +2311,7 @@ function startChat(event, request, {internal=false}={}) {
     }
 
     const providerLabel = target ? cikHermes.label(target,cikMode) : runtimeName
-    if (skillMeta) send('activity', 'Skill · ' + skillMeta.name, 'agent')
+    if (skillMeta?.id) send('activity', 'Skill · ' + skillMeta.name, 'agent')
     const connectedNames = servers.filter(server => server.transport !== 'sse').map(server => server.name)
     if (chosen === 'codex' && connectedNames.length) send('activity', 'MCP dikonfigurasi · ' + connectedNames.join(', '), 'agent')
     send('provider', providerLabel)
@@ -3360,6 +3375,27 @@ app.whenReady().then(async () => {
     if(currentStudio()?.learning.scope!==learning.scope)throw Error('Proyek berubah.')
     return {scope:learning.scope,rows,feedback,tools,notes:notes||[],enabled:!!notes}
   })
+  // The page "Otak": names, descriptions and counts only, read again on each visit and never sent anywhere.
+  trustedLocalHandler('graph:load',async scope=>{
+    const {brainGraph,projectGraph}=require('./brain-graph.cjs'),settings=await loadSettings(),ctx=currentStudio()
+    const same=()=>!!ctx&&currentStudio()?.learning.scope===ctx.learning.scope
+    if(scope==='proyek'){
+      if(!ctx)throw Error('Pilih folder proyek dulu.')
+      const graph=await projectGraph({folder:ctx.folder,signal:AbortSignal.timeout(60000),valid:same})
+      if(!same())throw Error('Proyek berubah.')
+      return graph
+    }
+    const statuses=providerStatus(),learning=ctx?.learning,size=async(name,key)=>(await readLocalJson(localFile(name),{}))?.[key]?.length
+    const [chats,reminding,remembered,scheduled]=await Promise.all([size('conversations.secure','conversations'),size('reminders.secure','rows'),size('personal-memory.secure','rows'),size('scheduled-jobs.secure','jobs')])
+    return brainGraph({catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,
+      extra:{reminders:reminderTools,'scheduled-jobs':scheduledTools,'site-publish':publishTools,'phone-agent':phoneAgent.tools,'computer-agent':computerAgent.tools,'web-agent':webAgent.tools},
+      models:Object.entries(cikHermes.names).map(([id,name])=>({id,name})),
+      connected:cikHermes.ids.filter(id=>id==='local'?localBrain?.ready():settings.apiKeys?.[id]||statuses[id]?.authenticated),
+      knowledge:(await knowledge)?.entries||mergeKnowledge([]),lessons:ctx?await projectLessons(ctx.folder):[],
+      notes:await learning?.notes()||[],programs:learning?programs.overview(await learning.programs()):[],off:learning?await learning.toolsOff():[],
+      counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled},
+      exists:name=>fs.access(localFile(name)).then(()=>true,()=>false)})
+  })
   const workspace=workspaceBridge({register:trustedLocalHandler,settings:loadSettings,window:()=>mainWindow,browser:workBrowser,
     currentSession:async()=>trainingSession((await loadSettings()).workspacePath,trainingAuth.owner),
     busy:()=>privateSessions.busy||activeRuns.size>0,
@@ -3420,6 +3456,58 @@ app.whenReady().then(async () => {
   const settings = await loadSettings()
   applyStartupSettings(settings)
   trustedLocalHandler('app:bootstrap', () => appBootstrap())
+  // The code editor: files of the open project, unsaved text kept encrypted, and "ask Cik Hermes" on chosen lines.
+  const editorDrafts=path.join(app.getPath('userData'),'editor-drafts.secure')
+  const editorControl=require('./editor.cjs').createEditor({
+    folder:async value=>{
+      const {workspacePath,projectFolders=[]}=await loadSettings()
+      const want=path.resolve(String(value||'')).toLowerCase()
+      return [workspacePath,...projectFolders].filter(Boolean).find(folder=>path.resolve(folder).toLowerCase()===want)
+    },
+    trash:full=>shell.trashItem(full),
+    drafts:{
+      read:async root=>(await readLocalJson(editorDrafts,{}))[path.resolve(root).toLowerCase()]||null,
+      write:(root,value)=>serializeLocalStateWrite(async()=>{
+        const store=await readLocalJson(editorDrafts,{}),key=path.resolve(root).toLowerCase()
+        delete store[key]
+        await writeLocalJson(editorDrafts,Object.fromEntries([...Object.entries(store),...(value.tabs.length?[[key,value]]:[])].slice(-20)))
+      }),
+    },
+    ask:async(prompt,{secret,signal})=>{
+      const settings=await loadSettings(),spent=await quotaStore.busy()
+      const onlyLaptop=settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base'
+      const laptop=async()=>{
+        const {text}=await localBrain.use(local=>fastLane.ask({provider:'local',base:local.base,key:local.key,model:local.model,prompt,signal,idle:240000}),signal)
+        return {text,model:'Otak lokal'}
+      }
+      if(onlyLaptop||secret){
+        if(localBrain?.ready())return laptop()
+        throw Error(secret?'File ini terlihat memuat kunci atau kata sandi, jadi tidak dikirim ke model online. Unduh otak lokal di Pengaturan untuk mengubahnya dengan bantuan AI.':'Otak lokal belum diunduh. Unduh di Pengaturan atau pilih model lain.')
+      }
+      const rows=[settings.modelProvider,...cikHermes.order[settings.cikMode==='pro'?'deep':'light']].filter((id,i,all)=>fastLane.lanes.includes(id)&&id!=='local'&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)
+      if(rows.length&&(await meter.check(settings.dailyTokens,2000)).over)throw Error('Batas token untuk tugas hari ini tercapai. Ubah batasnya di Pengaturan → Akun & model.')
+      let failure
+      for(const id of rows){
+        const key=settings.apiKeys[id],mode=settings.cikMode==='pro'?'pro':'flash'
+        const model=id===settings.modelProvider&&settings.modelId||await fastLane.modelFor(id,key,{mode}).catch(()=>'')
+        if(!model)continue
+        const counter=tokenMeter.counter(settings.budgetTokens)
+        try{
+          const {text,finish}=await fastLane.ask({provider:id,key,model,prompt,effort:fastLane.effortFor(id,model,mode,'normal'),signal,meter:counter})
+          if(finish==='length')throw Error('Jawaban model terpotong. Pilih bagian yang lebih pendek.')
+          return {text,model:cikHermes.names[id]}
+        }catch(error){
+          signal.throwIfAborted()
+          if(/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message))quotaStore.hit(id,error.message)
+          failure=error
+        }finally{if(counter.spent)await meter.record(id,counter.row(),false).catch(()=>{})}
+      }
+      if(failure&&!/^(?:HTTP|error|timed|network|stream) ?/.test(failure.message))throw failure
+      if(localBrain?.ready()&&!failure)return laptop()
+      throw Error(failure?'Model belum bisa menjawab. Coba lagi sebentar, atau kerjakan lewat chat.':'LEWAT_CHAT')
+    },
+  })
+  trustedLocalHandler('editor:control',(op,folder,value)=>editorControl(String(op),folder,value))
   ipcMain.handle('terminal:control',(event,op,id,value)=>{
     assertTrustedAuthRenderer(event)
     if(event.senderFrame!==event.sender.mainFrame)throw Error('Akses terminal ditolak.')
@@ -3533,6 +3621,7 @@ app.whenReady().then(async () => {
   // A download runs on in the background; its progress arrives through brain:state.
   trustedLocalHandler('brain:control', async op => {
     if (op === 'download') void localBrain.download()
+    else if (op === 'ringan') void localBrain.download('ringan')
     else if (op === 'cancel') return localBrain.cancel()
     else if (op === 'remove') return localBrain.remove()
     return localBrain.state()
@@ -3547,8 +3636,24 @@ app.whenReady().then(async () => {
     if (adb && op === 'pair') await adb.pair(text(first, 40), text(second, 6))
     if (adb && op === 'connect') await adb.connect(text(first, 40))
     if (op === 'choose') await saveSettings({ phoneSerial: text(first, 80) })
+    // The virtual phone and the sandbox run only from these buttons, never from a chat.
+    if (op === 'vstart') {
+      if (virtualPhone) throw new Error('HP virtual sudah menyala.')
+      const status = await virtualDevices.androidStatus()
+      if (!status.ready) throw new Error(status.reason)
+      const name = status.avds.includes(text(first, 60)) ? text(first, 60) : status.avds[0]
+      virtualPhone = { name, starting: true }
+      try { virtualPhone = { name, ...(await virtualDevices.startAndroid(name)) }; await saveSettings({ phoneSerial: virtualPhone.serial }) }
+      catch (error) { virtualPhone = null; throw error }
+    }
+    if (op === 'vstop' && virtualPhone?.serial) { await virtualDevices.stopAndroid(virtualPhone.serial).catch(() => {}); virtualPhone.child?.kill?.(); virtualPhone = null }
+    if (op === 'sandbox') await virtualDevices.startSandbox({ folder: app.getPath('temp') })
     const devices = adb ? await adb.devices().catch(() => []) : []
-    return { adb: !!adb, devices, chosen: (await loadSettings()).phoneSerial || '' }
+    const virtual = await virtualDevices.androidStatus().catch(() => ({ ready:false, reason:'', avds:[] }))
+    const sandbox = virtualDevices.sandboxStatus()
+    return { adb: !!adb, devices, chosen: (await loadSettings()).phoneSerial || '',
+      virtual: { ready: virtual.ready, reason: virtual.reason, avds: virtual.avds, running: virtualPhone?.serial || '', starting: !!virtualPhone?.starting },
+      sandbox: { ready: sandbox.ready, reason: sandbox.reason } }
   })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })

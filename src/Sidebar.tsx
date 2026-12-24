@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {BookOpen, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
+import {BookOpen, BrainCircuit, CodeXml, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
 import './sidebar.css'
 
-type Page='chat'|'library'|'skills'|'mcp'|'settings'
+type Page='editor'|'chat'|'library'|'brain'|'skills'|'mcp'|'settings'
 type Props={
   mark:ReactNode
   page:Page
@@ -12,6 +12,7 @@ type Props={
   onSearch:()=>void
   onBrowser:()=>void
   onTerminal:()=>void
+  onEditor:()=>void
   onPrivate:()=>void
   onAddProject:()=>void
   onSwitchProject:(folder:string)=>Promise<boolean>
@@ -26,6 +27,7 @@ type Props={
   waiting:string[]
   locked:boolean
   advanced:boolean
+  onAdvanced:()=>void
   skills:number
   servers:number
   model:{name:string;line:string;online:boolean}
@@ -114,6 +116,8 @@ export function Sidebar(p:Props){
     onOpen={()=>void open(chat)} onDelete={()=>p.onDeleteChat(chat.id)}/>
   const initials=(user?.name||'Cik Hermes').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()
 
+  const [hinted,setHinted]=useState(()=>{try{return localStorage.getItem('hint-advanced-tools')==='1'}catch{return true}})
+  const seen=()=>{setHinted(true);try{localStorage.setItem('hint-advanced-tools','1')}catch{/* private window */}}
   return <aside className="sidebar sb">
     <div className="sb-brand">{p.mark}<b>Cik Hermes</b></div>
     <nav className="side-nav sb-nav" aria-label="Navigasi utama">
@@ -122,11 +126,15 @@ export function Sidebar(p:Props){
       <button type="button" className={p.page==='chat'?'active':''} onClick={()=>p.onPage('chat')}><MessageSquare size={16}/><span>Chat</span></button>
       <button type="button" className={p.page==='library'?'active':''} onClick={()=>p.onPage('library')} title="Lihat semua chat"><Library size={16}/><span>Semua chat</span></button>
       <button type="button" onClick={p.onBrowser}><Globe2 size={16}/><span>Browser kerja</span></button>
-      <button type="button" onClick={p.onTerminal} disabled={p.locked} title="Terminal (Ctrl+`)"><Terminal size={16}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
       {p.advanced&&<>
+        <button type="button" className={p.page==='editor'?'active':''} onClick={p.onEditor} disabled={p.locked} title="Buka dan ubah file proyek"><CodeXml size={16}/><span>Editor kode</span></button>
+        <button type="button" onClick={p.onTerminal} disabled={p.locked} title="Terminal (Ctrl+`)"><Terminal size={16}/><span>Terminal</span><kbd>Ctrl `</kbd></button>
         <button type="button" className={p.page==='skills'?'active':''} onClick={()=>p.onPage('skills')}><BookOpen size={16}/><span>Skills</span><i>{p.skills}</i></button>
         <button type="button" className={p.page==='mcp'?'active':''} onClick={()=>p.onPage('mcp')}><Network size={16}/><span>Server MCP</span><i>{p.servers}</i></button>
       </>}
+      {/* Editor kode and Terminal moved to Mode lanjutan in 0.43.1. Said once, with the switch right here. */}
+      {!p.advanced&&!hinted&&<div className="sb-hint" role="note"><span>Editor kode dan Terminal sekarang ada di Mode lanjutan.</span>
+        <div><button type="button" onClick={()=>{seen();p.onAdvanced()}}>Nyalakan</button><button type="button" onClick={seen}>Oke</button></div></div>}
     </nav>
 
     <div className="sb-scroll">
@@ -169,6 +177,7 @@ export function Sidebar(p:Props){
         <div className="sb-model"><span className={'presence-dot'+(p.model.online?' online':'')}/><div><b>{p.model.name}</b><span>{p.model.line}</span></div></div>
         <hr/>
         <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('settings')}}><Settings2 size={15}/>Pengaturan<kbd>Ctrl ,</kbd></button>
+        <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('brain')}}><BrainCircuit size={15}/>Otak Cik Hermes</button>
         <button type="button" role="menuitem" disabled={p.busy||p.locked} onClick={()=>{setMenu(false);p.onPrivate()}}><ShieldCheck size={15}/>Mulai sesi privat</button>
         <hr/>
         {user?<button type="button" role="menuitem" onClick={()=>{setMenu(false);void supabase?.auth.signOut({scope:'local'})}}><LogOut size={15}/>Keluar dari akun</button>

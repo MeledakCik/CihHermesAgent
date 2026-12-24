@@ -1,11 +1,11 @@
 ---
 name: codebase-memory
 description: >-
-  Saves and recalls concise, verifiable project knowledge across sessions in a Git worktree. Use for architecture maps, decisions, entry points and stale project notes.
+  Saves and recalls concise, verifiable project knowledge across sessions in a Git worktree. Use for architecture maps, decisions, entry points and stale project notes. Not for today's task progress, a usage cutoff or written team documentation.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -32,5 +32,6 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 | File | Read when |
 |:---|:---|
 | `references/part-z2-worktree-memory.md` | Store, recall, refresh or remove a source-anchored project note |
+| `references/part-c46-keeping-project-memory-correct.md` | Stale notes, branches, modules and size of project memory |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

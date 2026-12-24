@@ -3,6 +3,9 @@ type ScheduledView={jobs:{id:string;name:string;prompt:string;when:string;whenIn
 type StudioAttachment={name:string;text?:string;png?:Uint8Array}
 type StudioData={scope:string;feedback:string;enabled:boolean;notes:{id:string;text:string;time:number}[];rows:{id:string;kind:string;title:string;due:number;finished?:number;retries:number;state:'waiting'|'running'|'paused'|'failed'|'done';step:number;created:number;report?:{details:string[];next:string};error?:string}[]
   tools:{name:string;summary:string;id:string;uses:number;version:number;canRollback:boolean;history:{version:number;summary:string;passed:number;failures:number;last:number;ms:number}[]}[]}
+type BrainNode={id:string;group:string;title:string;sub?:string;text?:string;example?:string;path?:string;hub?:boolean;total?:number;rows?:{name:string;line?:number;by?:string[]}[]}
+type BrainLink={from:string;to:string;kind:'isi'|'pakai'|'alur'|'simpan'}
+type BrainGraph={groups:{id:string;title:string;count:number}[];nodes:BrainNode[];links:BrainLink[];functions:number;partial:boolean;found?:number}
 type BrowserPanelState = {recent:string[];historyError:string;tabs:{id:string;title:string}[];active:string;address:string;error:string;loading:boolean;back:boolean;forward:boolean}
 type ToolCatalog = {tasks:Record<string,string[]>; saved:{id:string;trigger:string;steps:string[];uses:number;source:string}[]}
 declare const __APP_VERSION__:string
@@ -95,9 +98,11 @@ type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;
 
 type DepupState = { connected:boolean; expired:boolean; waiting:boolean }
 type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
-type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'
-type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[] }
-type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string }
+type PhoneOp = 'view'|'install'|'pair'|'connect'|'choose'|'vstart'|'vstop'|'sandbox'
+type PhoneState = { adb:boolean; chosen:string; devices:{ serial:string; state:string; model:string; wireless:boolean }[]
+  virtual?:{ ready:boolean; reason:string; avds:string[]; running:string; starting:boolean }; sandbox?:{ ready:boolean; reason:string } }
+type LocalBrainState = { state:'missing'|'downloading'|'ready'; progress:number; size:number; name:string; error:string; full?:boolean; needs?:number
+  light?:{ name:string; ready:boolean; size:number; downloading:boolean; needs:number } }
 
 type HermesBootstrap = {
   settings: HermesSettings
@@ -121,12 +126,33 @@ type ChatImage={src:string;file:string}
 type WindowPreview = { app:string; image:string; w:number; h:number }
 type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{id:string;type:'image';data:ChatImage}|{ id: string; type: 'panel' | 'chunk' | 'draft' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}|{id:string;type:'phone-frame';data:import('./PhoneLive').PhoneFrame}|{id:string;type:'briefs';data:string[]}
 
+type EditorEntry={name:string;path:string;dir:boolean}
+type EditorFile={path:string;text:string;bom:boolean;eol:string;version:string;stamp:string}
+type EditorSearch={rows:{path:string;line:number;col:number;text:string;at:number}[];files:number;partial:boolean}
+type EditorDrafts={active:string;tabs:{path:string;line:number;text?:string;version?:string|null;eol?:string;bom?:boolean}[]}
 type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed'}
 type UpdateState={status:'unsupported'|'idle'|'checking'|'current'|'downloading'|'ready'|'failed';version:string;percent:number}
 
 interface Window {
   flushChatOnClose?: () => Promise<void>
+  flushEditor?: () => Promise<void>
+  saveEditor?: (folder:string) => Promise<number>
   hermes: {
+    editor(op:'list',folder:string,path:string): Promise<EditorEntry[]>
+    editor(op:'open',folder:string,path:string): Promise<EditorFile>
+    editor(op:'save',folder:string,value:{path:string;text:string;eol:string;bom:boolean;version:string|null;force?:boolean}): Promise<{path:string;version:string;stamp:string;conflict?:undefined}|{conflict:true;missing:boolean}>
+    editor(op:'stat',folder:string,paths:string[]): Promise<Record<string,string|null>>
+    editor(op:'create',folder:string,value:{path:string;dir:boolean}): Promise<string>
+    editor(op:'rename',folder:string,value:{from:string;to:string}): Promise<string>
+    editor(op:'trash',folder:string,path:string): Promise<boolean>
+    editor(op:'names',folder:string): Promise<{names:string[];partial:boolean}>
+    editor(op:'search',folder:string,value:{text:string;exact:boolean}): Promise<EditorSearch>
+    editor(op:'changes',folder:string): Promise<{git:boolean;files:Record<string,'A'|'M'|'D'>}>
+    editor(op:'head',folder:string,path:string): Promise<string>
+    editor(op:'ask',folder:string,value:{id:string;path:string;before:string;target:string;after:string;instruction:string}): Promise<{code:string;model:string}>
+    editor(op:'stop',folder:string,id:string): Promise<boolean>
+    editor(op:'drafts',folder:string): Promise<EditorDrafts|null>
+    editor(op:'drafts',folder:string,value:EditorDrafts): Promise<boolean>
     privateIntent(text: string, history?: {role:string; text:string}[]): Promise<{ action: PrivateAction | null; site: string; nativeTyping?: boolean }>
     openWorkBrowser(): Promise<boolean>
     beginPrivate(): Promise<string>
@@ -195,7 +221,7 @@ interface Window {
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
     depup: (op?: 'view'|'connect'|'disconnect'|'cancel') => Promise<DepupState>
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
-    localBrain: (op?: 'view'|'download'|'cancel'|'remove') => Promise<LocalBrainState>
+    localBrain: (op?: 'view'|'download'|'ringan'|'cancel'|'remove') => Promise<LocalBrainState>
     terminalAccess: (op?: 'view' | 'on' | 'off' | 'open') => Promise<{on: boolean; node: boolean}>
     phone: (op?: PhoneOp, first?: string, second?: string) => Promise<PhoneState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
@@ -212,6 +238,7 @@ interface Window {
     terminal:(op:'open'|'input'|'resize'|'close'|'ack',id:string,value?:unknown)=>Promise<void>
     onTerminal:(callback:(event:{id:string;type:'data';text:string}|{id:string;type:'ready';pid:number}|{id:string;type:'exit';code:number;error?:string})=>void)=>()=>void
     studio:(op?:string,id?:string,scope?:string,delay?:number)=>Promise<StudioData>
+    brainGraph:(scope:'otak'|'proyek')=>Promise<BrainGraph>
     onStudioNotice:(fn:(text:string)=>void)=>()=>void
     recordProblem:(kind:'renderer'|'view',error:{name:string;stack:string})=>Promise<boolean>
     problemSettings:(enabled?:boolean)=>Promise<{enabled:boolean;waiting:number}>

@@ -13,6 +13,7 @@ const tools=new Map(catalog.map(tool=>[tool.id,tool]))
 const council=require('./council.cjs')
 const workTools=require('./work-tools.cjs')
 const hermesTools=require('./hermes-tools.cjs')
+const craftTools=require('./craft-tools.cjs')
 const limit=512*1024
 
 // Every call is checked against the published schema, whoever makes it.
@@ -297,7 +298,7 @@ const run={
   }
 }
 const devTools=require('./dev-tools.cjs')
-Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}),hermesTools({locate,readText,denied}))
+Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}),hermesTools({locate,readText,denied}),craftTools({locate,readText,denied,masked}))
 const todoText=rows=>rows.length?rows.map((row,i)=>(i+1)+'. '+(row.done?'[selesai] ':'[ ] ')+row.text).join('\n'):'Belum ada todo di proyek ini.'
 
 // One entry point for chat, practice and MCP. The result of each run is recorded, never its arguments or output.
@@ -356,7 +357,7 @@ function parse(value){
   if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang (?:lagi |sedang )?(?:dipakai|dipake|kepake|kebuka|terbuka|aktif|jalan))?|port apa (?:saja |aja )?yang (?:lagi |sedang )?(?:dipakai|dipake|kepake|kebuka|terbuka|aktif|jalan))$/i.test(line))return {id:'port.list',args:{}}
   if((m=/^(?:cari|search) (?:di|lewat) (?:web|internet|google):? ([^\r\n]{2,200})$/i.exec(text)))return {id:'web.search',args:{query:m[1]}}
   if((m=/^(?:ambil|fetch) (?:halaman|teks|isi)?(?: dari)? ?(https:\/\/\S+)$/i.exec(text)))return {id:'web.fetch',args:{url:m[1]}}
-  return council.parse(text,line)||workTools.parse(text,line)||hermesTools.parse(text,line)
+  return council.parse(text,line)||workTools.parse(text,line)||hermesTools.parse(text,line)||craftTools.parse(text,line)
 }
 const describe=()=>'Tool bawaan. Ketik contohnya di chat.\n\n'+catalog.map(tool=>'- **'+tool.title+'** · `'+tool.example+'`'+(['write','run'].includes(tool.risk)?' · minta izin dulu':'')).join('\n')
 function render(id,text){
@@ -374,7 +375,7 @@ async function practice(signal,activity=()=>{},learning){
   const results=[]
   await fixture(signal,async({folder})=>{
     // Cold PowerShell startup alone can exceed 20s on a Windows VM. Only the fixture uses this limit.
-    const ctx={folder,signal,agent:true,valid:()=>true,ask:async()=>true,timeout:60000,
+    const ctx={folder,skillHome:path.join(folder,'skill-uji'),signal,agent:true,valid:()=>true,ask:async()=>true,timeout:60000,
       learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos},council:async fn=>fn(ledger)},chats:async()=>[{title:'Chat uji',updatedAt:Date.now(),messages:[{role:'user',text:'Simpan kunci latihan di catatan.'}]}]}
     const data=text=>JSON.parse(text)
     const cases=[
@@ -426,6 +427,11 @@ async function practice(signal,activity=()=>{},learning){
       ['file.write',{path:'skills/uji/SKILL.md',content:'---\nname: uji\ndescription: Skill latihan.\n---\n# Uji\nLangkah satu.\n'}],
       ['skill.daftar',{},text=>text.includes('- uji: Skill latihan.')],
       ['skill.lihat',{nama:'uji'},text=>text.includes('Langkah satu.')],
+      ['file.write',{path:'data/nilai-baru.csv',content:'Nama;Jawaban 1;Jawaban 2;Nilai\nAni;1;1;95\nBudi;1;0;70\nCici;1;0;80\nEka;1;1;88\n'}],
+      ['data.banding',{lama:'data/nilai.csv',baru:'data/nilai-baru.csv'},text=>text.includes('1 baru, 1 hilang, 1 berubah')&&text.includes('Nilai: 90 → 95')],
+      ['kode.fungsi',{nama:'satu'},text=>text.startsWith('satu · 1 definisi, 0 pemakaian')&&text.includes('catatan/kode.js:1')],
+      ['skill.buat',{nama:'Rekap Mingguan',deskripsi:'Rekap penjualan mingguan toko.',isi:'1. Baca tabel.\n2. Tulis totalnya.'},async()=>(await fs.readFile(path.join(folder,'skill-uji','rekap-mingguan','SKILL.md'),'utf8')).includes('2. Tulis totalnya.')],
+      ['skill.hapus',{nama:'Rekap Mingguan'},async()=>!await fs.stat(path.join(folder,'skill-uji','rekap-mingguan')).catch(()=>false)],
       ['chat.cari',{kata:'kunci latihan'},text=>text.startsWith('1 pesan cocok')&&text.includes('Chat uji')],
       ...(process.platform==='win32'?[
         ['proses.daftar',{jumlah:5},text=>/proses berjalan · RAM bebas/.test(text)&&(text.match(/^- /gm)||[]).length===5],

@@ -13,7 +13,7 @@ async function temp(t){
 test('an installation with no development checkout discovers, selects and stages its own skills',async t=>{
   const dir=await temp(t)
   const catalog=await readCatalog(path.resolve(__dirname,'../resources/council'))
-  assert.equal(catalog.skills.length,19)
+  assert.equal(catalog.skills.length,28)
   for(const [query,id] of [
     ['tolong cek server MCP di laptop','mcp-workspace'],['kontrol HP lewat phone use','mcp-workspace'],
     ['buat uji regresi untuk server MCP','software-testing'],['riset mendalam: aplikasi android','deep-research-council'],

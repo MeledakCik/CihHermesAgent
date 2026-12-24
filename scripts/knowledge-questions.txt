@@ -1,0 +1,67 @@
+# Pertanyaan tentang aplikasi: id yang diharapkan | kalimat. Tanda - berarti tidak boleh dijawab dari pengetahuan bawaan.
+kemampuan | kamu bisa apa aja sih
+kemampuan | cik hermes bisa bantu apa aja
+tema | gimana cara ganti tema jadi gelap
+tema | cara ubah ke dark mode dong
+hapus-chat | cara hapus chat lama gimana
+hapus-chat | gimana hapus riwayat percakapan
+cari-chat | dimana lihat semua chat
+cari-chat | gimana cara buka chat lama
+hp-sambung | cara nyambungin hp ke laptop ini gimana
+hp-sambung | gimana cara menghubungkan hp android
+hp-virtual | apa itu hp virtual
+iphone | bisa kontrol iphone ga
+pembaruan | cara update cik hermes gimana
+pembaruan | gimana cek versi terbaru aplikasi ini
+laporan-masalah | cara lapor bug cik hermes
+tugas-terjadwal | cara bikin tugas terjadwal gimana
+mode-izin | bedanya mode agent sama akses penuh apa
+mode-izin | apa itu mode rencana
+kenapa-izin | kenapa kamu minta izin terus
+website-publik | cara publish web lewat depup
+sesi-privat | apa itu sesi privat
+ganti-proyek | gimana cara tambah folder kerja
+gambar | cara bikin gambar di sini gimana
+lambat | kok jawaban kamu lama banget
+lambat | kenapa cik hermes lemot
+hapus-data-cloud | cara hapus data cloud
+bantu-latih | apa chatku dipakai buat latih model
+apa-itu-skill | apa itu skill di cik hermes
+simpan-skill | cara bikin skill sendiri
+lupakan-ingatan | gimana cara hapus ingatan kamu
+baca-dokumen | file apa aja yang bisa dibaca
+graph-otak | dimana lihat otak cik hermes
+hentikan-tugas | cara menghentikan tugas yang jalan
+login-akun | cara login akun gimana
+laptop-lain | bisa dipakai di laptop lain ga kamu
+editor-kode | dimana editor kode
+tray | cara biar kamu ga otomatis nyala
+mcp | mcp itu apa sih cara pakainya
+pintasan | shortcut keyboard kamu apa aja
+suara-mati | cara matiin hai cik gimana
+- | gimana cara hapus chat di whatsapp
+- | cara ganti tema wordpress
+- | cara login akun instagram
+- | cara bikin gambar di canva
+- | kenapa laptopku lemot
+- | cara update windows
+- | cara belajar gitar buat pemula
+- | gimana cara kirim lamaran kerja
+- | kenapa langit biru
+- | apa itu otak manusia
+- | cara bikin rendang yang empuk
+- | gimana cara menghapus file di komputer
+- | gimana cara biar jago gambar
+- | cara menghilangkan ingatan buruk
+- | gimana cara buka usaha laundry
+- | kenapa hubungan kami lama banget renggang
+- | cara buat presentasi yang menarik
+- | bisa ga kamu bacain puisi
+- | apa bedanya agent properti sama broker
+- | cara pindah kerja yang baik
+- | bagaimana cara foto produk yang bagus
+- | skill apa yang dibutuhkan kerja di bank
+- | cara meningkatkan skill komunikasi
+- | cara melatih model catwalk
+- | dimana beli hp android murah
+- | kenapa dia lama jawab pesanku

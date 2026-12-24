@@ -1,11 +1,11 @@
 ---
 name: natural-writing
 description: >-
-  Drafts or rewrites prose so it reads like a skilled human instead of an AI. Use for reports, emails, articles, captions, documentation and UI copy when the user wants natural, specific writing or asks to remove AI-sounding text. Not for code, data analysis or research gathering.
+  Drafts or rewrites prose so it reads like a skilled human instead of an AI. Use for reports, emails, articles, captions, UI copy, CVs, formal Indonesian letters, sales copy and meeting notes when the user wants natural, specific writing or asks to remove AI-sounding text. Not for code, data analysis, research gathering, thesis chapters, ADRs, RFCs or runbooks.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -50,5 +50,11 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 | File | Read when |
 |:---|:---|
 | `references/part-g-natural-writing.md` | Natural writing patterns and rewrite example |
+| `references/part-c23-cv-dan-surat-lamaran.md` | CV and application letter for one job (Indonesian) |
+| `references/part-c24-surat-resmi-indonesia.md` | Formal Indonesian letters |
+| `references/part-c25-tulisan-jualan.md` | Product descriptions and sales pages (Indonesian) |
+| `references/part-c26-konten-media-sosial.md` | Captions, short-video scripts and content calendars (Indonesian) |
+| `references/part-c27-notulen-rapat.md` | Meeting notes with decisions, owners and deadlines (Indonesian) |
+| `references/part-c48-ragam-bahasa-indonesia-terjemahan-kaku-d.md` | Indonesian registers, stiff translations, UI microcopy and glossary |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

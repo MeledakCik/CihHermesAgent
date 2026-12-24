@@ -209,6 +209,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         current.toolsHash=sent
         current.toolsAt=now()
         current.toolsOff=toolSync.switchedOff(data.catalog)
+        current.toolsKnown=toolSync.knownTo(data.catalog)
         current.goneTools=(current.goneTools||[]).filter(id=>!body.removed.includes(id))
       })
       toolStore='ready'

@@ -1,11 +1,11 @@
 ---
 name: token-efficiency
 description: >-
-  Reduces token use in agent, chat and research workflows while retaining evidence and checks. Use to audit expensive sessions, compact research notes or optimize prompts and tool output.
+  Reduces token use in agent, chat and research workflows while retaining evidence and checks. Use to audit expensive sessions, compact research notes or optimize prompts and tool output while the session can continue. Not for a reached limit, cutoff or resume.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -44,5 +44,6 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 | `references/part-h-token-economy.md` | Token economy, caching, model-class profiles (H9) |
 | `references/part-b-efficiency-deep-thinking-doctrine.md` | Efficiency and 4-pass deep thinking with numbers |
 | `references/part-c1-opencode-agent-runtime.md` | OpenCode / agent runtime loading and permissions |
+| `references/part-c19-compress-the-context-or-write-a-checkpoi.md` | Decide between trimming context and saving a checkpoint |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

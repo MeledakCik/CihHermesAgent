@@ -138,11 +138,14 @@ const INTERNAL_NAME = 'CikHarmes Agent'
 const AUTH_SCHEME = 'cikharmes'
 const SUPABASE_PROJECT_REF = 'twwcpxhkubcxuafnldmk'
 const SUPABASE_AUTH_HOST = `${SUPABASE_PROJECT_REF}.supabase.co`
-const {readCatalog,chooseRelevantSkill,stageSkill}=require('./skill-catalog.cjs')
+const {readCatalog,chooseRelevantSkill,stageSkill,withOwn}=require('./skill-catalog.cjs')
+const skillGuides=require('./skill-guides.cjs')
 const packagedCouncil=path.basename(path.dirname(__dirname))==='app.asar'?path.resolve(__dirname,'../../council'):path.join(process.resourcesPath,'council')
 const bundledCouncil=fsSync.existsSync(path.join(packagedCouncil,'source.json'))?packagedCouncil:path.resolve(__dirname,'../resources/council')
+// Skills the user saved from chat. They stay on this laptop.
+const skillHome=()=>path.join(app.getPath('userData'),'skills')
 async function listSkills(){
-  return readCatalog((await loadSettings()).skillRoot||bundledCouncil)
+  return withOwn(await readCatalog((await loadSettings()).skillRoot||bundledCouncil),skillHome())
 }
 const DEFAULT_WORKSPACE = process.env.CIKHARMES_WORKSPACE || (app.isPackaged ? path.join(os.homedir(), 'Documents') : process.cwd())
 const runningChats = new Map()
@@ -1426,7 +1429,7 @@ function startChat(event, request, {internal=false}={}) {
     const outcome=async(key,ok)=>{
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
-    const controls={folder:workspace,listSkills,learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
+    const controls={folder:workspace,listSkills,skillHome:skillHome(),learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
       chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),
@@ -2152,7 +2155,9 @@ function startChat(event, request, {internal=false}={}) {
     await fs.mkdir(runtimeDirectory, { recursive: true })
     const skillsSnapshot = isolated?{skills:[]}:await listSkills()
     const requestedSkill = isolated?null:request.skillId === undefined ? settings.selectedSkill : request.skillId
-    const selectedSkillId = requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
+    // In automatic mode a skill the user saved comes first, then a short guide, then a whole skill of the pack.
+    const ownSkill = requestedSkill === 'auto' ? skillGuides.chooseOwn(request.prompt,skillsSnapshot.skills) : null
+    const selectedSkillId = ownSkill ? null : requestedSkill === 'auto' || !requestedSkill && /^\s*(?:deep research|riset mendalam)\s*:/i.test(request.prompt)
       ? chooseRelevantSkill(request.prompt, skillsSnapshot.skills)?.id || null
       : requestedSkill
     const skill = await stageSkill(skillsSnapshot,selectedSkillId,runtimeDirectory)
@@ -2164,12 +2169,19 @@ function startChat(event, request, {internal=false}={}) {
       const guide=await fs.readFile(path.join(skill.directory,'references',ref),'utf8').catch(()=>'')
       if(guide)skillContents+='\n'+guide.slice(0,4500)
     }
-    const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId)
+    // A guide is one page of text. It does not turn a quick answer into a long agent run.
+    const guide = isolated||ownSkill||requestedSkill!=='auto'&&!skill ? null : skill ? skillGuides.GUIDES.find(g=>g===skillGuides.choose(request.prompt,{light:false})&&g.skill===selectedSkillId) : skillGuides.choose(request.prompt,{light:true})
+    const guideText = ownSkill ? skillGuides.body(await fs.readFile(ownSkill.path,'utf8').catch(()=>'')).slice(0,6000) : guide ? await skillGuides.read(guide,skillsSnapshot.skills) : ''
+    if(guideText){
+      skillContents+=(skillContents?'\n\n':'')+guideText
+      send('activity','Panduan · '+(ownSkill?ownSkill.name:guide.label),'agent')
+    }
+    const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId) || (guideText ? {id:null,name:ownSkill?ownSkill.name:guide.label} : undefined)
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?(reply==='draft'?'Tulis draf saja. Jangan buka aplikasi atau mengirim pesan. Jangan mengaku sudah mengirim.\n':'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n')+redactCredentialText(request.prompt):
       makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),await personal.context(request.prompt),slim)
-    if(!isolated&&reuse?.tool.action==='skill' && !skillMeta)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
+    if(!isolated&&reuse?.tool.action==='skill' && !skillMeta?.id)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
     const index=choices.map((row,i)=>i+' '+row.tool.trigger+' ['+row.tool.steps.join(',')+']').join('\n')
@@ -2299,7 +2311,7 @@ function startChat(event, request, {internal=false}={}) {
     }
 
     const providerLabel = target ? cikHermes.label(target,cikMode) : runtimeName
-    if (skillMeta) send('activity', 'Skill · ' + skillMeta.name, 'agent')
+    if (skillMeta?.id) send('activity', 'Skill · ' + skillMeta.name, 'agent')
     const connectedNames = servers.filter(server => server.transport !== 'sse').map(server => server.name)
     if (chosen === 'codex' && connectedNames.length) send('activity', 'MCP dikonfigurasi · ' + connectedNames.join(', '), 'agent')
     send('provider', providerLabel)

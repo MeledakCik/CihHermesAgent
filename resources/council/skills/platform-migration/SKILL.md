@@ -5,7 +5,7 @@ description: >-
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -40,5 +40,6 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 |:---|:---|
 | `references/part-y-researching-cross-platform-product-migra.md` | Research and plan migrations across web, mobile, desktop and macOS platforms |
 | `references/part-u5-screenshot-to-responsive-layout.md` | Read a supplied UI image and preserve its hierarchy, colors, components and task across widths |
+| `references/part-c41-desktop-and-shared-code-apps.md` | Electron, Tauri, .NET, Kotlin Multiplatform: choice, security, data and updates |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

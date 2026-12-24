@@ -1,11 +1,11 @@
 ---
 name: mcp-workspace
 description: >-
-  Operates available MCP, CLI, file, browser, computer use and phone use tools for authorized tasks. Use to choose the right surface, inspect a Windows window or Android screen, act on a specific control and verify the result.
+  Operates available MCP, CLI, file, browser, computer use and phone use tools for authorized tasks. Use to choose the right surface, inspect a Windows window or Android screen, act on a specific control and verify the result. Not for designing tools or prompts inside a product.
 license: MIT
 metadata:
   author: kasyaf-anugrah
-  version: "17.35.0"
+  version: "17.36.0"
   source: deep-research-domain-council
 ---
 
@@ -35,5 +35,8 @@ Full checklist: Part N of the deep-research-council skill (open only for high-st
 |:---|:---|
 | `references/part-z1-workspace-tool-operations.md` | Choose MCP, CLI, browser, desktop or file actions and verify ambiguous outcomes |
 | `references/part-z4-computer-and-phone-actions.md` | Control a computer or phone, resolve ambiguous targets and handle uncertain actions |
+| `references/part-c17-least-privilege-untrusted-content-and-hu.md` | Choose the least powerful tool, resist injected text and confirm consequences |
+| `references/part-c28-rapikan-file-dan-arsip-nota.md` | Tidy a folder, or file receipts and invoices (Indonesian) |
+| `references/part-c29-buat-skill-baru.md` | Save a repeated procedure as a skill (Indonesian) |
 
 For a missing Part, find its lowercase ID under `../*/references/part-<id>-*.md`. The Part R workflow lives in `../deep-research-council/SKILL.md`.

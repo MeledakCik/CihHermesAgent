@@ -193,6 +193,39 @@ module.exports=({locate,readText})=>{
         return '- '+title+': jumlah '+fmt(sum(values))+' · rata-rata '+fmt(mean(values))+' · median '+fmt(median(values))+' · '+fmt(values[0])+' sampai '+fmt(values.at(-1))+(far?' · '+far+' nilai pencilan':'')+(filled.length-values.length?' · '+(filled.length-values.length)+' bukan angka':'')+gap
       }).join('\n')
     },
+    async 'data.banding'({lama,baru,kunci},ctx){
+      const a=await table(ctx.folder,lama),b=await table(ctx.folder,baru)
+      const at=(data,name)=>data.head.findIndex(title=>title.toLowerCase()===name.trim().toLowerCase())
+      const unique=(data,i)=>i>=0&&data.column(i).every(v=>String(v)!=='')&&new Set(data.column(i).map(String)).size===data.body.length
+      const key=kunci||a.head.find((title,i)=>unique(a,i)&&unique(b,at(b,title)))
+      if(!key)throw Error('Tidak ada kolom yang isinya unik di kedua tabel. Sebutkan kolom kuncinya. Pilihan: '+a.head.slice(0,30).join(', ')+'.')
+      const ka=at(a,key),kb=at(b,key)
+      if(ka<0||kb<0)throw Error('Kolom “'+key+'” harus ada di kedua tabel.')
+      const index=(data,i)=>{const map=new Map();let twice=0;for(const [n,row] of data.body.entries()){const id=String(row[i]??'').trim().toLowerCase();if(map.has(id))twice++;else map.set(id,n)}return {map,twice}}
+      const old=index(a,ka),now=index(b,kb)
+      const shared=a.head.map((title,i)=>({title,i,j:at(b,title)})).filter(c=>c.j>=0&&c.i!==ka)
+      const same=(x,y)=>{x=String(x??'').trim();y=String(y??'').trim();if(x===y)return true;const p=numeric(x),q=numeric(y);return !Number.isNaN(p)&&p===q&&!/^0\d|^\+/.test(x+y)}
+      // Keys and words can name people, so a model gets row numbers and changed numbers only.
+      const open=!['model','mcp'].includes(ctx.source),name=n=>open?String(b.body[n][kb]).slice(0,60)+' (baris '+(n+2)+')':'Baris '+(n+2)
+      const value=v=>{const text=String(v??'').trim();return text===''?'(kosong)':open||!Number.isNaN(numeric(text))&&text.length<16?text.slice(0,60):'(teks)'}
+      const added=[],gone=[],changed=[],columns=new Map()
+      for(const [id,n] of now.map){
+        if(!old.map.has(id)){added.push(n);continue}
+        const before=a.body[old.map.get(id)],after=b.body[n],cells=shared.filter(c=>!same(before[c.i],after[c.j]))
+        if(cells.length)changed.push([n,cells.map(c=>c.title+': '+value(before[c.i])+' → '+value(after[c.j]))])
+        for(const c of cells)columns.set(c.title,(columns.get(c.title)||0)+1)
+      }
+      for(const [id,n] of old.map)if(!now.map.has(id))gone.push(n)
+      const few=(list,show)=>list.slice(0,15).map(show).join(', ')+(list.length>15?', …':'')
+      const only=(x,y)=>x.head.filter(title=>at(y,title)<0)
+      return a.rel+' → '+b.rel+' · kunci '+key+'\n'+fmt(a.body.length)+' → '+fmt(b.body.length)+' baris · '+added.length+' baru, '+gone.length+' hilang, '+changed.length+' berubah'
+        +(only(a,b).length?'\nKolom hilang: '+only(a,b).slice(0,20).join(', '):'')+(only(b,a).length?'\nKolom baru: '+only(b,a).slice(0,20).join(', '):'')
+        +(old.twice+now.twice?'\nPeringatan: '+old.twice+' kunci kembar di tabel lama dan '+now.twice+' di tabel baru. Hanya yang pertama dibandingkan.':'')
+        +(added.length?'\nBaru: '+few(added,name):'')+(gone.length?'\nHilang: '+few(gone,n=>open?String(a.body[n][ka]).slice(0,60):'baris '+(n+2)+' di tabel lama'):'')
+        +(columns.size?'\nKolom yang berubah: '+[...columns].sort((x,y)=>y[1]-x[1]).slice(0,20).map(([title,n])=>title+' ('+n+')').join(', '):'')
+        +changed.slice(0,25).map(([n,cells])=>'\n- '+name(n)+': '+cells.slice(0,6).join('; ')+(cells.length>6?'; …':'')).join('')+(changed.length>25?'\n… '+(changed.length-25)+' baris berubah lagi':'')
+        +(added.length+gone.length+changed.length?'':'\nIsinya sama.')
+    },
     async 'it.subnet'({cidr}){
       const m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(cidr.trim()),parts=m?.slice(1,5).map(Number),bits=Number(m?.[5])
       if(!m||parts.some(n=>n>255)||bits>32)throw Error('Tulis alamat seperti 192.168.1.10/26.')

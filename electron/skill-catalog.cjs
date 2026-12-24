@@ -1,4 +1,7 @@
 const fs=require('node:fs/promises'),path=require('node:path')
+const guides=require('./skill-guides.cjs')
+// These are picked by exact words only. Their descriptions share too many everyday words with other requests.
+const BY_WORDS_ONLY=new Set(guides.GUIDES.filter(g=>!g.light).map(g=>g.skill))
 function parseFrontmatter(contents) {
   const match = contents.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/)
   if (!match) return { name: '', description: '' }
@@ -47,11 +50,18 @@ async function readCatalog(root) {
   return empty
 }
 
+// Skills the user saved join the pack. A pack skill keeps its name if both have it.
+async function withOwn(catalog,root){
+  const own=(await readCatalog(root)).skills
+  const taken=new Set(catalog.skills.map(s=>s.id))
+  return {...catalog,skills:[...catalog.skills,...own.filter(s=>!taken.has(s.id)).map(s=>({...s,own:true}))]}
+}
+
 async function stageSkill(catalog,id,runtime){
   if(!id)return null
   const row=catalog.skills.find(skill=>skill.id===id)
-  if(!row||!catalog.skillsDirectory||path.basename(id)!==id||id.startsWith('.'))throw Error('Skill tidak tersedia. Periksa paket di Pengaturan atau pilih skill otomatis.')
-  const source=path.join(catalog.skillsDirectory,id)
+  if(!row||path.basename(id)!==id||id.startsWith('.'))throw Error('Skill tidak tersedia. Periksa paket di Pengaturan atau pilih skill otomatis.')
+  const source=path.dirname(row.path)
   const directory=path.join(runtime,'skills',id)
   if(!(await fs.lstat(source)).isDirectory()||!(await fs.lstat(row.path)).isFile())throw Error('Folder skill berubah. Muat ulang paket.')
   await fs.cp(source,directory,{recursive:true,filter:async file=>{
@@ -69,8 +79,12 @@ function chooseRelevantSkill(prompt, skills) {
   const explicit=skills.find(s=>String(prompt).toLowerCase().split(/\s+/).includes('$'+s.id))
   if(explicit)return explicit
   const hints=[
+    ['hermes-agent',/\b(?:hermes agent|hermes cli)\b/i],
+    ['infrastructure-iac',/\b(?:terraform|opentofu|kubernetes|helm chart|mtls|rotasi sertifikat)\b/i],
+    ['ai-video-production',/\b(?:dreamina|seedance|kling|shot ?list|video ai)\b/i],
+    ['application-security',/\b(?:owasp|threat[- ]model|session fixation|celah keamanan|sql injection|xss|csrf)\b/i],
     ['software-testing',/\b(?:unit test|smoke test|uji regresi|tes otomatis|kasus uji|pengujian perangkat lunak)\b/i],
-    ['android-compose',/\b(?:jetpack compose|kotlin|android studio)\b/i],
+    ['android-compose',/\b(?:jetpack compose|layar compose|kotlin|android studio)\b/i],
     ['mcp-workspace',/\b(?:computer use|phone use|kontrol (?:hp|laptop)|kendalikan (?:hp|android|komputer)|tool mcp|mcp server|server mcp)\b/i],
     ['codebase-memory',/\b(?:memori proyek|memori kode|codebase memory|ingat keputusan proyek)\b/i],
     ['academic-writing',/\b(?:skripsi|tesis|disertasi|rumusan masalah)\b/i],
@@ -83,12 +97,17 @@ function chooseRelevantSkill(prompt, skills) {
       if(match)return match
     }
   }
+  const guide=guides.choose(prompt,{light:false})
+  const named=guide&&skills.find(s=>s.id===guide.skill)
+  if(named)return named
+  if(guides.choose(prompt,{light:true}))return null
   const stopWords = new Set(['yang', 'untuk', 'dari', 'dengan', 'dalam', 'pada', 'agar', 'saya', 'bisa', 'buat', 'tolong', 'please', 'this', 'that', 'with', 'from', 'into', 'your', 'have', 'will', 'about', 'untuk', 'pada'])
   const words = (value) => new Set(String(value).toLowerCase().match(/[a-z0-9]{4,}/g)?.filter((word) => !stopWords.has(word)) || [])
   const query = words(prompt)
   let best = null
   let bestScore = 0
   for (const skill of skills) {
+    if(skill.own||BY_WORDS_ONLY.has(skill.id))continue
     const skillWords = words(`${skill.name} ${skill.id} ${skill.description}`)
     let score = 0
     for (const word of query) if (skillWords.has(word)) score += 1
@@ -98,4 +117,4 @@ function chooseRelevantSkill(prompt, skills) {
   return bestScore >= 2 ? best : null
 }
 
-module.exports={chooseRelevantSkill,readCatalog,stageSkill}
+module.exports={chooseRelevantSkill,readCatalog,stageSkill,withOwn}

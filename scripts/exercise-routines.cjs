@@ -45,7 +45,9 @@ async function run({win,js,until,send,delay}){
     win.show();win.setSize(1280,900);win.webContents.invalidate();await delay(700)
     fs.writeFileSync(path.join(os.tmpdir(),'cikharmes-'+name+'-preview.png'),(await win.webContents.capturePage()).toPNG())
   }
-  const click=text=>js('(()=>{const el=[...document.querySelectorAll("button,[role=tab],summary")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
+  // Settings sits in the account menu since 0.31.
+  const click=async text=>{if(text==='Pengaturan'){await js('document.querySelector(".sb-account")?.click()');await new Promise(r=>setTimeout(r,200));return js('(()=>{const el=[...document.querySelectorAll(".sb-menu button")].find(e=>e.innerText.trim().startsWith("Pengaturan"));el?.click();return !!el})()')}return clickNow(text)}
+  const clickNow=text=>js('(()=>{const el=[...document.querySelectorAll("button,[role=tab],summary")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
   const decide=async name=>{await until(()=>js('!!document.querySelector(".accept-operation")'),'card');await shot(name);await js('document.querySelector(".accept-operation").click()')}
   assert.match(await send('jadwal hari ini'),/belum tersambung/)
   await click('Pengaturan');await delay(500);await click('Akun & model');await delay(600)

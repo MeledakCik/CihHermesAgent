@@ -305,7 +305,7 @@ async function testActivity({js,send,win,until,first,delay}){
   assert.equal(calls.length,5)
   await newChat()
   assert.match(await send('Latihan agent'),/41\/41 lulus/)
-  assert.equal(await js('window.hermes.trainingPanel().then(s=>s.agentLab.passed)'),31)
+  assert.equal(await js('window.hermes.trainingPanel().then(s=>s.agentLab.passed)'),41)
   assert.match(await send('Lihat memori proyek'),/Skrip pengujian/)
   assert.match(await send('Ingat situs tugas belajar.example'),/tersimpan di perangkat/)
   assert.match(await send('Lihat memori proyek'),/belajar\.example/)

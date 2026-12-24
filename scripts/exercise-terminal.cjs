@@ -23,6 +23,12 @@ async function testTerminal({win,js,until,delay}){
     key('Return')
   }
   win.show();win.focus()
+  // Terminal sits in Mode lanjutan since 0.43.1: switch it on from the one-time hint when the button is hidden.
+  if(!await js('Array.from(document.querySelectorAll(".side-nav button")).some(b=>b.innerText.startsWith("Terminal"))')){
+    await until(()=>js('Array.from(document.querySelectorAll(".sb-hint button")).some(b=>b.innerText==="Nyalakan")'),'advanced mode hint')
+    await js('Array.from(document.querySelectorAll(".sb-hint button")).find(b=>b.innerText==="Nyalakan").click()')
+    await until(()=>js('Array.from(document.querySelectorAll(".side-nav button")).some(b=>b.innerText.startsWith("Terminal"))'),'Terminal button')
+  }
   await js('Array.from(document.querySelectorAll(".side-nav button")).find(b=>b.innerText.startsWith("Terminal")).click()')
   await until(()=>js('!!document.querySelector(".xterm-helper-textarea")'),'mounted terminal')
   await see('Proyek A>')

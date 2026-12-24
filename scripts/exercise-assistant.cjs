@@ -55,7 +55,9 @@ module.exports=async function exerciseAssistant({BrowserWindow,js,until,send,win
     await snoozed()
     console.log('Notifikasi Windows tampil dan tombol Tunda bekerja')
   }
-  const click=text=>js('(()=>{const el=[...document.querySelectorAll("button")].find(e=>e.innerText.trim()==='+JSON.stringify(text)+');el?.click();return !!el})()')
+  // Settings sits in the account menu since 0.31.
+  const click=async text=>{if(text==='Pengaturan'){await js('document.querySelector(".sb-account")?.click()');await new Promise(r=>setTimeout(r,200));return js('(()=>{const el=[...document.querySelectorAll(".sb-menu button")].find(e=>e.innerText.trim().startsWith("Pengaturan"));el?.click();return !!el})()')}return clickNow(text)}
+  const clickNow=text=>js('(()=>{const el=[...document.querySelectorAll("button")].find(e=>e.innerText.trim()==='+JSON.stringify(text)+');el?.click();return !!el})()')
   await click('Pengaturan');await delay(400);assert.ok(await click('Ingatan'));await delay(600)
   const page=()=>js('document.querySelector(".settings-page").innerText')
   assert.match(await page(),/Panggilan: Ival[\s\S]*Bayar listrik/)

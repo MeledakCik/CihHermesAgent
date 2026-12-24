@@ -33,6 +33,12 @@ if (!process.versions.electron) {
   Object.defineProperty(app,'isPackaged',{value:true})
   app.setAsDefaultProtocolClient = () => true
   app.setLoginItemSettings = () => {}
+  // The person keeps using the laptop: test windows sit off screen and never take the focus. CIKHARMES_VISIBLE=1 shows them.
+  if(!process.env.CIKHARMES_VISIBLE)app.on('browser-window-created',(_event,w)=>{
+    const away=()=>{if(!w.isDestroyed())w.setPosition(-6000,-6000)}
+    away();w.on('move',()=>{const [x]=w.getPosition();if(x>-5000)away()})
+    w.show=()=>{away();w.showInactive()};w.focus=()=>{};w.moveTop=()=>{}
+  })
   dialog.showOpenDialog = async () => ({canceled:false,filePaths:[second]})
   if(['editor','look','brain','sidebar','background','tui','scheduled','computer','fallback','routines','answers','operator','activity','native','planner','chrome-lms','web','studio-resume','voice'].includes(process.env.CIKHARMES_TEST_PHASE)){
     const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')

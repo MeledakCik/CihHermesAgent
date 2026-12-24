@@ -50,7 +50,9 @@ module.exports=async function exerciseAnswers({js,until,send,win,delay}){
     await shot('jawaban')
   }finally{server.closeAllConnections();server.close()}
   if(!process.env.CIKHARMES_PACKAGED_TEST)await toolTask()
-  const click=text=>js('(()=>{const el=[...document.querySelectorAll("button,summary,[role=tab]")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
+  // Settings sits in the account menu since 0.31.
+  const click=async text=>{if(text==='Pengaturan'){await js('document.querySelector(".sb-account")?.click()');await new Promise(r=>setTimeout(r,200));return js('(()=>{const el=[...document.querySelectorAll(".sb-menu button")].find(e=>e.innerText.trim().startsWith("Pengaturan"));el?.click();return !!el})()')}return clickNow(text)}
+  const clickNow=text=>js('(()=>{const el=[...document.querySelectorAll("button,summary,[role=tab]")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
   if(process.argv.includes('--preview')){
     await click('Pengaturan');await delay(500)
     await click('Mode lanjutan');await delay(400);await click('Training');await delay(900);await js('document.querySelector(".training-check")?.scrollIntoView()');await shot('training')

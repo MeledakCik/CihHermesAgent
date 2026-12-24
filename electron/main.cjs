@@ -2630,7 +2630,8 @@ function startChat(event, request, {internal=false}={}) {
         }
       }
     }
-    const parsed=textOnly?{text:answerText}:extract(answerText)
+    // A plain answer keeps no tool line a model wrote anyway.
+    const parsed=textOnly?{text:answerText.replace(/(?:^|\n)[ \t]*CIK_(?:TOOL|CALL)\b[^\n]*\s*$/,'').trim()||answerText}:extract(answerText)
     const call=/^CIK_CALL\s+([0-3])$/.exec(answerText.trim())
     if(succeeded && call){
       const row=choices[Number(call[1])]

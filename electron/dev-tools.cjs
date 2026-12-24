@@ -299,4 +299,4 @@ module.exports=({locate,readText,denied,masked,publicUrl})=>{
     }
   }
 }
-Object.assign(module.exports,{secretsIn,git})
+Object.assign(module.exports,{secretsIn,git,importsOf})

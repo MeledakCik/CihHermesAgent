@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('studio:notice',notify)
     return ()=>ipcRenderer.removeListener('studio:notice',notify)
   },
+  brainGraph:scope=>ipcRenderer.invoke('graph:load',scope==='proyek'?'proyek':'otak'),
   recordProblem:(kind,error)=>ipcRenderer.invoke('problems:record',safeString(kind,12),{name:safeString(error?.name,40),stack:safeString(error?.stack,20000)}),
   problemSettings:enabled=>ipcRenderer.invoke('problems:settings',enabled),
   updateState:()=>ipcRenderer.invoke('updates:state'),

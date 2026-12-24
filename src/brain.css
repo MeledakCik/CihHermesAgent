@@ -1,0 +1,42 @@
+/* The base brain graph: the drawing on the left, the same content as a list on the right. */
+.main-area.brain-main{grid-template-rows:56px minmax(0,1fr)}
+.brain{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);color:var(--ink)}
+.brain button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.brain button:focus-visible,.brain summary:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.brain-top{display:flex;align-items:center;gap:18px;padding:6px 20px 0;border-bottom:1px solid var(--line2)}
+.brain .lib-tabs button{padding:8px 0 10px;color:var(--dim);font-size:14px;border-bottom:2px solid transparent}
+.brain .lib-tabs button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:550}
+.brain-count{margin-left:auto;color:var(--dim);font-size:12.5px}
+.brain-body{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px}
+.brain-stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+.brain-stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.brain-stage canvas:active{cursor:grabbing}
+.brain-wait{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 40px;color:var(--dim);font-size:13.5px;text-align:center}
+.brain-tip{position:absolute;max-width:236px;padding:8px 10px;border:1px solid var(--edge);border-radius:9px;background:var(--surface);font-size:12.5px;pointer-events:none}
+.brain-tip b,.brain-tip span{display:block}
+.brain-tip b{font-weight:600}
+.brain-tip span{margin-top:2px;color:var(--dim)}
+.brain-zoom{position:absolute;left:16px;bottom:16px;display:flex;border:1px solid var(--edge);border-radius:9px;background:var(--surface);overflow:hidden}
+.brain-zoom button{display:grid;place-items:center;width:34px;height:32px}
+.brain-zoom button:hover{background:var(--hover)}
+.brain-side{min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px;border-left:1px solid var(--line2);overflow-y:auto;scrollbar-width:thin;font-size:13px}
+.brain-side .lib-search{width:100%;flex:none}
+.brain-side i{flex:none;width:9px;height:9px;border-radius:50%}
+.brain-side small{color:var(--dim);font-size:12px;font-weight:400}
+.brain-side p{margin:8px 0;line-height:1.5;overflow-wrap:anywhere}
+.brain-sub{color:var(--dim);font-size:12.5px}
+.brain-side summary{display:flex;align-items:center;gap:9px;padding:8px 6px;border-radius:8px;cursor:pointer;list-style:none}
+.brain-side summary:hover{background:var(--hover)}
+.brain-groups summary span{flex:1}
+.brain-show{display:flex;align-items:center;gap:7px;padding:4px 6px 6px 24px;color:var(--dim);font-size:12.5px}
+.brain-list,.brain-fns{list-style:none;margin:0;padding:0}
+.brain-list button{display:flex;align-items:center;gap:9px;width:100%;padding:6px;border-radius:7px;text-align:left}
+.brain-list button:hover{background:var(--hover)}
+.brain-list span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brain-back{display:flex;align-items:center;gap:6px;padding:4px 0;color:var(--dim)!important;font-size:12.5px!important}
+.brain-detail h2{display:flex;align-items:center;gap:9px;margin:8px 0 4px;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.brain-detail h3{margin:14px 0 4px;font-size:13px;font-weight:600}
+.brain-detail summary{margin-top:8px;padding-left:0;font-weight:600}
+.brain-fns li{padding:5px 0;border-bottom:1px solid var(--line2)}
+.brain-fns small{display:block}
+.brain code{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}

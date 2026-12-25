@@ -45,7 +45,7 @@ test('the decision clock counts the model only, not the steps on the device',asy
 test('a silent model on a phone task ends it, and a late step never reaches the phone',async()=>{
   const adb=createStandin({speed:0}),tried=[]
   await assert.rejects(phone.run({task:'buka whatsapp di hp',models:[{provider:'groq',label:'Groq'},{provider:'gemini',label:'Gemini'}],
-    lane:async({provider,use})=>{tried.push(provider);adb.sent.length=0;await wait(120);await use('hp.tombol',{nama:'beranda'});return {text:'x'}},
+    lane:async({provider,use:call})=>{tried.push(provider);adb.sent.length=0;await wait(120);await call('hp.tombol',{nama:'beranda'});return {text:'x'}},
     ctx:{adb,decisionMs:40,signal:signal(),valid:()=>true,settle:0,opening:0,ask:async()=>true}}),/terlalu lama/)
   assert.deepEqual(tried,['groq'])
   assert.equal(adb.sent.filter(s=>s[0]==='key').length,0)

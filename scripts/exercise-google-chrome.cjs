@@ -22,13 +22,13 @@ async function main(){
       await wait(3500)
       const ctx={signal:AbortSignal.timeout(45000),valid:()=>true,link,where:'',activity(){},installedNames:async()=>[],emit:rows=>{steps=rows.map(r=>r.label+(r.state==='failed'?'(gagal)':''))},open:async()=>true,ask:async()=>true,
         openSite:async url=>{spawn(file,[...flags,url],{stdio:'ignore'}).unref()}}
-      await agent.run({task:request.say,ctx,models:[{provider:'groq',label:'Pengganti'}],lane:async({prompt,use})=>{
+      await agent.run({task:request.say,ctx,models:[{provider:'groq',label:'Pengganti'}],lane:async({prompt,use:call})=>{
         let page=prompt
         for(let i=0;request.link&&i<5;i++){
           const row=page.split('\n').find(l=>/^\[\d+\] (?:tautan|item)/.test(l)&&request.link.test(l)&&!/channel/i.test(l))
           // As in tool-lane.cjs: a step that fails is told to the model, which looks again.
           let missed=false;const tried=error=>{if(error.fatal)throw error;missed=true;return ''}
-          page=await (row?use('komputer.klik',{nomor:Number(/\d+/.exec(row)[0])}):await use('komputer.lihat',{app:'chrome'})).catch(tried)
+          page=await (row?call('komputer.klik',{nomor:Number(/\d+/.exec(row)[0])}):await call('komputer.lihat',{app:'chrome'})).catch(tried)
           if(row&&!missed)break
         }
         return {text:'ok'}

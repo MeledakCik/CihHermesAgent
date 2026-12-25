@@ -243,7 +243,13 @@ test('adb waits for a phone that drops off USB, and reconnects an offline one',a
   assert.equal(await adb.shell('R5','echo'),'ok')
   assert.deepEqual(calls,['-s R5 shell echo','-s R5 shell echo','reconnect offline','-s R5 shell echo'])
   const stuck=adbTools.createAdb({file:'adb',pause:async()=>{},run:async args=>{if(args[0]==='-s')throw Error("device 'R5' not found");return ''}})
-  await assert.rejects(stuck.tap('R5',1,1),/not found/)
+  await assert.rejects(stuck.tap('R5',1,1),error=>error.fatal&&/terputus.*coba lagi/.test(error.message)&&/not found/.test(error.detail))
+  const denied=adbTools.createAdb({file:'adb',pause:async()=>{},run:async()=>{throw Error('error: device unauthorized.')}})
+  await assert.rejects(denied.state('R5'),/ketuk Izinkan/)
+  const stop=new AbortController(),waiting=adbTools.createAdb({file:'adb',run:async()=>{throw Error("device 'R5' not found")}}),began=Date.now()
+  setTimeout(()=>stop.abort(),30)
+  await assert.rejects(waiting.tap('R5',1,1,{signal:stop.signal}))
+  assert.ok(Date.now()-began<1000)
   const other=adbTools.createAdb({file:'adb',pause:async()=>{},run:async()=>{throw Error('protocol fault')}})
   await assert.rejects(other.shell('R5','x'),/protocol fault/)
   if(process.platform==='win32'&&process.env['ProgramFiles(x86)'])assert.ok(adbTools.candidates('').some(f=>/Program Files \(x86\)\\Android\\android-sdk\\platform-tools/.test(f)))
@@ -400,4 +406,14 @@ test('an app that leaves its bottom bar out of the layout: the lost rows are cut
   const parts=await agent.readStrip(strip,ocr)
   assert.deepEqual(parts.map(p=>[p.text,p.x]),[['Alarm',100],['Jam dunia',273],['Timer',446],['Stopwatch',620]])
   assert.equal(calls.length,1);assert.equal(agent.png(1,1,Buffer.from([0,0,0,255])).subarray(1,4).toString(),'PNG')
+})
+
+test('a phone that drops off mid-task ends the task with one clear message, without asking the next model',async()=>{
+  const adb=createStandin({speed:0}),tried=[];let out=false
+  const run=adbTools.createAdb({file:'adb',pause:async()=>{},run:async()=>{throw Error("device 'X' not found")}})
+  for(const name of ['snapshot','glance','tap','state','layout','shell','launch']){const real=adb[name];adb[name]=(...a)=>out?run[name](...a):real(...a)}
+  await assert.rejects(agent.run({task:'buka whatsapp di hp',models:[{provider:'groq',label:'Groq'},{provider:'gemini',label:'Gemini'}],
+    lane:async({provider,use:step})=>{tried.push(provider);out=true;await step('hp.lihat',{});return {text:'selesai'}},
+    ctx:{adb,signal:AbortSignal.timeout(20000),valid:()=>true,settle:0,opening:0,ask:async()=>true}}),/Sambungan ke HP terputus/)
+  assert.deepEqual(tried,['groq'])
 })

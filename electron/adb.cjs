@@ -1,6 +1,7 @@
 // Talks to an Android phone through Google's adb, over a USB cable or Wireless debugging.
 // Nothing is installed on the phone: adb only reads the screen's layout, takes pictures and sends taps and keys.
 const {execFile}=require('node:child_process')
+const {setTimeout:delay}=require('node:timers/promises')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 
 const exe=process.platform==='win32'?'adb.exe':'adb'
@@ -55,15 +56,23 @@ const keys={kembali:'KEYCODE_BACK',back:'KEYCODE_BACK',beranda:'KEYCODE_HOME',ho
 
 // A USB cable that wobbles makes the phone vanish from adb for a second or two. A command for one phone waits for it once.
 const gone=/device '[^']*' not found|device offline|no devices\/emulators found|device still authorizing/i
-function createAdb({file,run=runner(file),pause=ms=>new Promise(r=>setTimeout(r,ms))}){
+// What adb says when the phone itself is out of reach, in words the person can act on. Another model cannot help then, so the task ends.
+function phoneLost(error){
+  const said=String(error?.message||'')
+  const text=/unauthorized|still authorizing/i.test(said)?'HP belum mengizinkan laptop ini. Buka kunci HP, ketuk Izinkan di pertanyaan USB debugging, lalu coba lagi.'
+    :gone.test(said)?'Sambungan ke HP terputus. Periksa kabel USB atau Wi-Fi HP, pastikan USB debugging masih menyala, lalu coba lagi.':''
+  return text?Object.assign(Error(text),{fatal:true,phoneLost:true,detail:said}):error
+}
+function createAdb({file,run=runner(file),pause=(ms,signal)=>delay(ms,undefined,{signal})}){
   const adb=async(args,opts)=>{
     for(let i=0;;i++){
       try{return await run(args,opts)}
       catch(error){
-        if(i>=3||args[0]!=='-s'||!gone.test(error.message)||opts?.signal?.aborted)throw error
+        if(opts?.signal?.aborted)throw error
+        if(i>=3||args[0]!=='-s'||!gone.test(error.message))throw args[0]==='-s'?phoneLost(error):error
         // An offline phone usually comes back after adb drops and reopens its connection.
         if(/offline/i.test(error.message))await run(['reconnect','offline'],{timeout:8000}).catch(()=>{})
-        await pause(2000)
+        await pause(2000,opts?.signal)
       }
     }
   }
@@ -100,7 +109,7 @@ function createAdb({file,run=runner(file),pause=ms=>new Promise(r=>setTimeout(r,
     shell:(serial,command,opts)=>adb([...on(serial),'shell',command],opts),
     // The screen's layout as XML: every text, button and field with its place on the screen.
     async layout(serial,opts){
-      let xml=String(await adb([...on(serial),'exec-out','uiautomator','dump','/dev/tty'],{...opts,timeout:25000}).catch(()=>''))
+      let xml=String(await adb([...on(serial),'exec-out','uiautomator','dump','/dev/tty'],{...opts,timeout:25000}).catch(error=>{if(error.fatal)throw error;return ''}))
       if(!xml.includes('<hierarchy')){
         await adb([...on(serial),'shell','uiautomator dump /sdcard/cikhermes_ui.xml'],{...opts,timeout:25000})
         xml=String(await adb([...on(serial),'exec-out','cat','/sdcard/cikhermes_ui.xml'],opts))
@@ -112,7 +121,7 @@ function createAdb({file,run=runner(file),pause=ms=>new Promise(r=>setTimeout(r,
     },
     screenshot:(serial,opts)=>adb([...on(serial),'exec-out','screencap','-p'],{...opts,binary:true,timeout:25000}),
     async state(serial,opts){
-      return readState(String(await adb([...on(serial),'shell',windowState],opts).catch(()=>'')))
+      return readState(String(await adb([...on(serial),'shell',windowState],opts).catch(error=>{if(error.fatal)throw error;return ''})))
     },
     tap:(serial,x,y,opts)=>adb([...on(serial),'shell','input tap '+Math.round(x)+' '+Math.round(y)],opts),
     hold:(serial,x,y,opts)=>adb([...on(serial),'shell','input swipe '+Math.round(x)+' '+Math.round(y)+' '+Math.round(x)+' '+Math.round(y)+' 700'],opts),

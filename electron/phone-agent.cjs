@@ -380,7 +380,7 @@ function createHands(ctx){
   }
   // While the task runs the phone shows a dot where it is touched (Android's “show taps”), and Cik Hermes gets a picture
   // of the screen about once a second and right after each step. The old setting comes back when the task ends.
-  let oldTouches=null,frameBusy=false,lastFrame=0,ticker=null
+  let lost=false,oldTouches=null,frameBusy=false,lastFrame=0,ticker=null
   const quiet={timeout:6000}
   async function touches(){
     if(oldTouches!==null||ctx.touches===false||!adb.shell)return
@@ -390,7 +390,8 @@ function createHands(ctx){
     if(value!=='1')await adb.shell(ctx.serial,'settings put system show_touches 1',quiet).catch(()=>{})
   }
   async function restore(){
-    if(oldTouches===null)return
+    // A phone that is gone cannot get its setting back, and waiting for it only delays the message.
+    if(oldTouches===null||lost)return
     const value=oldTouches;oldTouches=null
     if(value!=='1')await adb.shell(ctx.serial,value==='null'?'settings delete system show_touches':'settings put system show_touches '+value,quiet).catch(()=>{})
   }
@@ -425,7 +426,7 @@ function createHands(ctx){
       try{
         let snap
         for(let i=0;i<4;i++){
-          snap=await adb.snapshot(ctx.serial,opts()).catch(error=>{if(i>1||ctx.signal?.aborted)throw error;return null})
+          snap=await adb.snapshot(ctx.serial,opts()).catch(error=>{if(error.fatal||i>1||ctx.signal?.aborted)throw error;return null})
           if(snap&&!snap.awake&&i===0){await adb.wake(ctx.serial,opts());continue}
           if(snap?.locked)throw locked()
           if(snap?.xml&&/<node/.test(snap.xml)||i>1)break
@@ -441,7 +442,7 @@ function createHands(ctx){
         return {view,state:snap,stamp:snap.first&&snap.first===snap.hash?snap.hash:'',lost,bottom,shape}
       }catch(error){
         // A phone whose shell lacks something the quick read needs goes on with the plain one.
-        if(ctx.signal?.aborted||/terkunci/.test(error.message))throw error
+        if(error.fatal||ctx.signal?.aborted||/terkunci/.test(error.message))throw error
         fast=false
       }
     }
@@ -453,7 +454,7 @@ function createHands(ctx){
     if(state.locked)throw locked()
     let view
     for(let i=0;i<4;i++){
-      const xml=await (i||!state.awake?adb.layout(ctx.serial,opts()):early).catch(error=>{if(i>1||ctx.signal?.aborted)throw error;return ''})
+      const xml=await (i||!state.awake?adb.layout(ctx.serial,opts()):early).catch(error=>{if(error.fatal||i>1||ctx.signal?.aborted)throw error;return ''})
       view=parseScreen(xml)
       view.xml=xml
       if(view.items.length||i>1)break
@@ -513,7 +514,7 @@ function createHands(ctx){
   // that layout is reused instead of a new 3 s dump.
   async function current(){
     if(seen?.stamp&&adb.glance){
-      const now=await adb.glance(ctx.serial,opts()).catch(()=>null)
+      const now=await adb.glance(ctx.serial,opts()).catch(error=>{if(error.fatal)throw error;return null})
       if(now&&now.awake&&!now.locked&&now.hash===seen.stamp&&now.pkg===seen.focus){reused++;return seen}
     }
     return look()
@@ -720,6 +721,7 @@ function createHands(ctx){
     }catch(error){
       settle(ctx.signal.aborted?'stopped':'failed')
       ctx.signal.throwIfAborted()
+      if(error.phoneLost)lost=true
       if(error.refused)return 'Dibatalkan. '+error.message
       throw error
     }
@@ -891,6 +893,7 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
       return {text:hands.pending()||result.text,count:hands.rows.length,model:row}
     }catch(error){
       ctx.signal.throwIfAborted()
+      if(error.phoneLost&&hands.pending())throw Object.assign(error,{message:error.message+' '+hands.pending()})
       if(error.fatal||error.blocked)throw error
       if(hands.pending())return {text:hands.pending(),count:hands.rows.length,model:row}
       failure=error

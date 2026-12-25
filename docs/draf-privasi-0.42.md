@@ -22,5 +22,6 @@ Belum dipasang di website. Teks di bawah menambah `docs/kebijakan-privasi.md` (t
 
 ## Yang perlu dicek sebelum dipasang
 
+- Belajar sendiri (belum terpasang): Cik Hermes membaca ulang chat di laptop saat laptop nganggur dan menyimpan arti kalimat serta cara menjawab yang disukai. Pelajaran terenkripsi, tetap di laptop, tidak ikut sinkronisasi, dan bisa dibatalkan atau dimatikan di halaman Otak Cik Hermes. Cara menjawab yang disukai ikut di pesan ke model yang dipakai, dalam kalimat baku.
 - Fitur 0.41.x dari pengembangan lain (mode akses terbatas, pratinjau langsung, pembuatan file PPTX, latihan perangkat) belum ditulis di draf ini. Pastikan apakah ada data yang keluar dari laptop.
 - Tanggal di baris kedua kebijakan diganti ke tanggal rilis.

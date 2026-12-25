@@ -5,6 +5,7 @@ import {BrainSpace} from './BrainSpace'
 import {palette} from './brain-gl'
 import {hasStages,ringRadius,type Shape} from './brain-shapes'
 import {orbitClock} from './brain-light'
+import {BrainStudy} from './BrainStudy'
 import './brain.css'
 
 const light=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2']
@@ -42,12 +43,22 @@ export function BrainGraphPage({folder}:{folder:string}){
   const [moving,setMoving]=useState(()=>saved('brain-motion')?saved('brain-motion')==='on':!matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [wide,setWide]=useState(false),[stage,setStage]=useState(''),[note,setNote]=useState('')
   const drawing=useRef<Drawing>(null)
+  const [study,setStudy]=useState<SelfLearning>()
   const key=scope+'|'+folder+'|'+round
   useEffect(()=>{
     let live=true
     window.hermes.brainGraph(scope).then(graph=>{if(live)setLoaded({key,graph})},e=>{if(live)setLoaded({key,error:String(e).split('Error: ').at(-1)||'Graph belum bisa dibaca.'})})
     return ()=>{live=false}
   },[key,scope])
+  // A lesson learned while the page is open appears by itself.
+  useEffect(()=>{
+    let live=true
+    const load=()=>{window.hermes.selfLearning().then(data=>{if(live)setStudy(data)},()=>{})}
+    load()
+    const off=window.hermes.onLearned(()=>{load();setRound(n=>n+1)})
+    return ()=>{live=false;off()}
+  },[])
+  const teach=(op:'enable'|'remove'|'restore',value:string|boolean)=>{if(op==='remove')setPicked('');window.hermes.selfLearning(op,value).then(setStudy,()=>setNote('Pelajaran belum bisa diubah. Coba lagi.'))}
   useEffect(()=>{
     const watch=new MutationObserver(()=>setTheme(isLight()))
     watch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
@@ -134,17 +145,18 @@ export function BrainGraphPage({folder}:{folder:string}){
           {node.sub&&<p className="brain-sub">{node.sub}</p>}
           {node.path&&<p className="brain-sub"><code>{node.path}</code></p>}
           {node.text&&<p>{node.text}</p>}
+          {node.learned&&<button type="button" className="brain-undo" onClick={()=>teach('remove',node.learned!)}>Batalkan pelajaran ini</button>}
           {node.example&&<p>Contoh di chat: “{node.example}”</p>}
           {!!node.rows?.length&&<details open={!ties.length||undefined}><summary>{node.total!==undefined?'Fungsi':node.group==='alur'?'Yang ditentukan':node.group==='skill'?'Panduan di dalamnya':'Tabel'} <small>{node.total??node.rows.length}</small></summary>
             <ul className="brain-fns">{node.rows.map(r=><li key={r.name}><code>{r.name}</code>{r.line?<small>baris {r.line}{r.by?.length?' · dipanggil '+r.by.join(', '):''}</small>:null}</li>)}</ul>
             {(node.total||0)>node.rows.length&&<p className="brain-sub">{node.rows.length} fungsi yang paling dipakai ditampilkan.</p>}</details>}
           {kinds.map(name=>{const list=ties.filter(t=>relation(t.kind,t.out)===name).flatMap(t=>byId.get(t.id)||[]);return <div key={name}><h3>{name} <small>{list.length}</small></h3><ul className="brain-list">{list.map(item)}</ul></div>})}
         </div>:found?<div className="brain-detail"><h3>Hasil <small>{found.length}</small></h3>{found.length?<ul className="brain-list">{found.slice(0,120).map(item)}</ul>:<p>Tidak ada yang cocok.</p>}</div>:
-        <div className="brain-groups">{graph?.groups.map(g=>{const off=hidden.includes(g.id);return <details key={g.id}>
+        <div className="brain-groups">{scope==='otak'&&study&&<BrainStudy study={study} change={teach} open={id=>{if(byId.has(id))open(id)}}/>}{graph?.groups.map(g=>{const off=hidden.includes(g.id);return <details key={g.id}>
           <summary><i style={{background:color(g.id)}}/><span>{g.title}</span><small>{g.count}</small></summary>
           <label className="brain-show"><input type="checkbox" checked={!off} onChange={()=>setHidden(off?hidden.filter(x=>x!==g.id):[...hidden,g.id])}/>Tampilkan di graph</label>
           <ul className="brain-list">{graph.nodes.filter(n=>n.group===g.id&&!n.hub).map(item)}</ul></details>})}
-          {graph&&<p className="brain-sub">Dibaca langsung dari laptop ini. Tidak ada yang dikirim ke internet, dan isi chat, ingatan, serta kunci tidak ditampilkan.</p>}</div>}
+          {graph&&<p className="brain-sub">Dibaca langsung dari laptop ini. Tidak ada yang dikirim ke internet, dan isi chat, ingatan, serta kunci tidak ditampilkan. Pelajaran sendiri hanya menampilkan kalimat yang dipelajari.</p>}</div>}
       </aside>
     </div>
   </section>

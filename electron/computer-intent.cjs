@@ -54,7 +54,8 @@ const ownChat=new RegExp('\\b(?:siapa|ada)\\b.{0,30}\\b(?:nge-?chat|chat|nge-?dm
 const incoming=/^(?:chat|pesan|dm|notif) (?:yang )?(?:baru |barusan )?masuk\b|^(?:chat|pesan|dm) dari \S+.{0,20}\b(?:belum|udah|sudah)\b.{0,12}\b(?:bales|balas|baca|buka|dibales|dibalas|dibaca)\b/i
 const ngewa=/\b(?:nge-?wa|di-?wa(?:in)?|wa-?in|nge-?tele)\b/i
 
-const orders=ask=>command.test(ask)||everyday.test(ask)
+// “Di Notepad ketik daftar belanja”: the app comes first, the order after it.
+const orders=ask=>command.test(ask)||everyday.test(ask)||!/\b(?:gimana|bagaimana|cara\w*|kenapa)\b/i.test(ask)&&(()=>{const m=/^(?:di|pakai|pake|lewat)\s+(?:aplikasi\s+)?(\S+)\s+(?:(\S+)\s+)?/i.exec(ask);return !!m&&[ask.slice(m[0].length),ask.slice(ask.indexOf(m[1])+m[1].length+1)].some(rest=>new RegExp('^(?:'+acting+')\\b','i').test(rest))})()
 function appOf(text,installed=[]){
   const q=String(text||'')
   let best=null

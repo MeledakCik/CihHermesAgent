@@ -106,23 +106,23 @@ function quickIntent(text,{loose=false}={}){
   if((m=test('(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin|kurangi|kurangin|turn down)\\s+'+sound+amount+'|'+sound+'\\s+(?:turun|down|-)'+amount)))return {op:'volume',mode:'down',value:step(m[1]??m[2])}
   if(test('(?:(?:matikan|matiin|bisukan|senyapkan|mute)\\s+(?:pengeras suara|speaker)(?:nya)?|(?:atur|buat|jadikan)\\s+(?:pengeras suara|speaker|suara|volume)\\s+(?:jadi|menjadi|ke)\\s+(?:bisu|senyap|mute))'))return {op:'volume',mode:'mute'}
   if(test('(?:matikan|matiin|stop|hentikan)\\s+(?:musik|lagu)(?:nya)?'))return {op:'media',key:'stop'}
-  if(test('(?:mute|bisukan|bisuin|senyapkan|diamkan|matikan suara|matiin suara)(?:\\s+(?:volume|suara|pc|komputer|laptop|windows)(?:nya)?)?'))return {op:'volume',mode:'mute'}
+  if(test('(?:mute|bisukan|bisuin|senyapkan|senyapin|diamkan|diemin|matikan suara|matiin suara)(?:\\s+(?:volume|suara|pc|komputer|laptop|windows)(?:nya)?)?'))return {op:'volume',mode:'mute'}
   if(test('unmute|(?:nyalakan|nyalain|hidupkan|aktifkan) suara|bunyikan(?: lagi)?'))return {op:'volume',mode:'unmute'}
   if(test('(?:(?:cek|check|lihat)\\s+'+sound+'|berapa\\s+'+sound+'|'+sound+'\\s+(?:sekarang\\s+)?berapa)(?:\\s+(?:sekarang|saat ini))?'))return {op:'volume',mode:'get'}
   if((m=test('(?:(?:atur|set|ubah|jadikan)\\s+)?'+light+'(?:\\s+(?:ke|jadi|menjadi|di|to))?\\s+'+percent)))return {op:'brightness',mode:'set',value:level(m[1])}
-  if((m=test('(?:(?:naikkan|naikin|tambah|tambahkan)\\s+'+light+'|(?:terangkan|terangin|perterang|cerahin|cerahkan)\\s+layar(?:nya)?|'+light+'\\s+(?:naik|up|\\+))'+amount)))return {op:'brightness',mode:'up',value:step(m[1])}
-  if((m=test('(?:(?:turunkan|turunin|kurangi|kurangin)\\s+'+light+'|(?:redupkan|redupin|gelapkan|gelapin)(?:\\s+layar(?:nya)?)?|'+light+'\\s+(?:turun|down|-))'+amount)))return {op:'brightness',mode:'down',value:step(m[1])}
+  if((m=test('(?:(?:naikkan|naikin|tambah|tambahkan)\\s+'+light+'|(?:terangkan|terangin|perterang|cerahin|cerahkan)\\s+layar(?:nya)?|layar(?:nya)?\\s+(?:terangin|terangkan|cerahin|cerahkan)|'+light+'\\s+(?:naik|up|\\+))'+amount)))return {op:'brightness',mode:'up',value:step(m[1])}
+  if((m=test('(?:(?:turunkan|turunin|kurangi|kurangin)\\s+'+light+'|(?:redupkan|redupin|gelapkan|gelapin)(?:\\s+layar(?:nya)?)?|layar(?:nya)?\\s+(?:redupin|redupkan|gelapin|gelapkan)|'+light+'\\s+(?:turun|down|-))'+amount)))return {op:'brightness',mode:'down',value:step(m[1])}
   if(test('(?:cek|lihat|berapa)\\s+'+light+'(?:\\s+(?:sekarang|saat ini))?|'+light+'\\s+(?:sekarang\\s+)?berapa'))return {op:'brightness',mode:'get'}
   if(test('(?:matikan|matiin|nonaktifkan|putuskan|turn off)\\s+'+wifi+'|'+wifi+'\\s+(?:off|mati|matikan)'))return {op:'wifi',mode:'off'}
   if(test('(?:nyalakan|nyalain|hidupkan|idupin|aktifkan|turn on)\\s+'+wifi+'|'+wifi+'\\s+(?:on|nyala|nyalakan)'))return {op:'wifi',mode:'on'}
   if(test('(?:cek|check|lihat|status)\\s+'+wifi+'|'+wifi+'\\s+(?:status|apa|nyambung(?: ke (?:mana|apa))?|tersambung(?: ke mana)?|konek(?: ke mana)?)'))return {op:'wifi',mode:'status'}
-  if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'(?:\\s+(?:bentar|sebentar|dulu))?|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
+  if(test('(?:putar|play|lanjutkan|lanjutin|jeda|pause)\\s+'+media+'(?:\\s+(?:bentar|sebentar|dulu|lagi))?|play|pause|play\\s*/\\s*pause|play pause|putar\\s*/\\s*jeda'))return {op:'media',key:'play'}
   if(test('(?:stop|hentikan|setop)\\s+(?:dulu\\s+)?'+media))return {op:'media',key:'stop'}
-  if(test('(?:next|skip)(?:\\s+(?:ke\\s+)?'+media+'(?:\\s+(?:berikut(?:nya)?|selanjutnya))?)?|(?:lewati|ganti)\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+(?:berikut(?:nya)?|selanjutnya)'))return {op:'media',key:'next'}
+  if(test('(?:next|skip)(?:\\s+(?:ke\\s+)?'+media+'(?:\\s+(?:ini|berikut(?:nya)?|selanjutnya))?)?|(?:lewati|lewatin|ganti)\\s+'+media+'(?:\\s+ini)?|(?:putar\\s+)?'+media+'\\s+(?:berikut(?:nya)?|selanjutnya)'))return {op:'media',key:'next'}
   if(test('(?:previous|prev)(?:\\s+'+media+')?|balik\\s+'+media+'|(?:putar\\s+)?'+media+'\\s+sebelum(?:nya)?'))return {op:'media',key:'previous'}
   if(test('(?:(?:ambil|simpan|tangkap|bikin|buat)\\s+)?(?:screenshot|screen shot|tangkapan layar|cuplikan layar)(?:\\s+(?:layar|desktop|sekarang))*|ss(?:in)?(?:\\s+layar)?'))return {op:'screenshot'}
   if(test('(?:kunci|lock)(?:\\s+'+device+')?'))return {op:'lock'}
-  if(test('(?:minimize|minimalkan|minimalin|kecilkan|kecilin)\\s+semua(?:\\s+(?:jendela|aplikasi|window|app)(?:nya)?)?|(?:tampilkan|lihat|show)\\s+desktop'))return {op:'desktop'}
+  if(test('(?:minimi[sz]e|minimalkan|minimalin|kecilkan|kecilin|sembunyikan|sembunyiin|umpetin)\\s+semua(?:nya)?(?:\\s+(?:jendela|aplikasi|window|windows|app|program)(?:nya)?)?(?:\\s+(?:yang\\s+)?(?:lagi\\s+)?(?:kebuka|terbuka|dibuka|aktif))?|(?:tampilkan|tampilin|lihat|show|ke)\\s+desktop'))return {op:'desktop'}
   if(test('(?:sleep|tidurkan|tidurin|istirahatkan)(?:\\s+'+device+')?|tidur\\s+'+device))return {op:'sleep'}
   // A named song or artist opens that search in Spotify. “Putar musik” alone stays the play button above.
   const song=request(text).replace(/^(?:saya|aku|gue|gw)\s+(?:ingin|mau|pengen|pengin)\s+/,'').replace(/\s+(?:untuk|buat)\s*(?:saya|aku|ku)$/,'')

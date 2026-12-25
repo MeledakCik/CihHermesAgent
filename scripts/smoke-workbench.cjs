@@ -8,7 +8,7 @@ const { createHash } = require('node:crypto')
 if (!process.versions.electron) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cikharmes-workbench-'))
   try {
-    for (const phase of process.argv.includes('--editor-only')?['editor']:process.argv.includes('--live-local')?['local-model']:process.argv.includes('--look-only')?['look']:process.argv.includes('--sidebar-only')?['sidebar']:process.argv.includes('--brain-only')?['brain']:process.argv.includes('--background-only')?['background']:process.argv.includes('--scheduled-only')?['scheduled']:process.argv.includes('--tui-only')?['tui']:process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--answers-only')?['answers']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--assistant-only')?['assistant']:process.argv.includes('--computer-only')?['computer']:process.argv.includes('--fallback-only')?['fallback']:process.argv.includes('--routines-only')?['routines']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume','answers']) {
+    for (const phase of process.argv.includes('--timing-only')?['timing']:process.argv.includes('--editor-only')?['editor']:process.argv.includes('--live-local')?['local-model']:process.argv.includes('--look-only')?['look']:process.argv.includes('--sidebar-only')?['sidebar']:process.argv.includes('--brain-only')?['brain']:process.argv.includes('--background-only')?['background']:process.argv.includes('--scheduled-only')?['scheduled']:process.argv.includes('--tui-only')?['tui']:process.argv.includes('--live-learning')?['learning']:process.argv.includes('--activity-only')?['activity','studio-resume']:process.argv.includes('--web-only')?['web']:process.argv.includes('--answers-only')?['answers']:process.argv.includes('--quick-only')?['quick']:process.argv.includes('--assistant-only')?['assistant']:process.argv.includes('--computer-only')?['computer']:process.argv.includes('--fallback-only')?['fallback']:process.argv.includes('--routines-only')?['routines']:process.argv.includes('--voice-only')?['voice']:process.argv.includes('--live-chrome-only')?['chrome-lms']:process.argv.includes('--planner-only')?['planner','plan-resume']:process.argv.includes('--native-only')?['native']:process.argv.includes('--terminal-only')?['first']:process.argv.includes('--operator-only')?['operator']:['first','resume','recovery','history','operator','activity','studio-resume','answers']) {
       const run = require('node:child_process').spawnSync(require('electron'), [__filename, ...process.argv.slice(2)], {
         stdio:'inherit', timeout:phase==='local-model'?600000:process.argv.includes('--live-lms')||phase==='native'?230000:phase==='computer'?560000:140000, env:{...process.env, CIKHARMES_TEST_PHASE:phase, CIKHARMES_TEST_ROOT:tmp, CIKHARMES_WORKSPACE:path.join(tmp,'Proyek A')},
       })
@@ -33,8 +33,14 @@ if (!process.versions.electron) {
   Object.defineProperty(app,'isPackaged',{value:true})
   app.setAsDefaultProtocolClient = () => true
   app.setLoginItemSettings = () => {}
+  // The person keeps using the laptop: test windows sit off screen and never take the focus. CIKHARMES_VISIBLE=1 shows them.
+  if(!process.env.CIKHARMES_VISIBLE)app.on('browser-window-created',(_event,w)=>{
+    const away=()=>{if(!w.isDestroyed())w.setPosition(-6000,-6000)}
+    away();w.on('move',()=>{const [x]=w.getPosition();if(x>-5000)away()})
+    w.show=()=>{away();w.showInactive()};w.focus=()=>{};w.moveTop=()=>{}
+  })
   dialog.showOpenDialog = async () => ({canceled:false,filePaths:[second]})
-  if(['editor','look','brain','sidebar','background','tui','scheduled','computer','fallback','routines','answers','operator','activity','native','planner','chrome-lms','web','studio-resume','voice'].includes(process.env.CIKHARMES_TEST_PHASE)){
+  if(['timing','editor','look','brain','sidebar','background','tui','scheduled','computer','fallback','routines','answers','operator','activity','native','planner','chrome-lms','web','studio-resume','voice'].includes(process.env.CIKHARMES_TEST_PHASE)){
     const root=process.env.CIKHARMES_PACKAGED_TEST?path.join(process.env.CIKHARMES_PACKAGED_TEST,'resources','app.asar','electron'):path.resolve(__dirname,'../electron')
     require('./exercise-operator.cjs').mockProviders(root)
   }
@@ -49,7 +55,7 @@ if (!process.versions.electron) {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
   async function until(check, label) {
     const deviceInference=process.env.CIKHARMES_TEST_PHASE==='computer'&&process.env.CIKHARMES_BRAIN_ROOT&&['live steps','card for an important step'].includes(label)
-    const max=deviceInference?1200:process.env.CIKHARMES_TEST_PHASE==='local-model'?1400:label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:150
+    const max=deviceInference?1200:process.env.CIKHARMES_TEST_PHASE==='local-model'?1400:label==='completed response' && process.argv.includes('--live-lms')?1080:label==='completed response' && (process.argv.includes('--live-learning')||process.argv.includes('--live-codex')||process.argv.includes('--computer-only')||process.argv.includes('--native-only'))?480:process.env.CIKHARMES_TEST_PHASE==='voice'?800:150
     for (let i=0; i<(process.argv.includes('--native-only')?480:process.argv.includes('--computer-only')&&label==='completed response'?1200:max); i++) {
       const value = await check()
       if (value) return value
@@ -121,6 +127,7 @@ if (!process.versions.electron) {
     }
     if(process.env.CIKHARMES_TEST_PHASE==='background')return require('./exercise-background.cjs')({win,js,until,send,submit,delay})
     if(process.env.CIKHARMES_TEST_PHASE==='sidebar')return require('./exercise-sidebar-look.cjs')({win,js,until,send,delay,first})
+    if(process.env.CIKHARMES_TEST_PHASE==='timing')return require('./exercise-timing.cjs')({win,js,until,send})
     if(process.env.CIKHARMES_TEST_PHASE==='brain')return require('./exercise-brain-graph.cjs')({win,js,until,delay,first})
     if(process.env.CIKHARMES_TEST_PHASE==='editor')return require('./exercise-editor.cjs').run({win,js,until,send,delay,first})
     if(process.env.CIKHARMES_TEST_PHASE==='look')return require('./exercise-chat-look.cjs')({win,js,until,send,delay,first})

@@ -81,3 +81,12 @@ test('reading a Chrome page stays with its own reader, unless the computer is as
   for(const text of ['Ringkas https://a.example:8444 di Chrome','cek tugas di https://a.example pakai Chrome yang sudah terbuka','cari "anggrek" di tab aktif Chrome','cek tugas di tab aktif Chrome','ringkas https://a.example dan https://b.example di Chrome','fokus chrome'])assert.equal(agent.goal(text),null,text)
   for(const text of ['cari resep soto di chrome','pakai komputer: cek tugas di tab aktif Chrome','cek email baru di chrome'])assert.ok(agent.goal(text),text)
 })
+test('reading who has not been answered keeps the answer; it is never turned into a send report',async()=>{
+  const items=[item('a','item','Kontak Satu, 08.10'),item('b','item','Kontak Dua, kemarin')]
+  const read=setup('WhatsApp',items,()=>true,'','di wa siapa aja yang ngechat tapi belum aku bales')
+  await read.hands.perform('komputer.lihat',{app:'WhatsApp'})
+  assert.equal(read.hands.truth('Yang belum kamu balas: Kontak Satu.'),'Yang belum kamu balas: Kontak Satu.')
+  const send=setup('WhatsApp',items,()=>true,'','balesin Kontak Satu bilang nanti ya')
+  await send.hands.perform('komputer.lihat',{app:'WhatsApp'})
+  assert.match(send.hands.truth('Sudah.'),/belum terkirim/)
+})

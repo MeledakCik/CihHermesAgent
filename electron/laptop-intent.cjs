@@ -4,13 +4,14 @@
 const picture=/[\w)-]\.(?:png|jpe?g|bmp|gif|tiff?)\b/i
 const messenger=/\b(?:wa|whats ?app|telegram|tele|discord|dc|teams|grup|group|dm|ig|instagram|email|gmail)\b/i
 const strain='(?:ram|memori|memory|cpu|prosesor|processor)'
-const hang=/\b(?:ngehang|nge-?hang|hang|nge-?freeze|freeze|not responding|macet|nyangkut|ga(?:k)? (?:bisa|mau) (?:diklik|ditutup|respon)|(?:nggak|tidak) (?:bisa|mau) (?:diklik|ditutup|respon)|ga(?:k)? respon)\b/i
+const hang=/\b(?:ngehang|nge-?hang|hang|nge-?freeze|freeze|beku|not responding|macet|nyangkut|ga(?:k)? (?:bisa|mau) (?:diklik|ditutup|respon)|(?:nggak|tidak) (?:bisa|mau) (?:diklik|ditutup|respon)|ga(?:k)? respon)\b/i
 const end=/\b(?:kill|tutup(?:in)?|close|mati(?:in|kan)|stop(?:in)?|henti(?:kan|in)|akhiri(?:n)?|berhenti(?:in|kan)?)\b/i
 const runtime='(?:node(?:js)?|npm|python3?|pip|php|composer|java|jdk|git|go|gcc|docker|mysql|dotnet|rust|ruby|powershell)'
 const rules=[
   [text=>/\b(?:ram|cpu|memori)\b.*\b(?:kepake|dipakai|kepakai|dipake|penggunaan|terpakai)\b|\b(?:proses|aplikasi|program)\b.*\b(?:memberatkan|berat|boros|makan|ngabisin|paling banyak)\b/i.test(text),['proses.daftar']],
   [text=>/\b(?:ocr|scan|pindai)\b.{0,35}\b(?:gambar|foto|teks|tulisan|file)\b|\b(?:gambar|foto)\b.{0,20}\bocr\b/i.test(text),['gambar.baca','file.find']],
   [text=>/\b(?:cari|cek|baca|buka|lihat)\w*\b.{0,24}\b(?:chat|percakapan|obrolan) (?:lama|sebelumnya|terdahulu)\b/i.test(text),['chat.cari']],
+  [text=>/^\s*(?:(?:tolong|coba)\s+)?cari(?:in|kan)?\s+(?:chat|obrolan|percakapan)(?:ku|nya)?\s+(?:(?:yang|kita|soal|tentang)\s+)+(?:ngomongin|ngobrolin|bahas|membahas|bicarain|\S+)/i.test(text)&&!messenger.test(text),['chat.cari']],
   [text=>/\b(?:teks|text) (?:ke|jadi|menjadi) (?:suara|audio)\b.*:/i.test(text),['suara.buat']],
   [text=>/\b(?:tutup|mati(?:in|kan)|stop|henti(?:kan|in)|berhenti(?:in|kan)?|keluar(?:in|kan)?) paksa\b|\bpaksa (?:tutup|mati(?:in|kan)?|berhenti|stop|keluar|henti(?:kan|in))\b|\bforce (?:close|quit|stop)\b|\bend task\b/i.test(text)||hang.test(text)&&end.test(text)||
     new RegExp('\\b(?:kill|henti(?:kan|in)|akhiri|stop|mati(?:in|kan)) (?:aja )?(?:proses|program|task)(?:nya)?\\b','i').test(text),['proses.hentikan','proses.daftar']],
@@ -21,7 +22,7 @@ const rules=[
   [text=>!messenger.test(text)&&(/\b(?:chat|obrolan|percakapan)(?:nya|ku)?\b/i.test(text)&&/\b(?:lama|kita|riwayat|histori|history|dulu|kemarin|waktu itu|minggu lalu|bulan lalu|sebelumnya|tadi)\b/i.test(text)&&/\b(?:cari\w*|dicari|mana|tampil\w*|lihat|liat|ada|buka|yang bahas)\b/i.test(text)||
     /\b(?:dulu|kemarin|kemaren|waktu itu|pernah|sempet|sempat|minggu lalu|bulan lalu|tadi pagi|semalam)\b.{0,60}\b(?:kamu|kita|aku|saya)\b.{0,30}\b(?:ngobrol\w*|nanya\w*|tanya|bahas|jelasin|jelaskan|kasih|cerita\w*|bilang)\b.{0,80}\b(?:cari\w*|mana|lagi|tampil\w*)\b/i.test(text)||
     /\b(?:kamu|kita) (?:pernah|sempet|sempat|udah) (?:ngobrol\w*|bahas|jelasin|jelaskan|kasih)\b.{0,80}\b(?:cari\w*|mana|lagi|tampil\w*)\b/i.test(text)),['chat.cari']],
-  [text=>/\b(?:program|aplikasi|app|proses)\b.{0,20}\b(?:bikin|buat|nyebabin|penyebab)\b.{0,20}\b(?:berat|lag|lemot|lambat|lelet|panas|ngadat)\b|\b(?:laptop|pc|komputer)(?:ku|nya)?\b.{0,20}\b(?:lag|lemot|lelet|lambat|berat)\b.{0,40}\b(?:apa|program|aplikasi|cek|kenapa)\b/i.test(text)&&!/\b(?:bikinin|buatin|buatkan|bikinkan)\b/i.test(text),['proses.daftar']],
+  [text=>/\b(?:program|aplikasi|app|proses)\b.{0,20}\b(?:bikin|buat|nyebabin|penyebab)\b.{0,20}\b(?:berat|lag|lemot|lambat|lelet|panas|ngadat|kenceng|kencang|berisik|penuh)\b|\b(?:laptop|pc|komputer)(?:ku|nya)?\b.{0,20}\b(?:lag|lemot|lelet|lambat|berat)\b.{0,40}\b(?:apa|program|aplikasi|cek|kenapa)\b/i.test(text)&&!/\b(?:bikinin|buatin|buatkan|bikinkan)\b/i.test(text),['proses.daftar']],
   // Looking up an earlier talk. “Kita” alone is not enough: it must be about talking.
   [text=>!messenger.test(text)&&/\b(?:kita|kamu|aku|gue|gw)\b[^\n]*\b(?:ngobrol\w*|ngomong\w*|bahas\w*|bicara\w*|diskusi\w*|obrol\w*|obrolin|tanya\w*)\b/i.test(text)&&/\b(?:lupa|cari\w*|pernah|waktu itu|kemarin|dulu|tempo hari|sebelumnya|minggu lalu)\b/i.test(text)&&!/\b(?:yuk|ayo|mau|pengen|besok|nanti)\b/i.test(text),['chat.cari']],
   [text=>/\b(?:teks|text|tulisan)(?:nya)?\b.{0,20}\b(?:dari|di|pada|from)\b.{0,15}\b(?:gambar|foto|screenshot|png|jpe?g|struk|scan)\w*/i.test(text)&&!/\b(?:css|html|react|canvas|figma|canva|tambah\w*|tulis)\b/i.test(text),['gambar.baca','file.find']],

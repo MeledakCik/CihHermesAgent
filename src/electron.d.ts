@@ -130,7 +130,7 @@ type EditorEntry={name:string;path:string;dir:boolean}
 type EditorFile={path:string;text:string;bom:boolean;eol:string;version:string;stamp:string}
 type EditorSearch={rows:{path:string;line:number;col:number;text:string;at:number}[];files:number;partial:boolean}
 type EditorDrafts={active:string;tabs:{path:string;line:number;text?:string;version?:string|null;eol?:string;bom?:boolean}[]}
-type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed'}
+type VoiceState={model:'ready'|'downloading'|'missing';progress:number;size:number;error:string;wake:'off'|'listening'|'unsupported'|'no-microphone'|'failed';accurate?:{ready:boolean;downloading:boolean;progress:number;size:number;error:string};recognizer?:'whisper-base'|'whisper-small'}
 type UpdateState={status:'unsupported'|'idle'|'checking'|'current'|'downloading'|'ready'|'failed';version:string;percent:number}
 
 interface Window {
@@ -253,8 +253,8 @@ interface Window {
     personal:(op?:'view'|'remove'|'clear'|'enable',value?:string|boolean)=>Promise<{enabled:boolean;rows:{id:string;label:string;text:string;time:number}[]}>
     quickStatus:()=>Promise<{shortcut:string;active:boolean}>
     voiceState:()=>Promise<VoiceState>
-    voiceDownload:()=>Promise<VoiceState>
-    voiceRemove:()=>Promise<VoiceState>
+    voiceDownload:(which?:'base'|'akurat')=>Promise<VoiceState>
+    voiceRemove:(which?:'akurat')=>Promise<VoiceState>
     voiceSpeak:(text:string)=>Promise<boolean>
     voiceStop:()=>Promise<boolean>
     voiceIndonesian:()=>Promise<boolean>

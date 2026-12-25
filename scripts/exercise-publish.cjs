@@ -65,7 +65,9 @@ if(!process.versions.electron){
       win.show();win.setSize(1280,900);win.webContents.invalidate();await delay(700)
       fs.writeFileSync(path.join(os.tmpdir(),prefix+name+'.png'),(await win.webContents.capturePage()).toPNG())
     }
-    const click=text=>js('(()=>{const el=[...document.querySelectorAll("button,[role=tab],summary")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
+    // Settings sits in the account menu since 0.31.
+    const click=async text=>{if(text==='Pengaturan'){await js('document.querySelector(".sb-account")?.click()');await new Promise(r=>setTimeout(r,200));return js('(()=>{const el=[...document.querySelectorAll(".sb-menu button")].find(e=>e.innerText.trim().startsWith("Pengaturan"));el?.click();return !!el})()')}return clickNow(text)}
+    const clickNow=text=>js('(()=>{const el=[...document.querySelectorAll("button,[role=tab],summary")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
     const composer=()=>until(()=>js('!!document.querySelector(".composer-wrap textarea")'),'composer')
     // Answers one card and returns its text.
     const card=async(title,yes=true,name)=>{

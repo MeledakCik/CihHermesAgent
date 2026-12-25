@@ -37,6 +37,8 @@ function sessionIntent(value, history = []) {
   // “Cek ada pesan masuk” is about messages, not about signing in.
   if (/\b(?:chat|pesan|dm|notif(?:ikasi)?|e-?mail|panggilan|telepon|wa)(?:ku)?\s+(?:(?:yang|baru|barusan)\s+)*masuk\b(?!\s+(?:akun|ke akun))/i.test(text)) return null
   // A question, a commit message and a file called login.png are not about signing in either.
+  // Looking for the word “login” in files is a search.
+  if (/\b(?:cari\w*|search|temukan)\b[^\n]*\b(?:tulisan|teks|kata|fungsi|string)\b[^\n]*\b(?:di|dalam|pada)\s+(?:folder|file|kode|proyek|project|src)\b/i.test(text)) return null
   if (explains(text) || /^\s*(?:git\s+)?commit\b/i.test(text)) return null
   if (/\b(?:login|logout|signin)\.[a-z]{2,5}\b/i.test(text) && !/\b(?:login|log\s+in|logout|masuk|keluar)\b(?!\.)/i.test(text)) return null
   // “Keluar” and “masuk” are everyday words: “mau keluar bentar”, “izin ga masuk”. They need an account next to them.

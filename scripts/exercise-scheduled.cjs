@@ -24,7 +24,9 @@ async function run({win,js,until,send,delay}){
     win.show();win.setSize(1280,900);win.webContents.invalidate();await delay(700)
     fs.writeFileSync(path.join(os.tmpdir(),'cikharmes-'+name+'-preview.png'),(await win.webContents.capturePage()).toPNG())
   }
-  const click=text=>js('(()=>{const el=[...document.querySelectorAll("button,[role=tab],summary")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
+  // Settings sits in the account menu since 0.31.
+  const click=async text=>{if(text==='Pengaturan'){await js('document.querySelector(".sb-account")?.click()');await new Promise(r=>setTimeout(r,200));return js('(()=>{const el=[...document.querySelectorAll(".sb-menu button")].find(e=>e.innerText.trim().startsWith("Pengaturan"));el?.click();return !!el})()')}return clickNow(text)}
+  const clickNow=text=>js('(()=>{const el=[...document.querySelectorAll("button,[role=tab],summary")].find(e=>e.innerText.trim().startsWith('+JSON.stringify(text)+'));el?.click();return !!el})()')
   const view=()=>js('window.hermes.scheduledJobs()')
   await js('window.hermes.saveSettings({provider:"hermes",modelProvider:"groq",modelId:"openai/gpt-oss-20b",apiKeys:{groq:"uji"}})')
 
@@ -47,7 +49,8 @@ async function run({win,js,until,send,delay}){
   assert.ok(await click('Pantau harga'))
   await until(()=>js('document.querySelector(".scheduled-preview.ok")?.innerText.includes("tiap 3 jam")'),'schedule preview')
   await shot('terjadwal-form')
-  assert.ok(await click('Jadwalkan'))
+  // The form's own button: a chat in the sidebar can also be named "Jadwalkan ...".
+  assert.ok(await js('(()=>{const b=document.querySelector(".scheduled-actions button[type=submit]");b?.click();return !!b})()'))
   await until(async()=>(await view()).jobs.length===2,'second job')
   await shot('terjadwal')
 

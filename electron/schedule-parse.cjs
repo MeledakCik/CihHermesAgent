@@ -155,7 +155,10 @@ const leftover=rest=>String(rest||'').replace(/¦/g,' ').replace(/\s+/g,' ').rep
 // used, or null when there is no schedule in the text.
 function parseSchedule(text,{now=new Date()}={}){
   if(typeof text!=='string'||!text.trim()||text.length>600)return null
-  const raw=text.trim()
+  // “Tiap senin rabu jumat”: days said one after the other.
+  const raw=text.trim().replace(/\b((?:setiap|tiap)\s+(?:hari\s+)?)((?:senin|selasa|rabu|kamis|jumat|jum.at|sabtu|minggu)(?:\s+(?:senin|selasa|rabu|kamis|jumat|jum.at|sabtu|minggu))+)\b/gi,(_,head,days)=>head+days.trim().split(/\s+/).join(' dan '))
+    // “Tiap jumat sore jam 4” is “tiap jumat jam 4 sore”.
+    .replace(/^((?:.{0,40}\s)?(?:setiap|tiap)\s+[a-z' ]{3,40}?)\s+(pagi|siang|sore|malam)\s+((?:jam|pukul)\s+(?:setengah\s+)?\d{1,2}(?:[.:]\d{2})?)(?!\s*(?:pagi|siang|sore|malam))/i,'$1 $3 $2')
   // “cron 0 9 * * 1-5 rangkum …” or a bare expression at the start.
   let m=/^(?:cron[:\s]+)?((?:[\d*a-z,\/-]+\s+){4}[\d*a-z,\/-]+)(?=\s|$)(.*)$/i.exec(raw)
   if(m&&parseCron(m[1])&&/[\d*]/.test(m[1].split(/\s+/)[0])){
@@ -208,6 +211,11 @@ function scheduleIntent(text,{now=new Date()}={}){
   const explicit=new RegExp('^(?:(?:jadwalkan|jadwalin|schedule)(?:\\s+(?:tugas|perintah))?|(?:buat(?:kan|in)?|bikin(?:in)?|tambah(?:kan)?|pasang|atur|set)\\s+'+NOUN+')(?:\\s*[:,-]?\\s*)','i')
   let body
   if((m=explicit.exec(q)))body=q.slice(m[0].length)
+  // “Bikin jadwal tiap senin jam 7: ringkas berita” names a task after the time. Without one it is a calendar entry.
+  else if((m=/^(?:buat(?:kan|in)?|bikin(?:in)?|pasang|atur|set)\s+jadwal\s+(?=(?:setiap|tiap)\b)/i.exec(q))){
+    const found=parseSchedule(q.slice(m[0].length),{now}),rest=found?.schedule?cleanPrompt(found.rest):''
+    return found?.schedule&&found.schedule.kind!=='once'&&new RegExp('^'+VERB+'\\b','i').test(rest)?{op:'add',schedule:found.schedule,prompt:rest,...times(rest)}:null
+  }
   else if(/^(?:setiap|tiap|every|each|hari\s+kerja|weekdays?|daily|hourly|cron\s)/i.test(q)||/^(?:[\d*\/,-]+\s+){4}[\d*\/,a-z-]+\s/i.test(q)){
     const found=parseSchedule(q,{now})
     if(!found?.schedule||found.schedule.kind==='once')return null

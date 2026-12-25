@@ -5,6 +5,7 @@ const path=require('node:path')
 const {redactCredentialText}=require('./redact.cjs')
 const {importsOf}=require('./dev-tools.cjs')
 const {scan}=require('./project-scan.cjs')
+const bundled=require('./base-knowledge.json')
 const {setImmediate:yieldTurn}=require('node:timers/promises')
 
 const groups=[
@@ -17,21 +18,31 @@ const groups=[
   {id:'kode',title:'Kode',text:'File dan fungsi yang menjalankan Cik Hermes.'},
 ]
 // The order in main.cjs. A stage that has the answer stops there, so later stages cost nothing.
+// [id, name, what happens, modules, what is decided there]
 const flow=[
-  ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, atau tugas terjadwal.',['main','mini-bar','voice','tui-bridge']],
-  ['aman','Cek keamanan','Menyamarkan kunci, mengenali perintah titipan, dan menahan aksi berisiko sampai kamu setuju.',['security','redact','operator','tool-consent']],
-  ['lokal','Jawaban langsung','Pengingat, rutinitas, tugas terjadwal, kalender, dan ingatan dijawab tanpa model.',['reminders','routines','scheduled-jobs','google-work','personal-memory']],
-  ['tool','Tool yang disebut','Kalau pesanmu cocok dengan contoh tool bawaan, tool itu langsung jalan.',['toolkit','site-publish']],
-  ['cepat','Aksi cepat','Buka aplikasi, volume, media, dan aksi Windows lain.',['quick-actions']],
-  ['perangkat','Kerja di perangkat','Mengerjakan tugas di HP, browser kerja, atau aplikasi laptop.',['phone-agent','web-agent','computer-agent','presentation-task']],
-  ['dasar','Otak dasar','Jam, hitungan, kondisi laptop, dan tanya jawab tentang aplikasi.',['base-brain','clock']],
-  ['ingat','Ingatan proyek','Mencocokkan catatan, pelajaran, dan kebiasaan di proyek aktif.',['recall','project-lessons','agent-lab']],
-  ['rencana','Rencana kerja','Memecah tugas jadi langkah baca, skrip, atau aksi.',['planner','work-intent','local-work']],
-  ['baru','Info terbaru','Hal yang bisa berubah dicari dulu di web.',['fresh','web-search','research']],
-  ['model','Pilih model','Memilih penyedia yang tersambung dan masih punya kuota.',['cik-hermes','smart-router','quota']],
-  ['skill','Pilih skill','Memilih panduan kerja yang cocok.',['skill-catalog','council']],
-  ['jawab','Susun jawaban','Lewat jalur cepat, jalur tool, atau otak lokal.',['fast-lane','tool-lane','local-brain','specialists']],
-  ['simpan','Catat hasil','Menyimpan chat, pemakaian token, jejak kerja, dan hasil latihan.',['activity-log','token-meter','training','checkpoint']],
+  ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, terminal, atau tugas terjadwal. Pesan baru saat tugas berjalan masuk antrean.',['main','mini-bar','voice','tui-bridge'],['Dari mana pesan datang','Ada lampiran atau tidak','Langsung jalan atau antre']],
+  ['bahasa','Pahami bahasa sehari-hari','Singkatan dan basa-basi dirapikan, lalu kata “itu” atau “di sana” dihubungkan ke obrolan sebelumnya.',['casual','device-context','phrasing','spoken-intent'],['Singkatan jadi kata biasa','Bertanya cara atau minta dikerjakan','HP atau laptop yang dimaksud']],
+  ['aman','Cek keamanan','Menyamarkan kunci, mengenali perintah titipan, dan menahan aksi berisiko sampai kamu setuju.',['security','redact','operator','tool-consent','session-intent'],['Login diarahkan ke Sesi privat','Perintah berbahaya ditolak','Hapus, kirim, dan bayar menunggu izin']],
+  ['balasan','Tentukan bentuk balasan','Draf cukup ditulis di chat. Permintaan yang belum jelas ditanya dulu.',['reply-mode','conversation'],['Hanya menulis draf','Hanya menjelaskan','Tanya satu hal yang kurang']],
+  ['tool','Tool yang disebut','Kalau pesanmu cocok dengan contoh tool bawaan, tool itu langsung jalan.',['toolkit','craft-tools','work-tools','dev-tools','hermes-tools'],['Nama dan isinya lengkap','Hanya membaca atau perlu izin']],
+  ['lokal','Jawaban langsung','Pengingat, rutinitas, cuaca, tugas terjadwal, kalender, dan ingatan dijawab tanpa model.',['reminders','reminder-time','routines','weather','scheduled-jobs','schedule-parse','google-work','personal-memory'],['Pengingat','Rutinitas dan cuaca','Tugas terjadwal','Kalender dan email','Ingatan tentang kamu']],
+  ['terbit','Terbitkan website','Proyek web diunggah ke Depup setelah kamu setuju.',['site-publish','depup-account'],['Folder mana yang diunggah','Akun Depup tersambung']],
+  ['perangkat','Kerja di perangkat','Mengerjakan tugas di HP, browser kerja, atau aplikasi laptop.',['phone-agent','web-agent','computer-agent','computer-intent','presentation-task'],['HP Android','Browser kerja','Aplikasi laptop','File PowerPoint']],
+  ['cepat','Aksi cepat','Buka aplikasi, volume, media, jendela, dan aksi Windows lain.',['quick-actions','computer-agent'],['Buka aplikasi','Volume dan kecerahan','Musik','Kecilkan atau tutup jendela']],
+  ['dasar','Otak dasar','Jam, hitungan, kondisi laptop, dan tanya jawab tentang aplikasi.',['base-brain','clock'],['Jam dan tanggal','Hitungan','Kondisi laptop','Pengetahuan bawaan']],
+  ['rencana','Rencana kerja','Memecah tugas jadi langkah baca, skrip, atau aksi layar.',['planner','agent-terminal','native-control','visual-control','web-task','remote-actions'],['Beberapa langkah berurutan','Perintah terminal','Tombol dan isian Windows','Halaman web']],
+  ['ingat','Ingatan proyek','Mencocokkan catatan, pelajaran, dan kebiasaan di proyek aktif.',['recall','project-lessons','agent-lab','brain'],['Latihan “ajari”','Catatan yang masih berlaku','Pintasan yang pernah berhasil']],
+  ['riset','Sapaan dan riset cepat','Sapaan dijawab di sini. Pengertian umum dicari di sumber rujukan dulu.',['recipes','research'],['Sapaan','Topik pengertian']],
+  ['browser','Baca browser kerja','Membaca tab atau jadwal kuliah yang sedang terbuka.',['work-intent','local-work','work-browser'],['Tab yang dibaca','Coba sekali lagi kalau belum siap']],
+  ['mcp','Server MCP','Menampilkan tool dari server yang kamu aktifkan.',['mcp-catalog'],['Server yang aktif']],
+  ['baru','Info terbaru','Hal yang bisa berubah dicari dulu di web.',['fresh','web-search'],['Bisa berubah atau tidak','Sumber yang dipakai']],
+  ['model','Pilih model','Memilih penyedia yang tersambung dan masih punya kuota.',['cik-hermes','smart-router','quota','model-sources'],['Ringan, biasa, atau berat','Flash, pro, atau base','Lewati yang kuotanya habis']],
+  ['skill','Pilih skill dan panduan','Skill buatanmu didahulukan, lalu panduan singkat, lalu skill lengkap yang cocok.',['skill-catalog','skill-guides','council'],['Skill buatanmu','Panduan singkat','Skill dari paket']],
+  ['fakta','Siapkan konteks','Ingatan, memori proyek, dan fakta aplikasi yang cocok dikirim bersama pesan.',['personal-memory','recall','base-brain'],['Ingatan yang relevan','Memori proyek','Fakta tentang aplikasi']],
+  ['pilihtool','Tawarkan tool','Model hanya diberi tool yang cocok dengan pesanmu, paling banyak 12.',['tool-lane','laptop-intent'],['Hitungan','Data di laptop','File proyek','Web']],
+  ['jawab','Susun jawaban','Lewat jalur cepat, jalur tool, runtime agent, atau otak lokal.',['fast-lane','tool-lane','local-brain','specialists'],['Jawaban langsung','Jawaban dengan tool','Agent penuh','Otak lokal']],
+  ['gagal','Kalau gagal','Pindah ke model lain sekali, atau menjelaskan yang masih bisa dilakukan.',['provider-failure','quota','cik-hermes'],['Kuota habis','Koneksi putus','Perlu masuk akun']],
+  ['simpan','Catat hasil','Menyimpan chat, pemakaian token, jejak kerja, dan hasil latihan.',['activity-log','token-meter','training','checkpoint','chat-title'],['Nama chat','Token terpakai','Titik lanjut tugas']],
 ]
 // Every file the app keeps in its own folder. [file, name, what is in it, modules that use it]
 const stores=[
@@ -132,6 +143,15 @@ function builder(){
   const link=(from,to,kind)=>{if(from!==to&&nodes.has(from)&&nodes.has(to))links.set(from+'>'+to,links.get(from+'>'+to)||{from,to,kind})}
   return {node,link,nodes,links}
 }
+// The guides inside a skill, by their own headings, and its main text to see which other skills it names.
+async function skillParts(row){
+  if(!row.path)return {parts:[],text:''}
+  const dir=path.join(path.dirname(row.path),'references')
+  const names=(await fs.readdir(dir).catch(()=>[])).filter(name=>name.endsWith('.md')).sort().slice(0,60)
+  const texts=await Promise.all(names.map(name=>fs.readFile(path.join(dir,name),'utf8').catch(()=>'')))
+  const parts=texts.map((text,i)=>say((/^#{1,3}\s+(.+)$/m.exec(text)?.[1]||names[i].replace(/^part-|\.md$/g,'')).replace(/[*`]/g,''),80))
+  return {parts,text:await fs.readFile(row.path,'utf8').catch(()=>'')+texts.join('\n')}
+}
 // Counts tell how much is in a store. The rows themselves never enter the graph.
 async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],knowledge=[],lessons=[],notes=[],programs=[],off=[],counts={},extra={},folder=__dirname,exists=async()=>true}){
   const names=(await fs.readdir(folder)).filter(name=>/\.cjs$/.test(name)).sort()
@@ -142,8 +162,8 @@ async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],kn
   const put=(id,group,title,data)=>{g.node(id,group,title,data);g.link('grup:'+group,id,'isi');return id}
   for(const [name,row] of files)put('kode:'+name,'kode',stem(name),describeFile(name,row,files))
   for(const [name,row] of files)for(const dep of row.uses)g.link('kode:'+name,'kode:'+dep,'pakai')
-  flow.forEach(([id,title,text,uses],i)=>{
-    put('alur:'+id,'alur',(i+1)+'. '+title,{text})
+  flow.forEach(([id,title,text,uses,rows],i)=>{
+    put('alur:'+id,'alur',(i+1)+'. '+title,{text,sub:rows.length+' keputusan',rows:rows.map(name=>({name}))})
     if(i)g.link('alur:'+flow[i-1][0],'alur:'+id,'alur')
     for(const name of uses)g.link('alur:'+id,file(name),'pakai')
   })
@@ -155,7 +175,14 @@ async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],kn
   for(const tool of catalog)addTool(tool,owner(tool.id)||'toolkit.cjs')
   for(const [name,list] of Object.entries(extra))for(const tool of list)addTool(tool,name+'.cjs')
   for(const row of programs){put('program:'+row.id,'tool',row.name,{sub:'Tool buatanmu · dipakai '+(Number(row.uses)||0)+' kali',text:row.summary});g.link('program:'+row.id,file('programs'),'pakai')}
-  for(const row of skills){put('skill:'+row.id,'skill',row.name,{text:row.description});g.link('alur:skill','skill:'+row.id,'pakai')}
+  const details=new Map(await Promise.all(skills.map(async row=>[row.id,await skillParts(row)])))
+  for(const row of skills){
+    const {parts}=details.get(row.id)
+    put('skill:'+row.id,'skill',row.name,{sub:(row.own?'Buatanmu':'Paket bawaan')+(parts.length?' · '+parts.length+' panduan':''),text:row.description,...(parts.length?{rows:parts.slice(0,60).map(name=>({name}))}:{})})
+    g.link('alur:skill','skill:'+row.id,'pakai')
+  }
+  // A skill that sends part of the work to another skill.
+  for(const row of skills)for(const other of skills)if(other!==row&&details.get(row.id).text.includes('`'+other.id+'`'))g.link('skill:'+row.id,'skill:'+other.id,'pakai')
   for(const row of agents){
     put('agent:'+row.id,'model',row.name,{sub:'Agent khusus',text:row.rules});g.link('agent:'+row.id,file('specialists'),'pakai')
     for(const tool of row.tools)g.link('agent:'+row.id,'tool:'+tool,'pakai')
@@ -173,6 +200,10 @@ async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],kn
     put('data:'+row.id,'data',row.title,{sub:row.tables.length+' tabel',text:row.text,rows:row.tables.map(name=>({name}))})
     for(const module of row.uses)g.link(file(module),'data:'+row.id,'simpan')
   }
+  // Last, when every part exists: what an answer is about.
+  const about=new Map(bundled.map(row=>[row.id,row.see||[]]))
+  for(const row of knowledge)for(const to of about.get(row.id)||[])g.link('tahu:'+row.id,to,'pakai')
+  g.link('alur:dasar','grup:tahu','pakai')
   return finish(g,{functions:[...files.values()].reduce((n,row)=>n+row.fns.length,0)})
 }
 const MAX=400

@@ -46,6 +46,7 @@ const sums=[
 ]
 // Work that needs something read or changed on this laptop or on the web. A direct answer would be a guess.
 const needs=[
+  [/\b(?:beda|bedanya|perbedaan|bandingkan|bandingin)\b[^\n]*\.(?:csv|xlsx)\b[^\n]*\.(?:csv|xlsx)\b/i,['data.banding']],
   [/\b(?:git|commit|push|diff|branch|origin)\b|\b(?:udah|sudah|habis|abis|baru) (?:aku |saya |gue )?(?:di)?ubah\b/i,['git.status','git.log','git.changes','git.show','git.commit','git.push']],
   [/\bport\b(?: lokal)?[^\n]*(?:\d{2,5}|\b(?:pakai|dipakai|dipake|kepakai|kepake|jalan|terbuka|bentrok|berapa)\b)|\bserver lokal\b|\b(?:server|service)\b[^\n]*\blocalhost\b/i,['port.list']],
   [/\btodo\b|\b(?:kerjaan|pekerjaan|tugas)(?:ku|nya)?\b[^\n]*\b(?:proyek|project)\b|\b(?:catat|tambah(?:in|kan)?|masuk(?:in|kan)) (?:ke )?(?:daftar )?tugas\b|\btugas (?:nomor )?\d+ (?:selesai|beres|kelar|udah)\b/i,['todo.list','todo.add','todo.done']],
@@ -64,6 +65,8 @@ const needs=[
   [/\b(?:publikasi\w*|publish|tayang(?:kan|in)|terbit(?:kan|in)|deploy|link publi[ck]|url publi[ck]|depup)\b/i,['situs.terbitkan','situs.daftar','situs.hapus']],
   // “deep research: …” / “riset mendalam: …” is the Deep Research Council's own trigger: sources first, then claims.
   [/^\s*(?:deep research|riset mendalam)\s*:|\b(?:deep research|riset mendalam|riset lengkap)\b/i,['council.run','web.search','web.fetch','council.source','council.claim','council.audit','note.save']],
+  [/\b(?:cari\w*|cek\w*|lihat|browsing|telusuri)\b[^\n]{0,60}\b(?:di|lewat|dari) (?:internet|google|web)\b|\b(?:googling|browsing)\b/i,['web.search','web.fetch']],
+  [/\bhosting\b[^\n]*\b(?:project|proyek|web(?:site)?|situs) ?(?:ini|ku)\b|\b(?:project|proyek|web(?:site)?|situs) ?(?:ini|ku)\b[^\n]*\bhosting\b/i,['situs.terbitkan','situs.daftar']],
   [/https:\/\/\S/i,['web.fetch','site.check','web.search']],
   [/\b(?:readme|changelog|requirements|gradle|package json)\b/i,['file.read','file.find']],
   [/\b(?:dependensi|dependency|dependencies|library|librari|pustaka|package|paket(?= npm| yang))\b[^\n]*\b(?:pake|pakai|dipakai|dipake|kepake|usang|versi|terpasang|proyek|project)\b|\b(?:pake|pakai|dipakai|dipake|usang|versi)\b[^\n]*\b(?:dependensi|dependency|library|package)\b/i,['file.read','project.scripts']],
@@ -132,7 +135,7 @@ const known=new Map([...[...catalog,...reminders,...scheduled,...publishing].map
 const limit=12
 const general=['project.scripts','script.run','shell.run','file.edit','file.write','git.status']
 function choose(text,{agent,off=[]}){
-  const matched=[...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
+  const matched=[...wipe.test(text)?[[0,['file.find','shell.run','file.list']]]:[],...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
   const own=laptopTools(text)
   const expert=specialist(text)?.tools||[]
@@ -157,7 +160,10 @@ const hints=[
   [/\b(?:kita|dulu|kemarin|waktu itu|pernah)\b[^\n]*\b(?:putus(?:kan|in)|diputus(?:kan|in)|sepakat\w*|keputusan|catat\w*)\b|\b(?:keputusan|catatan)(?: proyek)? (?:apa|soal|tentang)\b/i,'note.find'],
   [/\b(?:ringkas|rekap|rata-rata|median|total)\w*\b[^\n]*\.(?:csv|xlsx)\b/i,'data.ringkas'],
 ]
+const wipe=/^(?![^\n]*\b(?:baris|kata|kalimat|bagian|paragraf|judul|fungsi|isi|teks|tulisan|kolom|komentar|import|spasi|variabel|kelas|duplikat)\b)[^\n]*?(?:\b(?:hapus|hapusin|hapuskan|buang|bersihkan|bersihin|delete)\b[^\n]{0,40}\b(?:file|berkas|folder)\b|\b(?:hapus|hapusin|hapuskan|buang|delete)\b[^\n]{0,30}\.\w{2,5}\b)/i
 const hint=(text,offered)=>{
+  // There is no delete tool. A command does it, after the person has seen which files go.
+  if(wipe.test(text)&&offered.some(tool=>tool.id==='shell.run'))return ' Untuk menghapus file: cari dulu dengan file_find, sebutkan nama file yang akan dihapus, lalu panggil shell_run satu kali dengan Remove-Item dan nama file itu saja. Kartu izin meminta persetujuan pengguna. Kalau ditolak, katakan penghapusan dibatalkan dan tidak ada yang dihapus. Jangan bilang tidak bisa menghapus.'
   if(offered.some(tool=>tool.id==='guru.nilai')&&/\b(?:kkm|remedial|siswa|murid)\b/i.test(text))return ''
   const id=hints.find(([rule,id])=>rule.test(text)&&offered.some(tool=>tool.id===id))?.[1]
   return id?' Untuk permintaan ini mulai dengan '+apiName(id)+'.':''
@@ -176,7 +182,7 @@ function trim(messages,max){
   }
 }
 
-async function round({source,provider,key,body,signal,request,idle,onText,meter}){
+async function round({source,provider,key,body,signal,request,idle,onText,meter,effort=''}){
   const stop=new AbortController()
   let timer,text='',finish,usage,raw=false
   const calls=[]
@@ -184,7 +190,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
   alive()
   try{
     const response=await request(source.base+'/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([signal,stop.signal]),
-      headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({...body,...counted(provider)})})
+      headers:{'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},body:JSON.stringify({...body,...counted(provider),...(effort?{reasoning_effort:effort}:{})})})
     if(!response.ok){
       const said=await response.text().catch(()=>'')
       let failed='';try{failed=String(JSON.parse(said)?.error?.failed_generation||'').slice(0,4000)}catch{}
@@ -226,7 +232,7 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter}
 }
 
 // perform(id,args) runs one tool and returns its text. steps is the most tool calls one task may make.
-async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,completion,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep}){
+async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,completion,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep,onRetry=()=>{},effort=''}){
   // The computer agent brings its own tools and rules. There the same step can be needed more than once.
   const offered=given||choose(asked,{agent,off})
   const catalogueOnly=!given&&offered.length===1&&offered[0].id==='skill.daftar'&&!/\b(?:jelaskan|fungsi|bandingkan|rekomendasi|lalu|dan|urutkan|untuk|cocok|mana)\b/i.test(asked)
@@ -235,7 +241,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
   const messages=[{role:'system',content:system||rules(agent)+(expert?' '+expert.rules:'')+hint(asked,offered)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
-  let count=0,all='',told=false,closing=false
+  let count=0,all='',told=false,closing=false,nudged=false
   const local=provider==='local'
   if(local&&!given)steps=Math.min(steps,8)
   const answer=part=>{if(!catalogueOnly){all+=part;onText(part)}}
@@ -249,14 +255,15 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     if(local&&last&&!told&&!closing){closing=true;messages.push({role:'user',content:'Jawab sekarang hanya dengan hasil tool di atas. Kalau hasilnya kosong atau kurang, katakan apa adanya.'})}
     let reply
     try{
-      reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,...(local&&last?{}:{tools,tool_choice:last?'none':'auto'}),stream:true}})
+      reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,effort,onText:answer,body:{model,messages,...(local&&last?{}:{tools,tool_choice:last?'none':'auto'}),stream:true}})
     }catch(error){
       const detail=error.message
       // A per-minute limit passes by itself. A spent daily quota is reported to the person.
-      if(!error.text&&error.status===429&&error.wait>0&&error.wait<=65&&retries++<4){await wait(error.wait*1000+300,undefined,{signal});continue}
-      if(!error.text&&error.status===413&&retries++<2){max=Math.floor(Math.min(max,size(messages))/2);continue}
+      if(!error.text&&error.status===429&&error.wait>0&&error.wait<=65&&retries++<4){onRetry({kind:'rate',wait:error.wait*1000+300});await wait(error.wait*1000+300,undefined,{signal});continue}
+      if(!error.text&&error.status===413&&retries++<2){onRetry({kind:'size'});max=Math.floor(Math.min(max,size(messages))/2);continue}
       // The model wrote a tool call the provider could not read.
       if(/tool_use_failed|failed_generation|tool call validation/i.test(detail)&&retries++<3){
+        onRetry({kind:'tool-call'})
         // A tool name the model made up, such as computer_pengaturan for komputer_pengaturan: when exactly one offered
         // tool ends the same way, the call the provider refused is taken as a call to that tool.
         const wrong=/attempted to call tool '([\w.-]{1,80})'/.exec(detail)?.[1]
@@ -286,10 +293,12 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     // Present the actual inventory, not a second model completion that can invent names or counts.
     if(catalogueOnly&&!reply.calls.length)throw Error('Daftar skill belum terbaca. Coba perintah “daftar skill”.')
     if(!reply.calls.length||last){
+      // After tool results some models end with nothing to say. One reminder to answer from those results, then give up.
+      if(!reply.text.trim()&&count>0&&!nudged&&!last){nudged=true;onRetry({kind:'empty'});messages.push({role:'user',content:'Jawab sekarang untuk pengguna berdasarkan hasil tool di atas.'});continue}
       if(!reply.text.trim())throw Object.assign(Error('Model berhenti tanpa jawaban setelah '+count+' langkah.'),{text:all,count})
       if(reply.finish==='length'&&turn<25&&!meter?.over){
         messages.push({role:'assistant',content:reply.text},{role:'user',content:'Lanjutkan tepat dari kata terakhir. Jangan mengulang dan jangan memberi pengantar.'})
-        const rest=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,onText:answer,body:{model,messages,tools,tool_choice:'none',stream:true}}).catch(error=>{throw Object.assign(error,{text:all,count})})
+        const rest=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,effort,onText:answer,body:{model,messages,tools,tool_choice:'none',stream:true}}).catch(error=>{throw Object.assign(error,{text:all,count})})
         return {text:reply.text+rest.text,count}
       }
       return {text:reply.text,count}

@@ -2,6 +2,279 @@
 export type BaseEntry={id:string,title:string,keys:string[],answer:string}
 export const base:BaseEntry[]=[
  {
+  "id": "hai-cik-gagal",
+  "title": "Hai Cik tidak merespons",
+  "keys": [
+   "kenapa|kok",
+   "hai cik|panggilan suara",
+   "ga|gak|nggak|tidak|gagal|mati|susah"
+  ],
+  "answer": "Cek **Pengaturan → Komputer → Suara**. Model suara harus sudah diunduh, **Panggil dengan “Hai Cik”** menyala, dan mikrofon terbaca Windows. Ucapkan seperti “hey chick”. Kalau tertulis pendengar berhenti, matikan lalu nyalakan lagi."
+ },
+ {
+  "id": "hp-tidak-terbaca",
+  "title": "HP tidak terbaca",
+  "keys": [
+   "kenapa|kok|gimana",
+   "hp|android|ponsel",
+   "kedetect|kebaca|terbaca|terdeteksi|muncul|nyambung|konek|tersambung|dikenali|kedeteksi",
+   "ga|gak|nggak|tidak|gagal|belum"
+  ],
+  "answer": "Buka kunci HP, colok ulang kabel data, lalu terima permintaan **izinkan debugging USB** di layarnya. Pastikan **USB debugging** masih menyala. Untuk tanpa kabel, HP dan laptop harus di Wi-Fi yang sama, dan alamat pairing diambil dari **Wireless debugging**. Statusnya terlihat di **Pengaturan → Akun & model** **→ HP**."
+ },
+ {
+  "id": "wa-baca",
+  "title": "Membaca chat WhatsApp",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "baca|lihat|cek|bacain",
+   "whatsapp|wa",
+   "chat|pesan"
+  ],
+  "answer": "Tulis **siapa yang chat aku di WA**. Kalau HP Android tersambung, aku membacanya dari HP. Kalau tidak, dari WhatsApp di laptop. Chat pribadi hanya dibuka setelah kamu mengizinkannya di kartu."
+ },
+ {
+  "id": "wa-kirim",
+  "title": "Mengirim pesan WhatsApp",
+  "keys": [
+   "cara|gimana|bagaimana|bisa|kenapa",
+   "kirim|balas|ngirim",
+   "whatsapp|wa",
+   "otomatis|cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Sebutkan aplikasinya, orangnya, dan isinya, misalnya **pakai HP: kirim WA ke Budi, aku telat 10 menit**. Sebelum pesan terkirim, kartu izin menunjukkan isinya supaya kamu bisa membatalkan. Kirim otomatis tanpa persetujuan sengaja tidak ada."
+ },
+ {
+  "id": "pengingat-atur",
+  "title": "Melihat dan menghapus pengingat",
+  "keys": [
+   "cara|gimana|bagaimana|dimana|di mana|kenapa",
+   "pengingat|reminder|alarm",
+   "batal|batalin|batalkan|hapus|matiin|matikan|aktif|lihat|daftar|ubah|ganti"
+  ],
+  "answer": "Ketik **daftar pengingat** untuk melihat yang aktif, lalu **hapus pengingat 1** sesuai nomornya. Untuk mengganti jam, hapus yang lama lalu buat yang baru."
+ },
+ {
+  "id": "hapus-tanpa-izin",
+  "title": "Aksi yang selalu ditanyakan",
+  "keys": [
+   "bisa|apa|apakah",
+   "hapus|kirim|bayar|menghapus",
+   "tanpa izin|tanpa ijin|tanpa tanya|tanpa nanya|sendiri|diam-diam"
+  ],
+  "answer": "Tidak. Menghapus, mengirim, mengunggah, membayar, dan menerbitkan selalu menunggu persetujuanmu, termasuk di mode **Akses penuh**. Kartu izin menutup sendiri sebagai penolakan kalau tidak dijawab dalam 90 detik."
+ },
+ {
+  "id": "kata-sandi",
+  "title": "Kata sandi",
+  "keys": [
+   "password|sandi|kata sandi|otp",
+   "simpan|nyimpen|menyimpan|disimpan|lihat|tahu|tau|kirim|aman",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|aku|passwordku"
+  ],
+  "answer": "Jangan tulis kata sandi atau kode OTP di chat. Aku menolak menyimpannya di ingatan, dan teks yang mirip kunci disamarkan. Untuk masuk ke suatu akun, pakai **Mulai sesi privat** di menu akun, lalu isi sendiri di halamannya."
+ },
+ {
+  "id": "api-key-simpan",
+  "title": "Tempat API key",
+  "keys": [
+   "api key|kunci api|apikey",
+   "disimpan|simpan|dimana|di mana|aman"
+  ],
+  "answer": "API key disimpan terenkripsi dengan perlindungan Windows di laptop ini, bukan di akun cloud. Karena itu, di laptop lain kamu perlu memasukkannya lagi. Ganti atau hapus di **Pengaturan → Akun & model**."
+ },
+ {
+  "id": "beda-model",
+  "title": "Kenapa jawaban tiap model berbeda",
+  "keys": [
+   "kenapa|kok|mengapa",
+   "jawaban|jawabannya|hasilnya",
+   "beda|berubah|berbeda",
+   "model|cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Cik Hermes memakai model yang sedang tersambung dan masih punya kuota, jadi tugas yang sama bisa dijawab model berbeda. Nama modelnya terlihat di jawaban. Supaya tetap, pilih satu model tertentu di bawah kotak chat."
+ },
+ {
+  "id": "model-coding",
+  "title": "Model untuk coding",
+  "keys": [
+   "model",
+   "mana|apa|pilih",
+   "coding|ngoding|koding|program|programming|tugas berat"
+  ],
+  "answer": "Pilih **cik-pro-v1**. Untuk tugas berat, urutannya mulai dari Codex, Claude, lalu Copilot, sesuai yang kamu sambungkan. Untuk pertanyaan singkat, **cik-flash-v1** lebih cepat."
+ },
+ {
+  "id": "ganti-model",
+  "title": "Mengganti model",
+  "keys": [
+   "cara|gimana|bagaimana|dimana|di mana",
+   "ganti|pilih|ubah|pindah|mindahin|pindahin",
+   "model"
+  ],
+  "answer": "Klik nama model di bawah kotak chat, lalu pilih **cik-flash-v1**, **cik-pro-v1**, **cik-base-v1**, atau model tertentu. Model baru muncul setelah akunnya disambungkan di **Pengaturan → Akun & model**."
+ },
+ {
+  "id": "chatgpt-plus",
+  "title": "Memakai akun ChatGPT",
+  "keys": [
+   "cara|gimana|bagaimana",
+   "chatgpt plus|chatgpt pro|langganan chatgpt|akun chatgpt|chatgpt",
+   "pakai|pake|login|masuk|sambung|sambungin|nyambungin|hubungkan|cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Buka **Pengaturan → Akun & model**, hubungkan **Codex**, lalu masuk dengan akun ChatGPT-mu. API key tidak perlu. Pemakaiannya mengikuti jatah paket ChatGPT kamu, dan akun ini juga yang dipakai untuk membuat gambar."
+ },
+ {
+  "id": "groq-limit",
+  "title": "Groq sering limit",
+  "keys": [
+   "groq|gemini",
+   "limit|habis|penuh|batas|kuota",
+   "kenapa|kok|terus|gimana"
+  ],
+  "answer": "Paket gratis punya batas per menit dan per hari yang ditentukan penyedianya. Kalau kena, Cik Hermes pindah ke model lain yang tersambung. Sambungkan minimal dua penyedia, atau unduh **Otak lokal** sebagai cadangan."
+ },
+ {
+  "id": "otak-lokal-ram",
+  "title": "RAM untuk otak lokal",
+  "keys": [
+   "berapa|butuh|perlu|minimal|spek",
+   "ram|memori|ukuran|besar",
+   "otak lokal|model lokal|otak ringan"
+  ],
+  "answer": "Versi utama berukuran sekitar 2,8 GB dan butuh kira-kira 4 GB RAM kosong. Versi ringan sekitar 1,3 GB dan cukup dengan 2 GB. Kalau keduanya ada, versi ringan dipakai otomatis saat RAM tipis, misalnya waktu main game."
+ },
+ {
+  "id": "cik-base",
+  "title": "cik-base-v1",
+  "keys": [
+   "cik",
+   "base|base-v1"
+  ],
+  "answer": "**cik-base-v1** hanya memakai otak lokal di laptop ini, jadi permintaanmu tidak dikirim ke penyedia model. Jawabannya lebih sederhana, tidak bisa membuat gambar, dan otak lokal harus sudah diunduh."
+ },
+ {
+  "id": "commit-git",
+  "title": "Memakai Git lewat chat",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "commit|push|git",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|lewat chat|dari chat"
+  ],
+  "answer": "Ketik **lihat diff** untuk melihat perubahan, lalu **commit perubahan: pesan commit**. Untuk mengirimnya, ketik **push branch ini**. Commit dan push selalu menunjukkan isinya dan menunggu persetujuanmu."
+ },
+ {
+  "id": "copot",
+  "title": "Menghapus aplikasi",
+  "keys": [
+   "cara|gimana|bagaimana",
+   "uninstall|copot|menghapus aplikasi|hapus aplikasi|hapus cik hermes",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Di Windows, buka **Settings → Apps → Installed apps**, cari **Cik Hermes**, lalu pilih **Uninstall**. Data di laptop tidak ikut terhapus otomatis. Kalau kamu juga ingin menghapus data cloud, lakukan dulu di **Pengaturan → Akun & model** **→ Data proyek**."
+ },
+ {
+  "id": "mode-lanjutan",
+  "title": "Mode lanjutan",
+  "keys": [
+   "mode|tampilan|menu",
+   "mode lanjutan|tampilan sederhana|menu terminal|menu editor|menu mcp|menu skills"
+  ],
+  "answer": "Nyalakan dulu **Mode lanjutan** di baris tab atas **Pengaturan**. Mode ini menampilkan Editor kode, Terminal, Skills, Server MCP, dan Training. Klik **Tampilan sederhana** di tempat yang sama untuk menyembunyikannya lagi."
+ },
+ {
+  "id": "kirim-foto",
+  "title": "Mengirim gambar ke chat",
+  "keys": [
+   "cara|gimana|bagaimana|format|bisa",
+   "lampir|kirim|upload|unggah|baca",
+   "foto|gambar|png|jpg|screenshot",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|ke sini|cara lampirin|format gambar|cara lampirkan"
+  ],
+  "answer": "Tulisan di gambar bisa kubaca kalau gambarnya ada di folder proyek: tulis **baca teks di gambar struk.png**. Formatnya PNG, JPG, BMP, GIF, atau TIF sampai 15 MB. Tombol lampiran di kotak chat hanya menerima potongan PNG kecil, 10 sampai 192 piksel, untuk mencari ikon di layar."
+ },
+ {
+  "id": "cari-proyek",
+  "title": "Mencari di dalam proyek",
+  "keys": [
+   "cara|gimana|bagaimana",
+   "cari|nyari|mencari",
+   "di dalam proyek|di proyek|di kode|isi file|di semua file"
+  ],
+  "answer": "Tulis **cari teks \"TODO\" di src** untuk mencari isi file, atau **cari file *.json** untuk mencari nama. Folder rahasia dan folder yang tertutup tidak ikut dibaca, dan aku akan menyebutkannya."
+ },
+ {
+  "id": "jadwal-gagal",
+  "title": "Tugas terjadwal tidak jalan",
+  "keys": [
+   "kenapa|kok",
+   "tugas terjadwal|jadwal|jadwalnya",
+   "ga|gak|nggak|tidak|gagal|terlewat"
+  ],
+  "answer": "Tugas terjadwal hanya jalan saat laptop menyala dan Cik Hermes terbuka, termasuk di tray. Kalau terlewat, riwayatnya tertulis **Terlewat** di **Pengaturan → Tugas terjadwal**. Nyalakan **Mulai saat Windows masuk** dan **Tutup ke system tray** supaya tidak terlewat."
+ },
+ {
+  "id": "kuota-token",
+  "title": "Melihat pemakaian token",
+  "keys": [
+   "cara|gimana|bagaimana|dimana|di mana",
+   "lihat|cek",
+   "kuota|token|pemakaian"
+  ],
+  "answer": "Buka **Pengaturan → Akun & model**, lalu lihat **Pemakaian token hari ini**. Angka itu dihitung di laptop ini. Sisa kuota pasti di penyedia model tetap dilihat di akun penyedianya."
+ },
+ {
+  "id": "ekspor-jawaban",
+  "title": "Menyimpan jawaban jadi file",
+  "keys": [
+   "cara|gimana|bagaimana|hasil|jawabanmu",
+   "ekspor|export|simpan|nyimpen|download|unduh|jadiin|jadikan|dijadiin",
+   "jawaban|jawabannya|jawabanmu|hasilnya",
+   "word|pdf|excel|ppt|file|docx|jawaban"
+  ],
+  "answer": "Klik ikon **Simpan jawaban** di bawah jawaban, lalu pilih PDF, DOCX, XLSX, atau PPTX. Batasnya 50.000 karakter per jawaban."
+ },
+ {
+  "id": "ingatan-catatan",
+  "title": "Ingatan, catatan, dan skill",
+  "keys": [
+   "beda|bedanya|perbedaan",
+   "ingatan|memori",
+   "catatan|skill|proyek"
+  ],
+  "answer": "**Ingatan** berisi hal tentang kamu dan berlaku di semua proyek. **Catatan proyek** berisi keputusan di satu proyek, simpan dengan **simpan catatan: …**. **Skill** berisi langkah kerja yang dipakai ulang."
+ },
+ {
+  "id": "edit-excel",
+  "title": "Mengolah file Excel",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "edit|ubah|olah|isi|ngolah|rekap",
+   "excel|xlsx|csv",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|lewat chat"
+  ],
+  "answer": "Untuk merangkum, tulis **ringkas data penjualan.csv**. Untuk membandingkan dua tabel, tulis **bandingkan tabel lama.xlsx dengan baru.xlsx**. Untuk mengisi Excel yang sedang terbuka, sebutkan sel dan isinya, lalu aku mengerjakannya di layar setelah kamu izinkan."
+ },
+ {
+  "id": "tanpa-internet",
+  "title": "Memakai tanpa internet",
+  "keys": [
+   "tanpa internet|offline|ga ada internet|internet mati",
+   "bisa|apa|jalan|pakai|cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Pengingat, aksi Windows, hitungan, tool file, dan tanya jawab bawaan tetap jalan. Untuk obrolan bebas, unduh **Otak lokal** dulu di **Pengaturan → Akun & model**. Pencarian web, Google, dan model cloud butuh internet."
+ },
+ {
+  "id": "google-putus",
+  "title": "Google perlu disambungkan lagi",
+  "keys": [
+   "google|gmail|kalender|calendar",
+   "putus|gagal|error|ga konek|gak konek|tidak tersambung|minta login",
+   "kenapa|kok|gimana"
+  ],
+  "answer": "Buka **Pengaturan → Akun & model** **→ Google Calendar dan Gmail**, putuskan, lalu hubungkan lagi. Izin Google bisa berakhir atau dicabut dari akunmu. Isi kalender dan email tidak dikirim ke model."
+ },
+ {
   "id": "suara-mati",
   "title": "Mematikan suara",
   "keys": [
@@ -162,7 +435,7 @@ export const base:BaseEntry[]=[
    "cara|gimana|bagaimana",
    "pengingat|reminder|alarm|timer"
   ],
-  "answer": "Tulis seperti biasa, misalnya **ingetin aku besok jam 7 minum obat**, **alarm jam 5**, atau **timer 10 menit**. Pengingat berbunyi selama Cik Hermes menyala, termasuk saat di tray."
+  "answer": "Tulis seperti biasa, misalnya **ingetin aku besok jam 7 minum obat**, **alarm jam 5**, atau **timer 10 menit**. Bisa juga berulang, seperti **alarm tiap hari jam 5**. Ketik **daftar pengingat** untuk melihatnya dan **hapus pengingat 1** untuk menghapus. Pengingat berbunyi selama Cik Hermes menyala, termasuk saat di tray."
  },
  {
   "id": "bar-cepat",
@@ -177,8 +450,8 @@ export const base:BaseEntry[]=[
   "id": "suara",
   "title": "Perintah suara",
   "keys": [
-   "cara|gimana|bagaimana|bisa",
-   "suara|ngomong|bicara|hai cik"
+   "cara|gimana|bagaimana|bisa|pakai",
+   "perintah suara|hai cik|lewat suara|pakai suara|dikte|dengan suara|mikrofon"
   ],
   "answer": "Klik ikon mikrofon lalu bicara, atau nyalakan **Hai Cik** di **Pengaturan → Komputer**. Suaramu dikenali di laptop ini dan rekamannya tidak dikirim ke server."
  },
@@ -186,9 +459,9 @@ export const base:BaseEntry[]=[
   "id": "privasi",
   "title": "Privasi data",
   "keys": [
-   "data|chat|api key|privasi",
+   "data aku|datamu|chat|api key|privasi|data ku",
    "disimpan|simpan|aman|dikirim|privasi",
-   "mana|apa|apakah|aman|dimana"
+   "mana|apakah|aman|dimana|kemana|ke mana|privasi"
   ],
   "answer": "Isi chat dan API key tetap di laptop ini. Permintaanmu dikirim ke penyedia model yang menjawab. Isi kalender dan email tidak dikirim ke model. Kebijakan lengkap ada di Pengaturan."
  },
@@ -371,7 +644,7 @@ export const base:BaseEntry[]=[
    "pdf|word|excel|dokumen|file apa|lampiran",
    "cara|file apa|format apa|aja|saja"
   ],
-  "answer": "Lampirkan file di kolom chat, lalu tulis yang kamu butuhkan. Yang bisa dibaca: PDF, Word, Excel, PowerPoint, teks, Markdown, CSV, JSON, dan gambar PNG."
+  "answer": "Lampirkan satu file di kolom chat, lalu tulis yang kamu butuhkan. Yang bisa dibaca: PDF, Word, Excel, PowerPoint, teks, Markdown, CSV, TSV, dan JSON, paling besar 8 MB. Yang diambil 18.000 karakter pertama, dan untuk PDF 20 halaman pertama. File yang lebih panjang lebih baik ditaruh di folder proyek, lalu minta aku membacanya per bagian."
  },
  {
   "id": "buat-ppt",
@@ -432,7 +705,7 @@ export const base:BaseEntry[]=[
    "editor kode|edit kode|code editor",
    "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|editor"
   ],
-  "answer": "Klik **Editor kode** di sidebar untuk membuka file proyek yang aktif. Perubahan yang kuusulkan bisa kamu tinjau dulu sebelum diterapkan."
+  "answer": "Nyalakan dulu **Mode lanjutan** di baris tab atas **Pengaturan**. Setelah itu **Editor kode** muncul di sidebar dan membuka file proyek yang aktif. Perubahan yang kuusulkan bisa kamu tinjau dulu sebelum diterapkan."
  },
  {
   "id": "tray",
@@ -451,7 +724,7 @@ export const base:BaseEntry[]=[
    "apa itu|cara|gimana|bagaimana|dimana|di mana",
    "mcp"
   ],
-  "answer": "MCP adalah cara menyambungkan tool dari layanan lain. Pengaturannya ada di **Server MCP** pada sidebar, yang muncul di mode lanjutan. Pasang hanya server yang kamu percaya, karena tool-nya bisa membaca atau mengubah data."
+  "answer": "MCP adalah cara menyambungkan tool dari layanan lain. Nyalakan dulu **Mode lanjutan** di baris tab atas **Pengaturan**. Setelah itu buka **Server MCP** di sidebar. Pasang hanya server yang kamu percaya, karena tool-nya bisa membaca atau mengubah data."
  },
  {
   "id": "pintasan",
@@ -462,5 +735,173 @@ export const base:BaseEntry[]=[
    "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|aja|saja"
   ],
   "answer": "**Ctrl+K** untuk mencari dan menjalankan perintah, **Ctrl+koma** untuk Pengaturan, **Ctrl+`** untuk terminal, dan **Ctrl+F** untuk mencari di Semua chat."
+ },
+ {
+  "id": "balikin-perubahan",
+  "title": "Mengembalikan perubahan file",
+  "keys": [
+   "cara|gimana|bagaimana|dimana|di mana|bisa",
+   "balikin|kembalikan|undo|batalin|batalkan|pulihkan|mengembalikan",
+   "file|perubahan|kode yang|yang kamu ubah"
+  ],
+  "answer": "Kalau proyeknya memakai Git, ketik **lihat diff** untuk melihat perubahannya, lalu minta aku mengembalikan file tertentu. File yang dihapus lewat editor masuk ke Recycle Bin. Tanpa Git tidak ada riwayat versi, jadi commit dulu sebelum tugas besar."
+ },
+ {
+  "id": "claude-gemini",
+  "title": "Memakai Claude atau Gemini",
+  "keys": [
+   "cara|gimana|bagaimana|bisa|pakai|pake",
+   "claude|gemini|deepseek|mistral|grok|openrouter",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|pakai|pake|nyambungin|sambungin|menyambungkan|hubungin"
+  ],
+  "answer": "Bisa. Tempel API key dari akunmu di **Pengaturan → Akun & model**, lalu klik **Simpan**. Setelah itu Cik Hermes bisa memilihnya otomatis, atau kamu memilihnya sendiri di bawah kotak chat."
+ },
+ {
+  "id": "riset-sumber",
+  "title": "Riset dengan sumber",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "riset|cari info|penelitian",
+   "sumber|sumbernya|referensi|valid|akurat|lengkap|mendalam"
+  ],
+  "answer": "Tulis **deep research:** diikuti pertanyaanmu untuk riset yang mencatat sumber dan memeriksa klaim. Untuk jawaban cepat, pakai **cari di web** lalu topiknya. Tetap buka sumbernya sendiri untuk keputusan penting."
+ },
+ {
+  "id": "cek-website",
+  "title": "Memeriksa website",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "cek|periksa|tes",
+   "website aku|web aku|webku|websiteku|situs|situsku"
+  ],
+  "answer": "Ketik **cek situs** dan alamatnya untuk melihat apakah situs hidup. Untuk tampilannya di HP, tablet, dan laptop, tulis **cek tampilan index.html**. Untuk kunci yang tertinggal di kode, tulis **cek rahasia di proyek**. Ini belum menggantikan audit keamanan penuh."
+ },
+ {
+  "id": "alat-guru",
+  "title": "Alat untuk guru",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "nilai siswa|nilai murid|rekap nilai siswa|rekap nilai murid|analisis soal|butir soal|bagi kelompok|soal ujian"
+  ],
+  "answer": "Coba **rekap nilai nilai-kelas.csv kkm 75**, **analisis soal jawaban.csv kunci ABCDA**, atau **bagi 2 kelompok: Ani, Budi, Cici, Dedi**. File nilainya dibaca di laptop ini."
+ },
+ {
+  "id": "alat-usaha",
+  "title": "Hitungan untuk usaha",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "cicilan|harga jual|margin|terbilang|kwitansi",
+   "lewat|pakai|cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Coba **hitung harga jual modal 10.000 margin 20%**, **hitung cicilan 100 juta bunga 12% 24 bulan**, atau **terbilang 1.250.000**. Angkanya dihitung aplikasi, bukan ditebak model."
+ },
+ {
+  "id": "putar-musik",
+  "title": "Mengatur musik",
+  "keys": [
+   "cara|gimana|bagaimana",
+   "musik|lagu|spotify",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|lewat|putar|puter"
+  ],
+  "answer": "Buka pemutarnya dulu, misalnya **buka Spotify**. Setelah itu tulis **putar musik**, **pause musik**, atau **lagu berikutnya**. Perintah ini bekerja pada pemutar yang sedang aktif di Windows."
+ },
+ {
+  "id": "apa-itu-cik",
+  "title": "Tentang Cik Hermes",
+  "keys": [
+   "apa itu|itu apa|itu aplikasi apa",
+   "cik hermes|cik|kamu itu"
+  ],
+  "answer": "Cik Hermes adalah asisten AI untuk laptop Windows. Aku bisa ngobrol, mengerjakan file dan kode, mengatur aplikasi, mengingatkan, mencari di web, dan mengendalikan HP Android. Modelnya berasal dari akun yang kamu sambungkan atau dari otak lokal."
+ },
+ {
+  "id": "biaya",
+  "title": "Biaya pemakaian",
+  "keys": [
+   "gratis|bayar|biaya|berbayar",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|aplikasinya",
+   "apa|apakah|berapa|ga|gak|nggak|harus"
+  ],
+  "answer": "Obrolan biasa tidak dibatasi aplikasi ini. Biaya dan jatah mengikuti model yang kamu sambungkan: ada yang gratis dengan batas, ada yang memakai langgananmu. **Otak lokal** tidak memakai kuota sama sekali."
+ },
+ {
+  "id": "sistem-operasi",
+  "title": "Perangkat yang didukung",
+  "keys": [
+   "mac|macos|macbook|linux|ubuntu|chromebook",
+   "jalan|bisa|install|pasang|pakai|support|ada"
+  ],
+  "answer": "Cik Hermes saat ini hanya untuk Windows. HP Android bisa dikendalikan dari laptop, tetapi belum ada versi Mac atau Linux."
+ },
+ {
+  "id": "daftar-tool",
+  "title": "Melihat dan membatasi tool",
+  "keys": [
+   "cara|gimana|bagaimana|dimana|di mana|lihat|daftar",
+   "tool|tools|alat",
+   "lihat|apa aja|apa saja|daftar|matiin|matikan|nonaktifkan"
+  ],
+  "answer": "Ketik **daftar tool** untuk semua tool dan contoh perintahnya. Belum ada tombol untuk mematikan satu tool. Supaya aku hanya membaca, pilih mode **Rencana** di kolom chat."
+ },
+ {
+  "id": "ajari",
+  "title": "Mengajari perintah sendiri",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "ajari|ajarin|ngajarin|mengajari|latih",
+   "perintah|cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Tulis **ajari: cek toko → buka file stok.csv lalu ringkas**. Bagian kiri adalah perintah singkatmu, bagian kanan yang harus kukerjakan. Berlaku di proyek ini. Untuk langkah kerja yang lebih panjang, simpan sebagai skill."
+ },
+ {
+  "id": "antrean",
+  "title": "Mengirim pesan saat sibuk",
+  "keys": [
+   "bisa|gimana|kalau|kalo",
+   "kirim|nambah|tambah|chat|nulis",
+   "lagi kerja|masih kerja|masih jalan|belum selesai|lagi sibuk|sedang bekerja"
+  ],
+  "answer": "Kirim saja seperti biasa. Pesanmu masuk antrean dan dikerjakan setelah tugas sekarang selesai. Selama masih mengantre, kamu bisa menekan **Batalkan**."
+ },
+ {
+  "id": "kontrol-aplikasi",
+  "title": "Mengendalikan aplikasi laptop",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "kendali|mengendali|kontrol|mengontrol|ngontrol",
+   "laptop|komputer|aplikasi|windows",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini|cara"
+  ],
+  "answer": "Sebutkan aplikasi dan hasil yang kamu mau, misalnya **di Notepad ketik daftar belanja**. Aku meminta izin sebelum memakai aplikasi. Tekan **Ambil alih** kapan saja untuk menghentikannya. Halaman masuk dan kata sandi tidak kusentuh."
+ },
+ {
+  "id": "jawaban-salah",
+  "title": "Kalau jawabannya salah",
+  "keys": [
+   "jawabanmu|jawaban kamu|jawabannya|kamu",
+   "salah|ngaco|ngawur|ngarang|halu|tidak akurat",
+   "gimana|kenapa|kok|sering|harus"
+  ],
+  "answer": "Tulis bagian yang salah dan jawaban yang kamu maksud, supaya kuperbaiki di chat itu. Untuk fakta yang bisa berubah, minta **cari di web** dan cek sumbernya. Untuk tugas berat, coba **cik-pro-v1**. Hal yang harus selalu diikuti bisa disimpan sebagai catatan proyek atau skill."
+ },
+ {
+  "id": "hapus-akun",
+  "title": "Menghapus akun",
+  "keys": [
+   "cara|gimana|bagaimana|bisa",
+   "hapus akun|menghapus akun|tutup akun|delete akun|hapus akunku",
+   "cik hermes|cikhermes|kamu|aplikasi ini|app ini|di sini|disini"
+  ],
+  "answer": "Belum ada tombol hapus akun di aplikasi ini. Yang bisa kamu lakukan sekarang: hapus isinya lewat **Pengaturan → Akun & model → Data proyek → Hapus data cloud**, lalu pilih **Keluar dari akun** di menu akun kiri bawah."
+ },
+ {
+  "id": "chat-disimpan",
+  "title": "Berapa lama chat disimpan",
+  "keys": [
+   "berapa|apa|apakah|cara",
+   "chat lama|chatku|chat yang disimpan|riwayat chat",
+   "hilang|terhapus|kehapus|berapa lama|berapa banyak"
+  ],
+  "answer": "Chat disimpan di laptop ini sampai kamu menghapusnya, paling banyak 1.000 chat terbaru. Chat yang dihapus tidak bisa dikembalikan. Untuk menyimpan jawaban penting, klik ikon **Simpan jawaban** di bawahnya."
  }
 ]

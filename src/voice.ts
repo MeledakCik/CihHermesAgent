@@ -21,11 +21,15 @@ function engine() {
   return worker
 }
 
+let model: 'whisper-base' | 'whisper-small' = 'whisper-base'
+// Follows the voice state: the more accurate model is used once it is downloaded.
+export function setVoiceModel(next?: 'whisper-base' | 'whisper-small') { model = next === 'whisper-small' ? 'whisper-small' : 'whisper-base' }
+
 function ask(audio?: Float32Array) {
   const id = crypto.randomUUID()
   return new Promise<string>((resolve, reject) => {
     waiting.set(id, { resolve, reject })
-    engine().postMessage({ id, audio, warm: !audio }, audio ? [audio.buffer] : [])
+    engine().postMessage({ id, audio, warm: !audio, model }, audio ? [audio.buffer] : [])
   })
 }
 

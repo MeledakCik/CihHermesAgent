@@ -1524,6 +1524,10 @@ function startChat(event, request, {internal=false}={}) {
     await checkpoint('started','task_received')
     const account=trainingAuth
     const learning=trainingSession(workspace,account.owner)
+    // An answer that is ready never fails because learning from it did.
+    const learnTools=async(worked,failed)=>{try{
+      if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled&&await learning.helps())await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed})
+    }catch{/* optional */}}
     trace=activityLog({workspace,secrets:extractCredentialValues(request.prompt),emit:data=>{
       if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{type:'trace',id:requestId,data})
     }})
@@ -2594,12 +2598,12 @@ function startChat(event, request, {internal=false}={}) {
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
             const use=(id,args)=>run(id,args).then(text=>{worked.push(id);return text},error=>{if(!controller.signal.aborted)failed.push(id);throw error})
-            const learned=await sharedLearning.hint(request.prompt)
+            const learned=await sharedLearning.hint(request.prompt).catch(()=>[])
             const expert=specialist(request.prompt)
             if(expert)send('activity',expert.name,'agent')
             // Same thinking effort as a plain answer in this mode: gpt-oss otherwise thinks at medium on every tool step.
             laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,learned,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
-            if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled&&await learning.helps().catch(()=>false))await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed}).catch(()=>{})
+            await learnTools(worked,failed)
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
             laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text

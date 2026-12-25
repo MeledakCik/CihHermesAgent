@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowLeft,Expand,Loader2,Map as MapIcon,Maximize,Minus,Pause,Play,Plus,RefreshCw,Route,Search,Tornado,TreeDeciduous,TreePalm,X} from 'lucide-react'
+import {ArrowLeft,CircleDashed,Expand,Hourglass,Loader2,Map as MapIcon,Maximize,Minus,Pause,Play,Plus,RefreshCw,Route,Search,Sun,Tornado,TreeDeciduous,TreePalm,X} from 'lucide-react'
 import {BrainFlat,type Drawing} from './BrainFlat'
 import {BrainSpace} from './BrainSpace'
 import {palette} from './brain-gl'
-import {hasStages,type Shape} from './brain-shapes'
+import {hasStages,ringRadius,type Shape} from './brain-shapes'
+import {orbitClock} from './brain-light'
 import './brain.css'
 
 const light=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2']
@@ -11,10 +12,20 @@ const dark=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef
 const isLight=()=>document.documentElement.dataset.theme==='light'
 const relation=(kind:BrainLink['kind'],out:boolean)=>kind==='alur'?(out?'Langkah berikutnya':'Langkah sebelumnya'):kind==='simpan'?(out?'Menyimpan di':'Diisi oleh'):
   kind==='isi'?(out?'Berisi':'Bagian dari'):out?'Memakai':'Dipakai oleh'
-const views=[['pusaran','Pusaran',Tornado,'Setiap kelompok jadi satu lengan pusaran. Makin dalam, makin banyak hubungannya.'],['kepulauan','Kepulauan',TreePalm,'Setiap kelompok jadi satu pulau, dengan Cik Hermes sebagai mercusuar.'],
+const views=[['hitam','Lubang hitam',CircleDashed,'Cahaya dibelokkan menurut persamaan Schwarzschild. Setiap kelompok mengorbit di lingkarannya sendiri.'],
+  ['putih','Lubang putih',Sun,'Kebalikan lubang hitam: semuanya mengalir keluar.'],
+  ['singularitas','Singularitas',Hourglass,'Bentuk ruang yang melengkung, dari lubang hitam di atas ke lubang putih di bawah.'],
+  ['pusaran','Pusaran',Tornado,'Setiap kelompok jadi satu lengan pusaran. Makin dalam, makin banyak hubungannya.'],['kepulauan','Kepulauan',TreePalm,'Setiap kelompok jadi satu pulau, dengan Cik Hermes sebagai mercusuar.'],
   ['beringin','Beringin',TreeDeciduous,'Alur sistem jadi batang, data jadi akar, dan kelompok lain jadi tajuk.'],['alur','Alur pesan',Route,'Ikuti satu pesan melewati setiap tahap, lengkap dengan bagian yang dipakai.'],
   ['peta','Peta ringan',MapIcon,'Gambar datar tanpa gerak, paling ringan untuk laptop.']] as const
 type ViewName=Shape|'peta'
+// What is worked out and what is only an idea, said on the picture itself.
+const truths:Partial<Record<ViewName,string>>={
+  hitam:'Lengkung cahaya, warna, dan terang cakram dihitung dari rumus relativitas untuk lubang hitam yang tidak berputar.',
+  putih:'Pembelokan cahayanya dihitung. Lubang putih sendiri baru teori, jadi pancarannya tafsiran.',
+  singularitas:'Lengkung ruangnya dihitung (paraboloid Flamm). Aliran yang menembus ke bawah tafsiran.',
+}
+const clockText=new Intl.NumberFormat('id-ID',{maximumFractionDigits:3})
 const saved=(key:string)=>{try{return localStorage.getItem(key)}catch{return null}}
 const keep=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{/* The choice then lasts until the page closes. */}}
 
@@ -27,7 +38,7 @@ export function BrainGraphPage({folder}:{folder:string}){
   const [query,setQuery]=useState('')
   const [hover,setHover]=useState<{id:string;x:number;y:number}>()
   const [theme,setTheme]=useState(isLight)
-  const [view,setView]=useState<ViewName>(()=>views.find(v=>v[0]===saved('brain-view'))?.[0]||'pusaran')
+  const [view,setView]=useState<ViewName>(()=>views.find(v=>v[0]===saved('brain-world'))?.[0]||'hitam')
   const [moving,setMoving]=useState(()=>saved('brain-motion')?saved('brain-motion')==='on':!matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [wide,setWide]=useState(false),[stage,setStage]=useState(''),[note,setNote]=useState('')
   const drawing=useRef<Drawing>(null)
@@ -64,6 +75,7 @@ export function BrainGraphPage({folder}:{folder:string}){
     return graph.nodes.filter(n=>!n.hub&&n.id!=='inti').filter(n=>{const hay=(n.title+' '+(n.path||n.id)+' '+(n.sub||'')+' '+(n.text||'')+' '+(n.rows||[]).map(r=>r.name).join(' ')).toLowerCase();return list.every(w=>hay.includes(w))})
   },[graph,wordKey])
   const node=byId.get(picked)
+  const ringOf=(group:string)=>{const i=graph?.groups.findIndex(g=>g.id===group)??-1;return i<0?0:ringRadius(i)}
   const focus=hover?.id||picked
   const lit=useMemo(()=>focus?new Set([focus,...(near.get(focus)||[]).map(n=>n.id)]):found?new Set(found.map(n=>n.id)):undefined,[focus,near,found])
 
@@ -77,7 +89,7 @@ export function BrainGraphPage({folder}:{folder:string}){
     const n=byId.get(id)
     if(n&&hidden.includes(n.group))setHidden(list=>list.filter(g=>g!==n.group))
   }
-  const choose=(next:ViewName)=>{setView(next);keep('brain-view',next);setHover(undefined);setNote('')}
+  const choose=(next:ViewName)=>{setView(next);keep('brain-world',next);setHover(undefined);setNote('')}
   const setMotion=(on:boolean)=>{setMoving(on);keep('brain-motion',on?'on':'off');setNote('')}
   const onHover=useCallback((id:string,x:number,y:number)=>setHover(old=>id===(old?.id||'')?old:id?{id,x,y}:undefined),[])
   const onSlow=useCallback(()=>{setMoving(false);setNote('Laptop sedang sibuk, jadi geraknya dijeda. Tekan Putar untuk melanjutkan.')},[])
@@ -101,7 +113,9 @@ export function BrainGraphPage({folder}:{folder:string}){
         {graph&&(flat?<BrainFlat ref={drawing} {...{graph,hidden,focus,picked,lit,color,theme,onHover}} onPick={setPicked}/>:
           <BrainSpace ref={drawing} shape={world as Shape} moving={moving} {...{graph,hidden,focus,picked,lit,onHover,onSlow,onLost}} onStage={setStage} onPick={setPicked}/>)}
         {!graph&&<p className="brain-wait" role="status">{error||<><Loader2 size={15} className="sb-spin"/>Membaca isi {scope==='otak'?'Cik Hermes':'proyek'}…</>}</p>}
-        {tip&&hover&&<div className="brain-tip" style={{left:'min('+(hover.x+14)+'px, calc(100% - 250px))',top:hover.y+14}}><b>{tip.title}</b>{tip.sub&&<span>{tip.sub}</span>}</div>}
+        {tip&&hover&&<div className="brain-tip" style={{left:'min('+(hover.x+14)+'px, calc(100% - 250px))',top:hover.y+14}}><b>{tip.title}</b>{tip.sub&&<span>{tip.sub}</span>}
+          {world==='hitam'&&tip.id!=='inti'&&ringOf(tip.group)>0&&<span>Jam di orbit ini berjalan {clockText.format(orbitClock(ringOf(tip.group)))}× jam di tempat jauh</span>}</div>}
+        {!note&&!picked&&!found&&truths[world]&&<p className="brain-truth">{truths[world]}</p>}
         {note&&<p className="brain-note" role="status">{note}</p>}
         {step&&<div className="brain-step"><b>{step.title}</b>{step.text&&<span>{step.text}</span>}</div>}
         <div className="brain-views" role="radiogroup" aria-label="Bentuk graph">{views.filter(v=>v[0]!=='alur'||stages).map(([id,name,Icon,about])=>

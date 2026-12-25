@@ -38,28 +38,35 @@ function rank(notes,text){
   return notes.map(note=>({note,score:similarity(q,vector(note.text))})).filter(r=>r.score>.11)
     .sort((a,b)=>b.score-a.score||b.note.time-a.note.time).map(r=>r.note)
 }
+// What the model sees of the chat so far: the last three exchanges always (a follow-up like “yang kedua” or “cari
+// lagu lain” only makes sense from them), plus up to three older exchanges that match the new request. Short
+// requests are kept whole; long answers are cut, the newest least.
 function context(history,query,max=7600){
   const pairs=[],q=vector(query)
   for(const turn of history.slice(-96)){
     if(turn.role==='user')pairs.push({turns:[turn],order:pairs.length})
     else if(turn.role==='assistant'&&pairs.at(-1)?.turns.length===1)pairs.at(-1).turns.push(turn)
   }
-  const newest=pairs.at(-1)
+  if(!pairs.length)return []
+  const newest=pairs.at(-1),recent=pairs.slice(-3)
   for(const pair of pairs){
     const [goal,reply]=pair.turns
-    pair.score=pair===newest?2:Math.max(similarity(q,vector(goal.text)),reply?.text?similarity(q,vector(reply.text))*.72:0)
+    pair.score=pair===newest?3:recent.includes(pair)?2:Math.max(similarity(q,vector(goal.text)),reply?.text?similarity(q,vector(reply.text))*.72:0)
   }
   const picks=[]
-  let room=max
-  for(const pair of pairs.sort((a,b)=>b.score-a.score||b.order-a.order)){
-    if(room<4||picks.length===4)break
-    if(pair.score<.08&&pair.order<newest.order-1)continue
-    const cap=pair===newest?Math.min(2400,Math.floor(max*.38)):Math.min(900,Math.floor(room/pair.turns.length))
+  let room=max,older=0
+  for(const pair of [...pairs].sort((a,b)=>b.score-a.score||b.order-a.order)){
+    if(room<4||picks.length===6)break
+    const old=!recent.includes(pair)
+    if(old&&(pair.score<.08||older===3))continue
+    const share=pair===newest?Math.min(2400,Math.floor(max*.34)):recent.includes(pair)?Math.min(1100,Math.floor(max*.16)):Math.min(700,Math.floor(max*.1))
     const turns=pair.turns.map(t=>{
+      const cap=t.role==='user'?Math.max(share,Math.min(600,room)):share
       const text=t.text.length<=cap?t.text:t.text.slice(0,cap-1)+'…'
       room-=text.length
       return {...t,text}
     })
+    if(old)older++
     picks.push({turns,order:pair.order})
   }
   return picks.sort((a,b)=>a.order-b.order).flatMap(x=>x.turns)

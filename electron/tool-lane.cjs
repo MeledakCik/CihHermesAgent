@@ -160,10 +160,10 @@ const hints=[
   [/\b(?:kita|dulu|kemarin|waktu itu|pernah)\b[^\n]*\b(?:putus(?:kan|in)|diputus(?:kan|in)|sepakat\w*|keputusan|catat\w*)\b|\b(?:keputusan|catatan)(?: proyek)? (?:apa|soal|tentang)\b/i,'note.find'],
   [/\b(?:ringkas|rekap|rata-rata|median|total)\w*\b[^\n]*\.(?:csv|xlsx)\b/i,'data.ringkas'],
 ]
-const wipe=/^(?![^\n]*\b(?:baris|kata|kalimat|bagian|paragraf|judul|fungsi|isi|teks|tulisan|kolom|komentar|import|spasi|variabel|kelas|duplikat)\b)[^\n]*?(?:\b(?:hapus|hapusin|hapuskan|buang|bersihkan|bersihin|delete)\b[^\n]{0,40}\b(?:file|berkas|folder)\b|\b(?:hapus|hapusin|hapuskan|buang|delete)\b[^\n]{0,30}\.\w{2,5}\b)/i
+const wipe=/^(?![^\n]*\b(?:baris|kata|kalimat|bagian|paragraf|judul|fungsi|isi|teks|tulisan|kolom|komentar|import|spasi|variabel|kelas|duplikat)\b)[^\n]*?(?:\b(?:hapus|hapusin|hapuskan|buang|buangin|bersihkan|bersihin|hilangkan|hilangin|singkirkan|singkirin|musnahkan|kosongkan|kosongin|delete|remove)\b[^\n]{0,40}\b(?:file|berkas|folder)\b|\b(?:hapus|hapusin|hapuskan|buang|buangin|hilangkan|hilangin|singkirkan|singkirin|musnahkan|delete|remove)\b[^\n]{0,30}\.\w{2,5}\b)/i
 const hint=(text,offered)=>{
   // There is no delete tool. A command does it, after the person has seen which files go.
-  if(wipe.test(text)&&offered.some(tool=>tool.id==='shell.run'))return ' Untuk menghapus file: cari dulu dengan file_find, sebutkan nama file yang akan dihapus, lalu panggil shell_run satu kali dengan Remove-Item dan nama file itu saja. Kartu izin meminta persetujuan pengguna. Kalau ditolak, katakan penghapusan dibatalkan dan tidak ada yang dihapus. Jangan bilang tidak bisa menghapus.'
+  if(wipe.test(text)&&offered.some(tool=>tool.id==='shell.run'))return ' Untuk menghapus file: cari dulu dengan file_find, lalu langsung panggil shell_run satu kali dengan Remove-Item dan tulis setiap nama file yang ditemukan, tanpa tanda bintang. Jangan minta persetujuan lewat teks: kartu izin menampilkan perintah itu dan menunggu jawaban pengguna. Kalau ditolak, katakan penghapusan dibatalkan dan tidak ada yang dihapus. Jangan bilang tidak bisa menghapus.'
   if(offered.some(tool=>tool.id==='guru.nilai')&&/\b(?:kkm|remedial|siswa|murid)\b/i.test(text))return ''
   const id=hints.find(([rule,id])=>rule.test(text)&&offered.some(tool=>tool.id===id))?.[1]
   return id?' Untuk permintaan ini mulai dengan '+apiName(id)+'.':''
@@ -346,4 +346,4 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     }
   }
 }
-module.exports={lanes,run,fits,only,isTask,wants,sum,choose,trim,unsupported}
+module.exports={wipes:text=>wipe.test(text),lanes,run,fits,only,isTask,wants,sum,choose,trim,unsupported}

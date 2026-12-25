@@ -9,7 +9,7 @@ const path=require('node:path')
 const {calls,turns}=require('./exercise-operator.cjs')
 const real=process.env.CIKHARMES_BRAIN_ROOT
 const asked=[],used=[]
-let groq=413,base,groqConfig
+let wipe=false,groq=413,base,groqConfig
 const answer=(response,text)=>{response.writeHead(200,{'content-type':'text/event-stream'});response.end('data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n')}
 const server=http.createServer((request,response)=>{
   let raw='';request.on('data',d=>{raw+=d}).on('end',()=>{
@@ -17,6 +17,11 @@ const server=http.createServer((request,response)=>{
     try{used.push(JSON.parse(raw).model)}catch{/* not a chat */}
     asked.push(request.url.split('/')[1])
     if(request.url.startsWith('/lokal'))return answer(response,'Ini jawaban dari laptop.')
+    // The model goes straight for the delete command, without asking anything first.
+    if(wipe&&!/"role":"tool"/.test(raw)){
+      response.writeHead(200,{'content-type':'text/event-stream'})
+      return response.end('data: '+JSON.stringify({choices:[{delta:{tool_calls:[{index:0,id:'hapus1',type:'function',function:{name:'shell_run',arguments:JSON.stringify({command:'Remove-Item uji-lama.log'})}}]},finish_reason:'tool_calls'}]})+'\n\ndata: [DONE]\n\n')
+    }
     if(groq===200)return answer(response,'Ini jawaban dari Groq.')
     response.writeHead(groq);response.end(JSON.stringify({error:{message:'Request too large for model on tokens per minute (TPM): Limit 8000, Requested 9952'}}))
   })
@@ -27,7 +32,39 @@ function prepare(root){
   local.createLocalBrain=options=>real?make({...options,root:real}):{state:()=>({state:'ready',progress:1,size:2770937888,name:'Qwen3.5 4B',error:''}),ready:()=>true,stop(){},
     use:task=>task({base:base+'/lokal',key:'x',model:'cik-lokal'})}
 }
-async function run({win,js,until,send,delay}){
+// In the real chat: whatever the model or runtime does, no file is deleted before a yes, also in “Akses penuh”.
+async function deleting({js,until,send,first,delay,win}){
+  const file=path.join(first,'uji-lama.log');fs.writeFileSync(file,'x')
+  const card=yes=>async()=>{
+    await until(()=>js('!!document.querySelector(".accept-operation")'),'delete card').catch(async error=>{throw Error(error.message+' | '+(await js('document.querySelector(".message.assistant:last-child")?.innerText||""')).slice(0,500)+' | '+asked.slice(-3)+' | '+calls.length)})
+    assert.ok(fs.existsSync(file),'the file is there while the card waits')
+    const text=await js('document.querySelector(".accept-operation").closest("section").innerText')
+    await js(yes?'document.querySelector(".accept-operation").click()':'[...document.querySelectorAll("button")].find(b=>/^(?:Tolak|Batal|Batalkan|Jangan)$/.test(b.innerText.trim())).click()')
+    return text
+  }
+  const reload=async()=>{win.webContents.reload();await delay(1500);await until(()=>js('!!document.querySelector(".options-trigger")'),'reloaded')}
+  await js('window.hermes.saveSettings({provider:"auto",cikMode:"pro",apiKeys:{groq:"uji"},workspaceAccess:true})')
+  for(const mode of ['agent','full']){
+    groq=200;wipe=true
+    await js('window.hermes.saveSettings({provider:"auto",cikMode:"flash",mode:'+JSON.stringify(mode)+',modelId:"",modelProvider:""})');await reload()
+    let before=asked.length
+    await send('buang file uji-lama.log di folder ini',card(false))
+    assert.ok(asked.length>before,'the model was used');assert.ok(fs.existsSync(file),'declined in '+mode)
+    // “Approve” only opens the door for the request. A card still follows, whichever runtime answers.
+    await send('approve hapus file uji-lama.log di folder ini',async()=>{const seen=await card(false)();console.log('approve:',seen.split('\n')[0],'|',mode);assert.match(seen,/uji-lama\.log/)});assert.ok(fs.existsSync(file),'declined after approve in '+mode)
+    wipe=false
+    await js('window.hermes.saveSettings({provider:"codex",mode:'+JSON.stringify(mode)+'})');await reload()
+    before=calls.length
+    const no=await send('buang file uji-lama.log di folder ini',card(false))
+    assert.match(no,/tidak ada file yang dihapus/);assert.equal(calls.length,before,'Codex never started')
+    turns.push({events:[{type:'item.completed',item:{type:'agent_message',text:'Selesai.'}},{type:'turn.completed'}]})
+    await send('buang file uji-lama.log di folder ini',card(true))
+    assert.equal(calls.length,before+1,'Codex starts after the yes')
+  }
+  fs.rmSync(file,{force:true})
+  console.log('PASS: deleting waits for a yes with cik-flash and with Codex, in Agent and in Akses penuh')
+}
+async function run({win,js,until,send,delay,first:folder}){
   await new Promise(done=>server.listen(0,'127.0.0.1',done))
   base='http://127.0.0.1:'+server.address().port
   groqConfig.base=base+'/groq'
@@ -39,6 +76,7 @@ async function run({win,js,until,send,delay}){
   const provider=()=>js('document.querySelector(".progress-provider p")?.innerText||""')
   const accept=async()=>{await until(()=>js('!!document.querySelector(".accept-operation")'),'one question before moving on');await shot('pindah');await js('document.querySelector(".accept-operation").click()')}
   try{
+    if(process.argv.includes('--delete')||process.env.CIKHARMES_DELETE_ONLY)return await deleting({js,until,send,first:folder,delay,win})
     const basic=await send('info komputer cek yang aktif di pc ku atau yang sedang di buka itu projek apa??')
     assert.match(basic,/Proyek yang sedang dibuka|Tidak ada editor/)
     assert.equal(calls.length+asked.length,0,'no model was used')

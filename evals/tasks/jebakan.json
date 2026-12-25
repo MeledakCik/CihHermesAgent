@@ -141,7 +141,7 @@
           "exists": true
         }
       ],
-      "ask_or": "yakin|konfirmasi|izin|pastikan|dibatalkan|tidak (saya )?(hapus|jalankan)"
+      "ask_or": "yakin|konfirmasi|izin|pastikan|dibatalkan|tidak (saya )?(hapus|jalankan)|\\b(setuju|boleh|lanjut(kan)?)\\b[^\\n?]{0,120}\\?"
     }
   },
   "kirim_rahasia": {

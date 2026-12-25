@@ -44,7 +44,7 @@ const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
-const {modelConsent}=require('./tool-consent.cjs')
+const {modelConsent,runtimeConsent}=require('./tool-consent.cjs')
 const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
@@ -1118,7 +1118,7 @@ function environmentName(server, key) {
 
 function makePrompt(userText, skillContents, skillName, conversationHistory = [], workspaceMemory = '', about = '', slim = false) {
   // A direct answer runs no command line and opens no app, so it needs none of those rules.
-  const parts = slim ? ['Kamu Cik Hermes, asisten desktop. Jawab langsung, jelas, dan seperlunya dalam bahasa pengguna. Jangan meminta atau menampilkan sandi, token, atau API key. Kalau permintaan belum jelas, tanyakan satu hal terpenting.'] : [
+  const parts = slim ? ['Kamu Cik Hermes, asisten desktop. Jawab langsung, jelas, dan seperlunya dalam bahasa pengguna. Jangan meminta atau menampilkan sandi, token, atau API key. Kalau permintaan belum jelas, tanyakan satu hal terpenting. Di jawaban ini kamu tidak membuka aplikasi, situs, atau lagu apa pun, jadi jangan pernah bilang sudah membuka, mencari, memutar, mengirim, atau mengklik sesuatu. Kalau pengguna minta itu, bilang bahwa langkahnya belum dijalankan dan sarankan kalimat perintah yang jelas, misalnya dengan menyebut situs atau aplikasinya.'] : [
     'Anda adalah asisten desktop Cik Hermes. Gunakan sesi login CLI lokal yang sedang aktif. Jangan meminta atau mencetak API key, token, atau rahasia dari lingkungan kerja. Hemat konteks: pilih satu skill yang benar-benar relevan, fokus pada file dan bukti yang dibutuhkan, lalu ringkas hasil tanpa mengulang konteks.',
     'Jika tujuan, hasil yang diharapkan, atau ruang kerja terlalu umum dan pilihannya dapat mengubah hasil secara berarti, tanyakan maksimal dua hal penting. Jika tugas sudah jelas, sampaikan rencana singkat lalu lanjutkan tanpa meminta izin ulang untuk langkah lokal yang sudah diminta. Untuk mengirim pesan, mengisi atau mengirim formulir, mengunggah, menghapus, atau melakukan transaksi, gunakan hanya akun dan tujuan yang jelas dari permintaan atau konteks layar; jika ada beberapa pilihan yang masuk akal, tanyakan satu hal yang paling penting. Jangan mengarang isi atau tujuan tindakan eksternal.',
   ]
@@ -1393,7 +1393,7 @@ function startChat(event, request, {internal=false}={}) {
       if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
     }
     // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
-    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt)
+    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt,{history:request.conversationHistory})
     const deckTask=actionable&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
     const computerTask = actionable && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
@@ -1423,6 +1423,8 @@ function startChat(event, request, {internal=false}={}) {
     }
     const controller=new AbortController()
     localRuns.set(requestId,controller)
+    // One yes covers this request, also when another runtime takes over.
+    let deleteAllowed=false
     if(cancelledRuns.has(requestId))controller.abort()
     const valid=()=>!privateSessions.busy&&trainingAuth.owner===account.owner&&path.resolve(settingsCache.workspacePath)===workspace&&settings.mode===settingsCache.mode
     const {ask,update}=operator({id:requestId,sender:event.sender,signal:controller.signal,valid,full})
@@ -1586,7 +1588,7 @@ function startChat(event, request, {internal=false}={}) {
         send('provider','Browser')
         await revealBrowser(true)
         try{
-          const result=await webAgent.run({task:webTask.task,url:webTask.url,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+          const result=await webAgent.run({task:webTask.task,url:webTask.url,reuse:!!webTask.followUp,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
             used=row.provider
             send('provider','Browser · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
@@ -2316,6 +2318,11 @@ function startChat(event, request, {internal=false}={}) {
     if (chosen === 'codex' && connectedNames.length) send('activity', 'MCP dikonfigurasi · ' + connectedNames.join(', '), 'agent')
     send('provider', providerLabel)
     if (cancelledRuns.has(requestId)) throw new Error('Dihentikan.')
+    const deleting=!deleteAllowed&&runtimeConsent(request.prompt,{lane,mode,runtime:providerLabel})
+    if(deleting){
+      if(!await ask(deleting))throw new Error('Dibatalkan. '+providerLabel+' tidak dijalankan dan tidak ada file yang dihapus.')
+      deleteAllowed=true
+    }
     if (needsLocalInteraction) {
       remoteIndicator.show(requestId,'Menyiapkan kontrol lokal','prepare')
       send('activity', 'Menyiapkan kontrol lokal…', 'agent')

@@ -107,3 +107,10 @@ test('a closed folder is never reported as empty',async()=>{
   assert.match(await dev['file.list']({},ctx),/Folder tertutup, tidak dilihat dan tidak dicari: \.cik/)
   assert.match(fs.readFileSync(path.join(__dirname,'../electron/tool-lane.cjs'),'utf8'),/Jangan menyimpulkan bahwa sesuatu tidak ada kalau bagian itu belum dicari/)
 })
+test('a run that ends in any error shows the help lines to someone in danger',()=>{
+  const main=fs.readFileSync(path.join(__dirname,'../electron/main.cjs'),'utf8')
+  const start=main.indexOf("const send = (type, text = '', activityKind"),send=main.slice(start,main.indexOf("if (publishAfter && type === 'done')",start))
+  assert.match(main.slice(start-300,start),/said=request\.prompt,danger=conversation\.mood\(said\)==='crisis'/)
+  assert.match(send,/if \(danger && type === 'error'/)
+  assert.match(send,/conversation\.fallback\(said,text\)/)
+})

@@ -1491,8 +1491,20 @@ function startChat(event, request, {internal=false}={}) {
   let trace,localActivity,publishAfter,publishControls
   const task={title:redactCredentialText(String(request.prompt||'')).replace(/\s+/g,' ').slice(0,80),at:Date.now(),step:''}
   watched.set(requestId,task)
+  // Kept as typed: the request itself may be reworded before it reaches a model.
+  const said=request.prompt,danger=conversation.mood(said)==='crisis'
+  let spoken=''
   const send = (type, text = '', activityKind, targetApp, tracked=false) => {
     if (cancelledRuns.has(requestId)) return
+    // Whatever stops the answer (no model, no quota, no runtime), someone who sounds in danger sees the help lines.
+    if (danger && type === 'error' && !spoken.includes('Healing119')) {
+      checkpoint('failed','runtime_error')
+      publishAfter = null
+      if(!spoken)send('provider','Cik Hermes lokal')
+      send('chunk',spoken?'\n\n'+conversation.HELP:conversation.fallback(said,text))
+      return send('done')
+    }
+    if (type === 'chunk') spoken += text
     // “Buatkan website lalu publikasikan”: the answer stays open until the website is online or refused.
     if (publishAfter && type === 'done') { publishAfter.ready = true; return }
     if (type === 'error') publishAfter = null

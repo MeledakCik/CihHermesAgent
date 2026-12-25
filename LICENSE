@@ -1,0 +1,24 @@
+Hak Cipta (c) 2026 Ival Ramzi Haikal. Hak cipta dilindungi undang-undang.
+Copyright (c) 2026 Ival Ramzi Haikal. All rights reserved.
+
+INDONESIA
+
+1. Kode sumber, desain, teks, dan berkas lain di repositori ini bukan perangkat lunak open source. Tanpa izin tertulis
+   dari pemegang hak cipta, tidak seorang pun boleh menyalin, mengubah, menyebarkan, menjual, atau membuat karya
+   turunan darinya, kecuali sejauh diizinkan oleh hukum atau oleh ketentuan layanan tempat repositori ini dimuat.
+2. Installer resmi boleh diunduh, dipasang, dan dipakai. Installer itu tidak boleh dijual atau disebarkan ulang.
+3. Komponen pihak ketiga tetap tunduk pada lisensinya masing-masing. Ketentuan di atas tidak mengurangi hak yang
+   diberikan lisensi itu. Ini termasuk electron/council (lisensi MIT, lihat electron/council/LICENSE), bahan yang
+   disebut di electron/skill-notices.md, paket di resources/council, dan paket npm.
+4. Perangkat lunak ini disediakan apa adanya, tanpa jaminan apa pun, sejauh diizinkan oleh hukum.
+
+ENGLISH
+
+1. The source code, design, text and other files in this repository are not open source. Without written permission from
+   the copyright holder, nobody may copy, change, distribute, sell or make derivative works of them, except as far as
+   the law or the terms of the service hosting this repository allow.
+2. Official installers may be downloaded, installed and used. They may not be sold or redistributed.
+3. Third-party components stay under their own licences, and nothing above reduces the rights those licences give. This
+   includes electron/council (MIT, see electron/council/LICENSE), the material named in electron/skill-notices.md, the
+   pack in resources/council, and npm packages.
+4. The software is provided as is, without warranty of any kind, as far as the law allows.

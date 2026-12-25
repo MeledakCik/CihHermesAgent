@@ -3082,7 +3082,7 @@ async function terminalAccess(op){
     if(!tuiBridge)throw Error('Aktifkan dulu akses dari terminal.')
     if(!node)throw Error('Pasang Node.js 22 atau lebih baru dulu.')
     const file=app.isPackaged?path.join(process.resourcesPath,'tui','cik.mjs'):path.join(__dirname,'..','tui','dist','cik.mjs')
-    if(!fsSync.existsSync(file))throw Error('Berkas terminal belum ada. Pasang ulang Cik Hermes.')
+    if(!fsSync.existsSync(file))throw Error('Tampilan terminal tidak ikut di versi ini. Chat tetap bisa dipakai di jendela Cik Hermes.')
     const terminal=spawn('powershell.exe',['-NoLogo','-NoExit','-Command','& $env:CIKHERMES_NODE $env:CIKHERMES_TUI'],{
       detached:true,env:{...process.env,CIKHERMES_NODE:node,CIKHERMES_TUI:file},stdio:'ignore',windowsHide:false})
     terminal.on('error',error=>console.error('Could not open the terminal:',error.message))

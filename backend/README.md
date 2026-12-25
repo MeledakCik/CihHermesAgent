@@ -1,5 +1,7 @@
 # Cik Hermes API
 
+> **Status: opsional, dibekukan sampai 1.0.** Server tetap menyala untuk akun, sinkron, dan “Belajar bersama”. Aplikasi bisa dipakai penuh tanpa masuk akun. Sampai 1.0 hanya ada perbaikan keamanan dan kesalahan.
+
 Backend untuk profil pengguna, penggunaan model, dan latihan proyek. Supabase memverifikasi akun dan menjalankan kebijakan akses per pengguna. Aplikasi desktop menjalankan browser, CLI, dan computer use.
 
 Deployment produksi berada di tim Vercel `meledakciks-projects` dengan nama proyek `cikharmes-be`. Desktop Windows mulai versi 0.1.12 memakai URL ini secara default. [Status API produksi](https://cikharmes-be.vercel.app/api/health)

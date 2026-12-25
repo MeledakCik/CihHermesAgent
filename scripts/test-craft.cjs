@@ -147,7 +147,7 @@ test('an older copy of the same skill pack does not hide the newer skills',async
   for(const [name,v] of [['deep-research-domain-council',version],['deep-research-domain-council','99.0.0'],['paket-sendiri','1.0.0']]){await put(name,v);assert.equal(await newestPack(dir,council),dir,name+v)}
   assert.equal(await newestPack('',council),council);assert.equal(await newestPack(path.join(dir,'kosong'),council),path.join(dir,'kosong'))
 })
-test('reworded answers survive an older server copy, an edited one still wins',()=>{
+test('reworded answers survive an older server copy, an edited one still wins',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},()=>{
   const now=mergeKnowledge([]).find(e=>e.id==='pengingat')
   const sql=require('node:fs').readFileSync(path.join(__dirname,'..','backend/supabase/migrations/202612160001_base_knowledge.sql'),'utf8')
   const old=/\('pengingat', '[^']*', '(?:[^']|'')*'::jsonb, '((?:[^']|'')*)'\)/.exec(sql)[1].replaceAll("''","'")

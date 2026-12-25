@@ -7,7 +7,7 @@ const {catalog}=require('../electron/toolkit.cjs')
 const root=path.join(__dirname,'..'),electron=path.join(root,'electron')
 const code=fs.readdirSync(electron).filter(n=>n.endsWith('.cjs')),read=name=>fs.readFileSync(path.join(electron,name),'utf8')
 
-test('every flow stage, store and table in the graph exists in the code',()=>{
+test('every flow stage, store and table in the graph exists in the code',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},()=>{
   for(const [id,,,uses] of flow)for(const name of uses)assert.ok(code.includes(name+'.cjs'),id+' uses '+name)
   for(const [file,,,uses] of stores){
     for(const name of uses)assert.ok(code.includes(name+'.cjs'),file+' uses '+name)

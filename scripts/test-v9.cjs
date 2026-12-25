@@ -22,7 +22,7 @@ function setup(options={}){
     request:async(url,init)=>{calls.push({url,init,data:JSON.parse(init.body)});return options.reply?.()??{ok:true,status:200}}})
   return {reporter,calls,saved:()=>saved,later:ms=>{clock+=ms}}
 }
-test('a report keeps the place of the problem and drops all text, and the server accepts it',async()=>{
+test('a report keeps the place of the problem and drops all text, and the server accepts it',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},async()=>{
   const r=describe('main',failure,about)
   assert.deepEqual(r,{version:'0.8.0',os:'win32 10.0.26300',kind:'main',name:'TypeError',code:'ENOENT',
     frames:['electron/training.cjs:12:34','electron/main.cjs:5:6','app/index-Ab_1.js:7:8']})

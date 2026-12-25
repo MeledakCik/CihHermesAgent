@@ -13,6 +13,8 @@ const found=ps("$c=Get-Item ('Cert:\\CurrentUser\\My\\'+$env:CIK_CERT) -ErrorAct
 if(found.stdout?.trim()!=='ok')stop('Sertifikat code signing yang masih berlaku tidak ditemukan. Buka aplikasi sertifikatnya dan sambungkan terlebih dahulu.')
 const run=(file,args)=>{const r=spawnSync(process.execPath,[file,...args],{cwd:root,stdio:'inherit'});if(r.status!==0)stop('Build berhenti.')}
 if(spawnSync('npm run build',{cwd:root,stdio:'inherit',shell:true}).status!==0)stop('Build berhenti.')
+run(path.join(__dirname,'build-tui.cjs'),[])
+run(path.join(__dirname,'check-dist.cjs'),[])
 run(require.resolve('electron-builder/cli.js'),['--win','nsis','--publish','never','-c.forceCodeSigning=true','-c.win.signtoolOptions.certificateSha1='+thumbprint,
   '-c.win.signtoolOptions.signingHashAlgorithms=sha256','-c.win.signtoolOptions.rfc3161TimeStampServer='+(process.env.CIK_TIMESTAMP_URL||'http://time.certum.pl')])
 const {version,build}=require('../package.json')

@@ -2,7 +2,9 @@
 
 ## Project Guidelines
 
-- CikHarmes adalah aplikasi desktop Electron + React untuk menjalankan agent lokal dengan Codex, Hermes, MCP, Browser kerja, CLI, Computer Use, proyek, skill, dan remote control.
+- Cik Hermes adalah operator desktop lokal berbahasa Indonesia untuk Windows dan Android (ADB), dibuat dengan Electron + React.
+- Jalur utama adalah jalur bawaan aplikasi: API key atau otak lokal dengan alat bawaan. Codex CLI adalah tambahan untuk proyek besar. Hermes Agent dan Copilot CLI opsional, jadi jangan membuat fitur inti yang mewajibkannya.
+- Sampai 1.0 tidak ada fitur baru di `backend/` dan `tui/`. Jangan menghapus kodenya.
 - Katalog model harus mendukung empat jalur: login akun otomatis, API key, model lokal ringan, dan model default bawaan CikHarmes.
 - Gunakan satu pemilih model yang ringkas dan rapi. Jangan memindahkan kredensial vendor ke bundle renderer atau source control.
 - Tampilan chat, ringkasan progres, thinking mode, checkpoint, audit, dan pengaturan harus mengikuti gaya desktop modern yang tenang, mudah dipahami, dan tidak berbelit.
@@ -29,11 +31,10 @@
 
 ## Backend Handoff
 
-- Backend belum diimplementasikan sebagai layanan publik. Jangan mengaktifkan signup atau inference cloud sebelum RLS, rate limit, spend limit, webhook verification, audit, dan kebijakan akun selesai.
-- Vercel adalah target API serverless tipis. JANGAN menjalankan 24/7 Computer Use atau proses desktop langsung di Vercel function.
+- Backend ada di `backend/` dan sudah menyala untuk akun, sinkron, dan “Belajar bersama”. Semuanya opsional: aplikasi harus tetap bisa dipakai penuh tanpa masuk akun.
+- Vercel adalah target API serverless tipis. JANGAN menjalankan Computer Use atau proses desktop di Vercel function.
 - Gunakan Supabase Auth/Postgres sebagai identity dan database utama untuk profil, device, usage, lesson, dan remote-job. Vercel function hanya health/profile/usage/lesson/webhook/job API yang pendek.
 - Long-running remote jobs harus memakai queue/worker dengan lease, checkpoint, resume, cancellation, dan timeout.
-- Untuk konteks backend, buka proyek saudara CikHarmesBe. Kontrak, konfigurasi Vercel, dan migrasi Supabase berada di proyek tersebut.
 - Supabase publishable key aman di desktop; service-role key, Stripe secret, webhook secret, Turso token, dan provider key hanya boleh ada di server environment.
 
 ## Validation

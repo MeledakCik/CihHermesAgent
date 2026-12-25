@@ -49,7 +49,7 @@ test('only exact sentences become a tool call',()=>{
   assert.equal(toolkit.parse('cari di google: harga emas').id,'web.search')
   assert.equal(toolkit.parse('tolong jelaskan cara baca file di node'),undefined)
 })
-test('the catalog for both databases matches the app',async()=>{
+test('the catalog for both databases matches the app',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},async()=>{
   const root=path.join(__dirname,'..')
   const sql=(await Promise.all(['202612240001_tools_and_knowledge','202612250002_file_tools'].map(name=>fs.readFile(path.join(root,'backend/supabase/migrations/'+name+'.sql'),'utf8')))).join('\n')
   const ts=await fs.readFile(path.join(root,'backend/lib/catalog.ts'),'utf8')

@@ -39,13 +39,13 @@ function server({version:v=2}={}){
   return {request,calls}
 }
 
-test('desktop and server share the same vocabulary and consent version',async()=>{
+test('desktop and server share the same vocabulary and consent version',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},async()=>{
   const ts=await fs.readFile(path.join(__dirname,'../backend/lib/terms.ts'),'utf8')
   for(const word of Object.values(terms).flat())assert.ok(ts.includes(JSON.stringify(word))||ts.includes("'"+word+"'"),word)
   assert.ok((await fs.readFile(path.join(__dirname,'../backend/lib/training.ts'),'utf8')).includes(version))
   assert.ok((await fs.readFile(path.join(__dirname,'../docs/kebijakan-privasi.md'),'utf8')).includes('Versi izin latihan model: '+version))
 })
-test('both privacy filters agree on the same samples',async()=>{
+test('both privacy filters agree on the same samples',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},async()=>{
   const source=await fs.readFile(path.join(__dirname,'../backend/lib/privacy.ts'),'utf8')
   const out={exports:await import('data:text/javascript,'+encodeURIComponent(require('node:module').stripTypeScriptTypes(source)))}
   const samples=['cek file dan skrip','hitung file .js','pakai PostgreSQL untuk data','sandi wifi 123','api key groq','email a@b.id','lihat https://x.id','hp 0812-3456-7890','C:\\Users\\orang','~/kerja/klien','sk-abc','a'.repeat(40),'\u202eteks','x','nomor rekening','kode 12345678','a\nb','/home/orang/kerja']

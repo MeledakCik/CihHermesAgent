@@ -1,5 +1,7 @@
 # Cik Hermes di terminal
 
+> **Status: eksperimental, dijeda sampai sesudah 1.0.** Tetap bisa dipakai dari Mode lanjutan, tetapi tidak ditambah fitur dan tidak menahan rilis.
+
 Tampilan terminal untuk Cik Hermes. Terhubung ke aplikasi desktop yang sedang berjalan lewat
 pipe lokal yang hanya bisa dibuka akun Windows yang sama, jadi kunci API, akun, dan model tetap
 di aplikasi desktop. Terminal ini tidak menyimpan kunci apa pun.

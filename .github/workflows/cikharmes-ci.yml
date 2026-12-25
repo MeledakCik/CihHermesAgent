@@ -23,24 +23,39 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm ci --prefix backend
       - run: npm audit --omit=dev --audit-level=high
-      - run: npm audit --omit=dev --audit-level=high --prefix backend
-      - run: npm test --prefix backend
-      - run: node --test scripts/test-memory-bridge.mjs
       - run: npm run lint
       - run: npm run build
       - run: npm run check:skills
       - run: node --test scripts/test-windows-shell.cjs
       - run: npm run test:training
       - run: npm run test:phone
-      - run: node scripts/verify-cloud.mjs --repo-only
       - run: node evals/self-test.cjs
       - run: npm run test:routing
       - run: npm run lab -- --quick
-      - run: npm run test:cloud
       - run: node scripts/smoke-security.cjs
       - run: node --check electron/main.cjs
       - run: node --check electron/preload.cjs
       - run: node --check electron/security.cjs
       - run: node --check electron/checkpoint.cjs
+
+  # The optional server. Its result stands apart from the app's.
+  cloud:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm audit --omit=dev --audit-level=high --prefix backend
+      - run: npm test --prefix backend
+      - run: node --test scripts/test-memory-bridge.mjs
+      - run: node scripts/verify-cloud.mjs --repo-only
+      - run: npm run test:cloud

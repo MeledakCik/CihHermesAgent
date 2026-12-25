@@ -19,7 +19,7 @@ function setup(store={}){
   t.task=(text,worked,extra={})=>t.learn.done({owner:'ival',text,worked,...extra})
   return t
 }
-test('app and server use the same lists, and every shared tool only looks at local things',()=>{
+test('app and server use the same lists, and every shared tool only looks at local things',{skip:!require('node:fs').existsSync(require('node:path').join(__dirname,'../backend'))&&'backend/ is not here'},()=>{
   const ts=fs.readFileSync(path.join(__dirname,'../backend/lib/shared.ts'),'utf8')
   assert.deepEqual(JSON.parse(/export const words=(\[.*\])/.exec(ts)[1]),Object.keys(terms.words).sort())
   assert.deepEqual(JSON.parse(/export const tools=(\[.*\])/.exec(ts)[1]),terms.tools)

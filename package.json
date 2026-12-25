@@ -1,7 +1,9 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.58.0",
+  "version": "0.59.0",
+  "description": "Operator desktop lokal berbahasa Indonesia untuk Windows dan Android",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n UI,DESKTOP \"npm:dev:ui\" \"npm:dev:electron\"",
@@ -50,7 +52,7 @@
     "preview": "vite preview",
     "build:catalog": "node scripts/build-catalog.mjs",
     "build:policy": "node scripts/build-policy.mjs",
-    "dist": "npm run build && npm run build:tui && node scripts/check-dist.cjs && electron-builder --win nsis --publish never",
+    "dist": "npm run build && node scripts/build-tui.cjs && node scripts/check-dist.cjs && electron-builder --win nsis --publish never",
     "dist:signed": "node scripts/dist-signed.cjs",
     "check:cloud": "node scripts/verify-cloud.mjs"
   },
@@ -82,8 +84,8 @@
         "to": "council"
       },
       {
-        "from": "tui/dist/cik.mjs",
-        "to": "tui/cik.mjs"
+        "from": "tui/dist",
+        "to": "tui"
       }
     ],
     "files": [

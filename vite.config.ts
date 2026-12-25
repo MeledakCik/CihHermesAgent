@@ -10,6 +10,8 @@ export default defineConfig(({mode,command}) => {
   const api = cloudApiBase(env.VITE_CIKHARMES_API_URL,command === 'serve')
   return {
   base: './',
+  // Everything loads from disk, so one large file costs no download time.
+  build: { chunkSizeWarningLimit: 900 },
   worker: { format: 'es' },
   define:{ __APP_VERSION__:JSON.stringify(metadata.version) },
   plugins: [react(),{name:'desktop-theme',enforce:'pre',transform:legacyPalette}, {name:'cloud-api-origin', transformIndexHtml(html) {

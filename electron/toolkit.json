@@ -289,6 +289,54 @@
     }
   },
   {
+    "id": "file.hapus",
+    "title": "Hapus file",
+    "risk": "write",
+    "description": "Hapus file di proyek dengan memindahkannya ke Recycle Bin. files berisi nama atau pola seperti *.log. Kartu izin menampilkan semua nama file dan menunggu persetujuan, jadi jangan bertanya lewat teks. Tidak menghapus folder.",
+    "example": "hapus semua file .log",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "id": "file.pulihkan",
+    "title": "Kembalikan file",
+    "risk": "write",
+    "description": "Kembalikan file yang diubah atau dihapus Codex, Copilot, atau Hermes ke cadangan terakhir. files boleh kosong untuk semuanya. Kartu izin menampilkan file yang akan dikembalikan.",
+    "example": "balikin perubahan terakhir",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
     "id": "code.outline",
     "title": "Kerangka kode",
     "risk": "read",

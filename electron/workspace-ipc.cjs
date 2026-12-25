@@ -5,7 +5,7 @@ const channel=require('./tool-channel.cjs')
 const toolkit=require('./toolkit.cjs')
 const {randomUUID}=require('node:crypto')
 
-function workspaceBridge({register,settings,currentSession,window,browser,busy,show,hide,registerRun,endRun}){
+function workspaceBridge({register,settings,currentSession,window,browser,busy,show,hide,registerRun,endRun,trash,backups}){
   let live
   let queue=Promise.resolve()
   const context=(folder,options={})=>({folder,browser,screen,...options})
@@ -32,7 +32,7 @@ function workspaceBridge({register,settings,currentSession,window,browser,busy,s
         return response===1
       }
       try{
-        const text=await toolkit.call(value?.id,value?.args,{folder,browser,learning:session,source:'mcp',signal:stop,agent:require('./operator.cjs').enabled(current.mode),ask,
+        const text=await toolkit.call(value?.id,value?.args,{folder,browser,learning:session,source:'mcp',signal:stop,agent:require('./operator.cjs').enabled(current.mode),ask,trash,backups,
           valid:()=>live?.key===key,off:await session.toolsOff(),timeout:240000,
           revealBrowser:async()=>{if(!browser.panels.attached(folder))await browser.panels.control(window(),folder,'attach')},activity:label=>show(id,'MCP · '+label)})
         still()

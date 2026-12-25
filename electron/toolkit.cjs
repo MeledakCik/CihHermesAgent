@@ -301,7 +301,8 @@ const run={
   }
 }
 const devTools=require('./dev-tools.cjs')
-Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}),hermesTools({locate,readText,denied}),craftTools({locate,readText,denied,masked}))
+const fileUndo=require('./file-undo.cjs')
+Object.assign(run,devTools({locate,readText,denied,masked,publicUrl}),council({locate,readText,denied,secretsIn:devTools.secretsIn,git:devTools.git}),workTools({locate,readText}),hermesTools({locate,readText,denied}),craftTools({locate,readText,denied,masked}),fileUndo.tools({locate,denied,globRegex}))
 const todoText=rows=>rows.length?rows.map((row,i)=>(i+1)+'. '+(row.done?'[selesai] ':'[ ] ')+row.text).join('\n'):'Belum ada todo di proyek ini.'
 
 // One entry point for chat, practice and MCP. The result of each run is recorded, never its arguments or output.
@@ -360,7 +361,7 @@ function parse(value){
   if(/^(?:(?:cek|lihat|daftar) port(?: lokal| yang (?:lagi |sedang )?(?:dipakai|dipake|kepake|kebuka|terbuka|aktif|jalan))?|port apa (?:saja |aja )?yang (?:lagi |sedang )?(?:dipakai|dipake|kepake|kebuka|terbuka|aktif|jalan))$/i.test(line))return {id:'port.list',args:{}}
   if((m=/^(?:cari|search) (?:di|lewat) (?:web|internet|google):? ([^\r\n]{2,200})$/i.exec(text)))return {id:'web.search',args:{query:m[1]}}
   if((m=/^(?:ambil|fetch) (?:halaman|teks|isi)?(?: dari)? ?(https:\/\/\S+)$/i.exec(text)))return {id:'web.fetch',args:{url:m[1]}}
-  return council.parse(text,line)||workTools.parse(text,line)||hermesTools.parse(text,line)||craftTools.parse(text,line)
+  return fileUndo.parse(text,line)||council.parse(text,line)||workTools.parse(text,line)||hermesTools.parse(text,line)||craftTools.parse(text,line)
 }
 const describe=()=>'Tool bawaan. Ketik contohnya di chat.\n\n'+catalog.map(tool=>'- **'+tool.title+'** · `'+tool.example+'`'+(['write','run'].includes(tool.risk)?' · minta izin dulu':'')).join('\n')
 function render(id,text){
@@ -378,7 +379,7 @@ async function practice(signal,activity=()=>{},learning){
   const results=[]
   await fixture(signal,async({folder})=>{
     // Cold PowerShell startup alone can exceed 20s on a Windows VM. Only the fixture uses this limit.
-    const ctx={folder,skillHome:path.join(folder,'skill-uji'),signal,agent:true,valid:()=>true,ask:async()=>true,timeout:60000,
+    const ctx={folder,skillHome:path.join(folder,'skill-uji'),signal,agent:true,valid:()=>true,ask:async()=>true,timeout:60000,trash:full=>fs.rm(full),backups:fileUndo.createBackups({root:folder+'-cadangan'}),
       learning:{todos:async()=>todos,editTodos:async fn=>{fn(todos);return todos},council:async fn=>fn(ledger)},chats:async()=>[{title:'Chat uji',updatedAt:Date.now(),messages:[{role:'user',text:'Simpan kunci latihan di catatan.'}]}]}
     const data=text=>JSON.parse(text)
     const cases=[

@@ -18,6 +18,6 @@ function modelConsent(id,args={},{local=false,provider='model yang dipakai'}={})
 // therefore gets one card before such a runtime starts, also after “approve”: that word was typed before anyone knew which runtime would answer.
 function runtimeConsent(text,{lane='',mode='plan',runtime='Runtime'}={}){
   if(lane||mode!=='agent'||explains(text)||!wipes(text))return null
-  return {kind:'terminal',title:'Izinkan '+runtime+' menghapus file?',info:runtime+' memakai alatnya sendiri, jadi nama filenya tidak ditampilkan lebih dulu di sini dan file yang terhapus mungkin tidak bisa dikembalikan.',detail:String(text).slice(0,2000),button:'Izinkan sekali'}
+  return {kind:'terminal',title:'Izinkan '+runtime+' menghapus file?',info:runtime+' memakai alatnya sendiri, jadi nama filenya tidak ditampilkan lebih dulu di sini. File proyek dicadangkan sebelum mulai, kecuali file berisi kunci atau sandi, file di atas 50 MB, dan folder hasil build.',detail:String(text).slice(0,2000),button:'Izinkan sekali'}
 }
 module.exports={modelConsent,runtimeConsent}

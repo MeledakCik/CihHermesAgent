@@ -87,6 +87,7 @@ const needs=[
 ]
 // Free plans count every token, so only the tools that suit the request are described to the model.
 const groups=[
+  [/\b(?:balikin|kembalikan|pulihkan|urungkan|undo)\b[^\n]*\b(?:file|berkas|perubahan|kode)\b|\bfile\b[^\n]*\b(?:kehapus|terhapus|hilang)\b/i,'file.pulihkan'],
   [/\b(?:edit(?:in)?|ubah(?:in)?|ganti(?:in|kan)?|rename|taruh|salin|benerin|betulin|buang|hapus(?:in)?|perbaiki|tulis|buat(?:kan|in)?|bikin(?:in)?|tambah(?:kan|in)?|pindah(?:kan|in)?|rapi(?:kan|in)|perbarui|update|fix)\b/i,['file.edit','file.write','file.move']],
   [/\b(?:perubahan|berubah|diubah|riwayat|terakhir|siapa)\b/i,['git.status','git.log','git.changes','git.show']],
   [/\b(?:tes|test|uji|build|lint|typecheck|skrip|script|npm|jalan(?:kan|in)|perintah|terminal|perbaiki|fix|cek|periksa)\b/i,['project.scripts','script.run','shell.run']],
@@ -135,7 +136,7 @@ const known=new Map([...[...catalog,...reminders,...scheduled,...publishing].map
 const limit=12
 const general=['project.scripts','script.run','shell.run','file.edit','file.write','git.status']
 function choose(text,{agent,off=[]}){
-  const matched=[...wipe.test(text)?[[0,['file.find','shell.run','file.list']]]:[],...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
+  const matched=[...wipe.test(text)?[[0,['file.hapus','file.find','shell.run','file.list']]]:[],...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
   const own=laptopTools(text)
   const expert=specialist(text)?.tools||[]
@@ -162,8 +163,7 @@ const hints=[
 ]
 const wipe=/^(?![^\n]*\b(?:baris|kata|kalimat|bagian|paragraf|judul|fungsi|isi|teks|tulisan|kolom|komentar|import|spasi|variabel|kelas|duplikat)\b)[^\n]*?(?:\b(?:hapus|hapusin|hapuskan|buang|buangin|bersihkan|bersihin|hilangkan|hilangin|singkirkan|singkirin|musnahkan|kosongkan|kosongin|delete|remove)\b[^\n]{0,40}\b(?:file|berkas|folder)\b|\b(?:hapus|hapusin|hapuskan|buang|buangin|hilangkan|hilangin|singkirkan|singkirin|musnahkan|delete|remove)\b[^\n]{0,30}\.\w{2,5}\b)/i
 const hint=(text,offered)=>{
-  // There is no delete tool. A command does it, after the person has seen which files go.
-  if(wipe.test(text)&&offered.some(tool=>tool.id==='shell.run'))return ' Untuk menghapus file: cari dulu dengan file_find, lalu langsung panggil shell_run satu kali dengan Remove-Item dan tulis setiap nama file yang ditemukan, tanpa tanda bintang. Jangan minta persetujuan lewat teks: kartu izin menampilkan perintah itu dan menunggu jawaban pengguna. Kalau ditolak, katakan penghapusan dibatalkan dan tidak ada yang dihapus. Jangan bilang tidak bisa menghapus.'
+  if(wipe.test(text)&&offered.some(tool=>tool.id==='file.hapus'))return ' Untuk menghapus file: langsung panggil file_hapus satu kali dengan nama atau pola filenya, misalnya *.log. Untuk menghapus folder: pakai shell_run dengan Remove-Item dan nama folder itu saja. Jangan minta persetujuan lewat teks: kartu izin menampilkan yang akan dihapus dan menunggu jawaban pengguna. Kalau ditolak, katakan penghapusan dibatalkan dan tidak ada yang dihapus. Jangan bilang tidak bisa menghapus.'
   if(offered.some(tool=>tool.id==='guru.nilai')&&/\b(?:kkm|remedial|siswa|murid)\b/i.test(text))return ''
   const id=hints.find(([rule,id])=>rule.test(text)&&offered.some(tool=>tool.id===id))?.[1]
   return id?' Untuk permintaan ini mulai dengan '+apiName(id)+'.':''

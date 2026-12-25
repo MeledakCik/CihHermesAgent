@@ -15,7 +15,7 @@ const acts=/\b(?:buat(?:kan|in)?|bikin(?:in)?|hapus|ubah|ganti|perbaiki|jalankan
 const bundled=require('./base-knowledge.json')
 const {similar}=require('./app-questions.cjs')
 // Answers reworded in this version. The server may still hold the earlier text, which must not come back.
-const reworded={'suara': '36fe164cc1b3c041', 'privasi': 'd8151a0296d2f5d7', 'pengingat': 'd81f8d9cc24b67eb','kirim-foto': '5a66069ce7b33815','baca-dokumen': '186eb5a090e74c83'}
+const reworded={'suara': '36fe164cc1b3c041', 'privasi': 'd8151a0296d2f5d7', 'pengingat': 'd81f8d9cc24b67eb','kirim-foto': '5a66069ce7b33815','baca-dokumen': '186eb5a090e74c83','hapus-tanpa-izin': 'bb4350e17fd8181b','balikin-perubahan': '6679451493395367'}
 const stale=row=>reworded[row?.id]===require('node:crypto').createHash('sha256').update(String(row?.answer)).digest('hex').slice(0,16)
 const validEntry=e=>e&&typeof e.id==='string'&&/^[a-z-]{3,40}$/.test(e.id)&&typeof e.title==='string'&&e.title.length<=80&&typeof e.answer==='string'&&e.answer.length>0&&e.answer.length<=900&&!/https?:|www\.|\]\(|[<>]/i.test(e.answer)&&
   Array.isArray(e.keys)&&e.keys.length>=2&&e.keys.length<=5&&e.keys.every(k=>typeof k==='string'&&k.length<=200&&/^[a-z0-9 |-]+$/.test(k)&&k.split('|').every(Boolean))

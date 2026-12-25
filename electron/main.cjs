@@ -44,6 +44,7 @@ const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
+const {createBackups,note:undoText}=require('./file-undo.cjs')
 const {modelConsent,runtimeConsent}=require('./tool-consent.cjs')
 const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
@@ -195,6 +196,9 @@ function cancelRun(id) {
   return true
 }
 const pendingAuthCallbacks = []
+const fileBackups=createBackups({root:()=>path.join(app.getPath('userData'),'cadangan')})
+// Folders where the person chose to go on without a complete copy. Asked again after a restart.
+const unsavedAllowed=new Set()
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 let localStateWriteQueue = Promise.resolve()
 let mainWindow
@@ -1334,6 +1338,8 @@ function startChat(event, request, {internal=false}={}) {
 
   let budgetTimerForTask = null
   let onToolFailure
+  // What another runtime changed and how to put it back. Shown under the answer, or with the reason a run stopped.
+  let undoNote=''
   const childTask = (async () => {
     const settings = await loadSettings()
     const workspace = path.resolve(request.workspacePath || settings.workspacePath || DEFAULT_WORKSPACE)
@@ -1431,7 +1437,7 @@ function startChat(event, request, {internal=false}={}) {
     const outcome=async(key,ok)=>{
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
-    const controls={folder:workspace,listSkills,skillHome:skillHome(),learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
+    const controls={folder:workspace,trash:full=>shell.trashItem(full),backups:fileBackups,listSkills,skillHome:skillHome(),learning,trace,ask,update,outcome,signal:controller.signal,smart:settings.smartMode,valid,
       chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),
@@ -2333,6 +2339,20 @@ function startChat(event, request, {internal=false}={}) {
     }
     const editing=promptNeedsWorkspaceEdits(request.prompt)||/\b(?:perbarui|tambah(?:kan)?|fix|patch|rapi(?:kan)?|update|ganti|implementasi)\b/i.test(request.prompt)
     if(mode==='agent'&&controls.agent&&editing)await trace.prepare(controller.signal).catch(()=>{})
+    // Another runtime changes files with its own tools, so the project is copied first and can be put back.
+    let copy=null
+    if(!lane&&mode==='agent'){
+      send('activity','Mencadangkan file proyek…','file')
+      const failure=await fileBackups.take({folder:workspace,label:'sebelum '+runtimeName,signal:controller.signal}).then(made=>{copy=made;return made.partial?'Proyek ini terlalu besar atau sebagian filenya tidak terbaca. Baru '+made.count.toLocaleString('id-ID')+' file yang tercadangkan.':''},
+        error=>{controller.signal.throwIfAborted();return 'Cadangan tidak bisa dibuat'+(error.code==='ENOSPC'?' karena disk penuh':'')+'.'})
+      if(failure&&!unsavedAllowed.has(workspace)){
+        if(!await ask({kind:'terminal',title:'Lanjut tanpa cadangan lengkap?',info:failure+' Kalau '+runtimeName+' salah mengubah atau menghapus file, sebagian mungkin tidak bisa dikembalikan.',button:'Lanjut saja'})){
+          if(copy)await fileBackups.finish(copy.id,workspace).catch(()=>{})
+          throw new Error('Dibatalkan. '+runtimeName+' tidak dijalankan.')
+        }
+        unsavedAllowed.add(workspace)
+      }
+    }
     controller.signal.throwIfAborted()
     if (!lane) { counter.guess(prompt); if (chosen === 'hermes') counter.guess(22000) }
     const child = lane ? null : spawn(command, args, {
@@ -2525,6 +2545,7 @@ function startChat(event, request, {internal=false}={}) {
     if (streamBuffer.trim()) handleRecord(streamBuffer)
     await trace.flush()
     runningChats.delete(requestId)
+    if(copy)undoNote=undoText(await fileBackups.finish(copy.id,workspace).catch(()=>null))||undoNote
     draft.stop()
     if (chosen === 'copilot') counter.guess(output)
     await spend()
@@ -2664,7 +2685,8 @@ function startChat(event, request, {internal=false}={}) {
       if(!parsed.text.trim()||parsed.text==='Tool sedang diuji sebelum disimpan.')parsed.text=built?'Tool **'+built+'** lulus uji dan tersimpan.':proposed||learned?'Tool lulus uji dan tersimpan.':'Tool belum disimpan karena sudah ada atau tidak lulus uji.'
     }
     if(!succeeded && onToolFailure)await onToolFailure().catch(()=>{})
-    if(succeeded&&parsed.text)send('chunk',parsed.text+(found&&!/https?:\/\//.test(parsed.text)?'\n\n'+fresh.list(found):''))
+    if(succeeded&&parsed.text)send('chunk',parsed.text+(found&&!/https?:\/\//.test(parsed.text)?'\n\n'+fresh.list(found):'')+(undoNote?'\n\n'+undoNote:''))
+    if(succeeded)undoNote=''
     await learning.usage(source,Math.ceil((prompt.length+answerText.length)/4),toolCallCount,succeeded).catch(()=>{})
     if (exitCode !== 0 || spawnError) {
       const detail=[stderr,streamError,hermesResult?.error].filter(Boolean).join('\n')
@@ -2679,9 +2701,9 @@ function startChat(event, request, {internal=false}={}) {
         // Text that already arrived is kept.
         // Someone venting or in danger still gets a kind word and real help lines, even with no model.
         const kind=!draft.text&&!textOnly&&conversation.fallback(request.prompt,reason)
-        if(draft.text){send('chunk',unfinished(draft.text,reason));send('done')}
+        if(draft.text){send('chunk',unfinished(draft.text,reason)+(undoNote?'\n\n'+undoNote:''));send('done')}
         else if(kind){send('provider','Cik Hermes lokal');send('chunk',kind);send('done')}
-        else giveUp(reason)
+        else giveUp(reason+(undoNote?' '+undoNote:''))
       }
     } else {
       if (answerText) {
@@ -2692,7 +2714,7 @@ function startChat(event, request, {internal=false}={}) {
       } else {
         await appendSecurityAudit(app.getPath('userData'), {category:'agent',action:'task_stopped',outcome:'no_answer',requestId}).catch(()=>{})
         await checkpoint('failed','no_answer')
-        send('error', providerLabel + ' selesai tanpa mengembalikan jawaban. Coba ulangi tugas atau pilih model lain.')
+        send('error', providerLabel + ' selesai tanpa mengembalikan jawaban. Coba ulangi tugas atau pilih model lain.' + (undoNote ? ' ' + undoNote : ''))
       }
     }
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)
@@ -2727,7 +2749,7 @@ function startChat(event, request, {internal=false}={}) {
     remoteIndicator.hide(requestId)
     void writes.then(()=>chatCheckpoints.delete(requestId))
     if (cancelledRuns.delete(requestId) && !event.sender.isDestroyed()) {
-      event.sender.send('chat:event', { id: requestId, type: 'error', text: 'Remote dihentikan.' })
+      event.sender.send('chat:event', { id: requestId, type: 'error', text: 'Remote dihentikan.' + (undoNote ? ' ' + undoNote : '') })
     }
   })
   return requestId
@@ -3405,7 +3427,7 @@ app.whenReady().then(async () => {
       counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled},
       exists:name=>fs.access(localFile(name)).then(()=>true,()=>false)})
   })
-  const workspace=workspaceBridge({register:trustedLocalHandler,settings:loadSettings,window:()=>mainWindow,browser:workBrowser,
+  const workspace=workspaceBridge({trash:full=>shell.trashItem(full),backups:fileBackups,register:trustedLocalHandler,settings:loadSettings,window:()=>mainWindow,browser:workBrowser,
     currentSession:async()=>trainingSession((await loadSettings()).workspacePath,trainingAuth.owner),
     busy:()=>privateSessions.busy||activeRuns.size>0,
     show:(id,label)=>remoteIndicator.show(id,label,'tool'),hide:id=>remoteIndicator.hide(id),

@@ -4020,7 +4020,13 @@ app.whenReady().then(async () => {
   app.once('will-quit', () => routines.stop())
   void reminders.start()
   void scheduledJobs.start()
-  trustedLocalHandler('connections:control',(op,id,value)=>connections.control(String(op),String(id||''),value))
+  trustedLocalHandler('connections:control',async(op,id,value)=>{
+    if(op!=='server')return connections.control(String(op),String(id||''),value)
+    const pick=await dialog.showOpenDialog(mainWindow,{title:'Simpan file server di mana?',properties:['openDirectory','createDirectory']})
+    if(pick.canceled||!pick.filePaths[0])return ''
+    const cs=(await connections.view()).links.map(link=>link.cs).find(row=>row.info)
+    return require('./cs-server.cjs').exportServer(pick.filePaths[0],cs)
+  })
   void connections.start()
   for(const power of ['on-ac','on-battery'])require('electron').powerMonitor.on(power,()=>keepAwake())
   // The terminal UI (tui/) reaches this app through a private pipe on this computer, only while it is switched on.

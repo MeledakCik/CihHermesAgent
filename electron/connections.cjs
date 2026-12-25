@@ -1,14 +1,16 @@
 // Connections to chat apps: the owner's phone gets notifications and can give orders, and customers can be answered.
 // A new app needs one file with the same shape as connect-telegram.cjs: id, name, clean, check and open.
 // Tokens stay in the encrypted store on this laptop. view() never contains one.
-const {randomInt,timingSafeEqual,randomUUID}=require('node:crypto')
+const {createHash,randomInt,timingSafeEqual,randomUUID}=require('node:crypto')
 const {createDesk,compose,LIMITS}=require('./customer-service.cjs')
 const {redactCredentialText}=require('./redact.cjs')
-const adapters=[require('./connect-telegram.cjs'),require('./connect-discord.cjs')]
+const adapters=[require('./connect-telegram.cjs'),require('./connect-discord.cjs'),require('./connect-whatsapp.cjs')]
 const LETTERS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const KINDS=['tasks','jobs','reminders']
 const CODE_LIFE=10*60000,STALE=5*60000,TRIES=5
 const same=(a,b)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+// Buttons carry at most 64 letters, so a customer is named by a short fingerprint there.
+const handleOf=(id,customer)=>createHash('sha256').update(id+':'+customer).digest('hex').slice(0,16)
 const plain=text=>redactCredentialText(String(text||'')).replace(/\*\*/g,'').replace(/\n{3,}/g,'\n\n').trim()
 const HELP=['Perintah dari HP:','/status – lihat yang sedang dikerjakan','/stop – hentikan tugas yang kamu mulai dari HP','/cs on atau /cs off – balasan otomatis untuk pelanggan','/baru – mulai obrolan baru',
   '','Selain itu, tulis saja tugasnya seperti di laptop. Balas pesan pelanggan yang diteruskan untuk menjawabnya langsung.'].join('\n')
@@ -21,7 +23,7 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
   const save=()=>write(store)
   const adapterOf=id=>{if(!Object.hasOwn(byId,id))throw Error('Sambungan tidak dikenal.');return byId[id]}
   const linkOf=id=>{const link=store.links[id];if(!link)throw Error(adapterOf(id).name+' belum tersambung.');return link}
-  const liveOf=id=>{if(!live.has(id))live.set(id,{state:'off',note:'',asks:new Map(),relay:new Map(),history:[]});return live.get(id)}
+  const liveOf=id=>{if(!live.has(id))live.set(id,{state:'off',note:'',asks:new Map(),history:[]});return live.get(id)}
   const say=(id,text,more)=>{
     const link=store.links[id],line=live.get(id)?.line
     return link?.owner&&line?line.send(link.owner.chat,plain(text),more):Promise.resolve('')
@@ -36,12 +38,26 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
       send:(to,text)=>live.get(id).line.send(to,text),
       tell:(customer,p,text,why)=>forward(id,customer,p,text,why)}
   }
+  // WhatsApp customers are passed on to the owner's Telegram or Discord. The same app goes first when it can.
+  const ownerLine=id=>[id,...Object.keys(store.links)].find(key=>store.links[key]?.owner&&store.links[key].enabled&&live.get(key)?.line)
   async function forward(id,customer,p,text,why){
-    const relay=liveOf(id).relay
-    const message=await say(id,'Pelanggan '+p.name+' ('+byId[id].name+'):\n'+text+(why?'\n\n'+why:'')+'\n\nBalas pesan ini untuk menjawabnya. Bot diam untuk pelanggan ini sampai kamu mengembalikannya.',
-      {buttons:[{text:'Kembalikan ke bot',data:'cs:'+customer}]}).catch(error=>{report(error);return ''})
-    if(message){relay.set(message,customer);if(relay.size>300)relay.delete(relay.keys().next().value)}
+    const to=ownerLine(id),handle=handleOf(id,customer)
+    if(to){
+      const message=await say(to,'Pelanggan '+p.name+' ('+byId[id].name+'):\n'+text+(why?'\n\n'+why:'')+'\n\nBalas pesan ini untuk menjawabnya. Bot diam untuk pelanggan ini sampai kamu mengembalikannya.',
+        {buttons:[{text:'Kembalikan ke bot',data:'cs:'+handle}]}).catch(error=>{report(error);return ''})
+      // Kept on disk: after a restart a reply must still reach the customer and never be read as an order.
+      if(message){
+        const link=store.links[to]
+        link.relay=Object.fromEntries([...Object.entries(link.relay||{}),['m'+message,handle]].slice(-300))
+        await save()
+      }
+    }
     changed()
+  }
+  function customerOf(handle){
+    for(const [id,link] of Object.entries(store.links))for(const [customer,p] of Object.entries(link.desk?.people||{}))
+      if(handleOf(id,customer)===handle)return {id,customer,p}
+    return null
   }
   async function release(id,customer){
     const p=linkOf(id).desk?.people[customer]
@@ -105,13 +121,16 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
     catch(error){clearTimeout(timer);slot.asks.delete(key);throw error}
     return answer.finally(()=>clearTimeout(timer))
   }
+  const desks=()=>Object.entries(store.links).filter(([key,l])=>byId[key]&&l.cs?.info)
   async function order(id,m){
     const slot=liveOf(id),link=linkOf(id),text=m.text.trim()
-    if(m.replyTo&&slot.relay.has(m.replyTo)){
-      const customer=slot.relay.get(m.replyTo),p=link.desk?.people[customer]
-      if(!p||!text)return say(id,'Balasan belum terkirim. Tulis balasannya sebagai teks.')
+    const handle=m.replyTo&&link.relay?.['m'+m.replyTo]
+    if(handle){
+      const found=customerOf(handle),line=found&&live.get(found.id)?.line
+      if(!line||!text)return say(id,'Balasan belum terkirim. '+(!text?'Tulis balasannya sebagai teks.':'Pelanggan atau sambungannya sudah tidak ada.'))
+      const {p}=found
       p.human=now()
-      await slot.line.send(p.chat,text)
+      try{await line.send(p.chat,text)}catch(error){return say(id,'Balasan belum terkirim. '+error.message)}
       p.turns=[...p.turns,{dari:'admin',teks:text.slice(0,500)}].slice(-8)
       await save()
       return say(id,'Terkirim ke '+p.name+'.')
@@ -121,7 +140,7 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
     if(command){
       const [,name,rest='']=command
       if(['start','bantuan','help'].includes(name))return say(id,HELP)
-      if(name==='status')return say(id,await status()+(link.cs?.on?'\n\nBalasan pelanggan menyala, '+(link.desk?.day===new Date(now()).toDateString()?link.desk.count:0)+' balasan hari ini.':''))
+      if(name==='status')return say(id,await status()+(desks().map(([key,l])=>'\n\nBalasan pelanggan '+byId[key].name+(l.cs.on?' menyala, ':' mati, ')+(l.desk?.day===new Date(now()).toDateString()?l.desk.count:0)+' balasan hari ini.').join('')))
       if(name==='stop'){
         if(!slot.run)return say(id,'Tidak ada tugas dari HP yang sedang jalan.')
         const run=slot.run;slot.run=null;dropAsks(slot);run.cancel();run.close()
@@ -130,12 +149,14 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
       if(name==='baru'){slot.history=[];slot.chat=null;return say(id,'Obrolan baru dimulai.')}
       if(name==='cs'&&/^(?:on|off)$/i.test(rest.trim())){
         const on=/on/i.test(rest)
-        if(on&&!link.cs?.info)return say(id,'Isi dulu informasi usaha di laptop: Pengaturan → Sambungan.')
-        link.cs={...link.cs,on};await save();changed()
+        if(on&&!desks().length)return say(id,'Isi dulu informasi usaha di laptop: Pengaturan → Sambungan.')
+        for(const [,l] of desks())l.cs.on=on
+        await save();changed()
         return say(id,on?'Balasan otomatis untuk pelanggan menyala.':'Balasan otomatis untuk pelanggan mati.')
       }
       return say(id,'Perintah itu belum ada.\n\n'+HELP)
     }
+    if(!chat)return say(id,'Versi server hanya mengurus pelanggan. Tugas lain dikerjakan Cik Hermes di laptop.\n\n'+HELP)
     if(!link.commands)return say(id,'Perintah dari HP masih mati. Nyalakan di laptop: Pengaturan → Sambungan → '+byId[id].name+'.')
     if(now()-m.at>STALE)return say(id,'Pesan ini dikirim saat laptop tidak tersambung, jadi tidak dijalankan. Kirim lagi kalau masih perlu.')
     return work(id,text.slice(0,8000))
@@ -144,7 +165,7 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
     const link=store.links[id],slot=liveOf(id)
     if(!link?.owner||p.from!==link.owner.id)return
     const [,kind,key]=/^(ya|no|cs):(.{1,60})$/.exec(p.data)||[]
-    if(kind==='cs'){if(await release(id,key))await say(id,'Pelanggan ini dijawab bot lagi.');return}
+    if(kind==='cs'){const found=customerOf(key);if(found&&await release(found.id,found.customer))await say(id,'Pelanggan ini dijawab bot lagi.');return}
     const item=slot.asks.get(key)
     if(!item)return kind&&say(id,'Permintaan izin ini sudah tidak berlaku.')
     slot.asks.delete(key);item.resolve(kind==='ya')
@@ -153,8 +174,10 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
   async function incoming(id,m){
     const link=store.links[id]
     if(!link||closed)return
-    if(link.owner&&m.from===link.owner.id)return order(id,m)
-    if(await pair(id,m))return
+    if(!byId[id].customersOnly){
+      if(link.owner&&m.from===link.owner.id)return order(id,m)
+      if(await pair(id,m))return
+    }
     // Everybody else is a customer: they are answered or ignored, and never reach order().
     if(link.cs?.on)await desk.take(m,context(id))
   }
@@ -182,38 +205,43 @@ function createConnections({read,write,chat,ask,status,saveChat=async()=>{},keep
   // ---- settings page ----
   async function view(){
     await load()
-    return {awake:store.awake===true,limits:LIMITS,links:list.map(({id,name})=>{
+    return {awake:store.awake===true,limits:LIMITS,links:list.map(({id,name,customersOnly=false,hook})=>{
       const link=store.links[id],slot=liveOf(id),code=slot.code&&slot.code.until>now()?slot.code:null
-      return {id,name,connected:!!link,enabled:!!link?.enabled,state:slot.state,note:slot.note,bot:link?.bot||null,owner:link?.owner?.name||'',
+      return {id,name,customersOnly,hook:link&&hook?hook(link.token):null,connected:!!link,enabled:!!link?.enabled,state:slot.state,note:slot.note,bot:link?.bot||null,owner:link?.owner?.name||'',
         code:code?{text:code.text,until:code.until}:null,commands:link?.commands===true,notify:Object.fromEntries(KINDS.map(k=>[k,link?.notify?.[k]!==false])),
         cs:{on:link?.cs?.on===true,name:link?.cs?.name||'',info:link?.cs?.info||''},
         waiting:Object.entries(link?.desk?.people||{}).filter(([,p])=>p.human&&now()-p.human<86400000).map(([key,p])=>({id:key,name:p.name}))}
     })}
   }
   const known=(value,keys)=>Object.fromEntries(keys.filter(k=>typeof value?.[k]==='boolean').map(k=>[k,value[k]]))
+  const anyOwner=()=>Object.values(store.links).some(l=>l.owner)
   const actions={
     async connect(id,value){
-      const adapter=adapterOf(id),token=adapter.clean(value)
+      const adapter=adapterOf(id),old=store.links[id],token=adapter.clean(value,old?.token)
       const bot=await adapter.check(token,options[id])
-      const old=store.links[id]
       closeLine(id)
       // Another bot is another audience: the paired phone and its customers do not move along.
       const keep=old?.bot?.name===bot.name?old:{cs:{...old?.cs,on:false}}
       store.links[id]={...keep,token,bot,enabled:true}
       await save();openLine(id)
-      if(!store.links[id].owner)newCode(id)
+      if(!adapter.customersOnly&&!store.links[id].owner)newCode(id)
     },
-    async disconnect(id){linkOf(id);closeLine(id);live.delete(id);delete store.links[id];await save()},
+    async disconnect(id){linkOf(id);closeLine(id);live.delete(id);delete store.links[id]
+      if(!anyOwner())for(const l of Object.values(store.links))if(l.cs)l.cs.on=false
+      await save()},
     async enable(id,value){linkOf(id).enabled=value===true;await save();openLine(id)},
     async code(id){linkOf(id);newCode(id)},
-    async unpair(id){const link=linkOf(id);delete link.owner;link.commands=false;if(link.cs)link.cs.on=false;await save();openLine(id);newCode(id)},
+    async unpair(id){const link=linkOf(id);delete link.owner;link.commands=false
+      // Without a phone nobody would see the questions that need a person.
+      if(!anyOwner())for(const l of Object.values(store.links))if(l.cs)l.cs.on=false
+      await save();openLine(id);newCode(id)},
     async set(id,value){const link=linkOf(id);link.notify={...link.notify,...known(value?.notify,KINDS)};Object.assign(link,known(value,['commands']));await save()},
     async cs(id,value){
       const link=linkOf(id)
       const info=String(value?.info??link.cs?.info??'').trim(),name=String(value?.name??link.cs?.name??'').trim().slice(0,60),on=value?.on===true
       if(info.length>LIMITS.info)throw Error('Informasi usaha terlalu panjang. Paling banyak '+LIMITS.info.toLocaleString('id-ID')+' huruf.')
       if(on&&info.length<20)throw Error('Tulis dulu informasi usahamu, misalnya produk, harga, jam buka, dan cara pesan.')
-      if(on&&!link.owner)throw Error('Pasangkan HP-mu dulu, supaya pesan yang butuh orang bisa diteruskan kepadamu.')
+      if(on&&!anyOwner())throw Error('Pasangkan HP-mu lewat Telegram atau Discord dulu, supaya pesan yang butuh orang bisa diteruskan kepadamu.')
       link.cs={on,name,info};await save()
     },
     async release(id,value){await release(id,String(value))},

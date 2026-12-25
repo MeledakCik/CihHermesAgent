@@ -15,6 +15,7 @@ export const validVote=(value:unknown):value is Vote=>{
 }
 export const validVotes=(value:unknown):value is {votes:Vote[]}=>!!value&&typeof value==='object'&&only(value,['votes'])&&
   Array.isArray((value as {votes:unknown}).votes)&&(value as {votes:unknown[]}).votes.length>0&&(value as {votes:unknown[]}).votes.length<=60&&(value as {votes:unknown[]}).votes.every(validVote)
+export const validChoice=(value:unknown):value is {on:boolean}=>!!value&&typeof value==='object'&&only(value,['on'])&&typeof (value as {on:unknown}).on==='boolean'
 export const patternOf=(v:Route)=>v.words.join('+')+'>'+v.steps.join('+')
 export function routeOf(pattern:string):Route|null{
   const [left='',right='']=pattern.split('>')

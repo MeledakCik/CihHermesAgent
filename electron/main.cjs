@@ -1279,13 +1279,14 @@ let sharedPause=0,sharedSync=null
 function syncShared(){
   const {owner}=trainingAuth
   if(!owner||isQuitting||sharedSync||Date.now()<sharedPause)return sharedSync
-  const helps=async()=>trainingSession((await loadSettings()).workspacePath,owner).helps()
+  const saves=async()=>{const {cloud,paused}=await trainingSession((await loadSettings()).workspacePath,owner).account();return cloud&&!paused}
   return sharedSync=(async()=>{
-    await sharedLearning.sync({owner,allowed:await helps(),call:async(method,body)=>{
-      if(trainingAuth.owner!==owner||!trainingAuth.token||body&&!await helps())throw Error('changed')
+    await sharedLearning.sync({owner,allowed:await saves(),call:async(method,body)=>{
+      if(trainingAuth.owner!==owner||!trainingAuth.token||body?.votes&&!await saves())throw Error('changed')
       const res=await fetch('https://cikharmes-be.vercel.app/api/shared',{method,headers:{authorization:'Bearer '+trainingAuth.token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(16000),body:body&&JSON.stringify(body)})
-      if(!res.ok)throw Error('offline')
-      return (await res.json()).data
+      const data=await res.json().catch(()=>null)
+      if(!res.ok||!data?.data)throw Error(data?.error==='sharing_off'?'sharing_off':'offline')
+      return data.data
     }})
   // An older server or no internet: tried again in half an hour, and nothing here depends on it.
   })().catch(()=>{sharedPause=Date.now()+1800000}).finally(()=>{sharedSync=null})
@@ -1529,7 +1530,7 @@ function startChat(event, request, {internal=false}={}) {
     const learning=trainingSession(workspace,account.owner)
     // An answer that is ready never fails because learning from it did.
     const learnTools=async(worked,failed)=>{try{
-      if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled&&await learning.helps())await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed})
+      if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled)await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed})
     }catch{/* optional */}}
     trace=activityLog({workspace,secrets:extractCredentialValues(request.prompt),emit:data=>{
       if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{type:'trace',id:requestId,data})
@@ -3603,7 +3604,12 @@ app.whenReady().then(async () => {
     else if(op==='deleteCloud'){
       const hold=lessonPause
       lessonPause=Infinity
-      try{await lessonSync?.catch(()=>{});await sharedSync;await session.deleteCloud(token);await selfLearning.wiped(owner);await sharedLearning.forget()}finally{lessonPause=hold}
+      try{await lessonSync?.catch(()=>{});await sharedSync;await session.deleteCloud(token);await selfLearning.wiped(owner);await sharedLearning.forget(owner);sharedPause=0;void syncShared()}finally{lessonPause=hold}
+    }
+    else if(op==='together'||op==='togetherSeen'){
+      if(op==='togetherSeen')await sharedLearning.seen(owner)
+      else if(typeof value!=='boolean')throw Error('Pilihan tidak valid.')
+      else{await sharedSync;await sharedLearning.choose(owner,value);sharedPause=0;void syncShared()}
     }
     else if(op!=='view'){
       await session.action(op,value)
@@ -3611,7 +3617,7 @@ app.whenReady().then(async () => {
     }
     const data=await session.snapshot()
     const config=workspace.serverConfig(session)
-    return {...data,...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
+    return {...data,together:await sharedLearning.status(owner),...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
   })
   trustedLocalHandler('models:list',async provider=>{
     if(!Object.hasOwn(modelSources.sources,String(provider)))throw Error('Provider tidak dikenal.')

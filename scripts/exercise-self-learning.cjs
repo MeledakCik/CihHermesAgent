@@ -8,7 +8,7 @@ let idle=0
 const cloud=new Map()
 // What the app sends to /api/shared, and what enough other accounts are said to agree on.
 const votes=[],asked=[]
-let allowed=false
+let allowed=null
 function prepare(){
   // The five minute timer runs every second here, and the laptop is idle when the test says so.
   const real=global.setInterval
@@ -19,11 +19,12 @@ function prepare(){
     if(init?.headers?.authorization!=='Bearer tes')throw Error('offline')
     if(String(url).endsWith('/api/me'))return Response.json({data:{userId:'a76a2506-cda6-413e-b315-8715e934ce4a',accessStatus:'active',trainingStore:'turso',trainingVersion:2}})
     if(String(url).endsWith('/api/consent')){
-      if(init.method==='POST')allowed=JSON.parse(init.body).granted
-      return Response.json({data:{granted:allowed,at:Date.now(),current:'2026-12-14'}})
+      return Response.json({data:{granted:false,at:0,current:'2026-12-14'}})
     }
     if(String(url).endsWith('/api/shared')){
-      if(init.method==='GET')return Response.json({data:{routes:[{words:['cari','kelas'],steps:['code.map']},{words:['cari','kelas'],steps:['shell.run']}]}})
+      if(init.method==='GET')return Response.json({data:{routes:[{words:['cari','kelas'],steps:['code.map']},{words:['cari','kelas'],steps:['shell.run']}],on:allowed}})
+      const said=JSON.parse(init.body)
+      if('on' in said){allowed=said.on;return Response.json({data:{on:allowed}})}
       votes.push(init.body);return Response.json({data:{saved:1}})
     }
     if(!String(url).endsWith('/api/learned'))throw Error('offline')
@@ -34,7 +35,7 @@ function prepare(){
   app.whenReady().then(()=>{powerMonitor.getSystemIdleTime=()=>idle})
 }
 // A look-up through a model: the vote it leaves, and the hint that comes from others. The model is a local server.
-async function shared({js,until,send,fresh}){
+async function shared({js,until,send,fresh,shot}){
   const {sources}=require('../electron/model-sources.cjs'),real=sources.groq.base
   const folder=await js('window.hermes.bootstrap().then(b=>b.settings.workspacePath)'),file=path.join(folder,'gaji-budi.md')
   fs.writeFileSync(file,'gaji Budi 9 juta\n')
@@ -52,16 +53,20 @@ async function shared({js,until,send,fresh}){
     await js('window.hermes.saveSettings({provider:"hermes",modelProvider:"groq",modelId:"uji-model",mode:"agent",apiKeys:{groq:"uji"}})')
     const sync=()=>js('window.hermes.trainingPanel("sync")')
     await fresh();await send('baca isi file gaji-budi.md lalu ringkas');await send('makasih');await sync()
-    await new Promise(done=>setTimeout(done,1500));assert.equal(votes.length,0,'nothing without permission')
-    await js('window.hermes.trainingPanel("contribute",true)');await until(async()=>{await sync();return allowed},'the server knows the permission')
+    await new Promise(done=>setTimeout(done,1500));assert.equal(votes.length,0,'nothing before the person was told');assert.equal(allowed,null)
+    await fresh();await until(()=>js('/belajar dari semua pengguna/.test(document.querySelector(".training-invite")?.innerText||"")'),'the notice in a new chat');await shot('pemberitahuan')
+    await js('Array.from(document.querySelectorAll(".training-invite button")).find(b=>b.innerText==="Oke").click()');await until(()=>allowed===true,'the server knows the choice')
+    assert.doesNotMatch(await js('document.querySelector(".training-invite")?.innerText||""'),/semua pengguna/)
     await fresh();await send('baca isi file gaji-budi.md lalu ringkas');await send('makasih')
-    await until(async()=>{if(!votes.length)await sync();return votes.length},'a vote after permission')
+    await until(async()=>{if(!votes.length)await sync();return votes.length},'a vote after Oke')
     assert.deepEqual(JSON.parse(votes[0]),{votes:[{words:['baca','file','ringkas'],steps:['file.read'],good:1,bad:0}]})
     assert.doesNotMatch(votes.join(),/gaji|budi|juta/i)
-    console.log('PASS: with permission only general words and tool names are sent:',votes[0])
+    console.log('PASS: after the notice only general words and tool names are sent:',votes[0])
     await fresh();asked.length=0;await send('cari kelas Pegawai di kode')
     const system=asked[0].messages[0].content
     assert.match(system,/biasanya beres dengan code_map/);assert.doesNotMatch(system,/biasanya beres[^.]*shell/)
+    await js('document.querySelector("[aria-label=\'Buka pengaturan\']").click()');await until(()=>js('document.querySelector("[aria-label=\'Belajar bersama\']")?.checked'),'the switch is on');await shot('tombol')
+    await js('document.querySelector("[aria-label=\'Belajar bersama\']").click()');await until(()=>allowed===false,'switched off on the server too');console.log('PASS: the switch turns it off for the account')
     console.log('PASS: what others agree on becomes a hint, and a pattern with a terminal command is refused')
   }finally{sources.groq.base=real;fake.closeAllConnections();fake.close();fs.rmSync(file,{force:true})}
 }
@@ -110,6 +115,6 @@ async function run({win,js,until,send,delay}){
   await until(()=>js('!!document.querySelector(".composer-wrap textarea")'),'back to chat')
   await fresh();assert.doesNotMatch(await send(said),/Kondisi laptop/)
   console.log('PASS: a cancelled lesson is no longer used')
-  await shared({js,until,send,fresh})
+  await shared({js,until,send,fresh,shot})
 }
 module.exports={prepare,run}

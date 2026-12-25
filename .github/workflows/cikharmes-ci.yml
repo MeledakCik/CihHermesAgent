@@ -5,19 +5,27 @@ on:
     branches: [main, master]
   pull_request:
 
+# The checks only read the code. Actions are named by commit, because a tag can be moved to other code.
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: windows-latest
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm ci --prefix backend
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high --prefix backend
       - run: npm test --prefix backend
       - run: node --test scripts/test-memory-bridge.mjs
       - run: npm run lint

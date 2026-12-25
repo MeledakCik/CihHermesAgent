@@ -19,4 +19,14 @@ async function readOrSetAside({fs,filePath,fallback,decode,onSetAside=()=>{}}){
     return fallback
   }
 }
-module.exports={readOrSetAside,setAside}
+// Windows refuses to replace a file for a moment while something else reads it, such as an antivirus scan. The new text
+// is already on disk by then, so the swap is tried again instead of losing a chat or a setting.
+const waits=[20,60,150,300,600]
+async function replaceFile(fs,from,to,pause=ms=>new Promise(done=>setTimeout(done,ms))){
+  for(let i=0;;i++){
+    try{return await fs.rename(from,to)}
+    catch(error){if(i>=waits.length||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error}
+    await pause(waits[i])
+  }
+}
+module.exports={readOrSetAside,setAside,replaceFile}

@@ -545,7 +545,7 @@ function trustedLocalHandler(name, handler) {
   ipcMain.handle(name, (event, ...args) => {
     assertTrustedAuthRenderer(event)
     // Whatever goes wrong here ends up on a screen, so the person gets words they can act on.
-    const plain=error=>{const text=plainError(error);throw text===error?.message?error:Error(text)}
+    const plain=error=>{const text=plainError(error);throw text===error?.message?error:Error(text,{cause:error})}
     try{const result=handler(...args);return result instanceof Promise?result.catch(plain):result}catch(error){return plain(error)}
   })
 }
@@ -620,7 +620,7 @@ async function writeLocalJson(filePath, value) {
   const temporary = `${filePath}.${randomUUID()}.tmp`
   try {
     await fs.writeFile(temporary, content, { mode: 0o600 })
-    await fs.rename(temporary, filePath)
+    await require('./local-json.cjs').replaceFile(fs, temporary, filePath)
   } catch (error) {
     await fs.rm(temporary, { force: true }).catch(() => {})
     throw error

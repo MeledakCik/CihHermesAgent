@@ -121,3 +121,12 @@ test('sentences from a person in danger get the help lines, everyday ones do not
   assert.match(fallback('aku ga kuat hidup lagi'),/Healing119.*112/)
   const began=Date.now();mood('aku tidak '.repeat(20000)+'hidup');assert.ok(Date.now()-began<1500)
 })
+test('saving waits for a file Windows holds for a moment, and still reports a real refusal',async()=>{
+  const {replaceFile}=require('../electron/local-json.cjs'),refuse=code=>Object.assign(Error(code),{code})
+  let left=3
+  await replaceFile({rename:async()=>{if(left-->0)throw refuse('EPERM')}},'a','b',async()=>{})
+  assert.equal(left,-1)
+  await assert.rejects(replaceFile({rename:async()=>{throw refuse('EPERM')}},'a','b',async()=>{}),/EPERM/)
+  let calls=0
+  await assert.rejects(replaceFile({rename:async()=>{calls++;throw refuse('ENOSPC')}},'a','b',async()=>{}),/ENOSPC/);assert.equal(calls,1)
+})

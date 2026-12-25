@@ -29,6 +29,8 @@ type TrainingData = {
   ruleStats:{name:string;uses:number;version:number;failures:number}[]
   shareMemory:boolean; memorySynced:boolean
   consent:{granted:boolean;asked:boolean;version:string;pending:boolean;signedIn:boolean;examples:number}
+  // “Belajar bersama”. notice: this account has not been told yet.
+  together:{on:boolean;notice:boolean;pending:boolean}
   knowledge:{profile:string;notes:number;checks:number}
   job:null|{next:number;labels:string[];uncertain:boolean}
   metrics:{reused:number;saved:number;repairs:number;rollbacks:number;routes:{at:number;kind:'light'|'normal'|'deep'|'visual';model:string;provider:string;limited:boolean;ok:boolean;quota?:number}[]}

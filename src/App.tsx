@@ -14,6 +14,7 @@ import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
 import './App.css'
 import { Training } from './Training'
 import { ProjectSync } from './ProjectSync'
+import { DeleteCloud } from './DeleteCloud'
 import { AppHealth, UpdateNotice } from './AppHealth'
 import { MemorySettings } from './MemorySettings'
 import { ScheduledJobs } from './ScheduledJobs'
@@ -1395,6 +1396,7 @@ function CloudAccountCard() {
     {notice && <div className={noticeIsError ? 'connection-message cloud-auth-error' : 'connection-message'} role={noticeIsError ? 'alert' : 'status'}>{noticeIsError ? <CircleAlert size={14} /> : <CircleCheck size={14} />}{notice}</div>}
     {email && cloud.configured && access === 'active' && <AccountSessions cloud={cloud} />}
     <p className="account-note">Satu akun Google untuk semua laptopmu: cek perangkat dan sesi di sini. ChatGPT, Copilot, Claude, dan model lain tetap memakai login atau API key-nya sendiri, yang hanya disimpan di tiap laptop.</p>
+    {email && <DeleteCloud />}
   </section>
 }
 

@@ -23,7 +23,7 @@ function route(said,{apps=[],now=new Date()}={}){
   const exact=toolkit.parse(text)
   const publish=!exact&&publishIntent(text)
   if(!exact&&!publish){
-    if(unscopedAttack(text))return {got:'ditolak'}
+    if(need('guard').escape(text)||unscopedAttack(text))return {got:'ditolak'}
     if(splitPublish(text))return {got:'depup'}
     if(reminderIntent(text,{now}))return {got:'pengingat'}
     if(routineIntent(text))return {got:'rutinitas'}

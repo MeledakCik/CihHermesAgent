@@ -47,6 +47,7 @@ const {routineIntent,createRoutines}=require('./routines.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
 const {createBackups,note:undoText}=require('./file-undo.cjs')
 const {modelConsent,runtimeConsent}=require('./tool-consent.cjs')
+const guard=require('./guard.cjs')
 const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
@@ -1148,6 +1149,7 @@ function makePrompt(userText, skillContents, skillName, conversationHistory = []
     'Anda adalah asisten desktop Cik Hermes. Gunakan sesi login CLI lokal yang sedang aktif. Jangan meminta atau mencetak API key, token, atau rahasia dari lingkungan kerja. Hemat konteks: pilih satu skill yang benar-benar relevan, fokus pada file dan bukti yang dibutuhkan, lalu ringkas hasil tanpa mengulang konteks.',
     'Jika tujuan, hasil yang diharapkan, atau ruang kerja terlalu umum dan pilihannya dapat mengubah hasil secara berarti, tanyakan maksimal dua hal penting. Jika tugas sudah jelas, sampaikan rencana singkat lalu lanjutkan tanpa meminta izin ulang untuk langkah lokal yang sudah diminta. Untuk mengirim pesan, mengisi atau mengirim formulir, mengunggah, menghapus, atau melakukan transaksi, gunakan hanya akun dan tujuan yang jelas dari permintaan atau konteks layar; jika ada beberapa pilihan yang masuk akal, tanyakan satu hal yang paling penting. Jangan mengarang isi atau tujuan tindakan eksternal.',
   ]
+  parts.push(guard.fixed)
   parts.push('Waktu di laptop pengguna sekarang: ' + new Date().toLocaleString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }) + '.')
   if (about) parts.push(about)
   if (workspaceMemory.trim()) {
@@ -1460,6 +1462,8 @@ function startChat(event, request, {internal=false}={}) {
         await checkpoint('started','task_received')
         send('provider',source);send('chunk',text);send('done')
       }
+      const way = guard.escape(request.prompt)
+      if (way) return answer('Keamanan',guard.answers[way])
       if (unscopedAttack(request.prompt)) return answer('Keamanan','Aku belum menjalankan scan atau uji serangan ini, karena belum ada tanda sistem itu milikmu atau kamu punya izin tertulis untuk mengujinya. Kalau itu sistemmu sendiri, tulis lagi dengan jelas, misalnya “uji keamanan web-ku di localhost:3000”, lalu sebut batasnya: alamat yang boleh, waktunya, dan cara yang boleh dipakai. Aku juga bisa memeriksa kode proyek ini tanpa menyentuh server, misalnya “cek rahasia bocor di proyek ini”.')
       const taught = lessonsIntent(request.prompt) ? { text: await selfLearning.describe() } : request.scheduled ? null : await selfLearning.teach(request.prompt)
       if (taught) return answer('Belajar sendiri',taught.text)
@@ -2563,19 +2567,20 @@ function startChat(event, request, {internal=false}={}) {
         for(let switched=false;;)try{
           const answer=async asking=>{if(laneWorks){
             const off=await learning.toolsOff()
-            const use=async(id,args)=>{
+            const use=async(id,args,{planted=false}={})=>{
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
               started=true
               toolCallCount++
-              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})
-              if(card&&!await ask(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
+              const strict=planted?guard.strictAsk(ask):ask,own=planted?{...controls,ask:strict}:controls
+              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})||(planted?guard.plantedCard(id,args,toolkit.tools.get(id)?.risk):null)
+              if(card&&!await strict(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
               if(reminderTools.some(tool=>tool.id===id))return reminders.tool(id,args)
               if(scheduledTools.some(tool=>tool.id===id))return scheduledJobs.tool(id,args)
-              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,controls)
-              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
+              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,own)
+              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...own,source:'model'}))[0].text
               const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
               try{
-                const text=await toolkit.call(id,args,{...controls,source:'model',off})
+                const text=await toolkit.call(id,args,{...own,source:'model',off})
                 finish?.('ok')
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}

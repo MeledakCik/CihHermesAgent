@@ -46,6 +46,26 @@ test('without the per-course lists the assignment pages themselves are read',asy
     assert.match(survey.report(found),/Belum selesai dicek\*\*: Statistika/)
   }finally{s.close()}
 })
+test('folded course pages: lists name everything, a lesson is never opened, names are short',async()=>{
+  const s=await course.start({folded:true})
+  try{
+    const found=await survey.moodle({pages:fetched(s.origin+'/my/'),signal}),lesson=found.tasks.find(t=>t.type==='lesson')
+    assert.deepEqual(found.unread,[]);assert.equal(lesson.name,'Modul Interaktif');assert.equal(lesson.course,'Jaringan Komputer');assert.equal(lesson.due,null)
+    assert.deepEqual(names(found.tasks.filter(t=>t!==lesson)),wanted(s))
+    assert.ok(!s.hits.some(h=>/lesson\/view/.test(h)))
+  }finally{s.close()}
+  // Without the lists a folded page proves nothing, so no course counts as checked.
+  const bare=await course.start({folded:true,noIndex:true})
+  try{assert.equal((await survey.moodle({pages:fetched(bare.origin+'/my/'),signal})).unread.length,8)}finally{bare.close()}
+})
+test('told to leave tasks closed, it names them and does not call the course complete',async()=>{
+  const s=await course.start({noIndex:true})
+  try{
+    const found=await survey.moodle({pages:fetched(s.origin+'/my/'),signal,openTasks:false})
+    assert.ok(!s.hits.some(h=>/\/mod\/\w+\/view/.test(h)));assert.equal(found.unread.length,8);assert.equal(found.closed.length,wanted(s).length)
+    assert.match(survey.report(found),/tenggatnya belum terbaca/)
+  }finally{s.close()}
+})
 test('a course that does not open is named, and its deadline still comes from the calendar',async()=>{
   const s=await course.start({broken:[13]})
   try{
@@ -78,7 +98,7 @@ test('refusing the card opens nothing',async()=>{
 })
 test('addresses that change something are never opened, and both lists are the same',()=>{
   const ok=u=>survey.mayOpen(u,'lms.unikom.ac.id')
-  for(const u of ['/login/logout.php','/mod/quiz/startattempt.php?cmid=3','/mod/assign/view.php?id=3&action=editsubmission','/course/view.php?id=2&edit=1','/enrol/self/unenrolself.php','/my/?sesskey=a','/pluginfile.php/3/a.pdf','/course/togglecompletion.php'])assert.equal(ok('https://lms.unikom.ac.id'+u),false,u)
+  for(const u of ['/login/logout.php','/mod/quiz/startattempt.php?cmid=3','/mod/lesson/view.php?id=3','/mod/assign/view.php?id=3&action=editsubmission','/course/view.php?id=2&edit=1','/enrol/self/unenrolself.php','/my/?sesskey=a','/pluginfile.php/3/a.pdf','/course/togglecompletion.php'])assert.equal(ok('https://lms.unikom.ac.id'+u),false,u)
   for(const u of ['/my/','/course/view.php?id=2','/mod/assign/index.php?id=2','/grade/report/overview/index.php','/calendar/view.php?view=upcoming','/course/user.php?mode=grade&id=3&user=4'])assert.equal(ok('https://lms.unikom.ac.id'+u),true,u)
   assert.equal(ok('https://jahat.example/my/'),false);assert.equal(ok('http://lms.unikom.ac.id/my/'),false);assert.equal(ok('https://a:b@lms.unikom.ac.id/my/'),false)
   const native=/unsafeAddress=new Regex\(@"(.*?)",/.exec(fs.readFileSync(path.join(__dirname,'../native/SitePage.cs'),'utf8'))[1]

@@ -1,7 +1,7 @@
 {
   "name": "cikharmes-agent",
   "private": true,
-  "version": "0.60.0",
+  "version": "0.61.0",
   "description": "Operator desktop lokal berbahasa Indonesia untuk Windows dan Android",
   "license": "UNLICENSED",
   "type": "module",

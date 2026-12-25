@@ -1,6 +1,6 @@
 // Cik Hermes learns by itself: while the laptop is idle it reads back its own chats, finds sentences it did not
-// understand and what the person meant, tests that, and uses it from then on. Lessons are encrypted and stay on this
-// laptop. Only words the person typed can become a lesson, never an answer, a page, a file or a message from others.
+// understand and what the person meant, tests that, and uses it from then on. Lessons are encrypted on this laptop and,
+// for a signed-in person, saved in their own account (lesson-sync.cjs). Only words the person typed can become a lesson, never an answer, a page, a file or a message from others.
 // A lesson only says “this sentence means that sentence”. The other sentence then goes through every usual check and
 // card, and it may only lead to harmless actions, so nothing learned can widen a permission.
 const {randomUUID,createHash}=require('node:crypto')
@@ -15,6 +15,7 @@ const {words}=require('./app-questions.cjs')
 const {route}=require('./route-check.cjs')
 const {catalog}=require('./toolkit.cjs')
 const {safeRead}=require('./work-intent.cjs')
+const {idOf,mine,outgoing,confirm,merge}=require('./lesson-sync.cjs')
 
 const LIMIT=200,DAY=86400000
 // Only tools that look something up. “Todo selesai” is not here, although it needs no card.
@@ -111,7 +112,9 @@ const pick=(answer,list)=>{const m=/^\D{0,12}(\d{1,3})\b/.exec(String(answer||''
 function createSelfLearning({read:load,write,chats,apps=async()=>[],now=Date.now,changed=()=>{}}){
   let state,ready,queue=Promise.resolve(),last=null,busy=false
   const clean=store=>({enabled:store?.enabled!==false,seen:Number(store?.seen)||0,at:Number(store?.at)||0,looked:Number(store?.looked)||0,modelAt:Number(store?.modelAt)||0,
-    rows:(Array.isArray(store?.rows)?store.rows:[]).filter(row=>row&&typeof row.id==='string'&&['kalimat','gaya'].includes(row.kind)&&['aktif','batal'].includes(row.state)).slice(0,LIMIT*2),
+    rows:(Array.isArray(store?.rows)?store.rows:[]).filter(row=>row&&typeof row.id==='string'&&['kalimat','gaya'].includes(row.kind)&&['aktif','batal'].includes(row.state)).slice(0,LIMIT*6)
+      .map(row=>({...row,owner:row.owner||'',rev:Number(row.rev)||Number(row.at)||1,sent:Number(row.sent)||0})),
+    account:typeof store?.account==='string'?store.account:'',syncedAt:Number(store?.syncedAt)||0,gone:Array.isArray(store?.gone)?store.gone.slice(0,400):[],
     wishes:store?.wishes&&typeof store.wishes==='object'?store.wishes:{},waiting:Array.isArray(store?.waiting)?store.waiting.slice(0,40):[],tried:Array.isArray(store?.tried)?store.tried.slice(-400):[]})
   const open=()=>ready??=Promise.resolve(load()).then(store=>{state=clean(store)}).catch(error=>{ready=null;throw error})
   const edit=change=>{
@@ -125,20 +128,32 @@ function createSelfLearning({read:load,write,chats,apps=async()=>[],now=Date.now
     return result
   }
   const options=async()=>({apps:await Promise.resolve(apps()).catch(()=>[]),now:new Date(now())})
+  const touch=(s,row)=>{
+    const id=idOf(row),gone=s.gone.find(item=>item.owner===row.owner&&item.id===id)
+    row.rev=Math.max(now(),(row.rev||0)+1,(gone?.at||0)+1)
+    if(gone)s.gone=s.gone.filter(item=>item!==gone)
+    return row
+  }
+  // Takes a lesson away without a trace here. The account gets a note, so its copy goes too.
+  const bury=(s,row)=>{
+    s.rows=s.rows.filter(other=>other!==row)
+    if(row.owner)s.gone=[{id:idOf(row),owner:row.owner,at:Math.max(now(),row.rev+1)},...s.gone].slice(0,400)
+  }
+  const make=(s,row)=>({...row,id:row.id||randomUUID(),chat:row.chat||'',not:row.not||[],owner:s.account,state:'aktif',uses:0,sent:0})
   // A meaning that was cancelled or replaced is never learned again by itself, also when its old chat is read again.
   // Another meaning for the same sentence can be, and teaching on purpose always works.
   function keep(s,{said,means,why,to,chat='',asked=false}){
-    const key=keyOf(said),old=s.rows.find(row=>row.kind==='kalimat'&&row.key===key)
+    const key=keyOf(said),old=s.rows.find(row=>mine(s,row)&&row.kind==='kalimat'&&row.key===key)
     const meaning=keyOf(means),not=(old?.not||[]).filter(item=>!asked||item!==meaning)
     if(!asked&&not.includes(meaning)||old?.state==='aktif'&&keyOf(old.means)===meaning)return null
     if(old&&keyOf(old.means)!==meaning)not.push(keyOf(old.means))
-    if(!old&&s.rows.filter(row=>row.state==='aktif').length>=LIMIT)return null
-    const row={id:old?.id||randomUUID(),kind:'kalimat',key,said,means,to,why,chat,not:[...new Set(not)].slice(-10),state:'aktif',at:now(),uses:0}
+    if(!old&&s.rows.filter(row=>mine(s,row)&&row.state==='aktif').length>=LIMIT)return null
+    const row=touch(s,make(s,{id:old?.id,kind:'kalimat',key,said,means,to,why,chat,not:[...new Set(not)].slice(-10),taught:asked,at:now(),rev:old?.rev}))
     s.rows=[row,...s.rows.filter(other=>other!==old)]
     s.waiting=s.waiting.filter(item=>keyOf(item.said)!==key)
     return row
   }
-  const drop=(row,why)=>{row.state='batal';row.why=why;row.not=[...new Set([...(row.not||[]),keyOf(row.means)])].slice(-10)}
+  const drop=(s,row,why)=>{touch(s,row);row.state='batal';row.taught=false;row.why=why;row.not=[...new Set([...(row.not||[]),keyOf(row.means)])].slice(-10)}
   // One quiet round. ask(prompt,signal) is the laptop model, or null when it may not run now.
   async function round({signal=new AbortController().signal,ask=null}={}){
     await open()
@@ -156,16 +171,18 @@ function createSelfLearning({read:load,write,chats,apps=async()=>[],now=Date.now
         await edit(s=>{
           if(!s.enabled)return
           for(const pair of good){const row=keep(s,pair);if(row)learned.push(row)}
-          for(const said of waiting)if(!s.waiting.some(item=>keyOf(item.said)===keyOf(said))&&!s.rows.some(row=>row.key===keyOf(said))&&!s.tried.includes(hash(keyOf(said))))s.waiting=[{said,chat:chat.id},...s.waiting].slice(0,40)
+          for(const said of waiting)if(!s.waiting.some(item=>keyOf(item.said)===keyOf(said))&&!s.rows.some(row=>mine(s,row)&&row.key===keyOf(said))&&!s.tried.includes(hash(keyOf(said))))s.waiting=[{said,chat:chat.id},...s.waiting].slice(0,40)
           for(const name of found.wishes){
             const wish=s.wishes[name]??={chats:[],at:0}
             if(wish.chats.includes(chat.id))continue
             wish.chats=[...wish.chats,chat.id].slice(-6);wish.at=now()
             // Once can be about that one answer. The same wish in two chats is a habit.
-            const old=s.rows.find(row=>row.kind==='gaya'&&row.key===name)
+            const old=s.rows.find(row=>mine(s,row)&&row.kind==='gaya'&&row.key===name)
             if(wish.chats.length<2||old)continue
-            const style=styles[name],row={id:randomUUID(),kind:'gaya',key:name,said:style.title,means:'',to:'cara menjawab',why:'Kamu memintanya di '+wish.chats.length+' chat berbeda.',chat:'',state:'aktif',at:now(),uses:0}
-            s.rows=[row,...s.rows.filter(other=>!(other.kind==='gaya'&&other.key===style.over))];learned.push(row)
+            const style=styles[name],row=touch(s,make(s,{kind:'gaya',key:name,said:style.title,means:'',to:'cara menjawab',why:'Kamu memintanya di '+wish.chats.length+' chat berbeda.',at:now()}))
+            const other=s.rows.find(item=>mine(s,item)&&item.kind==='gaya'&&item.key===style.over)
+            if(other)bury(s,other)
+            s.rows=[row,...s.rows];learned.push(row)
           }
           s.seen=Math.max(s.seen,chat.updatedAt);s.looked++
         })
@@ -196,7 +213,42 @@ function createSelfLearning({read:load,write,chats,apps=async()=>[],now=Date.now
     }
     return learned
   }
-  const active=()=>state.rows.filter(row=>row.state==='aktif')
+  // Who is signed in. Without a sign-in, for example offline, the last account stays. Another person on this laptop
+  // starts with none of these lessons, and chats from before that moment teach that person nothing.
+  const account=owner=>owner&&owner!==state.account?edit(s=>{
+    if(s.account)Object.assign(s,{seen:Math.max(s.seen,now()),waiting:[],wishes:{},tried:[],syncedAt:0})
+    s.account=owner
+    for(const row of s.rows)row.owner||=owner
+  }):null
+  let syncing=null
+  // post(rows) saves changed lessons and answers with every lesson of the account. all=false only sends withdrawals.
+  async function exchange({owner,all,post}){
+    await open()
+    if(!owner)return false
+    await account(owner)
+    const every=all&&state.enabled
+    const allowed=row=>row.kind==='gaya'?Object.hasOwn(styles,row.key):plain(row.said)&&plain(row.means)
+    let fresh=false
+    for(let turn=0;turn<20;turn++){
+      const sent=outgoing(state,{all:every,allowed})
+      if(!sent.length&&(turn||!every))break
+      const back=await post(sent)
+      if(!Array.isArray(back))throw Error('offline')
+      if(state.account!==owner)return false
+      const opts=await options()
+      fresh=await edit(s=>{
+        if(s.account!==owner)return false
+        confirm(s,sent)
+        if(!every||!s.enabled)return false
+        s.syncedAt=now()
+        return back.slice(0,1000).map(item=>merge(s,item,{keyOf,styles,bury,limit:LIMIT,check:(said,means)=>test(said,means,opts),make:row=>make(s,row),drop:(row,why)=>drop(s,row,why)})).some(Boolean)
+      })||sent.length>0||fresh
+      if(sent.length<60)break
+    }
+    if(fresh)changed(true)
+    return true
+  }
+  const active=()=>state.rows.filter(row=>mine(state,row)&&row.state==='aktif')
   return {round,
     async due(){await open();return state.enabled},
     waiting:async()=>{await open();return state.enabled&&now()-state.modelAt>DAY/4?state.waiting.length:0},
@@ -214,7 +266,7 @@ function createSelfLearning({read:load,write,chats,apps=async()=>[],now=Date.now
     async react(text){
       const used=last;last=null
       if(!used||now()-used.at>300000||typeof text!=='string'||!complaint.test(text)&&!meant.test(text))return null
-      return edit(s=>{const row=s.rows.find(item=>item.id===used.id&&item.state==='aktif');if(!row)return null;drop(row,'Ditarik sendiri karena kamu bilang salah.');return row.said}).then(said=>{if(said)changed();return said})
+      return edit(s=>{const row=s.rows.find(item=>item.id===used.id&&mine(s,item)&&item.state==='aktif');if(!row)return null;drop(s,row,'Ditarik sendiri karena kamu bilang salah.');return row.said}).then(said=>{if(said)changed();return said})
     },
     // “Kalau aku bilang X maksudnya Y” is learned right away. null means that this is not such a sentence.
     async teach(text){
@@ -235,15 +287,21 @@ function createSelfLearning({read:load,write,chats,apps=async()=>[],now=Date.now
       if(!rows.length)return 'Belum ada pelajaran baru. Aku membaca ulang chat kita saat laptop nganggur, lalu belajar dari kalimat yang tadinya belum kupahami.'
       return '**Yang sudah kupelajari sendiri**\n\n'+rows.slice(0,15).map(row=>'- '+(row.kind==='gaya'?row.said:'“'+row.said+'” artinya “'+row.means+'”')).join('\n')+(rows.length>15?'\n\nDan '+(rows.length-15)+' lagi di halaman Otak Cik Hermes.':'\n\nSemuanya bisa dibatalkan di halaman Otak Cik Hermes.')
     },
-    async remove(id){await edit(s=>{const row=s.rows.find(item=>item.id===id);if(row)drop(row,'Kamu yang membatalkan.')});changed()},
-    async restore(id){await edit(s=>{const row=s.rows.find(item=>item.id===id);if(row){row.state='aktif';row.why='Kamu yang mengaktifkan lagi.'}});changed()},
+    async remove(id){await edit(s=>{const row=s.rows.find(item=>item.id===id&&mine(s,item));if(row)drop(s,row,'Kamu yang membatalkan.')});changed()},
+    async restore(id){await edit(s=>{const row=s.rows.find(item=>item.id===id&&mine(s,item));if(row){touch(s,row);row.state='aktif';row.taught=true;row.why='Kamu yang mengaktifkan lagi.'}});changed()},
     enable:value=>edit(s=>{s.enabled=value===true}),
     // A deleted chat takes along what was learned from it.
-    forgetChat:id=>edit(s=>{s.rows=s.rows.filter(row=>!row.chat||row.chat!==id);s.waiting=s.waiting.filter(item=>item.chat!==id);for(const wish of Object.values(s.wishes))wish.chats=wish.chats.filter(chat=>chat!==id)}),
+    forgetChat:id=>edit(s=>{for(const row of s.rows.filter(row=>row.chat&&row.chat===id))bury(s,row);s.waiting=s.waiting.filter(item=>item.chat!==id);for(const wish of Object.values(s.wishes))wish.chats=wish.chats.filter(chat=>chat!==id)}),
+    sync:options=>syncing??=exchange(options).finally(()=>{syncing=null}),
+    account:async owner=>{await open();await account(owner)},
+    // Something waits for the account, or the last look there is half an hour old.
+    async unsynced(all){await open();return outgoing(state,{all:all&&state.enabled,allowed:()=>true}).length>0||all&&state.enabled&&now()-state.syncedAt>1800000},
+    // The account copy was deleted. If saving is switched on again, everything still here goes there again.
+    wiped:owner=>edit(s=>{for(const row of s.rows)if(row.owner===owner)row.sent=0;s.gone=s.gone.filter(item=>item.owner!==owner);if(s.account===owner)s.syncedAt=0}),
     async view(){
       await open()
-      return {enabled:state.enabled,at:state.at,looked:state.looked,waiting:state.waiting.length,
-        rows:state.rows.map(({id,kind,said,means,to,why,state,at,uses})=>({id,kind,said,means,to,why,active:state==='aktif',at,uses}))}
+      return {enabled:state.enabled,at:state.at,looked:state.looked,waiting:state.waiting.length,syncedAt:state.syncedAt,unsent:outgoing(state,{all:true,allowed:()=>true}).length,
+        rows:state.rows.filter(row=>mine(state,row)).map(({id,kind,said,means,to,why,state,at,uses})=>({id,kind,said,means,to,why,active:state==='aktif',at,uses}))}
     }}
 }
 const lessonsIntent=text=>/^\s*(?:apa (?:aja |saja )?(?:yang )?(?:(?:udah|sudah|baru) )?(?:kamu |lu |elo )?(?:udah |sudah |baru )?(?:pelajari|dipelajari)(?: sendiri)?(?: (?:hari ini|belakangan ini|dari aku))?|(?:kamu |lu )?(?:udah |sudah |baru )?belajar apa (?:aja|saja|hari ini)|(?:lihat|tampilkan) pelajaran(?:mu| baru))[\s?.!]*$/i.test(casual(String(text||'')))

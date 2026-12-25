@@ -9,7 +9,7 @@ type StudioAttachment={name:string;text?:string;png?:Uint8Array}
 type StudioData={scope:string;feedback:string;enabled:boolean;notes:{id:string;text:string;time:number}[];rows:{id:string;kind:string;title:string;due:number;finished?:number;retries:number;state:'waiting'|'running'|'paused'|'failed'|'done';step:number;created:number;report?:{details:string[];next:string};error?:string}[]
   tools:{name:string;summary:string;id:string;uses:number;version:number;canRollback:boolean;history:{version:number;summary:string;passed:number;failures:number;last:number;ms:number}[]}[]}
 type BrainNode={id:string;group:string;title:string;sub?:string;text?:string;example?:string;learned?:string;path?:string;hub?:boolean;total?:number;rows?:{name:string;line?:number;by?:string[]}[]}
-type SelfLearning={enabled:boolean;at:number;looked:number;waiting:number;rows:{id:string;kind:'kalimat'|'gaya';said:string;means:string;to:string;why:string;active:boolean;at:number;uses:number}[]}
+type SelfLearning={account:'on'|'off'|'out'|'paused';syncedAt:number;unsent:number;enabled:boolean;at:number;looked:number;waiting:number;rows:{id:string;kind:'kalimat'|'gaya';said:string;means:string;to:string;why:string;active:boolean;at:number;uses:number}[]}
 type BrainLink={from:string;to:string;kind:'isi'|'pakai'|'alur'|'simpan'}
 type BrainGraph={groups:{id:string;title:string;count:number}[];nodes:BrainNode[];links:BrainLink[];functions:number;partial:boolean;found?:number}
 type BrowserPanelState = {recent:string[];historyError:string;tabs:{id:string;title:string}[];active:string;address:string;error:string;loading:boolean;back:boolean;forward:boolean}

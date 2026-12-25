@@ -5,6 +5,8 @@ export const limits={
   api:{max:600,window:600_000},
   remove:{max:20,window:3_600_000},
   errors:{max:24,window:86_400_000},
+  // Saving a whole project or lesson list. The app does this every few minutes at most.
+  heavy:{max:240,window:600_000},
 } as const
 export type Bucket=keyof typeof limits
 

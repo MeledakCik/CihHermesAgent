@@ -1,8 +1,7 @@
 import { archive } from '../lib/training.js'
-import { json, limitedUser } from '../lib/cloud.js'
+import { json, limitedUser, serve } from '../lib/cloud.js'
 
 async function handler(request: Request) {
-  if (request.method === 'OPTIONS') return json({}, 204)
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
 
   try {
@@ -15,7 +14,7 @@ async function handler(request: Request) {
       .eq('user_id', auth.user.id)
       .maybeSingle()
 
-    if (error) return json({ error: 'profile_read_failed', code: error.code }, 500)
+    if (error) return json({ error: 'profile_read_failed' }, 500)
     if (!data) return json({ error: 'profile_missing' }, 404)
 
     return json({
@@ -33,4 +32,4 @@ async function handler(request: Request) {
     return json({ error: 'cloud_unavailable' }, 503)
   }
 }
-export default {fetch:handler}
+export default {fetch:serve(handler)}

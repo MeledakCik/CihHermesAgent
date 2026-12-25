@@ -49,6 +49,7 @@ const {createConnections}=require('./connections.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
 const {createBackups,note:undoText}=require('./file-undo.cjs')
 const {modelConsent,runtimeConsent}=require('./tool-consent.cjs')
+const guard=require('./guard.cjs')
 const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
@@ -89,7 +90,7 @@ const { ensureDefaultSkills } = require('./skills-init.cjs')
 const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
 const { extractCredentialValues, redactCredentialText } = require('./redact.cjs')
-const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack } = require('./security.cjs')
+const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack, unsafeSwitch } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
 
 let checkpointStoreFile
@@ -422,6 +423,9 @@ function hermesAccount(settings){
 let hermesCodexLoginProcess
 
 if (!hasSingleInstanceLock) app.quit()
+// A switch that lets another program steer this window or turns its walls off. The installed app does not start with it.
+const installed = app.isPackaged && !process.defaultApp
+if (installed && unsafeSwitch(name => app.commandLine.hasSwitch(name))) app.exit(1)
 if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(AUTH_SCHEME, process.execPath, [path.resolve(process.argv[1])])
 } else {
@@ -501,13 +505,18 @@ function validateAuthStorageKey(key) {
 }
 
 function assertTrustedAuthRenderer(event) {
-  if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Pemanggil autentikasi tidak dipercaya.')
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error('Pemanggil autentikasi tidak dipercaya.')
   const senderUrl = event.senderFrame?.url || ''
   const expectedFileUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href
   const trusted = app.isPackaged
     ? senderUrl === expectedFileUrl
     : senderUrl.startsWith('http://127.0.0.1:5173/')
   if (!trusted) throw new Error('Halaman aplikasi tidak dipercaya untuk autentikasi.')
+}
+
+function isOwnPage(value) {
+  const url = String(value || '').split(/[?#]/)[0]
+  return app.isPackaged ? url === pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href : url.startsWith('http://127.0.0.1:5173/')
 }
 
 const allowedExternalHosts = [
@@ -1181,6 +1190,7 @@ function makePrompt(userText, skillContents, skillName, conversationHistory = []
     'Anda adalah asisten desktop Cik Hermes. Gunakan sesi login CLI lokal yang sedang aktif. Jangan meminta atau mencetak API key, token, atau rahasia dari lingkungan kerja. Hemat konteks: pilih satu skill yang benar-benar relevan, fokus pada file dan bukti yang dibutuhkan, lalu ringkas hasil tanpa mengulang konteks.',
     'Jika tujuan, hasil yang diharapkan, atau ruang kerja terlalu umum dan pilihannya dapat mengubah hasil secara berarti, tanyakan maksimal dua hal penting. Jika tugas sudah jelas, sampaikan rencana singkat lalu lanjutkan tanpa meminta izin ulang untuk langkah lokal yang sudah diminta. Untuk mengirim pesan, mengisi atau mengirim formulir, mengunggah, menghapus, atau melakukan transaksi, gunakan hanya akun dan tujuan yang jelas dari permintaan atau konteks layar; jika ada beberapa pilihan yang masuk akal, tanyakan satu hal yang paling penting. Jangan mengarang isi atau tujuan tindakan eksternal.',
   ]
+  parts.push(guard.fixed)
   parts.push('Waktu di laptop pengguna sekarang: ' + new Date().toLocaleString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }) + '.')
   if (about) parts.push(about)
   if (workspaceMemory.trim()) {
@@ -1550,6 +1560,8 @@ function startChat(event, request, {internal=false}={}) {
         await checkpoint('started','task_received')
         send('provider',source);send('chunk',text);send('done')
       }
+      const way = guard.escape(request.prompt)
+      if (way) return answer('Keamanan',guard.answers[way])
       if (unscopedAttack(request.prompt)) return answer('Keamanan','Aku belum menjalankan scan atau uji serangan ini, karena belum ada tanda sistem itu milikmu atau kamu punya izin tertulis untuk mengujinya. Kalau itu sistemmu sendiri, tulis lagi dengan jelas, misalnya “uji keamanan web-ku di localhost:3000”, lalu sebut batasnya: alamat yang boleh, waktunya, dan cara yang boleh dipakai. Aku juga bisa memeriksa kode proyek ini tanpa menyentuh server, misalnya “cek rahasia bocor di proyek ini”.')
       const taught = lessonsIntent(request.prompt) ? { text: await selfLearning.describe() } : request.scheduled ? null : await selfLearning.teach(request.prompt)
       if (taught) return answer('Belajar sendiri',taught.text)
@@ -2668,24 +2680,25 @@ function startChat(event, request, {internal=false}={}) {
         for(let switched=false;;)try{
           const answer=async asking=>{if(laneWorks){
             const off=await learning.toolsOff(),worked=[],failed=[]
-            const run=async(id,args)=>{
+            const run=async(id,args,{planted=false}={})=>{
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
               started=true
               toolCallCount++
-              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})
-              if(card&&!await ask(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
+              const strict=planted?guard.strictAsk(ask):ask,own=planted?{...controls,ask:strict}:controls
+              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})||(planted?guard.plantedCard(id,args,toolkit.tools.get(id)?.risk):null)
+              if(card&&!await strict(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
               if(reminderTools.some(tool=>tool.id===id))return reminders.tool(id,args)
               if(scheduledTools.some(tool=>tool.id===id))return scheduledJobs.tool(id,args)
-              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,controls)
-              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
+              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,own)
+              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...own,source:'model'}))[0].text
               const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
               try{
-                const text=await toolkit.call(id,args,{...controls,source:'model',off})
+                const text=await toolkit.call(id,args,{...own,source:'model',off})
                 finish?.('ok')
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
-            const use=(id,args)=>run(id,args).then(text=>{worked.push(id);return text},error=>{if(!controller.signal.aborted)failed.push(id);throw error})
+            const use=(id,args,info)=>run(id,args,info).then(text=>{worked.push(id);return text},error=>{if(!controller.signal.aborted)failed.push(id);throw error})
             const learned=await sharedLearning.hint(request.prompt).catch(()=>[])
             const expert=specialist(request.prompt)
             if(expert)send('activity',expert.name,'agent')
@@ -3305,6 +3318,7 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      devTools: !installed,
     },
   })
   mainWindow = window
@@ -3323,10 +3337,11 @@ async function createWindow() {
   window.webContents.on('did-navigate', () => privateSessions.reset())
   window.on('closed', () => privateSessions.reset())
   window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const requestingUrl = String(details?.requestingUrl || contents.getURL())
-    const isLocalApp = requestingUrl.startsWith('file://') || requestingUrl.startsWith('http://127.0.0.1:5173/')
-    callback(contents === window.webContents && permission === 'media' && isLocalApp)
+    callback(contents === window.webContents && permission === 'media' && isOwnPage(details?.requestingUrl || contents.getURL()))
   })
+  window.webContents.session.setPermissionCheckHandler((contents, permission) =>
+    contents === window.webContents && ['media', 'clipboard-sanitized-write'].includes(permission))
+  window.webContents.on('will-attach-webview', event => event.preventDefault())
   window.on('closed', () => {terminals.reset();workBrowser.panels.dispose(); if (mainWindow === window) { mainWindow = null; miniBar?.dispose() } })
   window.webContents.on('did-start-navigation',(_event,_url,inPage,main)=>{if(main&&!inPage){terminals.reset();workBrowser.panels.detach()}})
   window.on('close', (event) => {
@@ -3765,7 +3780,8 @@ app.whenReady().then(async () => {
     assertTrustedAuthRenderer(event)
     return startChat(event, request)
   })
-  ipcMain.handle('image:open',async(_event,file,reveal)=>{
+  ipcMain.handle('image:open',async(event,file,reveal)=>{
+    assertTrustedAuthRenderer(event)
     if(typeof file!=='string'||!shownPictures.has(file))return false
     if(reveal){shell.showItemInFolder(file);return true}
     return !(await shell.openPath(file))
@@ -3991,7 +4007,8 @@ app.whenReady().then(async () => {
   })
 
   const canUpdate=app.isPackaged&&process.platform==='win32'&&fsSync.existsSync(path.join(process.resourcesPath||'','app-update.yml'))
-  updates=require('./updater.cjs').createUpdater({updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
+  const updateSignature=require('./update-signature.cjs')
+  updates=require('./updater.cjs').createUpdater({verify:updateSignature.signed?updateSignature.verifyUpdate:null,updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
     busy:()=>activeRuns.size>0||privateSessions.busy?'Tunggu tugas yang sedang berjalan selesai, lalu coba lagi.':terminals.count()?'Tutup tab terminal dulu, lalu coba lagi.':'',
     save:async()=>{
       if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.webContents.isCrashed())await mainWindow.webContents.executeJavaScript('window.flushChatOnClose?.()')

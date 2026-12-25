@@ -8,6 +8,7 @@ import type { SavedTool, ToolSet } from './tools.js'
 import type { Learned } from './learned.js'
 import { agree, patternOf, routeOf, validVote, type Route, type Vote } from './shared.js'
 import { validReport, type Report } from './reports.js'
+import { signalDays, signalKinds, type Signal } from './guard.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
 type Table=typeof tables[number]
@@ -20,7 +21,7 @@ const toolTables=['saved_tools','tool_results','training_runs'] as const
 const scoped=['project_knowledge','training_lessons',...toolTables] as const
 export const consentVersion='2026-12-14'
 // Far above normal use. Keeps one account from filling the shared database.
-export const quota={projects:200,lessons:5000,reports:5000,tools:5000,learned:600,votes:300}
+export const quota={projects:200,lessons:5000,reports:5000,tools:5000,learned:600,signals:20_000,votes:300}
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -74,6 +75,7 @@ export function createArchive(db:Client,key:Buffer){
     'CREATE INDEX IF NOT EXISTS shared_votes_pattern ON shared_votes(pattern)',
     'CREATE TABLE IF NOT EXISTS shared_blocked (pattern TEXT PRIMARY KEY)',
     'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
+    'CREATE TABLE IF NOT EXISTS attack_signals (day TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, hits INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY(day,kind,source))',
     'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
   ],'write').catch(err=>{migration=undefined;throw err})
   const scope=(user:string,project:string)=>[id('user',user),id('project',user,project)]
@@ -311,6 +313,22 @@ export function createArchive(db:Client,key:Buffer){
     async forgetLimits(user:string){
       await ready()
       await db.execute({sql:'DELETE FROM request_limits WHERE owner=?',args:[id('user',user)]})
+    },
+    // The day is part of the code, so the same source cannot be followed from one day to the next.
+    async saveSignal(kind:Signal,source:string,now=Date.now()){
+      if(!signalKinds.includes(kind))throw Error('Invalid signal')
+      await ready()
+      const day=new Date(now).toISOString().slice(0,10),code=id('signal',day,source).slice(0,32)
+      await db.batch([
+        {sql:'DELETE FROM attack_signals WHERE day<?',args:[new Date(now-signalDays*86_400_000).toISOString().slice(0,10)]},
+        {sql:'INSERT INTO attack_signals(day,kind,source,hits,last) SELECT ?,?,?,1,? WHERE (SELECT count(*) FROM attack_signals)<? OR EXISTS(SELECT 1 FROM attack_signals WHERE day=? AND kind=? AND source=?) ON CONFLICT(day,kind,source) DO UPDATE SET hits=hits+1,last=excluded.last',
+          args:[day,kind,code,now,quota.signals,day,kind,code]}
+      ],'write')
+    },
+    async listSignals(){
+      await ready()
+      return (await db.execute('SELECT day,kind,count(*) AS sources,sum(hits) AS hits FROM attack_signals GROUP BY day,kind ORDER BY day DESC,kind')).rows
+        .map(r=>({day:String(r.day),kind:String(r.kind),sources:Number(r.sources),hits:Number(r.hits)}))
     },
     // Equal crashes are counted together. Nothing here points to an account.
     async saveReports(reports:Report[],now=Date.now()){

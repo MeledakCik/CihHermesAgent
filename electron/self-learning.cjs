@@ -9,7 +9,8 @@ const {casual}=require('./casual.cjs')
 const {requestText}=require('./privacy.cjs')
 const {hasKey}=require('./redact.cjs')
 const {mood}=require('./conversation.cjs')
-const {requiresApproval,auditText,unscopedAttack}=require('./security.cjs')
+const {requiresApproval,auditText,auditContent,unscopedAttack}=require('./security.cjs')
+const {escape}=require('./guard.cjs')
 const {sessionIntent}=require('./session-intent.cjs')
 const {words}=require('./app-questions.cjs')
 const {route}=require('./route-check.cjs')
@@ -29,7 +30,7 @@ const hash=text=>createHash('sha256').update(text).digest('hex').slice(0,24)
 // Personal subjects never become a lesson, also when they stand in a command.
 const personal=/\b(?:sakit|penyakit|obat|hamil|diagnos\w*|agama|gaji|utang|hutang|pinjaman|pacar|mantan|cerai|selingkuh|alamat|rumahku|nomor|otp|pin)\b/i
 const plain=text=>requestText(text)&&!hasKey(text)&&!personal.test(text)&&!['crisis','venting'].includes(mood(text))&&
-  !sessionIntent(text,[])&&!auditText(text).fatal&&!unscopedAttack(text)&&!requiresApproval(text)
+  !sessionIntent(text,[])&&!auditText(text).fatal&&!auditContent(text).suspicious&&!escape(text)&&!unscopedAttack(text)&&!requiresApproval(text)
 const tidy=text=>String(text||'').trim().replace(/\s+/g,' ').replace(/^["“'‘]|["”'’]$/g,'').replace(/[\s?!.,]+$/,'')
 
 // Where the meaning leads, in words for the person, or '' when a lesson may not lead there.

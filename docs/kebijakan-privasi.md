@@ -43,9 +43,21 @@ Kalau aplikasi mengalami error atau berhenti mendadak, laporan singkat dikirim o
 - Pesan error, isi chat, nama file, lokasi folder, dan nama proyek tidak ikut.
 - Server memeriksa akunmu supaya laporan tidak bisa dikirim sembarang orang, tetapi akunmu tidak disimpan bersama laporan. Karena itu laporan tidak bisa dicari atau dihapus per akun.
 
-Untuk mencegah penyalahgunaan, server juga menghitung jumlah permintaan tiap akun dalam bentuk kode acak.
-
 Untuk pembaruan, aplikasi memeriksa versi baru di GitHub. GitHub menerima alamat IP kamu seperti saat membuka situs lain.
+
+## Perlindungan dari serangan
+
+Supaya server tidak dibanjiri atau dicoba-coba orang lain, Cik Hermes menjalankan beberapa pemeriksaan. Bagian ini selalu aktif.
+
+- **Batas permintaan.** Server menghitung jumlah permintaan tiap akun dan tiap alamat internet dalam waktu singkat. Akun dicatat sebagai kode acak. Alamat internet hanya ada di memori server selama dihitung dan tidak disimpan.
+- **Blokir sementara.** Alamat yang berkali-kali mengirim izin masuk palsu ditolak selama 15 menit. Pengguna lain di jaringan yang sama bisa ikut tertolak selama waktu itu.
+- **Catatan tanda serangan.** Yang dicatat hanya tanggal, jenis tandanya, jumlah kejadian, waktu terakhir, dan sebuah kode yang diganti setiap hari. Jenis tandanya adalah izin masuk palsu, permintaan terlalu cepat, akun melewati batas, kiriman terlalu besar, dan permintaan dari situs lain. Kode itu dibuat dari alamat internet atau akun dengan kunci rahasia, jadi alamat, email, dan namanya tidak tertulis di catatan.
+- **Yang tidak ikut dicatat.** Isi chat, isi kiriman, izin masuk, dan API key.
+- **Lama simpan.** Catatan yang lebih tua dari 30 hari dihapus saat catatan berikutnya masuk. Catatan ini hanya dipakai untuk mengenali serangan, tidak untuk iklan atau melatih model.
+
+Vercel, tempat server berjalan, dan Supabase, tempat proses masuk, menerima alamat IP kamu seperti saat membuka situs lain, dan punya catatan serta kebijakannya sendiri.
+
+Di laptop, Cik Hermes juga mencari kalimat yang terlihat seperti perintah tersembunyi di file, halaman web, dan pesan yang dibacanya. Pemeriksaan ini berjalan di laptop. Catatan keamanannya hanya berisi jenis kejadian, tanpa isi file atau pesan, dan tidak dikirim ke server.
 
 ## Ingatan tentang kamu dan pengingat
 

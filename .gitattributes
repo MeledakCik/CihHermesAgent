@@ -1,7 +1,0 @@
-# Keep source checks and the bundled Council checksums reproducible on Windows.
-*.cjs text eol=lf
-*.mjs text eol=lf
-*.js text eol=lf
-*.ts text eol=lf
-*.tsx text eol=lf
-resources/council/** text eol=lf

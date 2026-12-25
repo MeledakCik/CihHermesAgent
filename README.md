@@ -36,54 +36,12 @@ Status: **beta**, menuju 1.0.
 
 Saat memakai penyedia online, isi permintaan dan layar yang dibaca untuk tugas itu dikirim ke penyedia yang kamu pilih.
 
-## Cara kerjanya
+## Tentang repositori ini
 
-```
-Tampilan (src/, React)
-   └─ Proses utama (electron/)
-        ├─ Jalur bawaan: API key atau otak lokal + alat bawaan   ← jalur utama
-        ├─ Windows: helper native (native/, electron/native/)
-        ├─ Android: ADB
-        └─ Tambahan: Codex CLI untuk proyek besar, Hermes Agent, Copilot CLI
-```
+Repositori ini memuat halaman unduh, [riwayat versi](CHANGELOG.md), dan [semua installer resmi](https://github.com/MeledakCik/CihHermesAgent/releases). Aplikasi yang sudah terpasang mengambil pembaruannya dari sini. Kode sumbernya dikembangkan di tempat terpisah.
 
-## Status bagian
-
-| Bagian | Status |
-|---|---|
-| Kontrol Windows dan Android, Browser kerja, cek situs, keamanan | Inti |
-| Jalur bawaan dan otak lokal | Inti |
-| Belajar sendiri, pemakaian token | Pendukung |
-| Codex CLI | Tambahan untuk proyek besar |
-| Hermes Agent, Copilot CLI, Sambungan (Telegram, Discord, WhatsApp) | Opsional |
-| Akun, sinkron, dan “Belajar bersama” ([`backend/`](backend/README.md)) | Opsional, tidak ditambah fitur sampai 1.0 |
-| Tampilan terminal ([`tui/`](tui/README.md)) | Eksperimental, dijeda sampai sesudah 1.0 |
-
-Bagian opsional tetap bisa dipakai, tetapi tidak menahan rilis 1.0.
-
-## Membangun dari kode
-
-Perlu Windows dan Node.js 24.
-
-```powershell
-npm ci
-npm run dev
-```
-
-```powershell
-npm run build
-npm run test:training
-npm run dist
-```
-
-Installer ada di `release/`. `npm run dist` memerlukan alamat Supabase di `.env.local` (lihat `.env.example`), supaya tombol masuk berfungsi. Untuk installer tanpa fitur akun, atur `CIK_TANPA_AKUN=1`.
-
-## Menuju 1.0
-
-1. **0.59**: repo dirapikan dan jalur bawaan jadi utama.
-2. **Kandidat rilis**: kontrol Windows dan Android tahan gangguan, misalnya HP terputus atau jendela berpindah, dengan pesan error yang jelas.
-3. **1.0**: lulus [daftar periksa rilis](docs/release-checklist-v1.md) di Windows yang masih bersih.
+Menemukan masalah? Tulis di [Issues](https://github.com/MeledakCik/CihHermesAgent/issues). Jangan sertakan sandi, API key, atau isi chat.
 
 ## Hak cipta
 
-Hak cipta dilindungi. Kode ini bukan open source. Lihat [LICENSE](LICENSE). Bagian dari pihak lain tetap memakai lisensinya masing-masing.
+Hak cipta dilindungi. Cik Hermes bukan open source. Lihat [LICENSE](LICENSE). Bagian dari pihak lain tetap memakai lisensinya masing-masing.

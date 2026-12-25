@@ -1,7 +1,0 @@
-.env*
-.vercel/
-.build/
-node_modules/
-supabase/
-tests/
-docs/

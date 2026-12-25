@@ -117,4 +117,9 @@ function securitySnapshot() {
   }
 }
 
-module.exports = { deviceBinding, auditText, auditContent, withoutPlanted, unscopedAttack, visibleText, requiresApproval, auditProcessArguments, appendSecurityAudit, listSecurityAudit, securitySnapshot }
+const unsafeSwitches = ['remote-debugging-port', 'remote-debugging-pipe', 'remote-allow-origins', 'inspect', 'inspect-brk', 'js-flags',
+  'load-extension', 'disable-web-security', 'no-sandbox', 'disable-site-isolation-trials', 'host-rules', 'host-resolver-rules', 'proxy-server',
+  'proxy-pac-url', 'ignore-certificate-errors', 'ignore-certificate-errors-spki-list', 'ssl-key-log-file', 'log-net-log', 'user-data-dir']
+const unsafeSwitch = has => unsafeSwitches.find(has) || ''
+
+module.exports = { unsafeSwitch, deviceBinding, auditText, auditContent, withoutPlanted, unscopedAttack, visibleText, requiresApproval, auditProcessArguments, appendSecurityAudit, listSecurityAudit, securitySnapshot }

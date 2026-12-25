@@ -87,7 +87,7 @@ const { ensureDefaultSkills } = require('./skills-init.cjs')
 const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
 const { extractCredentialValues, redactCredentialText } = require('./redact.cjs')
-const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack } = require('./security.cjs')
+const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack, unsafeSwitch } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
 
 let checkpointStoreFile
@@ -382,6 +382,9 @@ function hermesAccount(settings){
 let hermesCodexLoginProcess
 
 if (!hasSingleInstanceLock) app.quit()
+// A switch that lets another program steer this window or turns its walls off. The installed app does not start with it.
+const installed = app.isPackaged && !process.defaultApp
+if (installed && unsafeSwitch(name => app.commandLine.hasSwitch(name))) app.exit(1)
 if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(AUTH_SCHEME, process.execPath, [path.resolve(process.argv[1])])
 } else {
@@ -460,13 +463,18 @@ function validateAuthStorageKey(key) {
 }
 
 function assertTrustedAuthRenderer(event) {
-  if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Pemanggil autentikasi tidak dipercaya.')
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error('Pemanggil autentikasi tidak dipercaya.')
   const senderUrl = event.senderFrame?.url || ''
   const expectedFileUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href
   const trusted = app.isPackaged
     ? senderUrl === expectedFileUrl
     : senderUrl.startsWith('http://127.0.0.1:5173/')
   if (!trusted) throw new Error('Halaman aplikasi tidak dipercaya untuk autentikasi.')
+}
+
+function isOwnPage(value) {
+  const url = String(value || '').split(/[?#]/)[0]
+  return app.isPackaged ? url === pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href : url.startsWith('http://127.0.0.1:5173/')
 }
 
 const allowedExternalHosts = [
@@ -3188,6 +3196,7 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      devTools: !installed,
     },
   })
   mainWindow = window
@@ -3206,10 +3215,11 @@ async function createWindow() {
   window.webContents.on('did-navigate', () => privateSessions.reset())
   window.on('closed', () => privateSessions.reset())
   window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const requestingUrl = String(details?.requestingUrl || contents.getURL())
-    const isLocalApp = requestingUrl.startsWith('file://') || requestingUrl.startsWith('http://127.0.0.1:5173/')
-    callback(contents === window.webContents && permission === 'media' && isLocalApp)
+    callback(contents === window.webContents && permission === 'media' && isOwnPage(details?.requestingUrl || contents.getURL()))
   })
+  window.webContents.session.setPermissionCheckHandler((contents, permission) =>
+    contents === window.webContents && ['media', 'clipboard-sanitized-write'].includes(permission))
+  window.webContents.on('will-attach-webview', event => event.preventDefault())
   window.on('closed', () => {terminals.reset();workBrowser.panels.dispose(); if (mainWindow === window) { mainWindow = null; miniBar?.dispose() } })
   window.webContents.on('did-start-navigation',(_event,_url,inPage,main)=>{if(main&&!inPage){terminals.reset();workBrowser.panels.detach()}})
   window.on('close', (event) => {
@@ -3674,7 +3684,8 @@ app.whenReady().then(async () => {
     assertTrustedAuthRenderer(event)
     return startChat(event, request)
   })
-  ipcMain.handle('image:open',async(_event,file,reveal)=>{
+  ipcMain.handle('image:open',async(event,file,reveal)=>{
+    assertTrustedAuthRenderer(event)
     if(typeof file!=='string'||!shownPictures.has(file))return false
     if(reveal){shell.showItemInFolder(file);return true}
     return !(await shell.openPath(file))
@@ -3896,7 +3907,8 @@ app.whenReady().then(async () => {
   })
 
   const canUpdate=app.isPackaged&&process.platform==='win32'&&fsSync.existsSync(path.join(process.resourcesPath||'','app-update.yml'))
-  updates=require('./updater.cjs').createUpdater({updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
+  const updateSignature=require('./update-signature.cjs')
+  updates=require('./updater.cjs').createUpdater({verify:updateSignature.signed?updateSignature.verifyUpdate:null,updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
     busy:()=>activeRuns.size>0||privateSessions.busy?'Tunggu tugas yang sedang berjalan selesai, lalu coba lagi.':terminals.count()?'Tutup tab terminal dulu, lalu coba lagi.':'',
     save:async()=>{
       if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.webContents.isCrashed())await mainWindow.webContents.executeJavaScript('window.flushChatOnClose?.()')

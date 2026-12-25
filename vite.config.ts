@@ -13,7 +13,9 @@ export default defineConfig(({mode,command}) => {
   worker: { format: 'es' },
   define:{ __APP_VERSION__:JSON.stringify(metadata.version) },
   plugins: [react(),{name:'desktop-theme',enforce:'pre',transform:legacyPalette}, {name:'cloud-api-origin', transformIndexHtml(html) {
-    return html.replace('https://*.vercel.app', api.startsWith('https://') ? new URL(api).origin : '')
+    const own = html.replace('https://*.vercel.app', api.startsWith('https://') ? new URL(api).origin : '')
+    // The built app talks to these addresses only while it is being developed.
+    return command === 'build' ? own.replace(/ (?:http|ws):\/\/(?:127\.0\.0\.1|localhost):\d+/g, '') : own
   }}],
   server: {
     proxy: {

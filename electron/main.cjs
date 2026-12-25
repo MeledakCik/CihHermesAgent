@@ -44,7 +44,7 @@ const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
-const {modelConsent}=require('./tool-consent.cjs')
+const {modelConsent,runtimeConsent}=require('./tool-consent.cjs')
 const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
@@ -1423,6 +1423,8 @@ function startChat(event, request, {internal=false}={}) {
     }
     const controller=new AbortController()
     localRuns.set(requestId,controller)
+    // One yes covers this request, also when another runtime takes over.
+    let deleteAllowed=false
     if(cancelledRuns.has(requestId))controller.abort()
     const valid=()=>!privateSessions.busy&&trainingAuth.owner===account.owner&&path.resolve(settingsCache.workspacePath)===workspace&&settings.mode===settingsCache.mode
     const {ask,update}=operator({id:requestId,sender:event.sender,signal:controller.signal,valid,full})
@@ -2316,6 +2318,11 @@ function startChat(event, request, {internal=false}={}) {
     if (chosen === 'codex' && connectedNames.length) send('activity', 'MCP dikonfigurasi · ' + connectedNames.join(', '), 'agent')
     send('provider', providerLabel)
     if (cancelledRuns.has(requestId)) throw new Error('Dihentikan.')
+    const deleting=!deleteAllowed&&runtimeConsent(request.prompt,{lane,mode,runtime:providerLabel})
+    if(deleting){
+      if(!await ask(deleting))throw new Error('Dibatalkan. '+providerLabel+' tidak dijalankan dan tidak ada file yang dihapus.')
+      deleteAllowed=true
+    }
     if (needsLocalInteraction) {
       remoteIndicator.show(requestId,'Menyiapkan kontrol lokal','prepare')
       send('activity', 'Menyiapkan kontrol lokal…', 'agent')

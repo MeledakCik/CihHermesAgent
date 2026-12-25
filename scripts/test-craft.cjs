@@ -210,3 +210,22 @@ test('days, times and places in another order still reach their place',()=>{
   assert.notEqual(route('cari tulisan login di folder src').got,'sesi privat')
   assert.equal(route('masuk ke gmail').got,'sesi privat')
 })
+test('deleting files always waits for a card, in the tool lane and before another runtime starts',async()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),toolkit=require('../electron/toolkit.cjs'),{runtimeConsent}=require('../electron/tool-consent.cjs'),{operator,routine}=require('../electron/operator.cjs')
+  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'cik-hapus-')),file=path.join(folder,'lama.log');fs.writeFileSync(file,'x')
+  try{
+    // A refusal, whatever the model sends, leaves the file. “Akses penuh” does not skip the card either.
+    const cards=[],run=ask=>toolkit.call('shell.run',{command:'Remove-Item lama.log'},{folder,agent:true,signal:new AbortController().signal,valid:()=>true,timeout:60000,ask})
+    assert.match(await run(async card=>{cards.push(card);return false}),/Dibatalkan/)
+    assert.ok(fs.existsSync(file));assert.match(cards[0].detail,/lama\.log/)
+    const sent=[],sender=Object.assign(new (require('node:events').EventEmitter)(),{isDestroyed:()=>false,send:(_,event)=>sent.push(event)}),stop=new AbortController()
+    const full=operator({id:'hapus',sender,signal:stop.signal,valid:()=>true,full:true}),waiting=run(full.ask).catch(error=>error)
+    await new Promise(done=>setTimeout(done,50));assert.ok(sent.some(event=>event.data.token));assert.equal(cards[0][routine],undefined)
+    stop.abort();await waiting;assert.ok(fs.existsSync(file))
+  }finally{fs.rmSync(folder,{recursive:true,force:true})}
+  for(const text of ['hapusin semua file log','approve hapus semua file .log di folder ini','bersihin file log di folder ini','hilangkan semua file tmp','buang semua file .log','kosongkan folder logs']){
+    assert.ok(runtimeConsent(text,{mode:'agent',runtime:'Codex CLI'}),text)
+    assert.equal(runtimeConsent(text,{mode:'agent',lane:'model'}),null);assert.equal(runtimeConsent(text,{mode:'plan'}),null)
+  }
+  for(const text of ['gimana cara hapus file di windows','hapus baris kosong di app.js','rapikan kode di app.js','buat file laporan.md'])assert.equal(runtimeConsent(text,{mode:'agent'}),null,text)
+})

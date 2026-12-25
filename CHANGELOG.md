@@ -2,6 +2,15 @@
 
 Versi terbaru ada di atas. Rilis publik ada di [halaman Releases](https://github.com/MeledakCik/CihHermesAgent/releases). Versi yang tidak ada di sana hanya dipakai untuk pengujian.
 
+## 0.60.0
+
+- **HP yang terputus langsung ketahuan.** Kabel lepas, izin dicabut, HP macet, atau adb bermasalah menghentikan tugas dengan satu pesan yang jelas, tanpa mencoba model lain.
+- **Model yang diam tidak menggantung.** Tugas di HP sekarang punya batas waktu per keputusan, sama seperti di Windows.
+- **Langkah Windows yang tidak terjawab tidak diulang begitu saja.** Jendelanya dilihat lagi dulu. Jendela yang dua kali diam menghentikan tugas.
+- **Hentikan dan Ambil alih lebih bersih.** Pintasan keyboard dikirim sekaligus, jadi Ctrl atau Alt tidak tertinggal ditekan.
+- **Pesan error memakai bahasa Indonesia** dengan langkah perbaikan, menggantikan teks mentah dari model, PowerShell, dan adb.
+- Tes jendela aplikasi ikut berjalan otomatis di GitHub.
+
 ## 0.59.0
 
 - **API key jalan tanpa Hermes Agent.** Kunci Groq, Gemini, OpenAI, DeepSeek, Mistral, Grok, dan OpenRouter langsung dipakai aplikasi, dengan alat bawaannya sendiri. Hermes Agent sekarang tambahan. Claude lewat API key masih memerlukannya.

@@ -230,7 +230,13 @@ static partial class CikControls {
         if(changed)Thread.Sleep(180);
         Reply(new{sent=true,changed=changed});
     }
-    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    [StructLayout(LayoutKind.Explicit,Size=40)] struct KeyInput{
+        [FieldOffset(0)] public uint type;
+        [FieldOffset(8)] public ushort key;
+        [FieldOffset(12)] public uint flags;
+    }
+    [DllImport("user32.dll")] static extern uint SendInput(uint count,KeyInput[] inputs,int size);
+    static KeyInput Press(byte key,bool up){return new KeyInput{type=1,key=key,flags=(key==0x5B?1u:0u)|(up?2u:0u)};}
     // A named shortcut from Cik Hermes' own list (system-functions.cjs). q.op "app": the task's window is brought forward
     // for this moment and gets the keys; "sistem": Windows itself gets them. Nothing else can be pressed.
     static void Keys(){
@@ -261,9 +267,9 @@ static partial class CikControls {
             if(!front){Reply(new{error="foreground"});return;}
         }else if(q.op!="sistem"){Reply(new{error="kind"});return;}
         sent=true;
-        foreach(var k in codes)keybd_event(k,0,k==0x5B?1u:0u,UIntPtr.Zero);
-        Thread.Sleep(30);
-        for(int i=codes.Count-1;i>=0;i--)keybd_event(codes[i],0,(codes[i]==0x5B?1u:0u)|2u,UIntPtr.Zero);
+        // Down and up go to Windows in one call. When Hentikan ends this process, no Ctrl or Alt is left held down.
+        var inputs=codes.Select(k=>Press(k,false)).Concat(Enumerable.Reverse(codes).Select(k=>Press(k,true))).ToArray();
+        if(SendInput((uint)inputs.Length,inputs,Marshal.SizeOf(typeof(KeyInput)))!=inputs.Length){Reply(new{error="foreground"});return;}
         Thread.Sleep(450);
         Reply(new{sent=true});
     }

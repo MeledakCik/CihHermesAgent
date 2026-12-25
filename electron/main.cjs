@@ -69,6 +69,7 @@ const toolLane=require('./tool-lane.cjs')
 const computerAgent=require('./computer-agent.cjs')
 const webAgent=require('./web-agent.cjs')
 const siteSurvey=require('./site-survey.cjs')
+const {plainError}=require('./plain-error.cjs')
 const phoneAgent=require('./phone-agent.cjs'),adbTools=require('./adb.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
@@ -543,7 +544,9 @@ function isAllowedExternalUrl(value) {
 function trustedLocalHandler(name, handler) {
   ipcMain.handle(name, (event, ...args) => {
     assertTrustedAuthRenderer(event)
-    return handler(...args)
+    // Whatever goes wrong here ends up on a screen, so the person gets words they can act on.
+    const plain=error=>{const text=plainError(error);throw text===error?.message?error:Error(text)}
+    try{const result=handler(...args);return result instanceof Promise?result.catch(plain):result}catch(error){return plain(error)}
   })
 }
 
@@ -3008,7 +3011,7 @@ function startChat(event, request, {internal=false}={}) {
     else await checkpoint('failed','runtime_error')
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)
     runningChats.delete(requestId)
-    send('error', error.message || 'Terjadi kesalahan saat menjalankan agent.')
+    send('error', plainError(error))
     await fs.rm(path.join(app.getPath('userData'), 'runtime', requestId), { recursive: true, force: true }).catch(() => {})
   }).finally(() => {
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)

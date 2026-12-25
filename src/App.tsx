@@ -1,3 +1,4 @@
+import { reason } from './reason'
 import { AccountSessions } from './AccountSessions'
 import {RemotePreview} from './RemotePreview'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -191,7 +192,7 @@ function formatProviderError(message: string) {
   // The error box shows plain text, so bold marks become quotes instead of showing as **.
   if (!match) return message.replace(/\*\*([^*\n]+)\*\*/g, '“$1”')
   const provider = match[1].toLowerCase() === 'codex' ? 'Codex CLI' : match[1].toLowerCase() === 'hermes' ? 'Hermes Agent' : match[1].toLowerCase() === 'claude' ? 'Claude Code' : 'Gemini CLI'
-  return `${provider} berhenti dengan kode ${match[2]}. Jalankan CLI provider untuk melihat pesan error lengkap.`
+  return `${provider} berhenti dengan kode ${match[2]}. Coba lagi. Kalau masih terjadi, pilih model lain atau periksa koneksinya di Pengaturan → Akun & model.`
 }
 
 function ChatDigest({ messages }: {messages: Message[]}) {
@@ -325,7 +326,7 @@ function App() {
           const latest = recent.find(row => sameFolder(row.workspacePath, initialBoot.settings.workspacePath))
           active = latest ? await window.hermes.loadConversation(latest.id) : null
         } catch (error) {
-          if (!cancelled) setAppError(error instanceof Error ? error.message : 'Riwayat chat lokal tidak dapat dibaca.')
+          if (!cancelled) setAppError(reason(error, 'Riwayat chat lokal tidak dapat dibaca.'))
         }
         if (cancelled) return
         setBoot(initialBoot)
@@ -340,7 +341,7 @@ function App() {
           if (!cancelled) setBoot(resumed)
         }
       } catch (error) {
-        if (!cancelled) setAppError(error instanceof Error ? error.message : 'Ruang kerja tidak dapat dibuka.')
+        if (!cancelled) setAppError(reason(error, 'Ruang kerja tidak dapat dibuka.'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -356,7 +357,7 @@ function App() {
     void window.hermes.loadWorkspaceMemory(workspacePath).then((memory) => {
       if (!cancelled) setWorkspaceMemory(memory)
     }).catch((error) => {
-      if (!cancelled) setAppError(error instanceof Error ? error.message : 'Memori workspace tidak dapat dibaca.')
+      if (!cancelled) setAppError(reason(error, 'Memori workspace tidak dapat dibaca.'))
     })
     return () => { cancelled = true }
   }, [boot?.settings.workspacePath])
@@ -396,7 +397,7 @@ function App() {
     const save = () => {
       void window.hermes.saveConversation({ id: currentSessionId, workspacePath: conversationWorkspace, messages })
         .then((summary) => setConversations((current) => [summary, ...current.filter((item) => item.id !== summary.id)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1000)))
-        .catch((error) => setAppError(error instanceof Error ? error.message : 'Percakapan belum tersimpan.'))
+        .catch((error) => setAppError(reason(error, 'Percakapan belum tersimpan.')))
     }
     if (!activeChatRef.current) { save(); return }
     const timer = window.setTimeout(save, 350)
@@ -425,7 +426,7 @@ function App() {
   useEffect(() => window.hermes.onVoice(event => {
     if (event.type !== 'listen') return
     const session = listen(undefined, stage => { if (stage === 'thinking') void window.hermes.voiceResult(event.id, 'thinking', '') })
-    session.result.then(text => window.hermes.voiceResult(event.id, 'heard', text), error => window.hermes.voiceResult(event.id, 'error', error instanceof Error ? error.message : ''))
+    session.result.then(text => window.hermes.voiceResult(event.id, 'heard', text), error => window.hermes.voiceResult(event.id, 'error', reason(error, '')))
   }), [])
   useEffect(() => {
     if (!quickPrompt || !boot) return
@@ -565,7 +566,7 @@ function App() {
       setAppError('')
       return true
     } catch (error) {
-      setAppError(error instanceof Error ? error.message : 'Pengaturan tidak dapat disimpan.')
+      setAppError(reason(error, 'Pengaturan tidak dapat disimpan.'))
       return false
     }
   }
@@ -574,7 +575,7 @@ function App() {
     setRefreshingProviders(true)
     setProviderRefreshError('')
     try { setBoot(await window.hermes.refreshProviders()) } catch (error) {
-      setProviderRefreshError(error instanceof Error ? error.message : 'Status provider tidak dapat diperbarui.')
+      setProviderRefreshError(reason(error, 'Status provider tidak dapat diperbarui.'))
     } finally {
       setRefreshingProviders(false)
     }
@@ -585,7 +586,7 @@ function App() {
       const id = await window.hermes.beginPrivate()
       setPrivateDraft({ id, action, site, kind })
       return true
-    } catch (e) { setAppError(e instanceof Error ? e.message : 'Sesi privat belum tersedia.'); return false }
+    } catch (e) { setAppError(reason(e, 'Sesi privat belum tersedia.')); return false }
   }
 
   const send = async (retry=false,attachment?:StudioAttachment,text?:string,onStart?:(id:string)=>void) => {
@@ -659,7 +660,7 @@ function App() {
     } catch (error) {
       activeChatRef.current = null
       setActiveChat(null)
-      const message = error instanceof Error ? error.message : 'Gagal memulai agent.'
+      const message = reason(error, 'Gagal memulai agent.')
       setMessages((current) => current.map((entry) => entry.id === id ? { ...entry, status: '', text: formatProviderError(message), error: true } : entry))
     }
     return true
@@ -711,7 +712,7 @@ function App() {
       }
       return !activeChatRef.current
     } catch (error) {
-      setAppError(error instanceof Error ? error.message : 'Percakapan belum tersimpan.')
+      setAppError(reason(error, 'Percakapan belum tersimpan.'))
       return false
     }
   }
@@ -752,7 +753,7 @@ function App() {
       setMessages(conversation.messages)
       setPage('chat')
     } catch (error) {
-      setAppError(error instanceof Error ? error.message : 'Percakapan tidak dapat dibuka.')
+      setAppError(reason(error, 'Percakapan tidak dapat dibuka.'))
     }
   }
 
@@ -771,7 +772,7 @@ function App() {
         setMessages([])
       }
     } catch (error) {
-      setAppError(error instanceof Error ? error.message : 'Percakapan tidak dapat dihapus.')
+      setAppError(reason(error, 'Percakapan tidak dapat dihapus.'))
     }
   }
 
@@ -784,7 +785,7 @@ function App() {
       setWorkspaceMemory(saved)
       setMemoryNotice('Memori workspace tersimpan di perangkat ini.')
     } catch (error) {
-      setMemoryNotice(error instanceof Error ? error.message : 'Memori tidak dapat disimpan.')
+      setMemoryNotice(reason(error, 'Memori tidak dapat disimpan.'))
     } finally {
       setMemorySaving(false)
     }
@@ -796,7 +797,7 @@ function App() {
       setBoot((current) => current ? { ...current, settings: result.settings } : current)
       setMcpImportNotice(result.added.length ? `${result.added.length} server berhasil diimpor dalam keadaan nonaktif.` : 'Tidak ada server baru yang diimpor.')
     } catch (error) {
-      setMcpImportNotice(error instanceof Error ? error.message : 'File MCP tidak dapat diimpor.')
+      setMcpImportNotice(reason(error, 'File MCP tidak dapat diimpor.'))
     }
   }
 
@@ -806,7 +807,7 @@ function App() {
       setBoot((current) => current ? { ...current, settings: result.settings } : current)
       setMcpImportNotice(result.added.length ? `${result.added.length} server ditemukan. Server baru ditambahkan dalam keadaan nonaktif.` : 'Tidak ada konfigurasi MCP baru yang ditemukan.')
     } catch (error) {
-      setMcpImportNotice(error instanceof Error ? error.message : 'Konfigurasi MCP tidak dapat diimpor.')
+      setMcpImportNotice(reason(error, 'Konfigurasi MCP tidak dapat diimpor.'))
     }
   }
 
@@ -817,7 +818,7 @@ function App() {
       const tools = await window.hermes.testMcp(server.id)
       setServerTools((current) => ({ ...current, [server.id]: tools }))
     } catch (error) {
-      setServerErrors((current) => ({ ...current, [server.id]: error instanceof Error ? error.message : 'Koneksi gagal.' }))
+      setServerErrors((current) => ({ ...current, [server.id]: reason(error, 'Koneksi gagal.') }))
     } finally {
       setTestingServer(null)
     }
@@ -1081,7 +1082,7 @@ function ChatPage(props: {
       setVoiceNotice('')
       inputRef.current?.focus()
     } catch (error) {
-      setVoiceNotice(error instanceof Error ? error.message : 'Suara tidak dikenali.')
+      setVoiceNotice(reason(error, 'Suara tidak dikenali.'))
     } finally {
       recognitionRef.current = null
       setListening(false)
@@ -1142,7 +1143,7 @@ function ChatPage(props: {
       attach(data)
       if(!draftRef.current.trim())props.onDraft(data.png?'Sorot ikon ini di layar':'Ringkas dokumen ini')
       inputRef.current?.focus()
-    }catch(e){if(key===loadId.current)setVoiceNotice(e instanceof Error?e.message:'Lampiran tidak terbaca.')}
+    }catch(e){if(key===loadId.current)setVoiceNotice(reason(e, 'Lampiran tidak terbaca.'))}
     finally{if(key===loadId.current)setReading(false)}
   }
   const sendFromComposer = () => {
@@ -1312,7 +1313,7 @@ function CloudAccountCard() {
           setNotice('Login Google berhasil.')
           setNoticeIsError(false)
         } catch (error) {
-          setNotice(error instanceof Error ? error.message : 'Login Google tidak berhasil. Coba lagi.')
+          setNotice(reason(error, 'Login Google tidak berhasil. Coba lagi.'))
           setNoticeIsError(true)
         }
       })()
@@ -1322,7 +1323,7 @@ function CloudAccountCard() {
       if (active) setEmail(data.session?.user.email || '')
     }).catch((error: unknown) => {
       if (active) {
-        setNotice(error instanceof Error ? error.message : 'Sesi akun Cik Hermes tidak dapat dibaca.')
+        setNotice(reason(error, 'Sesi akun Cik Hermes tidak dapat dibaca.'))
         setNoticeIsError(true)
       }
     }).finally(() => { if (active) setAuthReady(true) })
@@ -1345,7 +1346,7 @@ function CloudAccountCard() {
       setNotice('Selesaikan login di browser. Cik Hermes akan terbuka kembali otomatis.')
       setNoticeIsError(false)
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Login Google tidak dapat dimulai.')
+      setNotice(reason(error, 'Login Google tidak dapat dimulai.'))
       setNoticeIsError(true)
     } finally {
       setBusy(false)
@@ -1364,7 +1365,7 @@ function CloudAccountCard() {
       setNotice('Akun Cik Hermes sudah keluar dari perangkat ini.')
       setNoticeIsError(false)
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Akun Cik Hermes belum dapat dikeluarkan.')
+      setNotice(reason(error, 'Akun Cik Hermes belum dapat dikeluarkan.'))
       setNoticeIsError(true)
     } finally {
       setBusy(false)
@@ -1434,10 +1435,10 @@ function VoiceSettings({settings,onPersist}:{settings:HermesSettings;onPersist:(
     return ()=>{live=false;off()}
   },[])
   const ready=state?.model==='ready'
-  const download=()=>{setNote('');void window.hermes.voiceDownload().then(value=>{setState(value);if(value.error)setNote(value.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
+  const download=()=>{setNote('');void window.hermes.voiceDownload().then(value=>{setState(value);if(value.error)setNote(value.error)}).catch(error=>setNote(reason(error, 'Unduhan gagal.')))}
   const remove=async()=>{if(!await askConfirm({title:'Hapus model suara?',text:'Fitur suara mati sampai model diunduh lagi.',confirm:'Hapus',danger:true}))return;void window.hermes.voiceRemove().then(setState).catch(()=>{})}
   const accurate=state?.accurate
-  const downloadAccurate=()=>{setNote('');void window.hermes.voiceDownload('akurat').then(value=>{setState(value);if(value.accurate?.error)setNote(value.accurate.error)}).catch(error=>setNote(error instanceof Error?error.message:'Unduhan gagal.'))}
+  const downloadAccurate=()=>{setNote('');void window.hermes.voiceDownload('akurat').then(value=>{setState(value);if(value.accurate?.error)setNote(value.accurate.error)}).catch(error=>setNote(reason(error, 'Unduhan gagal.')))}
   const removeAccurate=async()=>{if(!await askConfirm({title:'Hapus suara lebih akurat?',text:'Cik Hermes kembali memakai model suara biasa.',confirm:'Hapus',danger:true}))return;void window.hermes.voiceRemove('akurat').then(setState).catch(()=>{})}
   const wake=state?.wake==='listening'?'Sedang mendengarkan “Hai Cik”.'
     :state?.wake==='unsupported'?'Pengenal suara Windows tidak tersedia di PC ini.'
@@ -1528,14 +1529,14 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
         <button className={settings.sandbox === 'docker' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ sandbox: 'docker' })}><ShieldCheck size={16} /><span><b>Docker</b><small>{docker.running ? `Aktif · ${docker.version}` : docker.available ? 'Terpasang · belum berjalan' : 'Belum terpasang'}</small></span>{settings.sandbox === 'docker' && <Check size={15} />}</button>
         <button className={settings.sandbox === 'local' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ sandbox: 'local' })}><Terminal size={16} /><span><b>Perangkat</b><small>Gunakan konfigurasi Hermes lokal</small></span>{settings.sandbox === 'local' && <Check size={15} />}</button>
       </div>
-      <div className="provider-refresh-row"><button className="secondary-button" onClick={() => void onOpenDocker().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Docker Desktop tidak dapat dibuka.'))}>{docker.running ? 'Docker aktif' : docker.available ? 'Jalankan Docker' : 'Unduh Docker'}</button><span>Mode Agent Hermes memerlukan Docker yang aktif saat opsi Docker dipilih.</span></div>
+      <div className="provider-refresh-row"><button className="secondary-button" onClick={() => void onOpenDocker().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(reason(error, 'Docker Desktop tidak dapat dibuka.')))}>{docker.running ? 'Docker aktif' : docker.available ? 'Jalankan Docker' : 'Unduh Docker'}</button><span>Mode Agent Hermes memerlukan Docker yang aktif saat opsi Docker dipilih.</span></div>
       {connectionMessage && <div className="connection-message">{connectionMessage}</div>}
     </section>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><Monitor size={17} /></div><div><b>Browser dan kontrol desktop</b><p>Di mode Agent, Hermes dapat memakai browser dan membaca layar/menekan tombol melalui driver resmi. Kontrol desktop membutuhkan CUA Driver.</p></div></div>
-      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Globe2 size={16} /></div><div><b>Browser lokal · Chromium</b><span>Profil terpisah dari Chrome pribadi. Pasang ulang jika browser lokal gagal dimulai.</span></div><button className="secondary-button" onClick={() => void onInstallBrowser().then((result) => setBrowserSetupMessage(result.message)).catch((error) => setBrowserSetupMessage(error instanceof Error ? error.message : 'Chromium lokal tidak dapat disiapkan.'))}>Siapkan browser</button></div>
+      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Globe2 size={16} /></div><div><b>Browser lokal · Chromium</b><span>Profil terpisah dari Chrome pribadi. Pasang ulang jika browser lokal gagal dimulai.</span></div><button className="secondary-button" onClick={() => void onInstallBrowser().then((result) => setBrowserSetupMessage(result.message)).catch((error) => setBrowserSetupMessage(reason(error, 'Chromium lokal tidak dapat disiapkan.')))}>Siapkan browser</button></div>
       {browserSetupMessage && <div className="connection-message">{browserSetupMessage}</div>}
-      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Monitor size={16} /></div><div><b>CUA Driver</b><span>Pasang sekali agar Hermes dapat melihat dan mengoperasikan aplikasi desktop saat sesi Agent aktif.</span></div><button className="secondary-button" onClick={() => void onInstallComputerUse().then((result) => setDeviceSetupMessage(result.message)).catch((error) => setDeviceSetupMessage(error instanceof Error ? error.message : 'Driver tidak dapat disiapkan.'))}>Siapkan kontrol desktop</button></div>
+      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Monitor size={16} /></div><div><b>CUA Driver</b><span>Pasang sekali agar Hermes dapat melihat dan mengoperasikan aplikasi desktop saat sesi Agent aktif.</span></div><button className="secondary-button" onClick={() => void onInstallComputerUse().then((result) => setDeviceSetupMessage(result.message)).catch((error) => setDeviceSetupMessage(reason(error, 'Driver tidak dapat disiapkan.')))}>Siapkan kontrol desktop</button></div>
       {deviceSetupMessage && <div className="connection-message">{deviceSetupMessage}</div>}
     </section>
   </>
@@ -1575,8 +1576,8 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
         <div className="settings-card-heading"><div className="settings-icon blue"><BrainCircuit size={17} /></div><div><b>Arsip lokal</b><p>Statistik registri lama di perangkat ini. Ekspor hanya mencakup latihan lama.</p></div></div>
         <div className="training-metrics"><div><b>{toolStats.tools}</b><span>Tool reusable</span></div><div><b>{toolStats.lessons}</b><span>Lesson tersimpan</span></div><div><b>{toolStats.cached}</b><span>Hasil cache</span></div></div>
         <div className="training-actions">
-          <button className="secondary-button" onClick={() => void window.hermes.exportTrainingData(settings.workspacePath).then(result => setToolActionMessage(result.canceled ? 'Ekspor dibatalkan' : `Dataset training disimpan · ${result.count} lesson`)).catch(error => setToolActionMessage(error instanceof Error ? error.message : 'Ekspor gagal'))}>Ekspor lesson</button>
-          <button className="secondary-button" onClick={() => void window.hermes.clearAgentLessons(settings.workspacePath).then(() => { setToolStats(current => ({...current,lessons:0})); setToolActionMessage('Lesson proyek telah dibersihkan') }).catch(error => setToolActionMessage(error instanceof Error ? error.message : 'Lesson gagal dibersihkan'))}>Bersihkan lesson</button>
+          <button className="secondary-button" onClick={() => void window.hermes.exportTrainingData(settings.workspacePath).then(result => setToolActionMessage(result.canceled ? 'Ekspor dibatalkan' : `Dataset training disimpan · ${result.count} lesson`)).catch(error => setToolActionMessage(reason(error, 'Ekspor gagal')))}>Ekspor lesson</button>
+          <button className="secondary-button" onClick={() => void window.hermes.clearAgentLessons(settings.workspacePath).then(() => { setToolStats(current => ({...current,lessons:0})); setToolActionMessage('Lesson proyek telah dibersihkan') }).catch(error => setToolActionMessage(reason(error, 'Lesson gagal dibersihkan')))}>Bersihkan lesson</button>
           <button className="secondary-button" onClick={() => void window.hermes.clearToolCache(settings.workspacePath).then(() => setToolActionMessage('Cache tool proyek telah dibersihkan'))}>Bersihkan cache</button>
         </div>
         {toolActionMessage && <div className="connection-message">{toolActionMessage}</div>}
@@ -1607,7 +1608,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       <div className="provider-settings-row codex-connection">
         <div className="provider-logo codex-logo">C</div>
         <div><b>Codex · akun ChatGPT</b><span>{providers.codex.available ? providerStatusText(providers.codex) : 'CLI akan dipasang saat Anda memilih hubungkan.'}</span></div>
-        <button className="primary-button" disabled={providers.codex.authenticated === true} onClick={() => void onConnectCodex().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Terminal login tidak dapat dibuka.'))}>{providers.codex.authenticated === true ? 'Login aktif' : providers.codex.available ? 'Hubungkan' : 'Pasang & hubungkan'}</button>
+        <button className="primary-button" disabled={providers.codex.authenticated === true} onClick={() => void onConnectCodex().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(reason(error, 'Terminal login tidak dapat dibuka.')))}>{providers.codex.authenticated === true ? 'Login aktif' : providers.codex.available ? 'Hubungkan' : 'Pasang & hubungkan'}</button>
       </div>
       <div className="provider-refresh-row"><button className="secondary-button" onClick={() => void onRefreshProviders()} disabled={refreshingProviders}>{refreshingProviders ? <><span className="loading-ring small" /> Memeriksa…</> : <><Activity size={14} /> Periksa status login</>}</button><span>Codex dipilih otomatis saat login aktif.</span></div>
       {providerRefreshError && <div className="modal-error"><CircleAlert size={14} /> {providerRefreshError}</div>}
@@ -1616,19 +1617,19 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       {advanced && <div className="provider-settings-row hermes-connection">
         <div className="provider-logo hermes-logo">H</div>
         <div><b>Login Codex untuk Hermes</b><span>{providers.hermes.available ? 'Sesi OAuth terpisah dari Codex CLI. Login ulang di sini jika browser lokal berhenti dengan HTTP 401.' : 'Runtime Hermes belum ditemukan di perangkat.'}</span></div>
-        <button className="secondary-button" disabled={!providers.hermes.available} onClick={() => void onConnectHermesCodex().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Login Hermes tidak dapat dibuka.'))}>Hubungkan ulang</button>
+        <button className="secondary-button" disabled={!providers.hermes.available} onClick={() => void onConnectHermesCodex().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(reason(error, 'Login Hermes tidak dapat dibuka.')))}>Hubungkan ulang</button>
       </div>}
       {/* The app calls API key providers itself, so Hermes is only an extra for the full view. */}
       {advanced && <div className="provider-settings-row hermes-connection">
         <div className="provider-logo hermes-logo">H</div>
         <div><b>Provider dan model lainnya</b><span>Atur daftar model langsung di pemilih resmi Hermes, termasuk model per akun yang sudah Anda hubungkan.</span></div>
-        <button className="secondary-button" onClick={() => void onConnectHermes().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Pemilih model Hermes tidak dapat dibuka.'))}>{providers.hermes.available ? 'Atur provider' : 'Panduan Hermes'}</button>
+        <button className="secondary-button" onClick={() => void onConnectHermes().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(reason(error, 'Pemilih model Hermes tidak dapat dibuka.')))}>{providers.hermes.available ? 'Atur provider' : 'Panduan Hermes'}</button>
       </div>}
       {advanced && <><div className="provider-note"><strong>Cara paling ringkas:</strong> hubungkan Nous Portal sekali untuk memakai satu katalog multi-model. Portal adalah layanan berlangganan tersendiri, bukan pembuatan API key vendor.</div>
       <div className="provider-settings-row portal-connection">
         <div className="provider-logo portal-logo">N</div>
         <div><b>Satu akun · Nous Portal</b><span>{providers.hermes.available ? 'Satu OAuth untuk katalog model dan tools Portal. Perlu langganan Nous.' : 'Pasang runtime Hermes satu kali untuk menghubungkan akun Portal.'}</span></div>
-        <button className="primary-button" onClick={() => void onConnectPortal().then(async (result) => { setConnectionMessage(result.message); if (result.started) await onPersist({ modelProvider:'nous' }) }).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Login Nous Portal tidak dapat dibuka.'))}>{providers.hermes.available ? 'Hubungkan akun' : 'Pasang runtime'}</button>
+        <button className="primary-button" onClick={() => void onConnectPortal().then(async (result) => { setConnectionMessage(result.message); if (result.started) await onPersist({ modelProvider:'nous' }) }).catch((error) => setConnectionMessage(reason(error, 'Login Nous Portal tidak dapat dibuka.')))}>{providers.hermes.available ? 'Hubungkan akun' : 'Pasang runtime'}</button>
       </div>
       <div className="provider-settings-row provider-external-row">
         <div className="provider-logo claude-logo">✳</div>
@@ -1701,7 +1702,7 @@ function AddMcpModal({ existingNames, onClose, onAdd }: { existingNames: string[
     }
     setSaving(true)
     try { await onAdd(server) } catch (error) {
-      setError(error instanceof Error ? error.message : 'Server MCP tidak dapat disimpan.')
+      setError(reason(error, 'Server MCP tidak dapat disimpan.'))
     } finally {
       setSaving(false)
     }

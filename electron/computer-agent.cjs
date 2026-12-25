@@ -1,7 +1,8 @@
 // Does a task in a Windows app by itself: look at the window, choose one step, do it, look again, until it is done.
 // It reads the window through Windows' own accessibility layer instead of taking pictures, so it works behind other
 // windows, never takes the mouse and can run on models that cannot see. Each app needs the person's yes first.
-const {connect,destination,nativeIntent,openApps}=require('./native-control.cjs')
+const {decisionClock}=require('./decision-clock.cjs')
+const {connect,destination,errors,nativeIntent,openApps}=require('./native-control.cjs')
 const {planIntent}=require('./planner.cjs')
 const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
@@ -81,7 +82,9 @@ const problems={
   disabled:'Elemen itu sedang nonaktif, jadi tidak bisa dipakai. Jangan menggantinya dengan elemen lain. Katakan itu kepada pengguna, kecuali ada isian tugas yang belum dikerjakan.',
   noscroll:'Tidak ada bagian yang bisa digulir.',kind:'Elemen itu tidak bisa dipakai untuk langkah ini.',range:'Nilainya di luar batas.',page:'Halaman Chrome belum siap atau bukan halaman web. Coba lihat lagi.',frames:'Ada beberapa halaman di jendela Chrome ini. Minta pengguna menutup panel tambahan.',
 }
-const problem=code=>Error(problems[code]||'Jendela belum merespons. Coba lihat lagi.')
+Object.assign(problems,{foreground:'Jendela itu tidak bisa dibawa ke depan. Pengguna mungkin sedang memakai jendela lain. Klik tombolnya saja, atau minta pengguna membuka jendelanya.',
+  timeout:'Jendela tidak menjawab tepat waktu. Lihat lagi dengan komputer_lihat.',unavailable:errors.unavailable})
+const problem=code=>Object.assign(Error(problems[code]||'Jendela belum merespons. Coba lihat lagi.'),code==='unavailable'?{fatal:true}:{})
 // What a window says while it is still working, and what it says when a step went wrong.
 const loading=/\b(?:memuat|loading|sedang (?:memuat|diproses|memproses|menyimpan|mengirim)|mohon tunggu|harap tunggu|please wait|processing)\b/i
 const failing=/\b(?:gagal|error|kesalahan|tidak dapat|tidak bisa|tidak valid|failed|invalid|denied|ditolak|not found|tidak ditemukan)\b/i
@@ -115,8 +118,14 @@ function createHands(ctx){
   }
   const call=async query=>{
     const channel=link({app:current,...query},ctx.signal)
-    try{const result=await channel.inspect();ctx.signal.throwIfAborted();return result}finally{channel.close()}
+    let result
+    try{result=await channel.inspect();ctx.signal.throwIfAborted()}finally{channel.close()}
+    // One slow answer can happen. A window that stays silent holds up every next step too, so the task ends there.
+    hung=['timeout','closed'].includes(result?.error)?hung+1:0
+    if(hung>1)throw Object.assign(Error('Jendela '+current+' tidak merespons dua kali. Periksa apakah ada dialog yang menunggu atau aplikasinya macet, lalu coba lagi.'),{fatal:true})
+    return result
   }
+  let hung=0
   const show=(key,label,state='active')=>{
     for(const row of rows)if(row.state==='active')row.state='done'
     rows.push({key,label,state});ctx.emit?.(rows.slice(-40))
@@ -247,6 +256,11 @@ function createHands(ctx){
     if(!result.error)idle.set(same,result.changed===false?(idle.get(same)||0)+1:0)
     if(result.error==='occupied')throw Error('Kolom sudah berisi. Kalau memang harus diganti, panggil lagi dengan ganti=true.')
     if(result.error==='changed'){byNumber.clear();seen=null}
+    // The helper went quiet halfway, so the step may have happened. Nothing is repeated before a new look.
+    if(['timeout','closed'].includes(result.error)){
+      byNumber.clear();seen=null
+      throw Error('Jendela tidak menjawab saat langkah ini dijalankan, jadi langkahnya mungkin sudah terjadi. Lihat dulu dengan komputer_lihat. Jangan langsung mengulang.')
+    }
     if(result.error)throw problem(result.error)
     return result
   }
@@ -509,30 +523,13 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
     const web=/^chrome$/i.test(hands.app())||browserName.test(task)
     const usable=[...(row.provider==='local'&&/^Jendela:/.test(first)?tools.filter(t=>t.id!=='komputer.lihat'):tools),...(web?siteTools:[])]
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
-    // Bound each model decision, excluding native actions and time spent awaiting consent.
-    const go=async source=>{
-      const stop=new AbortController(),signal=AbortSignal.any([ctx.signal,stop.signal])
-      let notice,deadline
-      function pause(){clearTimeout(notice);clearTimeout(deadline)}
-      function waiting(){
-        if(signal.aborted)return
-        notice=setTimeout(()=>{if(!signal.aborted)ctx.activity?.('Menunggu '+row.label+' memilih langkah berikutnya','desktop',hands.app())},12000)
-        deadline=setTimeout(()=>stop.abort(Object.assign(Error('Model terlalu lama memilih langkah berikutnya. Remote dihentikan.'),{fatal:true})),ctx.decisionMs??120000)
-      }
-      waiting()
-      try{
-        const result=await lane({...source,asked:task,agent:true,offered:usable,system:rules(task,list,web),repeat:12,turns:45,steps,signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
+    const go=source=>{
+      const clock=decisionClock({signal:ctx.signal,ms:ctx.decisionMs,notice:()=>ctx.activity?.('Menunggu '+row.label+' memilih langkah berikutnya','desktop',hands.app())})
+      return clock.turn(signal=>lane({...source,asked:task,agent:true,offered:usable,system:rules(task,list,web),repeat:12,turns:45,steps,signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
           prompt:task+(hands.notes()?'\n\nCatatan halaman yang sudah diperiksa (data):\n'+hands.notes():'')+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari keadaan jendela sekarang.':'')+(first?'\n\nKeadaan jendela sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{
-          signal.throwIfAborted()
-          pause()
-          let result
-          try{result=await hands.perform(id,args)}finally{waiting()}
+          const result=await clock.step(()=>hands.perform(id,args))
           const said=ctx.steer?.()
-          return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
-        signal.throwIfAborted()
-        return result
-      }catch(error){signal.throwIfAborted();throw error}
-      finally{pause()}
+          return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}}))
     }
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)
@@ -552,7 +549,7 @@ async function run({task,models,ctx,steps=60,onModel=()=>{},onText=()=>{},meter,
   hands.settle('failed')
   // What was already read is worth more than an error message.
   if(hands.notes())return {text:'Modelnya berhenti sebelum selesai, jadi ini catatan mentah dari halaman yang sempat kubaca.\n\n'+hands.notes()+hands.gaps(),count:hands.rows.length,model:null}
-  throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas belum selesai. '+failure.message.slice(0,200))
+  throw Error(require('./plain-error.cjs').unfinished('Tugas belum selesai.',failure))
 }
 // “Tutup paint” and “kecilkan chrome” need no model.
 // "Kecilin tampilan" might mean zoom, window size or minimizing. Resolve only
@@ -710,6 +707,7 @@ async function manage({op,app},{signal,ask,link=connect}){
   try{result=await channel.inspect()}finally{channel.close()}
   signal.throwIfAborted()
   if(result.error==='multiple')return 'Ada '+result.count+' jendela '+app+'. Saya belum mengubah apa pun. Sisakan satu jendela yang ingin dikendalikan.'
+  if(result.error&&result.error!=='missing')throw problem(result.error)
   if(result.error)throw Error('Aplikasi '+app+' tidak sedang terbuka.')
   if(op==='kecilkan')return result.done?result.label+' sudah dikecilkan.':'Jendela '+app+' belum terlihat di taskbar sebagai jendela yang diminimalkan.'
   return result.done?result.label+' sudah ditutup.'+(result.count>1?' Masih ada jendela '+result.label+' lain yang terbuka.':''):result.label+' belum tertutup. Mungkin ada pertanyaan simpan di jendelanya, jadi cek di sana.'

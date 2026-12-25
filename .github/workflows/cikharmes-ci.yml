@@ -39,6 +39,27 @@ jobs:
       - run: node --check electron/security.cjs
       - run: node --check electron/checkpoint.cjs
 
+  # The real app in off-screen windows, with stand-in models. It stands apart, so a slow machine doesn't hide the other results.
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:desktop
+      - run: npm run test:simple
+      - run: npm run test:crisis
+      - run: npm run test:builtin
+      - run: npm run test:fallback
+
   # The optional server. Its result stands apart from the app's.
   cloud:
     runs-on: windows-latest

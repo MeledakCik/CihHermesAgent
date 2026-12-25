@@ -1,6 +1,7 @@
 // Does a task on the person's Android phone by itself: read the screen, choose one step, do it, read again.
 // It reads the screen's layout (texts and buttons with their places) instead of pictures, so models that cannot see
 // work too. The phone needs the person's yes once per task; money, passwords and the lock screen stay theirs.
+const {decisionClock}=require('./decision-clock.cjs')
 const {auditContent,withoutPlanted}=require('./security.cjs')
 const redact=require('./redact.cjs')
 const {tidy}=require('./phrasing.cjs')
@@ -860,6 +861,7 @@ async function choose(adb,preferred,signal){
   if(list.length&&(!phone||!preferred&&list.length>1))throw Error('Pilih HP yang terhubung di Pengaturan → HP terlebih dahulu.')
   if(!phone){
     const waiting=(await adb.devices({signal}).catch(()=>[])).find(d=>d.state==='unauthorized')
+    if((await adb.devices({signal}).catch(()=>[])).some(d=>d.state==='offline'))throw Error('HP terlihat, tapi sambungannya mati. Cabut lalu colok lagi kabelnya, atau matikan dan nyalakan lagi Wireless debugging.')
     throw Error(waiting?'HP sudah tersambung tapi belum diizinkan. Buka layar HP dan ketuk **Izinkan** di pertanyaan USB debugging.':'Belum ada HP yang tersambung. Colok HP lewat kabel USB dengan USB debugging menyala, atau sambungkan lewat Pengaturan → HP (Wireless debugging).')
   }
   return phone
@@ -885,15 +887,16 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
     if(/^Dibatalkan/.test(first))return {text:'Oke, HP-nya tidak kusentuh.',count:0,model:row}
     if(hands.completion())return {text:hands.completion(),count:hands.rows.length,model:row}
     const past=hands.rows.filter(r=>r.state==='done'&&!/Buka|Lihat/.test(r.key)).map(r=>r.label)
-    const go=source=>lane({...source,asked:task,agent:true,offered:tools,completion:hands.completion,system:rules(task),repeat:12,turns:45,steps,signal:ctx.signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
-      prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari layar sekarang.':'')+(first?'\n\nLayar HP sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{const result=await hands.perform(id,args);const said=ctx.steer?.();return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}})
+    // A model on the laptop may need longer to start than one online.
+    const go=source=>{const clock=decisionClock({signal:ctx.signal,ms:ctx.decisionMs??(source.provider==='local'?240000:120000),notice:()=>ctx.activity?.('Menunggu '+row.label+' memilih langkah berikutnya','phone')});return clock.turn(signal=>lane({...source,asked:task,agent:true,offered:tools,completion:hands.completion,system:rules(task),repeat:12,turns:45,steps,signal,meter,onText,idle:source.provider==='local'?240000:60000,max:16000,
+      prompt:task+(past.length?'\n\nSudah dikerjakan sebelumnya: '+past.slice(-25).join(', ')+'. Lanjutkan dari layar sekarang.':'')+(first?'\n\nLayar HP sekarang (sudah dilihat):\n'+first:''),use:async(id,args)=>{const result=await clock.step(()=>hands.perform(id,args));const said=ctx.steer?.();return said?.length?result+'\n\nPesan tambahan dari pengguna selagi tugas berjalan. Ikuti kalau masih berhubungan dengan tugas ini, dan sebut di jawaban akhir:\n'+said.map(t=>'- '+t).join('\\n'):result}}))}
     try{
       const result=row.use?await row.use(local=>go({...row,...local})):await go(row)
       hands.finish()
       return {text:hands.pending()||result.text,count:hands.rows.length,model:row}
     }catch(error){
       ctx.signal.throwIfAborted()
-      if(error.phoneLost&&hands.pending())throw Object.assign(error,{message:error.message+' '+hands.pending()})
+      if(error.fatal&&hands.pending())throw Object.assign(error,{message:error.message+' '+hands.pending()})
       if(error.fatal||error.blocked)throw error
       if(hands.pending())return {text:hands.pending(),count:hands.rows.length,model:row}
       failure=error
@@ -905,7 +908,7 @@ async function attempt(hands,task,models,ctx,steps,onModel,onText,meter,lane,set
     }
   }
   hands.settle('failed')
-  throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas di HP belum selesai. '+failure.message.slice(0,200))
+  throw Error(require('./plain-error.cjs').unfinished('Tugas di HP belum selesai.',failure))
 }
 
 module.exports={readStrip,png,goal,battery,screenStatus,chats,chatGoal,parseChats,chatAnswer,parseScreen,createHands,choose,run,tools,rules,isBlocked,appNames,inventory,packageNames}

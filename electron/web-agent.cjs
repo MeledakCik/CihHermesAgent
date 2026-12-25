@@ -336,7 +336,7 @@ async function run({task,url,models,ctx,steps=40,onModel=()=>{},onText=()=>{},me
   }
   hands.settle('failed')
   if(hands.notes())return {text:'Modelnya berhenti sebelum selesai, jadi ini catatan mentah dari halaman yang sempat kubaca.\n\n'+hands.notes()+hands.gaps(),count:hands.rows.length,model:null}
-  throw Error(/429|quota|rate/i.test(failure.message)?'Jatah model sedang habis, jadi tugasnya berhenti di tengah. Coba lagi nanti.':/network|timed out|fetch/i.test(failure.message)?'Koneksi ke model terputus. Coba lagi.':'Tugas belum selesai. '+failure.message.slice(0,200))
+  throw Error(require('./plain-error.cjs').unfinished('Tugas belum selesai.',failure))
   }
 }
 module.exports={goal,run,createHands,tools,snapshot,pointer,adSkip}

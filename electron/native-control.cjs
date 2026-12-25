@@ -95,6 +95,7 @@ const errors={
   duplicate:'Ada lebih dari satu kontrol yang cocok. Pilih nama kolom yang unik.',
   occupied:'Kolom sudah berisi teks. Isinya tidak diubah.',
   timeout:'Kontrol Windows tidak merespons. Periksa jendela sebelum mencoba lagi.',
+  unavailable:'Pengontrol Windows milik Cik Hermes tidak bisa dijalankan. Periksa apakah antivirus memblokirnya, atau pasang ulang Cik Hermes.',
   closed:'Kontrol Windows berhenti. Periksa jendela tujuan.',
   unsupported:'Kontrol ini memerlukan Cik Hermes untuk Windows.'
 }
@@ -105,17 +106,21 @@ function connect(query,signal){
   const cancel=()=>{if(child.exitCode===null)child.kill()}
   const close=()=>{signal.removeEventListener('abort',cancel);child.stdin.end();cancel()}
   signal.addEventListener('abort',cancel,{once:true})
-  child.on('error',cancel)
+  // The helper is missing or Windows refused to start it.
+  let failed=false
+  child.on('error',()=>{failed=child.pid===undefined;cancel()})
   child.stdin.on('error',()=>{})
   async function exchange(input,ms=9000){
     signal.throwIfAborted()
-    const timer=setTimeout(cancel,ms)
+    let late=false
+    const timer=setTimeout(()=>{late=true;cancel()},ms)
     try{
       child.stdin.write(JSON.stringify(input)+'\n')
       const {value,done}=await lines.next()
       signal.throwIfAborted()
-      if(done||!value)return {error:child.killed?'timeout':'closed'}
-      return JSON.parse(value)
+      if(failed||child.pid===undefined)return {error:'unavailable'}
+      if(done||!value)return {error:late?'timeout':'closed'}
+      try{return JSON.parse(value)}catch{return {error:'closed'}}
     }finally{clearTimeout(timer)}
   }
   return {inspect:()=>exchange(query),apply:text=>exchange(text),close}
@@ -264,4 +269,4 @@ async function runNative(intent,ctx){
     throw error
   }finally{channel?.close()}
 }
-module.exports={connect,destination,openApps,bringForward,nativeIntent,stepIn,runNative,bin,focusDashboard,chromePage}
+module.exports={errors,connect,destination,openApps,bringForward,nativeIntent,stepIn,runNative,bin,focusDashboard,chromePage}

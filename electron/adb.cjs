@@ -26,6 +26,8 @@ function runner(file,{spawn=execFile}={}){
   return (args,{signal,timeout=20000,binary=false}={})=>new Promise((resolve,reject)=>{
     spawn(file,args,{signal,timeout,windowsHide:true,maxBuffer:32*1024*1024,encoding:binary?'buffer':'utf8'},(error,stdout,stderr)=>{
       if(error){
+        if(error.code==='ENOENT')return reject(Object.assign(Error('adb tidak bisa dijalankan. Buka Pengaturan → HP, lalu unduh adb lagi.'),{fatal:true,phoneLost:true,detail:error.message}))
+        if(error.killed&&!signal?.aborted)return reject(Object.assign(Error('HP tidak menjawab selama '+Math.round(timeout/1000)+' detik. Buka kunci HP dan periksa sambungannya, lalu coba lagi.'),{slow:true,detail:error.message}))
         const said=String(stderr||'').trim()||String(stdout||'').trim()
         return reject(Object.assign(Error(said.slice(0,300)||error.message),{code:error.code}))
       }
@@ -59,17 +61,25 @@ const gone=/device '[^']*' not found|device offline|no devices\/emulators found|
 // What adb says when the phone itself is out of reach, in words the person can act on. Another model cannot help then, so the task ends.
 function phoneLost(error){
   const said=String(error?.message||'')
-  const text=/unauthorized|still authorizing/i.test(said)?'HP belum mengizinkan laptop ini. Buka kunci HP, ketuk Izinkan di pertanyaan USB debugging, lalu coba lagi.'
+  const text=/cannot connect to daemon|failed to start daemon|smartsocket/i.test(said)?'Layanan adb di laptop tidak mau berjalan. Tutup aplikasi lain yang memakai adb, misalnya Android Studio, lalu coba lagi.'
+    :/unauthorized|still authorizing/i.test(said)?'HP belum mengizinkan laptop ini. Buka kunci HP, ketuk Izinkan di pertanyaan USB debugging, lalu coba lagi.'
     :gone.test(said)?'Sambungan ke HP terputus. Periksa kabel USB atau Wi-Fi HP, pastikan USB debugging masih menyala, lalu coba lagi.':''
   return text?Object.assign(Error(text),{fatal:true,phoneLost:true,detail:said}):error
 }
 function createAdb({file,run=runner(file),pause=(ms,signal)=>delay(ms,undefined,{signal})}){
+  // A phone that leaves two commands in a row unanswered is stuck. More tries would only add minutes of waiting.
+  const slow=new Map()
   const adb=async(args,opts)=>{
+    const phone=args[0]==='-s'?args[1]:''
     for(let i=0;;i++){
-      try{return await run(args,opts)}
+      try{const said=await run(args,opts);slow.delete(phone);return said}
       catch(error){
         if(opts?.signal?.aborted)throw error
-        if(i>=3||args[0]!=='-s'||!gone.test(error.message))throw args[0]==='-s'?phoneLost(error):error
+        if(error.slow){
+          slow.set(phone,(slow.get(phone)||0)+1)
+          throw slow.get(phone)>1?Object.assign(error,{fatal:true,phoneLost:true}):error
+        }
+        if(i>=3||args[0]!=='-s'||!gone.test(error.message))throw phoneLost(error)
         // An offline phone usually comes back after adb drops and reopens its connection.
         if(/offline/i.test(error.message))await run(['reconnect','offline'],{timeout:8000}).catch(()=>{})
         await pause(2000,opts?.signal)
@@ -96,13 +106,13 @@ function createAdb({file,run=runner(file),pause=(ms,signal)=>delay(ms,undefined,
       if(!address.test(host))throw Error('Alamat pairing harus berbentuk 192.168.x.x:port, seperti yang muncul di HP.')
       if(!/^\d{6}$/.test(String(code)))throw Error('Kode pairing berisi 6 angka.')
       const said=await adb(['pair',host,String(code)],{...opts,timeout:30000})
-      if(!/success/i.test(said))throw Error(said.trim().slice(0,200)||'Pairing gagal.')
+      if(!/success/i.test(said))throw Object.assign(Error('Pairing gagal. Kodenya mungkin salah atau sudah kedaluwarsa. Buka lagi kode pairing di HP, lalu isi alamat dan kode yang baru.'),{detail:said.trim().slice(0,200)})
       return said.trim()
     },
     async connect(host,opts){
       if(!address.test(host))throw Error('Alamat harus berbentuk 192.168.x.x:port, dari layar Wireless debugging di HP.')
       const said=await adb(['connect',host],{...opts,timeout:20000})
-      if(/unable|failed|cannot|refused/i.test(said))throw Error(said.trim().slice(0,200))
+      if(/unable|failed|cannot|refused/i.test(said))throw Object.assign(Error('HP tidak bisa dihubungi di alamat itu. Pastikan HP dan laptop di Wi-Fi yang sama, lalu salin lagi alamat dari layar Wireless debugging karena angkanya bisa berubah.'),{detail:said.trim().slice(0,200)})
       return said.trim()
     },
     disconnect:(host,opts)=>adb(['disconnect',host],opts),
@@ -204,7 +214,7 @@ async function install(dataDir,{request=fetch,signal,unzip}={}){
   const target=path.join(dataDir,'platform-tools',exe)
   if(fs.existsSync(target))return target
   const response=await request(download,{signal})
-  if(!response.ok)throw Error('Unduhan adb gagal ('+response.status+').')
+  if(!response.ok)throw Error('Unduhan adb gagal ('+response.status+'). Periksa internet, lalu coba lagi.')
   const archive=path.join(dataDir,'platform-tools.zip')
   fs.mkdirSync(dataDir,{recursive:true})
   fs.writeFileSync(archive,Buffer.from(await response.arrayBuffer()))

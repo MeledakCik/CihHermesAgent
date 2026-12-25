@@ -95,3 +95,9 @@ test('a short follow-up after a task on a site goes on on that site, and only th
   for(const q of ['cari file catatan rapat','cari lagu di spotify','kenapa lagunya enak','cari lagu di hp'])assert.equal(web.goal(q,{history:h}),null,q)
   assert.equal(web.goal('cari lagu Dewi Hujan'),null)
 })
+
+test('a lesson written as Ajari: X => Y is saved, not answered as a lesson request',()=>{
+  const {replyMode}=require('../electron/reply-mode.cjs')
+  assert.equal(replyMode('Ajari: rekap mingguan => buka https://contoh.example/rekap'),'')
+  assert.equal(replyMode('ajari aku cara nutup aplikasi yang macet'),'explain')
+})

@@ -40,6 +40,8 @@ function needsDevice(q){
 function replyMode(text){
   if(typeof text!=='string'||text.length>1600||/[\r\n]/.test(text))return ''
   const q=text.trim().replace(/\s+/g,' ')
+  // “Ajari: X => Y” saves a project lesson; it is not a request to be taught.
+  if(/^(?:ajari(?:n)?|ajarkan|lupakan)\s*:.+=>/i.test(q))return ''
   if(message.test(q)&&draftOnly.test(q))return 'draft'
   if(/^(?:(?:maaf(?:in)?|ya|tolong|mohon|duh|ayo|bro|eh|kak|coba)[, ]+)*(?:jangan|jgn|(?:ga|gak|nggak|tidak) (?:usah|perlu)) (?:langsung |dulu )?(?:tutup|close|matikan|minimi[sz]e|kecilin|buka|ketik|klik|tap)\w*\b/i.test(q))return 'explain'
   const core=q.replace(polite,'').replace(/[.!?]+$/,'').replace(/ (?:aja|saja|dulu|ya|dong)$/i,'')

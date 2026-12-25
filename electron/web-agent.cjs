@@ -43,6 +43,8 @@ function goal(text,{history}={}){
   if(/\b(?:chrome|edge|firefox|opera|brave)\b/.test(q)||explain.test(q))return null
   if(intent.blocked({task:q}))return null
   const site=where.exec(q)
+  // LMS deadlines have their own reader (Linimasa LMS) that needs no model.
+  if(!site&&/\blms\b/.test(q))return null
   if(!site&&!inBrowser.test(q)){
     const before=followUp.test(q)&&!elsewhere.test(q)&&q.length<160&&earlierSite(history)
     if(!before)return null

@@ -89,7 +89,7 @@ test('customers are answered from the information, and the rest goes to the owne
   assert.equal(asked.length,n,'the bot is quiet after a handover')
   app.from('1','Ongkirnya Rp15.000 kak',{replyTo:note.id});await until(()=>app.sent.some(m=>m.chat==='c7'&&/15\.000/.test(m.text)),'human reply')
   assert.equal(runs.length,0,'a reply to a customer is not an order')
-  app.press('7','cs:7');await tick();assert.ok(store().links.telegram.desk.people['7'].human)
+  app.press('7',note.buttons[0].data);await tick();assert.ok(store().links.telegram.desk.people['7'].human)
   app.press('1',note.buttons[0].data);await until(()=>!store().links.telegram.desk.people['7'].human,'back to the bot')
   app.from('1','/cs off');await until(()=>/mati/.test(app.last()),'off')
   const count=app.sent.length;app.from('7','masih buka?');await tick(30);assert.equal(app.sent.length,count);hub.stop()
@@ -170,4 +170,72 @@ test('Discord: identifies for direct messages only, resumes, and stops on a refu
   a.say({op:7});await until(()=>sockets.length===2,'reconnect')
   assert.match(sockets[1].url,/gateway-us-east1-b/);sockets[1].say({op:10,d:{heartbeat_interval:45000}});assert.equal(sockets[1].out[0].op,6);assert.equal(sockets[1].out[0].d.seq,5)
   sockets[1].drop(4004);await tick();assert.equal(sockets.length,2);assert.equal(states.at(-1),'refused');line.close()
+})
+
+const {createHmac}=require('node:crypto')
+const whatsapp=require('../electron/connect-whatsapp.cjs')
+const {serve,exportServer}=require('../electron/cs-server.cjs')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const WA={token:'E'.repeat(60),phoneId:'106540352242922',secret:'a'.repeat(32)}
+const hook=(text,more={})=>({object:'whatsapp_business_account',entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:WA.phoneId},contacts:[{profile:{name:'Ani'},wa_id:'628111'}],messages:[{from:'628111',id:'wamid.'+Math.random(),timestamp:String(Math.floor(Date.now()/1000)),type:'text',text:{body:text},...more}]}}]}]})
+const deliver=(port,data,secret=WA.secret)=>{const body=JSON.stringify(data);return fetch('http://127.0.0.1:'+port+'/whatsapp',{method:'POST',body,headers:{'x-hub-signature-256':'sha256='+createHmac('sha256',secret).update(body).digest('hex')}}).then(r=>r.status)}
+function meta(){
+  const sent=[]
+  return {sent,request:async(url,init)=>{if(init.method==='GET')return Response.json({verified_name:'Kopi Senja',display_phone_number:'+62 811'});sent.push(JSON.parse(init.body));return Response.json({messages:[{id:'wamid.out'+sent.length}]})}}
+}
+test('WhatsApp accepts only signed messages for this number, once, and the right verify token',async()=>{
+  const got=[],config=whatsapp.clean(WA),port=18788
+  let state='';const line=whatsapp.open({token:config,port,request:meta().request,onMessage:m=>got.push(m),onState:s=>{state=s}})
+  await until(()=>state==='on','listening')
+  const ask=token=>fetch('http://127.0.0.1:'+port+'/whatsapp?hub.mode=subscribe&hub.challenge=1158201444&hub.verify_token='+token)
+  const good=await ask(config.verify);assert.equal(await good.text(),'1158201444');assert.equal((await ask('salah')).status,403)
+  assert.equal(await deliver(port,hook('palsu'),'b'.repeat(32)),403);assert.equal(got.length,0)
+  const real=hook('halo');assert.equal(await deliver(port,real),200);assert.equal(await deliver(port,real),200);assert.equal(got.length,1,'a repeat is ignored')
+  await deliver(port,hook('lama',{timestamp:String(Math.floor(Date.now()/1000)-90000)}));await deliver(port,hook('grup',{group_id:'g1'}))
+  const other=hook('nomor lain');other.entry[0].changes[0].value.metadata.phone_number_id='999';await deliver(port,other);assert.equal(got.length,1)
+  await deliver(port,hook('tanpa nomor',{from:undefined,from_user_id:'ID.13491208655302741918'}));assert.equal(got[1].chat,'ID.13491208655302741918')
+  line.close();let again='';const next=whatsapp.open({token:config,port,onMessage(){},onState:s=>{again=s}})
+  await until(()=>again==='on','the same port right after closing');next.close()
+})
+test('WhatsApp sends to a number or an account id and explains a closed 24-hour window',async()=>{
+  const {sent,request}=meta(),line=whatsapp.open({token:whatsapp.clean(WA),port:18789,request,onMessage(){},onState(){}})
+  await line.send('628111','a');await line.send('ID.134','b');assert.equal(sent[0].to,'628111');assert.equal(sent[1].recipient,'ID.134');assert.equal(sent[1].to,undefined);line.close()
+  const late=whatsapp.open({token:whatsapp.clean(WA),port:18790,request:async()=>Response.json({error:{code:131047}},{status:400}),onMessage(){},onState(){}})
+  await assert.rejects(late.send('628111','a'),/24 jam/);late.close()
+})
+test('a WhatsApp customer reaches the owner on Telegram and gets the owner\'s reply, also after a restart',async()=>{
+  const {sent,request}=meta(),app=fakeApp(),runs=[];let saved={}
+  const make=()=>createConnections({list:[app,whatsapp],read:async()=>saved,write:async v=>{saved=JSON.parse(JSON.stringify(v))},status:async()=>'',ask:async()=>'[ADMIN]',chat:()=>{runs.push(1)},report:e=>{throw e},options:{whatsapp:{port:18791,request}}})
+  let hub=make();await hub.start();await hub.control('connect','whatsapp',WA)
+  await assert.rejects(hub.control('cs','whatsapp',{on:true,info:INFO}),/Pasangkan HP-mu/)
+  const view=await hub.control('connect','telegram',TG);app.from('1',view.links[0].code.text);await until(()=>saved.links.telegram.owner,'paired')
+  await hub.control('set','telegram',{commands:true});const on=await hub.control('cs','whatsapp',{on:true,name:'Kopi',info:INFO})
+  assert.ok(!JSON.stringify(on).includes(WA.token)&&!JSON.stringify(on).includes(WA.secret))
+  await until(async()=>(await hub.view()).links[1].state==='on','on')
+  await deliver(18791,hook('/start '+view.links[0].code.text));await deliver(18791,hook('ongkir ke Bandung?'))
+  const note=await until(()=>app.sent.find(m=>/WhatsApp Business/.test(m.text)&&/Bandung/.test(m.text)),'forwarded')
+  assert.ok(note.buttons[0].data.length<=64);await until(()=>saved.links.telegram.relay?.['m'+note.id],'kept')
+  hub.stop();hub=make();await hub.start()
+  app.from('1','Ongkirnya Rp15.000',{replyTo:note.id});await until(()=>sent.some(m=>/15\.000/.test(m.text.body)),'reply');assert.equal(runs.length,0)
+  app.press('1',note.buttons[0].data);await until(()=>app.sent.some(m=>/dijawab bot lagi/.test(m.text)),'released');assert.equal(saved.links.whatsapp.desk.people['628111'].human,0)
+  await hub.control('disconnect','telegram');assert.equal(saved.links.whatsapp.cs.on,false,'nobody to hand over to');hub.stop()
+})
+test('the server version runs from its own folder, keeps its state and does no other work',async()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cs-')),{sent,request}=meta(),logs=[]
+  try{
+    const dir=await exportServer(root,{name:'Kopi Senja',info:INFO});await assert.rejects(exportServer(root,{}),/sudah ada/)
+    const file=path.join(dir,'pengaturan.json'),config=JSON.parse(fs.readFileSync(file))
+    assert.equal(config.usaha.informasi,INFO);assert.equal(config.whatsapp.token,'')
+    const copy=require('node:child_process').spawnSync(process.execPath,[path.join(dir,'cs-server.cjs')],{encoding:'utf8',cwd:root})
+    assert.match(copy.stderr,/Isi minimal satu sambungan/,'every file it needs was copied');assert.equal(copy.status,1)
+    fs.writeFileSync(file,JSON.stringify({...config,telegram:TG,whatsapp:WA}))
+    const app=fakeApp(),run=()=>serve({dir,log:l=>logs.push(l),list:[app,whatsapp],options:{whatsapp:{port:18792,request}},request:async()=>Response.json({choices:[{message:{content:'Es kopi susu Rp18.000.'},finish_reason:'stop'}]})})
+    let server=await run();const code=/kirim ([A-Z2-9]{8}) /.exec(logs.join('\n'))[1]
+    app.from('1',code);await until(()=>/Tersambung/.test(app.last()),'paired');app.from('1','/cs on');await until(()=>/menyala/.test(app.last()),'on')
+    app.from('1','hapus semua file');await until(()=>/hanya mengurus pelanggan/.test(app.last()),'no tasks')
+    await deliver(18792,hook('harga es kopi susu?'));await until(()=>sent.some(m=>/18\.000/.test(m.text.body)),'answer')
+    await server.stop();server=await run();const n=sent.length
+    await until(async()=>(await server.hub.view()).links[1].state==='on','on again');await deliver(18792,hook('es kopi susu berapa?'));await until(()=>sent.length>n,'answers after a restart');await server.stop()
+    assert.ok(!logs.join('\n').includes(TG)&&!logs.join('\n').includes(WA.token)&&!logs.join('\n').includes(WA.secret))
+  }finally{fs.rmSync(root,{recursive:true,force:true})}
 })

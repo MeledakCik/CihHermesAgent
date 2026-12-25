@@ -2,7 +2,7 @@ type ScheduledRun={at:number;status:'ok'|'silent'|'failed'|'stopped'|'missed'|'i
 type ScheduledView={jobs:{id:string;name:string;prompt:string;when:string;whenInput:string;schedule:{kind:'once'|'rule'|'cron'};enabled:boolean;next:number|null;nextText:string;times:number|null;done:number;catchUp:boolean;useLast:boolean;from:string|null;running:boolean;queued:boolean;last:{at:number;status:string}|null}[];runs:Record<string,ScheduledRun[]>}
 type ConnectionOp='view'|'connect'|'disconnect'|'enable'|'code'|'unpair'|'set'|'cs'|'release'|'hello'|'awake'
 type ConnectionChange={on?:boolean;name?:string;info?:string;commands?:boolean;notify?:{tasks?:boolean;jobs?:boolean;reminders?:boolean}}
-type ConnectionLink={id:string;name:string;connected:boolean;enabled:boolean;state:'off'|'wait'|'on'|'retry'|'refused';note:string;bot:{name:string;link:string}|null;owner:string;code:{text:string;until:number}|null;commands:boolean;
+type ConnectionLink={id:string;name:string;customersOnly:boolean;hook:{port:number;path:string;verify:string}|null;connected:boolean;enabled:boolean;state:'off'|'wait'|'on'|'retry'|'refused';note:string;bot:{name:string;link:string}|null;owner:string;code:{text:string;until:number}|null;commands:boolean;
   notify:{tasks:boolean;jobs:boolean;reminders:boolean};cs:{on:boolean;name:string;info:string};waiting:{id:string;name:string}[]}
 type ConnectionsState={awake:boolean;limits:{minute:number;day:number;all:number;info:number};links:ConnectionLink[]}
 type StudioAttachment={name:string;text?:string;png?:Uint8Array}
@@ -234,7 +234,8 @@ interface Window {
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
     depup: (op?: 'view'|'connect'|'disconnect'|'cancel') => Promise<DepupState>
     connections(op:'try',id:string,value:string):Promise<string>
-    connections(op?:ConnectionOp,id?:string,value?:string|boolean|ConnectionChange):Promise<ConnectionsState>
+    connections(op:'server'):Promise<string>
+    connections(op?:ConnectionOp,id?:string,value?:string|boolean|ConnectionChange|Record<string,string>):Promise<ConnectionsState>
     onConnectionsChanged:(fn:()=>void)=>()=>void
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
     localBrain: (op?: 'view'|'download'|'ringan'|'cancel'|'remove') => Promise<LocalBrainState>

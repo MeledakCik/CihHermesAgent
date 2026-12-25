@@ -25,3 +25,7 @@
 .connection-answer { padding: 10px 12px; border-radius: 8px; background: #1b222c; white-space: pre-wrap; }
 .connection-waiting { display: grid; gap: 4px; }
 .connection-waiting > div { display: flex; align-items: center; justify-content: space-between; }
+.connection-fields { display: grid; }
+.connection-fields label { display: grid; gap: 5px; color: #aab4c2; }
+.connection-fields button { justify-self: start; }
+.connection-verify { user-select: all; overflow-wrap: anywhere; }

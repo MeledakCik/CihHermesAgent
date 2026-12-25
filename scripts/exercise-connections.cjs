@@ -12,6 +12,7 @@ function prepare(){
   const real=globalThis.fetch
   globalThis.fetch=async(input,init={})=>{
     const url=String(input?.url||input)
+    if(url.startsWith('https://graph.facebook.com/'))return Response.json(init.method==='POST'?{messages:[{id:'wamid.1'}]}:{verified_name:'Kopi Senja',display_phone_number:'+62 811-0000-0000'})
     if(url.startsWith('https://discord.com'))throw Error('no Discord in this test')
     if(url.startsWith('https://api.telegram.org/')){
       const method=url.split('/').at(-1),body=JSON.parse(init.body||'{}')
@@ -72,8 +73,18 @@ async function run({win,js,until,delay}){
   assert.ok(asked.every(body=>!body.includes('hapus semua file')),'a customer never reaches the assistant')
   await until(()=>js('document.body.innerText.includes("Menunggu kamu")'),'waiting list')
   await shot('sambungan-cs','[data-link=telegram]');await shot('sambungan-24jam','.settings-page > :last-child')
+  const WA={phoneId:'106540352242922',token:'E'.repeat(60),secret:'a'.repeat(32)}
+  await shot('whatsapp-mulai','[data-link=whatsapp]')
+  for(const [key,value] of Object.entries(WA))await type('[data-link=whatsapp] input[name='+key+']',value)
+  await until(()=>js('(()=>{const b=document.querySelector("[data-link=whatsapp] .connection-fields button");if(b.disabled)return false;b.click();return true})()'),'connect WhatsApp')
+  const wa=async()=>(await js('window.hermes.connections()')).links[2]
+  await until(async()=>(await wa()).state==='on','WhatsApp listening')
+  await until(()=>js('!!document.querySelector("[data-link=whatsapp] .connection-verify")'),'address steps')
+  await js('document.querySelectorAll("[data-link=whatsapp] details").forEach(d=>{d.open=true})')
+  const page=await js('document.documentElement.outerHTML');assert.ok(!page.includes(WA.token)&&!page.includes(WA.secret))
+  await shot('whatsapp-tersambung','[data-link=whatsapp]');await shot('whatsapp-server','[data-card=server]')
   const raw=fs.readFileSync(path.join(require('electron').app.getPath('userData'),'connections.secure'))
-  assert.equal(raw.includes(TOKEN),false,'the token is encrypted on disk')
+  assert.ok([TOKEN,WA.token,WA.secret].every(text=>!raw.includes(text)),'tokens are encrypted on disk')
   await js('window.hermes.connections("disconnect","telegram")');assert.equal((await view()).connected,false)
   console.log('PASS: Telegram connected and paired in the app, an order from the phone answered and saved, a customer answered, handed over and kept away from tools, token encrypted')
 }

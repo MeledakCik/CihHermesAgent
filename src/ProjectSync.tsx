@@ -7,8 +7,6 @@ export function ProjectSync(){
   const [busy,setBusy]=useState(false)
   const [failed,setFailed]=useState(false)
   const [policy,setPolicy]=useState(false)
-  const [confirm,setConfirm]=useState(false)
-  const [notice,setNotice]=useState('')
   useEffect(()=>{
     let mounted=true
     const refresh=async()=>{
@@ -26,13 +24,6 @@ export function ProjectSync(){
     try{setData(await window.hermes.trainingPanel(op,value));setFailed(false)}
     catch{setFailed(true)}finally{setBusy(false)}
   }
-  async function erase(){
-    if(!confirm){setConfirm(true);return}
-    setBusy(true);setNotice('')
-    try{setData(await window.hermes.trainingPanel('deleteCloud'));setNotice('Data cloud terhapus di semua proyek. Penyimpanan ke akun dimatikan.')}
-    catch{setNotice('Data cloud belum terhapus. Pastikan kamu sudah masuk dan internet tersambung.')}
-    finally{setConfirm(false);setBusy(false)}
-  }
   const state=!data?'Memeriksa…':!data.cloud?'Hanya di perangkat ini':data.status==='local'?'Masuk untuk menyinkronkan':
     data.status==='waitlist'?'Menunggu akses akun':data.status==='suspended'?'Akses ditangguhkan':data.status==='expired'?'Silakan masuk kembali':
     data.status==='offline'||data.archiveStatus==='pending'||data.toolSync.store==='pending'||data.toolSync.store==='missing'?'Tertunda · akan dicoba lagi':data.status==='syncing'||data.archiveStatus==='syncing'||data.toolSync.store==='syncing'||busy?'Menyinkronkan…':
@@ -47,9 +38,7 @@ export function ProjectSync(){
         <label className="toggle"><input type="checkbox" aria-label="Ingat proyek di perangkat lain" checked={data.shareMemory} disabled={busy||(!data.shareMemory&&(!data.cloud||!data.useMemory||!data.enabled))} onChange={()=>void update('shareMemory',!data.shareMemory)}/><span/></label></div>
       <div><div><b>Bantu latih model Cik Hermes</b><p>Mati sejak awal. Jika dinyalakan, contoh permintaan singkat yang berhasil dipakai untuk melatih model. Mematikannya juga menghapus contoh dari server.{data.consent.pending?' Pilihan dikirim saat server siap.':''}</p></div>
         <label className="toggle"><input type="checkbox" aria-label="Bantu latih model Cik Hermes" checked={data.consent.granted} disabled={busy||!data.consent.signedIn||(!data.cloud&&!data.consent.granted)} onChange={()=>void update('contribute',!data.consent.granted)}/><span/></label></div>
-      <div className="privacy-actions"><button type="button" className="text-button" onClick={()=>setPolicy(true)}>Kebijakan privasi</button>
-        {data.consent.signedIn&&<button type="button" className="text-button" disabled={busy} onBlur={()=>setConfirm(false)} onClick={()=>void erase()}>{confirm?'Hapus permanen dari semua proyek?':'Hapus data cloud'}</button>}
-        {notice&&<span role="status">{notice}</span>}</div>
+      <div className="privacy-actions"><button type="button" className="text-button" onClick={()=>setPolicy(true)}>Kebijakan privasi</button></div>
     </>}
     {policy&&<PrivacyPolicy onClose={()=>setPolicy(false)}/>}
   </section>

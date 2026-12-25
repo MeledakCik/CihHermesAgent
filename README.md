@@ -231,7 +231,7 @@ Memori proyek tersinkron otomatis untuk akun aktif. Pilihan yang pernah dimatika
 
 ### Cik Hermes 0.6.1
 
-Tampilan sederhana aktif saat pertama kali dibuka. Pilih **Pengaturan → Mode lanjutan** untuk melihat Training, Skills, Server MCP, pengaturan kunci model dan statistik. Gunakan **Tampilan sederhana** untuk kembali. Pilihan ini tersimpan di perangkat.
+Tampilan sederhana aktif saat pertama kali dibuka. Pilih **Pengaturan → Mode lanjutan** , atau **Mode lanjutan** di menu akun kiri bawah, untuk melihat Editor kode, Terminal, Training, Skills, Server MCP, antrean, progres, pilihan skill dan thinking, serta statistik. Kartu izin, mode kerja, batas token, sandbox, dan pilihan privasi ada di kedua tampilan. Gunakan **Tampilan sederhana** untuk kembali. Pilihan ini tersimpan di perangkat.
 
 Di **Pengaturan → Akun & model → Data proyek**, pengguna dengan akses aktif dan sinkronisasi menyala dapat menyimpan skor dan statistik alat di akun. **Ingat proyek di perangkat lain** menambahkan jenis proyek serta urutan pemeriksaan ke memori akun. Chat mentah, kode, catatan pribadi dan aturan program lengkap tetap di perangkat. [Dokumentasi backend](backend/README.md) menjelaskan isi arsip, pemisahan akun dan migrasi.
 

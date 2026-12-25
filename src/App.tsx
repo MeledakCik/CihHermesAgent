@@ -14,6 +14,7 @@ import { useCikHarmesCloud } from './hooks/useCikHarmesCloud'
 import './App.css'
 import { Training } from './Training'
 import { ProjectSync } from './ProjectSync'
+import { DeleteCloud } from './DeleteCloud'
 import { AppHealth, UpdateNotice } from './AppHealth'
 import { MemorySettings } from './MemorySettings'
 import { ScheduledJobs } from './ScheduledJobs'
@@ -865,6 +866,11 @@ function App() {
     setEditorFile(path ? {path,at:Date.now()} : undefined)
   }
   const folded = page === 'editor' ? !editorSidebar : ui.compact
+  // The simple view has no way back from these pages in its sidebar, so leaving the full view returns to the chat.
+  const switchMode = (next: boolean) => {
+    if (!next) { setProgressOpen(false); if (page === 'skills' || page === 'mcp' || page === 'editor') setPage('chat') }
+    ui.changeMode(next)
+  }
   const openBrowser = () => {setPage('chat');setProgressOpen(false);setPanelOpen(true);revealPanel({view:'web'})}
 
   return (
@@ -875,7 +881,7 @@ function App() {
       <Sidebar mark={<AppMark/>} page={page} onPage={setPage} onNewChat={newChat} onSearch={()=>ui.open('Perintah')} onBrowser={openBrowser} onTerminal={openTerminal} onEditor={()=>openEditor()}
         onPrivate={()=>void beginPrivate()} onAddProject={()=>void addProject()} onSwitchProject={async folder=>await leaveChat()&&persist({workspacePath:folder})}
         onOpenChat={openConversation} onDeleteChat={id=>void removeConversation(id)} projects={projects} folder={settings.workspacePath} conversations={conversations}
-        currentChat={currentSessionId||""} busy={!!activeChat} running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]} waiting={[...background.current.values()].filter(run=>run.operation?.token).map(run=>run.session)} locked={!!privateDraft||!!operation} advanced={!!ui.advanced} onAdvanced={()=>ui.changeMode(true)} skills={skills.length} servers={enabledServers.length}
+        currentChat={currentSessionId||""} busy={!!activeChat} running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]} waiting={[...background.current.values()].filter(run=>run.operation?.token).map(run=>run.session)} locked={!!privateDraft||!!operation} advanced={ui.advanced} onAdvanced={switchMode} skills={skills.length} servers={enabledServers.length}
         model={{name:providerName,online:effectiveProviderStatus?.authenticated===true,line:settings?.provider === 'auto' ? (autoProviderKey || Object.values(settings.apiKeys || {}).some(Boolean) ? 'Model bawaan · memilih model tersambung' : 'Hubungkan satu model dulu') : effectiveProviderStatus ? providerStatusText(effectiveProviderStatus) : 'Pasang CLI provider dulu'}}>
         <UpdateNotice/>
       </Sidebar>
@@ -884,8 +890,8 @@ function App() {
         <header className="topbar">
           <div className="breadcrumbs"><IconButton label={folded?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={()=>page==='editor'?setEditorSidebar(folded):ui.toggle()}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
           <div className="topbar-actions">
-            <IconButton label="Antrean" onClick={()=>ui.open('Antrean')}><ListChecks size={18}/></IconButton>
-            {page === 'chat' && <button className="secondary-button" aria-expanded={progressOpen} onClick={()=>{setPanelOpen(false);setProgressOpen(!progressOpen)}}><Activity size={14}/> Progres</button>}
+            {ui.advanced && <IconButton label="Antrean" onClick={()=>ui.open('Antrean')}><ListChecks size={18}/></IconButton>}
+            {page === 'chat' && (ui.advanced || progressOpen) && <button className="secondary-button" aria-expanded={progressOpen} onClick={()=>{setPanelOpen(false);setProgressOpen(!progressOpen)}}><Activity size={14}/> Progres</button>}
             <button className="secondary-button" disabled={Boolean(activeChat || privateDraft)} onClick={() => void beginPrivate()}><ShieldCheck size={14}/> Sesi privat</button>
             {page === 'chat' && <button className="dock-toggle" aria-label="Panel kerja" title="Panel kerja" aria-expanded={panelOpen} onClick={()=>panelOpen?setPanelOpen(false):openBrowser()}><PanelRight size={17}/></button>}
             <IconButton label="Buka pengaturan" onClick={() => setPage('settings')}><Settings2 size={17} /></IconButton>
@@ -902,6 +908,7 @@ function App() {
         </div>}
 
         {(page === 'chat' || page === 'editor') && <div className={'task-stage'+(page==='editor'?' editing'+(editorChat?'':' no-chat'):'')}>{page === 'editor' && <Suspense fallback={<p className="editor-loading" role="status">Membuka editor…</p>}><CodeEditor key={settings.workspacePath} folder={settings.workspacePath} name={folderLabel(settings.workspacePath)} request={editorFile} busy={Boolean(activeChat)} chat={editorChat&&!panelOpen} onChat={()=>{if(panelOpen){setPanelOpen(false);setEditorChat(true)}else setEditorChat(!editorChat)}} onTerminal={openTerminal} onDraft={text=>{setPanelOpen(false);setEditorChat(true);setDraft(text);window.setTimeout(()=>{const el=document.querySelector<HTMLTextAreaElement>('.composer-wrap textarea');el?.focus();el?.setSelectionRange(text.length,text.length)},60)}}/></Suspense>}<ChatPage
+          advanced={ui.advanced}
           onFile={openEditor}
           settings={settings}
           onPreviousChat={previousChat?()=>void openConversation(previousChat.id):undefined}
@@ -935,7 +942,7 @@ function App() {
           onCancel={cancel}
           onPage={setPage}
           onPersist={persist}
-        />{panelOpen && !privateDraft && <WorkspacePanel covered={!!ui.tab&&!operation} reveal={revealPage} path={settings.workspacePath} key={settings.workspacePath} folder={folderLabel(settings.workspacePath)} onClose={()=>setPanelOpen(false)} onTraining={()=>{showTraining(true);setPage('settings')}}/>}{progressOpen && <ProgressPanel onFile={openEditor} messages={messages} active={activeChat} onStop={cancel} onClose={()=>setProgressOpen(false)}/>}</div>}
+        />{panelOpen && !privateDraft && <WorkspacePanel advanced={ui.advanced} covered={!!ui.tab&&!operation} reveal={revealPage} path={settings.workspacePath} key={settings.workspacePath} folder={folderLabel(settings.workspacePath)} onClose={()=>setPanelOpen(false)} onTraining={()=>{showTraining(true);setPage('settings')}}/>}{progressOpen && <ProgressPanel onFile={openEditor} messages={messages} active={activeChat} onStop={cancel} onClose={()=>setProgressOpen(false)}/>}</div>}
         {page === 'skills' && <SkillsPage skills={skills} selected={settings.selectedSkill} onSelect={(selectedSkill) => persist({ selectedSkill })} onSettings={() => setPage('settings')} onRefresh={refreshProviders} />}
         {page === 'mcp' && <McpPage
           servers={settings.mcpServers}
@@ -950,7 +957,7 @@ function App() {
           onAdd={() => setShowAddServer(true)}
           onRemove={(server) => persist({ mcpServers: settings.mcpServers.filter((entry) => entry.id !== server.id) })}
         />}
-        {page === 'settings' && <SettingsPage advanced={ui.advanced} changeMode={ui.changeMode} initialTraining={trainingShortcut} initialSchedule={scheduleShortcut} settings={settings} providers={boot.providers} docker={boot.docker} usage={boot.usage} codexModels={boot.codexModels} modelCatalog={boot.modelCatalog} localModels={boot.localModels} onPersist={persist} onChooseFolder={window.hermes.chooseFolder} onRefreshProviders={refreshProviders} refreshingProviders={refreshingProviders} providerRefreshError={providerRefreshError} onConnectCodex={window.hermes.connectCodex} onConnectHermes={window.hermes.connectHermes} onConnectHermesCodex={window.hermes.connectHermesCodex} onConnectPortal={window.hermes.connectPortal} onOpenDocker={window.hermes.openDockerDesktop} onInstallComputerUse={window.hermes.installComputerUse} onInstallBrowser={window.hermes.installBrowser} onOpenClaude={window.hermes.openClaudeWeb} onOpenGoogleInfo={window.hermes.openGoogleInfo} workspaceMemory={workspaceMemory} onMemoryChange={setWorkspaceMemory} onSaveMemory={saveWorkspaceMemory} memorySaving={memorySaving} memoryNotice={memoryNotice} />}
+        {page === 'settings' && <SettingsPage advanced={ui.advanced} changeMode={switchMode} initialTraining={trainingShortcut} initialSchedule={scheduleShortcut} settings={settings} providers={boot.providers} docker={boot.docker} usage={boot.usage} codexModels={boot.codexModels} modelCatalog={boot.modelCatalog} localModels={boot.localModels} onPersist={persist} onChooseFolder={window.hermes.chooseFolder} onRefreshProviders={refreshProviders} refreshingProviders={refreshingProviders} providerRefreshError={providerRefreshError} onConnectCodex={window.hermes.connectCodex} onConnectHermes={window.hermes.connectHermes} onConnectHermesCodex={window.hermes.connectHermesCodex} onConnectPortal={window.hermes.connectPortal} onOpenDocker={window.hermes.openDockerDesktop} onInstallComputerUse={window.hermes.installComputerUse} onInstallBrowser={window.hermes.installBrowser} onOpenClaude={window.hermes.openClaudeWeb} onOpenGoogleInfo={window.hermes.openGoogleInfo} workspaceMemory={workspaceMemory} onMemoryChange={setWorkspaceMemory} onSaveMemory={saveWorkspaceMemory} memorySaving={memorySaving} memoryNotice={memoryNotice} />}
       </main>
 
       {privateDraft && <PrivateSession draft={privateDraft}
@@ -973,6 +980,7 @@ function App() {
 }
 
 function ChatPage(props: {
+  advanced: boolean
   progressOpen: boolean
   onFile:(file:string)=>void
   onPreviousChat?:()=>void
@@ -1165,7 +1173,7 @@ function ChatPage(props: {
                 <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.partial}</ReactMarkdown></div>
               </details>}
               {activeChat===message.id&&<WorkStatus message={message} waiting={!!props.operation?.token&&props.operation.id===message.id} onStop={props.onCancel}/>}
-              {message.trace?.length&&!message.plan?.some(row=>/^(komputer|hp)/.test(row.key))?<ActivityTrail rows={message.trace} latest={message===messages.at(-1)} onTraining={props.onTraining}/>:!message.status && !message.plan?.length && Boolean(message.steps?.length) && <details className="work-steps"><summary><Activity size={13}/>{message.steps?.length} langkah <ChevronDown size={12}/></summary><ol>{message.steps?.map((step,i) => <li key={i}>{step}</li>)}</ol></details>}
+              {message.trace?.length&&!message.plan?.some(row=>/^(komputer|hp)/.test(row.key))?<ActivityTrail rows={message.trace} advanced={props.advanced} latest={message===messages.at(-1)} onTraining={props.onTraining}/>:!message.status && !message.plan?.length && Boolean(message.steps?.length) && <details className="work-steps"><summary><Activity size={13}/>{message.steps?.length} langkah <ChevronDown size={12}/></summary><ol>{message.steps?.map((step,i) => <li key={i}>{step}</li>)}</ol></details>}
               {props.operation?.id===message.id&&<OperationView key={props.operation.token||message.id} task={props.operation} onClose={props.closeOperation}
                 onPick={draft||activeChat?undefined:command=>{
                   pendingPick.current=command
@@ -1193,20 +1201,21 @@ function ChatPage(props: {
           <div className="composer-wrap" ref={composerRef} onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void pick(e.clipboardData.files[0])}}}>
             <input type="file" hidden ref={fileInput} accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.png" onChange={e=>{void pick(e.target.files?.[0]);e.target.value=''}}/>
             {(attachment||reading)&&<div className="attachment"><Paperclip size={14}/><span>{reading?'Membaca di perangkat…':attachment?.name}</span><small>{attachment?.png?'Ikon lokal':attachment?.text?attachment.text.length+' karakter':''}</small><button aria-label="Lepas lampiran" onClick={()=>{loadId.current++;attach(undefined);setReading(false)}}><X size={14}/></button></div>}
-            <ToolPrompt placeholder={activeChat?'Tambah brief lanjutan… dikirim setelah langkah ini selesai':undefined} inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
+            <ToolPrompt advanced={props.advanced} placeholder={activeChat?'Tambah brief lanjutan… dikirim setelah langkah ini selesai':undefined} inputRef={inputRef} draft={draft} onDraft={props.onDraft} onSend={sendFromComposer} folder={settings.workspacePath}/>
             {voiceNotice && <div className="voice-note" role="status">{voiceNotice}{voiceMissing && <button type="button" className="secondary-button" onClick={() => void downloadVoice()}>Unduh sekarang · 137 MB</button>}</div>}
             <div className="composer-controls">
               <button className="attach-file" aria-label="Lampirkan file" title="Lampirkan dokumen atau potongan ikon PNG" disabled={!!activeChat} onClick={()=>fileInput.current?.click()}><Paperclip size={15}/></button>
-              <AppSelect className={"skill-quick"+(settings.selectedSkill && settings.selectedSkill!=="auto"?" picked":"")} value={settings.selectedSkill === null ? "" : settings.selectedSkill ?? "auto"} options={skillOptions} onChange={selectedSkill=>void props.onPersist({selectedSkill})} ariaLabel="Pilih skill" icon={Plus} searchable searchPlaceholder="Cari skill…" />
+              {/* The simple view leaves skill and thinking to Cik Hermes, but a choice made earlier always stays visible. */}
+              {(props.advanced || (settings.selectedSkill ?? "auto") !== "auto") && <AppSelect className={"skill-quick"+(settings.selectedSkill && settings.selectedSkill!=="auto"?" picked":"")} value={settings.selectedSkill === null ? "" : settings.selectedSkill ?? "auto"} options={skillOptions} onChange={selectedSkill=>void props.onPersist({selectedSkill})} ariaLabel="Pilih skill" icon={Plus} searchable searchPlaceholder="Cari skill…" />}
               <ModelMenu settings={settings} providers={providers} codexModels={props.codexModels} localModels={props.localModels} modelCatalog={props.modelCatalog} onPersist={props.onPersist} configure={()=>props.onPage("settings")}/>
-              <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>
+              {(props.advanced || Boolean(settings.thinking)) && <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>}
               <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Bicara · dikenali di PC ini dengan Whisper" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={()=>void toggleDictation()} disabled={Boolean(activeChat)}><Mic size={15} /></button>
               <AppSelect className={"access-select "+settings.mode} value={settings.mode} ariaLabel="Mode kerja" icon={accessIcons[settings.mode]} options={[...accessModes]} onChange={value=>void props.onPersist({mode:value as HermesSettings["mode"]})}/>
               {activeChat&&draft.trim()&&!attachment&&<button className="send-button queue-button" onClick={sendFromComposer} aria-label="Kirim brief lanjutan" title="Kirim brief lanjutan · dibaca setelah tugas ini selesai"><ArrowUp size={19} /></button>}
               {activeChat ? <button className="send-button stop-button" onClick={props.onCancel} aria-label="Hentikan agent"><Square size={15} fill="currentColor" /></button> : <button className="send-button" onClick={sendFromComposer} disabled={reading||!draft.trim()} aria-label="Kirim pesan"><ArrowUp size={19} /></button>}
             </div>
           </div>
-        {!messages.length && <Launchpad disabled={!!draft} onPick={text=>{props.onDraft(text);inputRef.current?.focus()}}/>}
+        {!messages.length && <Launchpad advanced={props.advanced} disabled={!!draft} onPick={text=>{props.onDraft(text);inputRef.current?.focus()}}/>}
         {!messages.length && <TrainingInvite/>}
           {settings.mcpServers.some((server) => server.enabled) && <div className="mcp-scope-note"><CircleAlert size={12} /> MCP yang Anda aktifkan dapat melakukan perubahan pada layanan terhubung, termasuk saat mode Rencana.</div>}
         </div>
@@ -1377,6 +1386,7 @@ function CloudAccountCard() {
     {notice && <div className={noticeIsError ? 'connection-message cloud-auth-error' : 'connection-message'} role={noticeIsError ? 'alert' : 'status'}>{noticeIsError ? <CircleAlert size={14} /> : <CircleCheck size={14} />}{notice}</div>}
     {email && cloud.configured && access === 'active' && <AccountSessions cloud={cloud} />}
     <p className="account-note">Satu akun Google untuk semua laptopmu: cek perangkat dan sesi di sini. ChatGPT, Copilot, Claude, dan model lain tetap memakai login atau API key-nya sendiri, yang hanya disimpan di tiap laptop.</p>
+    {email && <DeleteCloud />}
   </section>
 }
 
@@ -1490,7 +1500,9 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     void window.hermes.listSecurityAudit().then(setSecurityAudit).catch(()=>{})
     void window.hermes.listCheckpoints().then(rows => setCheckpoints(rows as {id:string;ts:number;state:string;status:string}[])).catch(()=>{})
   }, [])
-  const [tab,setTab] = useState(initialTraining?'Training':initialSchedule?'Tugas terjadwal':'Akun & model')
+  const [picked,setTab] = useState(initialTraining?'Training':initialSchedule?'Tugas terjadwal':'Akun & model')
+  // Training belongs to the full view. Switching to the simple view from any place closes it.
+  const tab = !advanced&&picked==='Training'?'Akun & model':picked
   useEffect(()=>{if(initialSchedule)setTab('Tugas terjadwal')},[initialSchedule])
 
 
@@ -1498,24 +1510,40 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     const folder = await onChooseFolder()
     if (folder) await onPersist({ [field]: folder })
   }
+  // Setup of the Hermes runtime: first in the full view, after the everyday settings in the simple one.
+  const runtimeCards = <>
+    <section className="settings-card">
+      <div className="settings-card-heading"><div className="settings-icon blue"><Terminal size={17} /></div><div><b>Sandbox tools Hermes</b><p>Docker mengisolasi terminal dan file tools. Browser serta kontrol desktop tetap berjalan pada perangkat.</p></div></div>
+      <div className="mode-choice-row sandbox-choice-row">
+        <button className={settings.sandbox === 'docker' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ sandbox: 'docker' })}><ShieldCheck size={16} /><span><b>Docker</b><small>{docker.running ? `Aktif · ${docker.version}` : docker.available ? 'Terpasang · belum berjalan' : 'Belum terpasang'}</small></span>{settings.sandbox === 'docker' && <Check size={15} />}</button>
+        <button className={settings.sandbox === 'local' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ sandbox: 'local' })}><Terminal size={16} /><span><b>Perangkat</b><small>Gunakan konfigurasi Hermes lokal</small></span>{settings.sandbox === 'local' && <Check size={15} />}</button>
+      </div>
+      <div className="provider-refresh-row"><button className="secondary-button" onClick={() => void onOpenDocker().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Docker Desktop tidak dapat dibuka.'))}>{docker.running ? 'Docker aktif' : docker.available ? 'Jalankan Docker' : 'Unduh Docker'}</button><span>Mode Agent Hermes memerlukan Docker yang aktif saat opsi Docker dipilih.</span></div>
+      {connectionMessage && <div className="connection-message">{connectionMessage}</div>}
+    </section>
+    <section className="settings-card">
+      <div className="settings-card-heading"><div className="settings-icon blue"><Monitor size={17} /></div><div><b>Browser dan kontrol desktop</b><p>Di mode Agent, Hermes dapat memakai browser dan membaca layar/menekan tombol melalui driver resmi. Kontrol desktop membutuhkan CUA Driver.</p></div></div>
+      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Globe2 size={16} /></div><div><b>Browser lokal · Chromium</b><span>Profil terpisah dari Chrome pribadi. Pasang ulang jika browser lokal gagal dimulai.</span></div><button className="secondary-button" onClick={() => void onInstallBrowser().then((result) => setBrowserSetupMessage(result.message)).catch((error) => setBrowserSetupMessage(error instanceof Error ? error.message : 'Chromium lokal tidak dapat disiapkan.'))}>Siapkan browser</button></div>
+      {browserSetupMessage && <div className="connection-message">{browserSetupMessage}</div>}
+      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Monitor size={16} /></div><div><b>CUA Driver</b><span>Pasang sekali agar Hermes dapat melihat dan mengoperasikan aplikasi desktop saat sesi Agent aktif.</span></div><button className="secondary-button" onClick={() => void onInstallComputerUse().then((result) => setDeviceSetupMessage(result.message)).catch((error) => setDeviceSetupMessage(error instanceof Error ? error.message : 'Driver tidak dapat disiapkan.'))}>Siapkan kontrol desktop</button></div>
+      {deviceSetupMessage && <div className="connection-message">{deviceSetupMessage}</div>}
+    </section>
+  </>
   return <div className="secondary-page settings-page">
-    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced||tab==='Training'?['Training']:[]),'Ingatan','Tugas terjadwal','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
+    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced?['Training']:[]),'Ingatan','Tugas terjadwal','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
     {tab==='Akun & model' && <>
       <CloudAccountCard />
       <ProjectSync key={settings.workspacePath}/>
-      {advanced&&<>
       <section className="settings-card approval-card">
         <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Persetujuan aksi sensitif</b><p>Aksi pembayaran, hapus, upload, deploy, shell berisiko, dan remote tinggi membutuhkan konfirmasi eksplisit.</p></div></div>
         <div className="provider-settings-row background-setting-row"><div><b>Wajib approve</b><span>Tugas sensitif berhenti sampai Anda menulis persetujuan atau konfirmasi pada alur aman.</span></div><label className="toggle"><input type="checkbox" checked readOnly /><span /></label></div>
       </section>
-
-      </>}
       <TokenUsage initial={usage} settings={settings} onPersist={onPersist} />
       <ModelSettings advanced={advanced} settings={settings} providers={providers} codexModels={codexModels} modelCatalog={modelCatalog} localModels={localModels} onPersist={onPersist} onRefresh={onRefreshProviders} refreshing={refreshingProviders}/>
       <GoogleAccount/>
       <DepupAccount/>
-      <PhoneSettings/>
-      <TerminalSettings/>
+      <PhoneSettings advanced={advanced}/>
+      <TerminalSettings advanced={advanced}/>
       {advanced&&<>{securitySnapshot && <section className="settings-card security-card">
         <div className="settings-card-heading"><div className="settings-icon blue"><ShieldCheck size={17} /></div><div><b>Keamanan aplikasi</b><p>Status integritas runtime lokal dan binding perangkat.</p></div></div>
         <div className="security-grid"><div><b>HWID binding</b><span>{securitySnapshot.hwid.slice(0,12)}••••</span></div><div><b>Integritas</b><span>{securitySnapshot.integrity}</span></div><div><b>Context isolation</b><span>{securitySnapshot.contextIsolation ? 'Aktif' : 'Tidak aktif'}</span></div><div><b>Sandbox</b><span>{securitySnapshot.sandbox ? 'Aktif' : 'Tidak aktif'}</span></div></div>
@@ -1552,10 +1580,10 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       <div className="settings-card-heading"><div className="settings-icon"><FolderOpen size={17} /></div><div><b>Workspace agent</b><p>Folder utama yang dapat dibaca agent pada sesi baru.</p></div></div>
       <div className="folder-control"><code title={settings.workspacePath}>{settings.workspacePath}</code><button className="secondary-button" onClick={() => changeFolder('workspacePath')}>Pilih folder</button></div>
     </section>
-    <section className="settings-card">
+    {(advanced||Boolean(settings.skillRoot)) && <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon violet"><BookOpen size={17} /></div><div><b>Paket skill</b><p>{settings.skillRoot ? 'Paket dari folder pilihanmu. Kalau versinya lebih lama dari paket bawaan, yang bawaan dipakai.' : 'Skill bawaan tersedia tanpa unduhan.'}</p></div></div>
       <div className="folder-control"><code title={settings.skillRoot}>{settings.skillRoot || 'Deep Research Domain Council · Bawaan'}</code>{settings.skillRoot && <button className="secondary-button" onClick={()=>void onPersist({skillRoot:''})}>Pakai bawaan</button>}<button className="secondary-button" onClick={() => changeFolder('skillRoot')}>Pilih folder</button></div>
-    </section>
+    </section>}
     <section className="settings-card memory-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><BookOpen size={17} /></div><div><b>Memori workspace</b><p>Catatan singkat tentang struktur codebase, keputusan, dan preferensi. Disimpan terenkripsi di perangkat ini dan hanya dipakai pada workspace ini.</p></div></div>
       <textarea className="memory-editor" value={workspaceMemory} onChange={(event) => onMemoryChange(event.target.value.slice(0, 12_000))} maxLength={12_000} rows={6} placeholder="Contoh: aplikasi memakai Electron + React; source utama di src/App.tsx; perintah build npm run build…" />
@@ -1574,17 +1602,18 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       {providerRefreshError && <div className="modal-error"><CircleAlert size={14} /> {providerRefreshError}</div>}
       {connectionMessage && <div className="connection-message"><CircleCheck size={14} /> {connectionMessage}</div>}
       <div className="settings-callout"><ShieldCheck size={15} /><span>Jendela terminal akan terbuka untuk login ChatGPT resmi melalui browser. Jika akun ChatGPT Anda memakai Google, pilih Google pada halaman login tersebut.</span></div>
-      <div className="provider-settings-row hermes-connection">
+      {advanced && <div className="provider-settings-row hermes-connection">
         <div className="provider-logo hermes-logo">H</div>
         <div><b>Login Codex untuk Hermes</b><span>{providers.hermes.available ? 'Sesi OAuth terpisah dari Codex CLI. Login ulang di sini jika browser lokal berhenti dengan HTTP 401.' : 'Runtime Hermes belum ditemukan di perangkat.'}</span></div>
         <button className="secondary-button" disabled={!providers.hermes.available} onClick={() => void onConnectHermesCodex().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Login Hermes tidak dapat dibuka.'))}>Hubungkan ulang</button>
-      </div>
-      <div className="provider-settings-row hermes-connection">
+      </div>}
+      {/* API keys need the Hermes runtime, so its guide stays in the simple view while the runtime is missing. */}
+      {(advanced || !providers.hermes.available) && <div className="provider-settings-row hermes-connection">
         <div className="provider-logo hermes-logo">H</div>
         <div><b>Provider dan model lainnya</b><span>Atur daftar model langsung di pemilih resmi Hermes, termasuk model per akun yang sudah Anda hubungkan.</span></div>
         <button className="secondary-button" onClick={() => void onConnectHermes().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Pemilih model Hermes tidak dapat dibuka.'))}>{providers.hermes.available ? 'Atur provider' : 'Panduan Hermes'}</button>
-      </div>
-      <div className="provider-note"><strong>Cara paling ringkas:</strong> hubungkan Nous Portal sekali untuk memakai satu katalog multi-model. Portal adalah layanan berlangganan tersendiri, bukan pembuatan API key vendor.</div>
+      </div>}
+      {advanced && <><div className="provider-note"><strong>Cara paling ringkas:</strong> hubungkan Nous Portal sekali untuk memakai satu katalog multi-model. Portal adalah layanan berlangganan tersendiri, bukan pembuatan API key vendor.</div>
       <div className="provider-settings-row portal-connection">
         <div className="provider-logo portal-logo">N</div>
         <div><b>Satu akun · Nous Portal</b><span>{providers.hermes.available ? 'Satu OAuth untuk katalog model dan tools Portal. Perlu langganan Nous.' : 'Pasang runtime Hermes satu kali untuk menghubungkan akun Portal.'}</span></div>
@@ -1595,29 +1624,14 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
         <div><b>Claude</b><span>Hermes mendukung Claude Pro/Max lewat sesi Claude Code atau API Anthropic. Claude Free tidak memberi akses API melalui jalur ini; Claude web tetap bisa dibuka.</span></div>
         <button className="secondary-button" onClick={() => void onOpenClaude()}>Buka Claude</button>
       </div>
-      <div className="google-availability"><div><b>Gemini</b><span>Akses langsung melalui Google API key atau Vertex AI; model Gemini juga tersedia lewat Nous Portal bila ada di katalognya. Login Google saja tidak memberi akses API.</span></div><button className="text-button" onClick={() => void onOpenGoogleInfo()}>Pelajari</button></div>
+      <div className="google-availability"><div><b>Gemini</b><span>Akses langsung melalui Google API key atau Vertex AI; model Gemini juga tersedia lewat Nous Portal bila ada di katalognya. Login Google saja tidak memberi akses API.</span></div><button className="text-button" onClick={() => void onOpenGoogleInfo()}>Pelajari</button></div></>}
     </section>
     </>}
-    {tab==='Komputer' && <><section className="settings-card capability-card">
+    {tab==='Komputer' && <>{advanced && <section className="settings-card capability-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><Activity size={17} /></div><div><b>Ringkasan akses agent</b><p>Semua alat memakai izin lokal yang sama, tetapi tetap dipisah agar mudah diaudit.</p></div></div>
       <div className="capability-grid"><div><Globe2 size={15}/><span><b>Browser kerja</b><small>Profil login tersimpan per proyek</small></span></div><div><Monitor size={15}/><span><b>Remote desktop</b><small>CUA Driver + indikator kontrol</small></span></div><div><Network size={15}/><span><b>MCP tools</b><small>Aktif sesuai server yang dipilih</small></span></div><div><Terminal size={15}/><span><b>CLI</b><small>Codex/Hermes menjalankan tugas lokal</small></span></div></div>
-    </section>
-    <section className="settings-card">
-      <div className="settings-card-heading"><div className="settings-icon blue"><Terminal size={17} /></div><div><b>Sandbox tools Hermes</b><p>Docker mengisolasi terminal dan file tools. Browser serta kontrol desktop tetap berjalan pada perangkat.</p></div></div>
-      <div className="mode-choice-row sandbox-choice-row">
-        <button className={settings.sandbox === 'docker' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ sandbox: 'docker' })}><ShieldCheck size={16} /><span><b>Docker</b><small>{docker.running ? `Aktif · ${docker.version}` : docker.available ? 'Terpasang · belum berjalan' : 'Belum terpasang'}</small></span>{settings.sandbox === 'docker' && <Check size={15} />}</button>
-        <button className={settings.sandbox === 'local' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ sandbox: 'local' })}><Terminal size={16} /><span><b>Perangkat</b><small>Gunakan konfigurasi Hermes lokal</small></span>{settings.sandbox === 'local' && <Check size={15} />}</button>
-      </div>
-      <div className="provider-refresh-row"><button className="secondary-button" onClick={() => void onOpenDocker().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Docker Desktop tidak dapat dibuka.'))}>{docker.running ? 'Docker aktif' : docker.available ? 'Jalankan Docker' : 'Unduh Docker'}</button><span>Mode Agent Hermes memerlukan Docker yang aktif saat opsi Docker dipilih.</span></div>
-      {connectionMessage && <div className="connection-message">{connectionMessage}</div>}
-    </section>
-    <section className="settings-card">
-      <div className="settings-card-heading"><div className="settings-icon blue"><Monitor size={17} /></div><div><b>Browser dan kontrol desktop</b><p>Di mode Agent, Hermes dapat memakai browser dan membaca layar/menekan tombol melalui driver resmi. Kontrol desktop membutuhkan CUA Driver.</p></div></div>
-      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Globe2 size={16} /></div><div><b>Browser lokal · Chromium</b><span>Profil terpisah dari Chrome pribadi. Pasang ulang jika browser lokal gagal dimulai.</span></div><button className="secondary-button" onClick={() => void onInstallBrowser().then((result) => setBrowserSetupMessage(result.message)).catch((error) => setBrowserSetupMessage(error instanceof Error ? error.message : 'Chromium lokal tidak dapat disiapkan.'))}>Siapkan browser</button></div>
-      {browserSetupMessage && <div className="connection-message">{browserSetupMessage}</div>}
-      <div className="provider-settings-row"><div className="provider-logo hermes-logo"><Monitor size={16} /></div><div><b>CUA Driver</b><span>Pasang sekali agar Hermes dapat melihat dan mengoperasikan aplikasi desktop saat sesi Agent aktif.</span></div><button className="secondary-button" onClick={() => void onInstallComputerUse().then((result) => setDeviceSetupMessage(result.message)).catch((error) => setDeviceSetupMessage(error instanceof Error ? error.message : 'Driver tidak dapat disiapkan.'))}>Siapkan kontrol desktop</button></div>
-      {deviceSetupMessage && <div className="connection-message">{deviceSetupMessage}</div>}
-    </section>
+    </section>}
+    {advanced && runtimeCards}
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><Power size={17} /></div><div><b>Berjalan di latar belakang</b><p>Jika jendela masuk tray, tugas yang sedang berjalan tetap aktif selama Windows dan laptop menyala.</p></div></div>
       <div className="provider-settings-row background-setting-row"><div><b>Mulai saat Windows masuk</b><span>Buka Cik Hermes otomatis setelah Anda login ke Windows.</span></div><label className="toggle"><input type="checkbox" checked={settings.startAtLogin} onChange={() => onPersist({ startAtLogin: !settings.startAtLogin })} /><span /></label></div>
@@ -1635,6 +1649,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       </div>
     </section>
     <AppHealth/>
+    {!advanced && runtimeCards}
     </>}
     <div className="settings-version">Cik Hermes <span>v{__APP_VERSION__}</span></div>
   </div>

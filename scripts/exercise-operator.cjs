@@ -336,6 +336,10 @@ async function testActivity({js,send,win,until,first,delay}){
   assert.equal(calls.length,6)
   await require('./exercise-studio.cjs')({first,js,send,win,until,click,delay,item,turns,newChat,shot,calls})
   console.log('PASS: upgraded retry strategy used in chat, project planner checks consent, estimated savings')
+  // Back to the simple view, which has no training tab.
+  await click('.sb-account')
+  await until(()=>js('!!document.querySelector(".sb-mode")'),'account menu')
+  await click('.sb-mode')
   await click('[aria-label="Buka pengaturan"]')
   await until(()=>js('!!document.querySelector(".simple-sync .toggle")'),'basic settings')
   assert.equal(await js('document.querySelector(".settings-tabs").innerText.includes("Training")'),false)

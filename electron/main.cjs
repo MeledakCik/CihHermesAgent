@@ -1502,7 +1502,8 @@ function startChat(event, request, {internal=false}={}) {
       if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
     }
     // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
-    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt,{history:request.conversationHistory})
+    // Reading tasks or a page that a local reader already handles (no model needed) stay with that reader.
+    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && !parseRemote(request.prompt) && !webIntent(request.prompt,request.conversationHistory) && !workIntent(request.prompt,request.conversationHistory) && webAgent.goal(request.prompt,{history:request.conversationHistory})
     const deckTask=actionable&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
     const computerTask = actionable && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {

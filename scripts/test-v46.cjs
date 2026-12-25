@@ -101,3 +101,9 @@ test('a lesson written as Ajari: X => Y is saved, not answered as a lesson reque
   assert.equal(replyMode('Ajari: rekap mingguan => buka https://contoh.example/rekap'),'')
   assert.equal(replyMode('ajari aku cara nutup aplikasi yang macet'),'explain')
 })
+
+test('reading or pointing at the open page stays with the local readers, not the browser agent',()=>{
+  const web=require('../electron/web-agent.cjs')
+  for(const q of ['Sorot teks "Jadwal Ujian" di browser kerja','lihat tombol di browser kerja','tandai kolom email di browser kerja'])assert.equal(web.goal(q),null,q)
+  assert.ok(web.goal('cari sepatu lari murah di tokopedia pakai browser kerja'))
+})

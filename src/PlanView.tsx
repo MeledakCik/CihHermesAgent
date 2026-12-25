@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Check, CircleAlert, CircleDashed, ChevronDown, Pause, Play, Square, FolderSearch, PanelsTopLeft, Globe2, Search, BellRing, MessageSquareText} from 'lucide-react'
+import {Check, CircleAlert, CircleDashed, ChevronDown, Pause, Play, Square, FolderSearch, PanelsTopLeft, Globe2, Search, BellRing, MessageSquareText, Laptop} from 'lucide-react'
 import './planner.css'
 
 const presets=[
@@ -10,9 +10,11 @@ const presets=[
   {label:'Buat contoh toko',icon:PanelsTopLeft,value:'Buatkan website toko sepatu modern sampai bisa dijalankan'},
   {label:'Riset cepat',icon:Search,value:'Cari penjelasan tentang '},
 ]
-export function Launchpad({disabled,onPick}:{disabled:boolean;onPick:(text:string)=>void}){
+// The first idea is for people who code; the simple view starts with one that suits everybody.
+const everyday=[{label:'Cek kondisi laptop',icon:Laptop,value:'cek komputer'},...presets.slice(1)]
+export function Launchpad({advanced,disabled,onPick}:{advanced:boolean;disabled:boolean;onPick:(text:string)=>void}){
   return <div className="launchpad" aria-label="Contoh perintah">
-    {presets.map(({label,value,icon:Icon})=><button type="button" key={label} title={value} disabled={disabled} onClick={()=>onPick(value)}>
+    {(advanced?presets:everyday).map(({label,value,icon:Icon})=><button type="button" key={label} title={value} disabled={disabled} onClick={()=>onPick(value)}>
       <Icon size={16} strokeWidth={1.7}/><span>{label}</span>
     </button>)}
   </div>

@@ -43,6 +43,8 @@ function goal(text,{history}={}){
   if(/\b(?:chrome|edge|firefox|opera|brave)\b/.test(q)||explain.test(q))return null
   if(intent.blocked({task:q}))return null
   const site=where.exec(q)
+  // Pointing at or listing what is on the open page has its own local tools, with no model.
+  if(/^(?:(?:tolong|coba)\s+)?(?:sorot|tandai|tunjukkan|temukan|lihat|liat|baca|cari)\s+(?:semua\s+)?(?:teks|tulisan|ikon|gambar|tombol|kolom|link|tautan)\b/.test(q)&&/\bbrowser kerja\b/.test(q))return null
   // LMS deadlines have their own reader (Linimasa LMS) that needs no model.
   if(!site&&/\blms\b/.test(q))return null
   if(!site&&!inBrowser.test(q)){

@@ -33,7 +33,9 @@ export function serve(handler: (request: Request) => Response | Promise<Response
       response = json({ error: 'cloud_unavailable' }, 503)
     }
     response.headers.set('vary', 'Origin')
-    if (origin !== null) {
+    // The packaged app sends no Origin at all from its local page, and earlier versions were always answered with "*".
+    if (origin === null) response.headers.set('access-control-allow-origin', '*')
+    else {
       response.headers.set('access-control-allow-origin', origin)
       response.headers.set('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS')
       response.headers.set('access-control-allow-headers', 'authorization, content-type')

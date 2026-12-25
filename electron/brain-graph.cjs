@@ -20,7 +20,7 @@ const groups=[
 // The order in main.cjs. A stage that has the answer stops there, so later stages cost nothing.
 // [id, name, what happens, modules, what is decided there]
 const flow=[
-  ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, terminal, atau tugas terjadwal. Pesan baru saat tugas berjalan masuk antrean.',['main','mini-bar','voice','tui-bridge'],['Dari mana pesan datang','Ada lampiran atau tidak','Langsung jalan atau antre']],
+  ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, terminal, Telegram, Discord, atau tugas terjadwal. Pesan baru saat tugas berjalan masuk antrean.',['main','mini-bar','voice','tui-bridge','connections','connect-telegram','connect-discord','customer-service'],['Dari mana pesan datang','Ada lampiran atau tidak','Langsung jalan atau antre']],
   ['bahasa','Pahami bahasa sehari-hari','Singkatan dan basa-basi dirapikan, lalu kata “itu” atau “di sana” dihubungkan ke obrolan sebelumnya.',['casual','device-context','phrasing','spoken-intent','self-learning','lesson-sync'],['Singkatan jadi kata biasa','Kalimat yang sudah dipelajari','Bertanya cara atau minta dikerjakan','HP atau laptop yang dimaksud']],
   ['aman','Cek keamanan','Menyamarkan kunci, mengenali perintah titipan, dan menahan aksi berisiko sampai kamu setuju.',['security','redact','operator','tool-consent','session-intent'],['Login diarahkan ke Sesi privat','Perintah berbahaya ditolak','Hapus, kirim, dan bayar menunggu izin']],
   ['balasan','Tentukan bentuk balasan','Draf cukup ditulis di chat. Permintaan yang belum jelas ditanya dulu.',['reply-mode','conversation'],['Hanya menulis draf','Hanya menjelaskan','Tanya satu hal yang kurang']],
@@ -66,6 +66,7 @@ const stores=[
   ['editor-drafts.secure','Draf editor','Teks di editor kode yang belum disimpan, terenkripsi.',['main','editor']],
   ['quota.json','Kuota model','Penyedia yang sedang habis jatahnya.',['quota']],
   ['google.secure','Akun Google','Izin Calendar dan Gmail, terenkripsi.',['google-account']],
+  ['connections.secure','Sambungan','Token bot Telegram dan Discord, HP yang dipasangkan, dan percakapan pelanggan, terenkripsi.',['connections']],
   ['depup.secure','Akun Depup','Izin menerbitkan website, terenkripsi.',['depup-account']],
   ['published-sites.secure','Website terbit','Link yang pernah kamu terbitkan.',['site-publish']],
 ]

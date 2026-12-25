@@ -1,0 +1,27 @@
+.connection-card { font-size: 12px; }
+.settings-page .settings-card.connection-card .provider-settings-row > div.connection-buttons:not(.provider-logo) { display: flex; flex: none; margin-left: auto; }
+.connection-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.connection-steps ol { margin: 10px 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; color: #c4cede; }
+.connection-steps code, .connection-pair code { padding: 2px 6px; border-radius: 5px; background: #131820; }
+.connection-card a { color: #a9c6ec; }
+.connection-token { display: flex; gap: 8px; margin-top: 10px; }
+.connection-token input { flex: 1; min-width: 0; }
+.connection-card input:not([type=checkbox]), .connection-card textarea { box-sizing: border-box; padding: 8px 10px; border: 1px solid #313b48; border-radius: 7px; color: #e4e9f2; background: #131820; font: 12px/1.5 inherit; resize: vertical; }
+.connection-card input:focus-visible, .connection-card textarea:focus-visible { outline: 0; border-color: #7b9dc8; }
+.connection-hint { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: #98a3b3; }
+.connection-pair { display: grid; justify-items: start; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 8px; background: #1b222c; line-height: 1.5; }
+.connection-pair b { display: flex; align-items: center; gap: 6px; }
+.connection-pair code { padding: 6px 12px; font-size: 20px; letter-spacing: .16em; user-select: all; }
+.connection-kinds { display: grid; gap: 7px; margin: 14px 0; }
+.connection-kinds label { display: flex; align-items: center; gap: 8px; color: #d1d9e5; }
+.connection-cs { margin-top: 12px; }
+.connection-cs summary { cursor: pointer; font-weight: 600; }
+.connection-cs summary svg { vertical-align: -2px; margin: 0 3px; }
+.connection-cs summary em { margin-left: 8px; padding: 1px 6px; border-radius: 5px; font-size: 10px; font-style: normal; color: #191d23; background: #9fd3a8; }
+.connection-cs > * + * { margin-top: 10px; }
+.connection-cs p { line-height: 1.5; color: #c4cede; }
+.connection-cs p.connection-hint { color: #98a3b3; }
+.connection-cs > label { display: grid; gap: 5px; color: #aab4c2; }
+.connection-answer { padding: 10px 12px; border-radius: 8px; background: #1b222c; white-space: pre-wrap; }
+.connection-waiting { display: grid; gap: 4px; }
+.connection-waiting > div { display: flex; align-items: center; justify-content: space-between; }

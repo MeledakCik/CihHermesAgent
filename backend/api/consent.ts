@@ -1,21 +1,19 @@
-import { betaUser, json } from '../lib/cloud.js'
+import { betaUser, json, readJson, serve } from '../lib/cloud.js'
 import { archive, consentVersion } from '../lib/training.js'
 import { validExample } from '../lib/knowledge.js'
 
 // GET reads the choice, POST {granted,version} changes it, PUT {examples} adds examples while consent is active.
 async function handler(request:Request){
-  if(request.method==='OPTIONS')return json({},204)
   if(!['GET','POST','PUT'].includes(request.method))return json({error:'method_not_allowed'},405)
   try{
-    const auth=await betaUser(request)
+    const auth=await betaUser(request,request.method==='GET'?'api':'heavy')
     if(auth instanceof Response)return auth
     const db=archive()
     if(!db)return json({error:'training_not_configured'},503)
     if(request.method==='GET')return json({data:{...await db.consent(auth.user.id),current:consentVersion}})
-    const raw=await request.text()
-    if(raw.length>40000)return json({error:'too_large'},413)
-    let data:{granted?:unknown,version?:unknown,examples?:unknown}|null
-    try{data=JSON.parse(raw)}catch{return json({error:'invalid_json'},400)}
+    const sent=await readJson(request,40000)
+    if(sent instanceof Response)return sent
+    const data=sent.value as {granted?:unknown,version?:unknown,examples?:unknown}|null
     if(request.method==='PUT'){
       const examples=data?.examples
       if(!Array.isArray(examples)||examples.length>50||!examples.every(validExample))return json({error:'invalid_examples'},400)
@@ -28,4 +26,4 @@ async function handler(request:Request){
     return json({data:{...await db.consent(auth.user.id),current:consentVersion}})
   }catch{return json({error:'training_unavailable'},503)}
 }
-export default {fetch:handler}
+export default {fetch:serve(handler)}

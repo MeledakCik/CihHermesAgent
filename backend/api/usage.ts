@@ -1,17 +1,15 @@
-import { betaUser, json, safeNumber, safeText } from '../lib/cloud.js'
+import { betaUser, json, overLimit, readJson, safeNumber, safeText, serve } from '../lib/cloud.js'
 
 async function handler(request: Request) {
-  if (request.method === 'OPTIONS') return json({}, 204)
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
 
   try {
     const auth = await betaUser(request)
     if (auth instanceof Response) return auth
 
-    const raw = await request.text()
-    if (raw.length > 4000) return json({ error: 'too_large' }, 413)
-    let body: Record<string, unknown> | null = null
-    try { body = JSON.parse(raw) } catch { /* answered below */ }
+    const sent=await readJson(request,4000)
+    if(sent instanceof Response)return sent
+    const body=sent.value as Record<string, unknown> | null
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'invalid_json' }, 400)
 
     const usage = {
@@ -29,10 +27,11 @@ async function handler(request: Request) {
     const { error } = body.eventId
       ? await table.upsert({...usage, event_id:body.eventId}, {onConflict:'user_id,event_id', ignoreDuplicates:true})
       : await table.insert(usage)
-    if (error) return json({ error: 'usage_write_failed', code: error.code }, 500)
+    if (overLimit(error)) return json({ error: 'quota_exceeded' }, 409)
+    if (error) return json({ error: 'usage_write_failed' }, 500)
     return json({ data: { recorded: true } })
   } catch {
     return json({ error: 'cloud_unavailable' }, 503)
   }
 }
-export default {fetch:handler}
+export default {fetch:serve(handler)}

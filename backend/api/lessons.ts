@@ -1,13 +1,12 @@
-import { betaUser, json, safeNumber, safeText } from '../lib/cloud.js'
+import { betaUser, json, overLimit, readJson, safeNumber, safeText, serve } from '../lib/cloud.js'
 import { capacityFailure, mergeLessons, overflow } from '../lib/overflow.js'
 import { archive } from '../lib/training.js'
 
 async function handler(request: Request) {
-  if (request.method === 'OPTIONS') return json({}, 204)
   if (!['GET','POST','DELETE'].includes(request.method)) return json({error:'method_not_allowed'},405)
 
   try {
-    const auth = await betaUser(request, request.method === 'DELETE' ? 'remove' : 'api')
+    const auth = await betaUser(request, request.method === 'DELETE' ? 'remove' : request.method === 'POST' ? 'heavy' : 'api')
     if (auth instanceof Response) return auth
     const params = new URL(request.url).searchParams
     // Turso keeps training and memory. Supabase rows from older versions are still read and copied over.
@@ -22,7 +21,7 @@ async function handler(request: Request) {
       const { data, error } = await query.order('updated_at', { ascending: false })
         .limit(500)
       const spare=overflow()
-      if (error && !store && (!capacityFailure(error) || !spare)) return json({ error: 'lessons_read_failed', code: error.code }, 500)
+      if (error && !store && (!capacityFailure(error) || !spare)) return json({ error: 'lessons_read_failed' }, 500)
       const older = await spare?.list(auth.user.id,params.get('workspace')).catch(()=>null)
       if (error && !older && !store) return json({error:'storage_unavailable'},503)
       const current = await store?.listLessons(auth.user.id,params.get('workspace'))
@@ -44,10 +43,9 @@ async function handler(request: Request) {
     }
 
     if (request.method === 'POST') {
-      const raw = await request.text()
-      if (raw.length > 1_500_000) return json({error:'too_large'},413)
-      let body: { lessons?: unknown[] } | null = null
-      try { body = JSON.parse(raw) } catch { /* answered below */ }
+      const sent=await readJson(request,1_500_000)
+      if(sent instanceof Response)return sent
+      const body=sent.value as { lessons?: unknown[] } | null
       if (!Array.isArray(body?.lessons) || body.lessons.length > 500) return json({error:'invalid_lessons'},400)
       const lessons = body.lessons
       const rows = lessons.map((raw) => {
@@ -76,7 +74,8 @@ async function handler(request: Request) {
           await spare.save(rows)
           return json({data:{synced: rows.length, storage:'turso'}})
         }
-        if (error) return json({ error: 'lessons_write_failed', code: error.code }, 500)
+        if (overLimit(error)) return json({ error: 'quota_exceeded' }, 409)
+        if (error) return json({ error: 'lessons_write_failed' }, 500)
       }
       return json({ data: { synced: rows.length, storage:'supabase' } })
     }
@@ -88,7 +87,7 @@ async function handler(request: Request) {
       let query = auth.supabase.from('cloud_lessons').delete().eq('user_id', auth.user.id).eq('workspace_path', workspace)
       if (params.has('pattern')) query = query.eq('pattern', params.get('pattern') || '')
       const { error } = await query
-      if (error) return json({ error: 'lessons_delete_failed', code: error.code }, 500)
+      if (error) return json({ error: 'lessons_delete_failed' }, 500)
       await overflow()?.remove(auth.user.id,workspace,params.get('pattern'))
       await store?.removeLessons(auth.user.id,workspace,params.get('pattern'))
       return json({ data: { deleted: true } })
@@ -100,4 +99,4 @@ async function handler(request: Request) {
     return json({ error: 'cloud_unavailable' }, 503)
   }
 }
-export default {fetch:handler}
+export default {fetch:serve(handler)}

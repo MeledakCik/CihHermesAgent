@@ -52,11 +52,14 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
       const url=new URL(input instanceof Request?input.url:String(input))
       if(url.origin!==new URL(process.env.SUPABASE_URL).origin)return web(input,init)
       const who=new Headers(input instanceof Request?input.headers:init?.headers).get('authorization').slice(7)
-      return Response.json(url.pathname==='/auth/v1/user'?{id:who,aud:'authenticated'}:[{access_status:'active'}])
+      return Response.json(url.pathname==='/auth/v1/user'?{id:JSON.parse(Buffer.from(who.split('.')[1],'base64url')).who,aud:'authenticated'}:[{access_status:'active'}])
     }
+    // Only the shape is checked before the session service, which is the made-up answer above.
+    const part=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
+    const tokenOf=who=>part({alg:'ES256'})+'.'+part({sub:randomUUID(),exp:Math.floor(Date.now()/1000)+600,who})+'.c2ln'
     try{
       const send=async(who,rows)=>{
-        const res=await learned.fetch(new Request('https://smoke.example/api/learned',{method:'POST',headers:{authorization:'Bearer '+who},body:JSON.stringify({rows})}))
+        const res=await learned.fetch(new Request('https://smoke.example/api/learned',{method:'POST',headers:{authorization:'Bearer '+tokenOf(who)},body:JSON.stringify({rows})}))
         assert.equal(res.status,200)
         return (await res.json()).data.rows
       }

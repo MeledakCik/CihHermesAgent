@@ -415,6 +415,7 @@ const defaultSettings = () => ({
   maxToolCalls: 40,
   budgetTokens: 60000,
   dailyTokens: 200000,
+  weeklyTokens: 0,
   budgetVersion: 1,
   budgetMinutes: 90,
 })
@@ -768,7 +769,7 @@ async function loadSettings() {
     // The old default of 120,000 only measured the first prompt. A limit the person picked is kept.
     if (!JSON.parse(decoded).budgetVersion && settingsCache.budgetTokens === 120000) settingsCache.budgetTokens = 60000
     settingsCache.budgetVersion = 1
-    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
+    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',0,0,100000000],['budgetMinutes',90,1,1440]]) {
       const number = Number(settingsCache[key])
       settingsCache[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
     }
@@ -822,7 +823,7 @@ async function saveSettings(next) {
   candidate.smartMode = candidate.smartMode !== false
   candidate.autoFallback = candidate.autoFallback === true
   candidate.localFirst = candidate.localFirst === true
-  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
+  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',0,0,100000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
     candidate[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
   }
@@ -1345,6 +1346,8 @@ function startChat(event, request, {internal=false}={}) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) throw new Error('ID sesi tidak valid.')
   if (activeRuns.has(requestId)) throw new Error('Tugas ini sudah berjalan.')
   activeRuns.add(requestId)
+  // Where the tokens of this request are counted: the chat it was typed in, or the part of the app that sent it.
+  const place=internal?request.scheduled?'terjadwal':'terminal':/^[0-9a-f-]{36}$/i.test(request.chatId||'')?request.chatId:'lain'
   let taskWorkspace, finalState, lastStep, writes=Promise.resolve()
   const checkpoint=(state,status)=>{
     if(finalState)return writes
@@ -1573,8 +1576,11 @@ function startChat(event, request, {internal=false}={}) {
         models.length=0;models.push(brain)
       }
       const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
-      let used='',before=0
-      const book=async()=>{leftover();if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      let used=''
+      const charge=async()=>{const row=counter.take();if(used&&tokenMeter.total(row)>0)await meter.record(used,row,false,place).catch(()=>{})}
+      // A task can move to another model. Each model is charged for its own part.
+      const turnTo=id=>{if(used!==id)void charge();used=id}
+      const book=async()=>{leftover();await charge()}
       // Briefs typed while this run works are read between steps. Whatever is left at the end goes back to the chat.
       const briefs=[]
       steering.set(requestId,briefs)
@@ -1619,7 +1625,7 @@ function startChat(event, request, {internal=false}={}) {
         send('provider','HP')
         try{
           const result=await phoneAgent.run({task:phoneTask.task,models,fallback:cloudRows,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-            used=row.provider
+            turnTo(row.provider)
             send('provider','HP · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
           },ctx:{steer,adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
@@ -1647,7 +1653,7 @@ function startChat(event, request, {internal=false}={}) {
         await revealBrowser(true)
         try{
           const result=await webAgent.run({task:webTask.task,url:webTask.url,reuse:!!webTask.followUp,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-            used=row.provider
+            turnTo(row.provider)
             send('provider','Browser · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
           },ctx:{steer,signal:controller.signal,activity:controls.activity,
@@ -1669,7 +1675,7 @@ function startChat(event, request, {internal=false}={}) {
       try{
         preview=require('./window-preview.cjs').start({id:requestId,sender:event.sender,signal:controller.signal,valid,ipc:ipcMain,images:require('electron').desktopCapturer})
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-          used=row.provider
+          turnTo(row.provider)
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
@@ -2272,7 +2278,7 @@ function startChat(event, request, {internal=false}={}) {
     const spend = async () => {
       if (counted || !counter.spent) return
       counted = true
-      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount).catch(() => {})
+      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount, place).catch(() => {})
     }
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
@@ -2449,9 +2455,13 @@ function startChat(event, request, {internal=false}={}) {
         if(record.type==='tool_use'||record.type==='tool_result'||record.type==='text'||record.item)started=true
         if(record.type==='result')counter.settle(record.tokens)
         else if(record.type==='turn.completed')counter.settle(record.usage)
-        else if(record.type==='tool_result')counter.guess(record.output)
+        else if(record.type==='tool_result'){counter.guess(record.output);counter.tool(String(record.name||'alat'),record.output)}
         else if(record.type==='text')counter.guess(record.text)
-        else if(record.type==='item.completed')counter.guess(record.item?.aggregated_output||record.item?.text)
+        else if(record.type==='item.completed'){
+          const item=record.item||{},read=item.type==='command_execution'?item.aggregated_output:item.type==='mcp_tool_call'?JSON.stringify(item.result||''):''
+          counter.guess(item.aggregated_output||item.text)
+          if(read)counter.tool(item.type==='mcp_tool_call'?'mcp':'terminal',read)
+        }
         if(counter.over&&!['result','turn.completed'].includes(record.type)){
           void spend()
           stopEarly(`Batas ${limit.toLocaleString('id-ID')} token per permintaan tercapai. Batas ini bisa dinaikkan di Pengaturan → Akun & model.`)
@@ -3590,7 +3600,7 @@ app.whenReady().then(async () => {
           signal.throwIfAborted()
           if(/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message))quotaStore.hit(id,error.message)
           failure=error
-        }finally{if(counter.spent)await meter.record(id,counter.row(),false).catch(()=>{})}
+        }finally{if(counter.spent)await meter.record(id,counter.row(),false,'editor').catch(()=>{})}
       }
       if(failure&&!/^(?:HTTP|error|timed|network|stream) ?/.test(failure.message))throw failure
       if(localBrain?.ready()&&!failure)return laptop()
@@ -3746,6 +3756,10 @@ app.whenReady().then(async () => {
       sandbox: { ready: sandbox.ready, reason: sandbox.reason } }
   })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
+  trustedLocalHandler('usage:week', async () => {
+    const settings=await loadSettings()
+    return meter.week(settings.weeklyTokens, settings.dailyTokens, { ...cikHermes.names, hermes:'Hermes' })
+  })
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })
   trustedLocalHandler('security:audit', async (text) => {
     const result = auditText(text)

@@ -241,6 +241,7 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
   const messages=[{role:'system',content:system||rules(agent)+(expert?' '+expert.rules:'')+hint(asked,offered)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
+  const billed=new WeakSet()
   let count=0,all='',told=false,closing=false,nudged=false
   const local=provider==='local'
   if(local&&!given)steps=Math.min(steps,8)
@@ -256,6 +257,8 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     let reply
     try{
       reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,effort,onText:answer,body:{model,messages,...(local&&last?{}:{tools,tool_choice:last?'none':'auto'}),stream:true}})
+      // These results have now been read by the model. Later steps send them again, mostly from the provider's cache.
+      for(const row of messages)if(row.role==='tool'&&!billed.has(row)){billed.add(row);meter?.tool?.(row.name,row.content)}
     }catch(error){
       const detail=error.message
       // A per-minute limit passes by itself. A spent daily quota is reported to the person.

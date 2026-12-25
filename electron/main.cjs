@@ -217,13 +217,18 @@ const reminders=createReminders({
 const personal=createPersonalMemory({
   read:()=>readLocalJson(localFile('personal-memory.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('personal-memory.secure'),value))})
-// What Cik Hermes learns by itself from the chats on this laptop, while the laptop is idle. Never synced.
+// What Cik Hermes learns by itself from the chats on this laptop, while the laptop is idle. Chats never leave the
+// laptop for this. The lessons themselves are also saved in the person's own account, see syncLessons.
 const selfLearning=createSelfLearning({
   read:()=>readLocalJson(localFile('self-lessons.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('self-lessons.secure'),value)),
   chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
   apps:async()=>(await installedNames()).map(Name=>({Name,AppID:Name})),
-  changed:()=>{const contents=mainWindow?.webContents;if(contents&&!contents.isDestroyed())contents.send('learn:changed')}})
+  changed:fromAccount=>{
+    const contents=mainWindow?.webContents
+    if(contents&&!contents.isDestroyed())contents.send('learn:changed')
+    if(!fromAccount){clearTimeout(lessonTimer);lessonTimer=setTimeout(()=>void syncLessons(true),2000);lessonTimer.unref?.()}
+  }})
 // “Buka aplikasi musik” becomes the app the person uses for music.
 // Calendar and mail go from this laptop straight to Google. Routines run here too.
 const google=createGoogle({
@@ -1238,6 +1243,32 @@ async function practiceQuietly(session){
 // Learning from the chats: only after three idle minutes, and it stops as soon as the person is back. The laptop
 // model helps only on mains power, with memory to spare and no full screen game or film in front.
 let quietLearning=null
+// Lessons follow the account to another laptop. The local copy is what is used, so nothing here is needed offline.
+// With “Simpan ke akun” off only withdrawals still go out, and after “Hapus data cloud” nothing does.
+let lessonTimer,lessonPause=0,lessonSync=null
+async function lessonAccount(){
+  const {owner}=trainingAuth
+  if(!owner)return 'out'
+  const {cloud,paused}=await trainingSession((await loadSettings()).workspacePath,owner).account()
+  return paused?'paused':cloud?'on':'off'
+}
+async function syncLessons(now=false){
+  const {owner}=trainingAuth
+  if(!owner||isQuitting||Date.now()<lessonPause)return
+  try{
+    await selfLearning.account(owner)
+    const saving=await lessonAccount(),all=saving==='on'
+    if(!['on','off'].includes(saving)||trainingAuth.owner!==owner||!now&&!await selfLearning.unsynced(all))return
+    await (lessonSync=selfLearning.sync({owner,all,post:async rows=>{
+      if(trainingAuth.owner!==owner||!trainingAuth.token||await lessonAccount()!==saving)throw Error('changed')
+      const res=await fetch('https://cikharmes-be.vercel.app/api/learned',{method:'POST',headers:{authorization:'Bearer '+trainingAuth.token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(16000),body:JSON.stringify({rows})})
+      // An older server, or an account that may not save yet. Lessons stay on the laptop until that changes.
+      if([403,404].includes(res.status))lessonPause=Date.now()+1800000
+      if(!res.ok)throw Error('offline')
+      return (await res.json()).data?.rows
+    }}))
+  }catch{/* offline: the rows stay marked and go with the next try */}finally{lessonSync=null}
+}
 async function learnQuietly(){
   const {powerMonitor}=require('electron'),idle=()=>powerMonitor.getSystemIdleTime()
   const occupied=()=>quietLearning||quietPractice||practiceRun||privateSessions.busy||activeRuns.size||isQuitting
@@ -3462,7 +3493,8 @@ app.whenReady().then(async () => {
     if(op==='enable'&&typeof value==='boolean'){await selfLearning.enable(value);if(!value)quietLearning?.abort()}
     else if(op==='remove')await selfLearning.remove(value)
     else if(op==='restore')await selfLearning.restore(value)
-    return selfLearning.view()
+    if(op==='enable'&&value===true)void syncLessons(true)
+    return {...await selfLearning.view(),account:await lessonAccount().catch(()=>'out')}
   })
   // The page "Otak": names, descriptions and counts only, read again on each visit and never sent anywhere.
   trustedLocalHandler('graph:load',async scope=>{
@@ -3499,6 +3531,7 @@ app.whenReady().then(async () => {
     const session=trainingSession((await loadSettings()).workspacePath,trainingAuth.owner)
     void workspace.refresh().catch(()=>{})
     void session.sync(trainingAuth.token).catch(()=>{})
+    lessonPause=0;void syncLessons(true)
     void reporter.flush(trainingAuth.token)
   })
   trustedLocalHandler('training:panel',async(op,value)=>{
@@ -3521,14 +3554,18 @@ app.whenReady().then(async () => {
         }
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
-    }else if(op==='sync')await session.sync(token)
+    }else if(op==='sync'){void syncLessons();await session.sync(token)}
     else if(op==='cloudCheck'){
       // Send what is still waiting first, so the answer matches what the list shows.
       await session.idle()
       await session.sync(token)
       cloud=await session.cloudCheck(token)
     }
-    else if(op==='deleteCloud')await session.deleteCloud(token)
+    else if(op==='deleteCloud'){
+      const hold=lessonPause
+      lessonPause=Infinity
+      try{await lessonSync?.catch(()=>{});await session.deleteCloud(token);await selfLearning.wiped(owner)}finally{lessonPause=hold}
+    }
     else if(op!=='view'){
       await session.action(op,value)
       void session.sync(token).catch(()=>{})

@@ -339,6 +339,8 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         await learnProfile().catch(()=>{})
         return knowledge.briefing(await load(),query)
       },
+      // Whether this account may store anything now, for data that is not bound to one project.
+      async account(){return {cloud:(await load()).cloud!==false,paused:(await consent.get()).paused}},
       async sharesMemory(){return !!owner&&syncMemory.enabled(await load())&&!(await consent.get()).paused},
       // Kept only after explicit consent. Anything that is not plain, public wording is dropped here.
       async example({text,steps,program,ok,source}){

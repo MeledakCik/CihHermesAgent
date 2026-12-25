@@ -156,7 +156,7 @@ export function BrainGraphPage({folder}:{folder:string}){
           <summary><i style={{background:color(g.id)}}/><span>{g.title}</span><small>{g.count}</small></summary>
           <label className="brain-show"><input type="checkbox" checked={!off} onChange={()=>setHidden(off?hidden.filter(x=>x!==g.id):[...hidden,g.id])}/>Tampilkan di graph</label>
           <ul className="brain-list">{graph.nodes.filter(n=>n.group===g.id&&!n.hub).map(item)}</ul></details>})}
-          {graph&&<p className="brain-sub">Dibaca langsung dari laptop ini. Tidak ada yang dikirim ke internet, dan isi chat, ingatan, serta kunci tidak ditampilkan. Pelajaran sendiri hanya menampilkan kalimat yang dipelajari.</p>}</div>}
+          {graph&&<p className="brain-sub">Dibaca langsung dari laptop ini. Membuka halaman ini tidak mengirim apa pun, dan isi chat, ingatan, serta kunci tidak ditampilkan. Pelajaran sendiri hanya menampilkan kalimat yang dipelajari.</p>}</div>}
       </aside>
     </div>
   </section>

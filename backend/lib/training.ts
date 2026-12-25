@@ -5,6 +5,7 @@ import type { Lesson } from './overflow.js'
 import { catalog } from './catalog.js'
 import { base } from './base.js'
 import type { SavedTool, ToolSet } from './tools.js'
+import type { Learned } from './learned.js'
 import { validReport, type Report } from './reports.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
@@ -18,7 +19,7 @@ const toolTables=['saved_tools','tool_results','training_runs'] as const
 const scoped=['project_knowledge','training_lessons',...toolTables] as const
 export const consentVersion='2026-12-14'
 // Far above normal use. Keeps one account from filling the shared database.
-export const quota={projects:200,lessons:5000,reports:5000,tools:5000}
+export const quota={projects:200,lessons:5000,reports:5000,tools:5000,learned:600}
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -64,6 +65,7 @@ export function createArchive(db:Client,key:Buffer){
     'CREATE TABLE IF NOT EXISTS training_runs (owner TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, passed INTEGER NOT NULL, total INTEGER NOT NULL, finished_at TEXT NOT NULL, PRIMARY KEY(owner,project,kind,at))',
     'CREATE TABLE IF NOT EXISTS base_knowledge (id TEXT PRIMARY KEY, title TEXT NOT NULL, keys TEXT NOT NULL, answer TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS tool_catalog (id TEXT PRIMARY KEY, title TEXT NOT NULL, risk TEXT NOT NULL, description TEXT NOT NULL, example TEXT NOT NULL, input_schema TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS learned_lessons (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY(owner,id))',
     'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
     'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
   ],'write').catch(err=>{migration=undefined;throw err})
@@ -129,7 +131,7 @@ export function createArchive(db:Client,key:Buffer){
     async clearAll(user:string){
       if(!user)throw Error('Invalid user')
       await ready()
-      await db.batch([...tables,...scoped,'training_examples','training_consent'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
+      await db.batch([...tables,...scoped,'training_examples','training_consent','learned_lessons'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
     },
     async saveTools(user:string,set:ToolSet){
       await ready()
@@ -205,6 +207,22 @@ export function createArchive(db:Client,key:Buffer){
       await ready()
       const [owner,project,key]=lessonKeys(user,workspace,pattern||'')
       await db.execute({sql:'DELETE FROM training_lessons WHERE owner=? AND project=?'+(pattern===null?'':' AND pattern=?'),args:pattern===null?[owner,project]:[owner,project,key]})
+    },
+    // The newest change per lesson wins. A cancelled lesson overwrites its wording with only an id and a time.
+    async learned(user:string,rows:Learned[]){
+      if(!user)throw Error('Invalid user')
+      await ready()
+      const owner=id('user',user),now=Date.now()
+      const statements:InStatement[]=rows.map(({at,...row})=>{
+        const key=id('learned',user,row.id)
+        // A device clock that runs ahead must not win from every later change.
+        return {sql:'INSERT INTO learned_lessons(owner,id,payload,changed) VALUES(?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET payload=excluded.payload,changed=excluded.changed WHERE excluded.changed>learned_lessons.changed',
+          args:[owner,key,seal(['learned_lessons',owner,key].join('/'),row),Math.min(at,now)]}
+      })
+      if(rows.length)statements.push({sql:'DELETE FROM learned_lessons WHERE owner=? AND id NOT IN (SELECT id FROM learned_lessons WHERE owner=? ORDER BY changed DESC LIMIT '+quota.learned+')',args:[owner,owner]})
+      statements.push({sql:'SELECT id,payload,changed FROM learned_lessons WHERE owner=? ORDER BY changed DESC',args:[owner]})
+      const results=await db.batch(statements,rows.length?'write':'read')
+      return results[results.length-1].rows.map(r=>({...open(['learned_lessons',owner,r.id].join('/'),String(r.payload)),at:Number(r.changed)}) as Learned)
     },
     async consent(user:string){
       await ready()

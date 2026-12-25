@@ -21,7 +21,7 @@ const groups=[
 // [id, name, what happens, modules, what is decided there]
 const flow=[
   ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, terminal, atau tugas terjadwal. Pesan baru saat tugas berjalan masuk antrean.',['main','mini-bar','voice','tui-bridge'],['Dari mana pesan datang','Ada lampiran atau tidak','Langsung jalan atau antre']],
-  ['bahasa','Pahami bahasa sehari-hari','Singkatan dan basa-basi dirapikan, lalu kata “itu” atau “di sana” dihubungkan ke obrolan sebelumnya.',['casual','device-context','phrasing','spoken-intent','self-learning'],['Singkatan jadi kata biasa','Kalimat yang sudah dipelajari','Bertanya cara atau minta dikerjakan','HP atau laptop yang dimaksud']],
+  ['bahasa','Pahami bahasa sehari-hari','Singkatan dan basa-basi dirapikan, lalu kata “itu” atau “di sana” dihubungkan ke obrolan sebelumnya.',['casual','device-context','phrasing','spoken-intent','self-learning','lesson-sync'],['Singkatan jadi kata biasa','Kalimat yang sudah dipelajari','Bertanya cara atau minta dikerjakan','HP atau laptop yang dimaksud']],
   ['aman','Cek keamanan','Menyamarkan kunci, mengenali perintah titipan, dan menahan aksi berisiko sampai kamu setuju.',['security','redact','operator','tool-consent','session-intent'],['Login diarahkan ke Sesi privat','Perintah berbahaya ditolak','Hapus, kirim, dan bayar menunggu izin']],
   ['balasan','Tentukan bentuk balasan','Draf cukup ditulis di chat. Permintaan yang belum jelas ditanya dulu.',['reply-mode','conversation'],['Hanya menulis draf','Hanya menjelaskan','Tanya satu hal yang kurang']],
   ['tool','Tool yang disebut','Kalau pesanmu cocok dengan contoh tool bawaan, tool itu langsung jalan.',['toolkit','craft-tools','work-tools','dev-tools','hermes-tools'],['Nama dan isinya lengkap','Hanya membaca atau perlu izin']],
@@ -50,7 +50,7 @@ const stores=[
   ['settings.secure','Pengaturan dan API key','Pilihan aplikasi dan kunci model, terenkripsi.',['main']],
   ['auth-session.secure','Sesi akun','Tanda masuk akun, terenkripsi.',['main']],
   ['personal-memory.secure','Ingatan tentang kamu','Hal yang kamu minta diingat. Lihat di Pengaturan → Ingatan.',['personal-memory']],
-  ['self-lessons.secure','Pelajaran sendiri','Arti kalimat dan cara menjawab yang dipelajari Cik Hermes dari chat kalian.',['self-learning']],
+  ['self-lessons.secure','Pelajaran sendiri','Arti kalimat dan cara menjawab yang dipelajari Cik Hermes dari chat kalian. Salinannya ikut ke akunmu, chatnya tidak.',['self-learning']],
   ['reminders.secure','Pengingat','Alarm, timer, dan pengingat.',['reminders']],
   ['routines.secure','Rutinitas','Mode kerja dan ringkasan pagi.',['routines']],
   ['scheduled-jobs.secure','Tugas terjadwal','Tugas yang jalan sendiri dan riwayatnya.',['scheduled-jobs']],

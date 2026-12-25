@@ -1,9 +1,10 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {BookOpen, BrainCircuit, CodeXml, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
+import {UsageSummary} from './UsagePage'
 import './sidebar.css'
 
-type Page='editor'|'chat'|'library'|'brain'|'skills'|'mcp'|'settings'
+type Page='editor'|'chat'|'library'|'usage'|'brain'|'skills'|'mcp'|'settings'
 type Props={
   mark:ReactNode
   page:Page
@@ -175,6 +176,7 @@ export function Sidebar(p:Props){
       {menu&&<div className="sb-menu" role="menu">
         <div className="sb-menu-head">{user?<><b>{user.name}</b><span>{user.email}</span></>:<><b>Belum masuk akun</b><span>Chat tetap tersimpan di perangkat ini</span></>}</div>
         <div className="sb-model"><span className={'presence-dot'+(p.model.online?' online':'')}/><div><b>{p.model.name}</b><span>{p.model.line}</span></div></div>
+        <UsageSummary conversations={p.conversations} onAll={()=>{setMenu(false);p.onPage('usage')}}/>
         <hr/>
         <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('settings')}}><Settings2 size={15}/>Pengaturan<kbd>Ctrl ,</kbd></button>
         <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('brain')}}><BrainCircuit size={15}/>Otak Cik Hermes</button>

@@ -94,6 +94,7 @@ type HermesSettings = {
   maxToolCalls: number
   budgetTokens: number
   dailyTokens: number
+  weeklyTokens: number
   autoFallback: boolean
   localFirst: boolean
   budgetMinutes: number
@@ -101,6 +102,9 @@ type HermesSettings = {
   mcpServers: HermesMcpServer[]
 }
 type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
+type TokenWeek = { start:number; resets:number; used:number; limit:number; guessed:boolean; local:number; talk:number; unknown:number
+  models:{id:string;name:string;requests:number;tokens:number;guessed:boolean}[]; chats:{id:string;tokens:number}[]; tools:{name:string;calls:number;tokens:number}[]
+  today:{used:number;limit:number;resets:number} }
 
 type DepupState = { connected:boolean; expired:boolean; waiting:boolean }
 type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
@@ -202,6 +206,7 @@ interface Window {
     startChat: (request: {
       attachment?:StudioAttachment
       id: string
+      chatId?: string
       prompt: string
       conversationHistory: { role: 'user' | 'assistant'; text: string }[]
       provider: HermesSettings['provider']
@@ -235,6 +240,7 @@ interface Window {
     phone: (op?: PhoneOp, first?: string, second?: string) => Promise<PhoneState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
     usageView: () => Promise<TokenUsageView>
+    usageWeek: () => Promise<TokenWeek>
     resetUsage: () => Promise<boolean>
     workspaceTools(action:"files"):Promise<ProjectFile[]>
     workspaceTools(action:"file",value:string):Promise<string>

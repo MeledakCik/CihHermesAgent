@@ -221,6 +221,7 @@ contextBridge.exposeInMainWorld('hermes', {
     return ()=>ipcRenderer.removeListener('brain:state',notify)
   },
   usageView: () => ipcRenderer.invoke('usage:view'),
+  usageWeek: () => ipcRenderer.invoke('usage:week'),
   resetUsage: () => ipcRenderer.invoke('usage:reset'),
   auditAgentText: (text) => ipcRenderer.invoke('security:audit', text),
   exportTrainingData: (workspacePath) => ipcRenderer.invoke('agent:training-export', safeWorkspacePath(workspacePath)),

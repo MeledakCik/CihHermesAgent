@@ -20,6 +20,7 @@ import { ScheduledJobs } from './ScheduledJobs'
 import { Connections } from './Connections'
 import { AppSelect, type SelectOption } from './AppSelect'
 import { TokenUsage } from './TokenUsage'
+import { UsagePage } from './UsagePage'
 import { ModelSettings } from './ModelSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { TerminalSettings } from './TerminalSettings'
@@ -50,7 +51,7 @@ import { PrivateSession, type SessionDraft } from './PrivateSession'
 // The editor is loaded only when it is opened, so everyone else starts as fast as before.
 const CodeEditor = lazy(() => import('./editor/CodeEditor'))
 
-type Page = 'chat' | 'editor' | 'library' | 'brain' | 'skills' | 'mcp' | 'settings'
+type Page = 'chat' | 'editor' | 'library' | 'usage' | 'brain' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
@@ -633,7 +634,8 @@ function App() {
     const reply:Message={id,role:'assistant',text:'',status:'Menyiapkan agent…',provider:providerAtSend}
     const question:Message={id:crypto.randomUUID(),role:'user',text:displayPrompt,...(attachment?{hasAttachment:true}:{}),...(splitChat?{previousChat:currentSessionId}:{})}
     if(!retry)keepFile(attachment?{id:question.id,file:attachment}:undefined)
-    if(splitChat)setCurrentSessionId(crypto.randomUUID())
+    const chatId=splitChat?crypto.randomUUID():currentSessionId
+    if(splitChat)setCurrentSessionId(chatId)
     setMessages(current=>retry?[...current.slice(0,-1),reply]:splitChat?[question,reply]:[...current,question,reply])
     activeChatRef.current = id
     onStart?.(id)
@@ -642,6 +644,7 @@ function App() {
     try {
       await window.hermes.startChat({
         id,
+        chatId,
         prompt,
         attachment,
         conversationHistory,
@@ -823,6 +826,7 @@ function App() {
     editor: ['Editor kode', 'Ubah file proyek bersama Cik Hermes'],
     chat: ['Ruang kerja', 'Percakapan dengan konteks skill dan MCP pilihan Anda'],
     library: ['Semua chat', 'Setiap chat yang tersimpan di perangkat ini'],
+    usage: ['Pemakaian token', 'Token yang terpakai minggu ini'],
     brain: ['Otak Cik Hermes', 'Semua bagian Cik Hermes dan hubungannya'],
     skills: ['Pustaka skill', `${skills.length} skill terdeteksi dari folder plugin`],
     mcp: ['Koneksi MCP', 'Kelola tools dan sumber data yang boleh dipakai agent'],
@@ -852,6 +856,10 @@ function App() {
     return ()=>{window.clearTimeout(timer);stop()}
   },[])
   if (loading || !boot) return <div className="boot-screen"><div className="brand-mark large"><Sparkles size={23} /></div><span>Membuka ruang kerja…</span></div>
+  const openAnywhere = async (chat: HermesConversation) => {
+    if (!sameFolder(chat.workspacePath, settings.workspacePath) && !(await leaveChat() && await persist({ workspacePath: chat.workspacePath }))) return
+    await openConversation(chat.id)
+  }
   const projectChats = conversations.filter(row => sameFolder(row.workspacePath, settings.workspacePath))
   const previousChat=projectChats.find(row=>row.id===messages[0]?.previousChat)
   const projects = Array.from(new Set([settings.workspacePath, ...(settings.projectFolders || []), ...conversations.map(row => row.workspacePath)].filter(Boolean)))
@@ -886,7 +894,7 @@ function App() {
         <UpdateNotice/>
       </Sidebar>
 
-      <main className={`main-area ${page === 'chat' || page === 'editor' ? 'chat-main' : page === 'library' ? 'library-main' : page === 'brain' ? 'brain-main' : ''}`}>
+      <main className={`main-area ${page === 'chat' || page === 'editor' ? 'chat-main' : page === 'library' || page === 'usage' ? 'library-main' : page === 'brain' ? 'brain-main' : ''}`}>
         <header className="topbar">
           <div className="breadcrumbs"><IconButton label={folded?'Tampilkan sidebar':'Sembunyikan sidebar'} onClick={()=>page==='editor'?setEditorSidebar(folded):ui.toggle()}><PanelLeft size={17}/></IconButton><FolderOpen size={15}/><b>{folderLabel(settings.workspacePath)}</b><span className="crumb-sep">/</span><span>{page === 'chat' ? 'Chat' : title[0]}</span></div>
           <div className="topbar-actions">
@@ -900,10 +908,11 @@ function App() {
 
         {page === 'library' && <ChatLibrary conversations={conversations} folder={settings.workspacePath} currentChat={currentSessionId||''}
           running={[...(activeChat&&currentSessionId?[currentSessionId]:[]),...[...background.current.values()].map(run=>run.session)]}
-          onOpen={chat=>void (async()=>{if(!sameFolder(chat.workspacePath,settings.workspacePath)&&!(await leaveChat()&&await persist({workspacePath:chat.workspacePath})))return;await openConversation(chat.id)})()}
+          onOpen={chat=>void openAnywhere(chat)}
           onDelete={id=>void removeConversation(id)} onNewChat={()=>void newChat()}/>}
+        {page === 'usage' && <UsagePage conversations={conversations} weeklyTokens={settings.weeklyTokens} onWeekly={weeklyTokens=>persist({weeklyTokens})} onOpen={chat=>void openAnywhere(chat)}/>}
         {page === 'brain' && <BrainGraphPage folder={settings.workspacePath}/>}
-        {page !== 'chat' && page !== 'editor' && page !== 'library' && page !== 'brain' && <div className="page-heading">
+        {page !== 'chat' && page !== 'editor' && page !== 'library' && page !== 'usage' && page !== 'brain' && <div className="page-heading">
           <div><div className="eyebrow">KONFIGURASI RUANG KERJA</div><h1>{title[0]}</h1><p>{title[1]}</p></div>
         </div>}
 

@@ -107,6 +107,21 @@ async function run({win,js,until,send,delay}){
       })
       await stopped;hang=false;await delay(1500)
       assert.doesNotMatch(seen,/Kota=|klik=/);console.log('PASS: Stop ends the work in the window')
+      // The bar on the screen stops it too, and the chat then says so and offers to run it again.
+      await open();hang=true
+      await send('isi nama Budi Santoso di aplikasi latihan form, pilih kota Garut, lalu periksa datanya',async()=>{
+        await wait();await answer(true);await until(()=>seen.includes('Nama='),'first step')
+        const bar=require('electron').BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Kontrol remote Cik Hermes');assert.ok(bar,'control bar')
+        await bar.webContents.executeJavaScript('document.getElementById("stop").click()')
+      });hang=false
+      const why=await js('document.querySelector(".message.assistant:last-child").innerText')
+      assert.match(why,/Ambil alih[\s\S]*Langkah terakhirnya[\s\S]*Jalankan lagi/);assert.doesNotMatch(why,/Remote dihentikan/)
+      await open()
+      await js('[...document.querySelectorAll(".retry-row button")].find(b=>b.innerText.includes("Jalankan lagi")).click()')
+      await wait();await answer(true)
+      await until(()=>seen.includes('klik=periksa'),'the task ran again')
+      await until(()=>js('!document.querySelector("[aria-label=\'Hentikan agent\']")'),'completed response')
+      console.log('PASS: the bar names who stopped it, and Jalankan lagi does the task again')
     }
     if(process.argv.includes('--device-analysis')){
       const inventory=await send('aplikasi apa aja yang terbuka di Windows?')

@@ -4,6 +4,8 @@ Versi terbaru ada di atas. Rilis publik ada di [halaman Releases](https://github
 
 ## 0.60.0
 
+- **Google dan YouTube tidak lagi gagal dibuka** di browser Cik Hermes maupun Chrome. Pencarian langsung membuka halaman hasilnya.
+- **Tugas yang berhenti menyebut alasannya** dan langkah terakhirnya, dengan tombol Jalankan lagi.
 - **HP yang terputus langsung ketahuan.** Kabel lepas, izin dicabut, HP macet, atau adb bermasalah menghentikan tugas dengan satu pesan yang jelas, tanpa mencoba model lain.
 - **Model yang diam tidak menggantung.** Tugas di HP sekarang punya batas waktu per keputusan, sama seperti di Windows.
 - **Langkah Windows yang tidak terjawab tidak diulang begitu saja.** Jendelanya dilihat lagi dulu. Jendela yang dua kali diam menghentikan tugas.

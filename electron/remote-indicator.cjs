@@ -35,7 +35,7 @@ function createRemoteIndicator(stop,quitting=()=>false) {
   function arm(enabled){
     if(enabled===hotkey)return
     try{
-      if(enabled)hotkey=globalShortcut.register(key,stopAll)
+      if(enabled)hotkey=globalShortcut.register(key,()=>stopAll('hotkey'))
       else {globalShortcut.unregister(key);hotkey=false}
     }catch{hotkey=false}
   }
@@ -91,8 +91,8 @@ function createRemoteIndicator(stop,quitting=()=>false) {
       }
     }
   }
-  function stopAll(){
-    if(!quitting())for(const id of [...tasks.keys()])stop(id)
+  function stopAll(why){
+    if(!quitting())for(const id of [...tasks.keys()])stop(id,why)
   }
   function openControl(area){
     const win=surface('Kontrol remote Cik Hermes',controlBounds(area),'indicator-preload.cjs',true)
@@ -100,14 +100,14 @@ function createRemoteIndicator(stop,quitting=()=>false) {
     win.on('close',event=>{
       if(!tasks.size||quitting())return
       event.preventDefault()
-      stop(current().id)
+      stop(current().id,'closed')
     })
     win.on('closed',()=>{
       if(control?.win!==win)return
       control=null
       arm(false)
       releaseLayer()
-      stopAll()
+      stopAll('closed')
     })
     win.webContents.once('render-process-gone',()=>{if(!win.isDestroyed())win.destroy()})
     control.loaded=win.loadFile(path.join(__dirname,'indicator.html')).then(()=>{
@@ -150,7 +150,7 @@ function createRemoteIndicator(stop,quitting=()=>false) {
     }
   })
   ipcMain.on('indicator:stop',(event,id)=>{
-    if(control?.win.webContents===event.sender && current()?.id===id)stop(id)
+    if(control?.win.webContents===event.sender && current()?.id===id)stop(id,'bar')
   })
   return {
     planState(id,paused){

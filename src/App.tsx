@@ -1014,7 +1014,7 @@ function ChatPage(props: {
   onDraft: (text: string) => void
   sessionId:string|null
   retryFileId?:string
-  onSend: (retry?:boolean,attachment?:StudioAttachment) => Promise<boolean|undefined>
+  onSend: (retry?:boolean,attachment?:StudioAttachment,text?:string) => Promise<boolean|undefined>
   queued:{id:string;text:string}[]
   onQueue:(text:string)=>void
   onUnqueue:(id:string)=>void
@@ -1199,6 +1199,7 @@ function ChatPage(props: {
                   <button type="button" disabled={!!draft} onClick={()=>{props.onDraft(previousPrompt);fileInput.current?.click()}}><Paperclip size={13}/>Lampirkan kembali</button>
                   :!message.plan?.length&&!message.outputs?.length&&(messages.at(-2)?.hasAttachment||!message.steps?.length)&&!/disamarkan|persetujuan|konfirmasi|dihentikan|terputus sebelum/i.test(message.text+' '+previousPrompt)&&<button type="button" onClick={()=>props.onSend(true)}><RotateCw size={13}/>{messages.at(-2)?.hasAttachment?'Coba lagi dengan lampiran':'Coba lagi'}</button>}
                 <button type="button" disabled={!!draft} title={draft?'Simpan draf Anda terlebih dahulu':'Ubah permintaan sebelum mengirim'} onClick={()=>{props.onDraft(previousPrompt);inputRef.current?.focus()}}><Pencil size={13}/>{message.plan?.length?'Edit rencana awal':'Edit pesan'}</button>
+                {/^(?:Browser|Komputer)\b/.test(message.provider||'')&&!/disamarkan/i.test(previousPrompt)&&<button type="button" disabled={!!draft} title={draft?'Simpan draf Anda terlebih dahulu':'Kirim permintaan yang sama sekali lagi'} onClick={()=>void props.onSend(false,undefined,previousPrompt)}><RotateCw size={13}/>Jalankan lagi</button>}
                 {/model|provider|kuota|API key|Codex|Hermes|autentikasi/i.test(message.text)&&<button type="button" onClick={()=>composerRef.current?.querySelector<HTMLButtonElement>('.options-trigger')?.click()}><Settings2 size={13}/>Ganti model</button>}
               </div>}
             </div>

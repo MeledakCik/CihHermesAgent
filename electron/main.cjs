@@ -159,6 +159,8 @@ const runningChats = new Map()
 const activeRuns = new Set()
 const chatCheckpoints = new Map()
 const cancelledRuns = new Set()
+const stopReasons = new Map()
+const {stopText}=require('./stop-reason.cjs')
 const privateSessions = createPrivateSessions({ shell, dialog, owner: () => mainWindow, agentBusy: () => activeRuns.size > 0 })
 const remoteIndicator = createRemoteIndicator(cancelRun,()=>isQuitting)
 const localRuns = new Map()
@@ -187,8 +189,9 @@ async function desktopTurn(signal,onWait){
   return ()=>{desktopBusy=false;release()}
 }
 
-function cancelRun(id) {
+function cancelRun(id, why) {
   if (!activeRuns.has(id)) return false
+  if (!cancelledRuns.has(id)) stopReasons.set(id, why)
   cancelledRuns.add(id)
   chatCheckpoints.get(id)?.('cancelled','task_cancelled')
   localRuns.get(id)?.abort()
@@ -1524,6 +1527,7 @@ function startChat(event, request, {internal=false}={}) {
       remoteIndicator.show(requestId,text,practiceRun?.id===requestId?'practice':activityKind,targetApp)
     }
     if (type === 'activity') task.step = redactCredentialText(text).slice(0,80)
+    if (type === 'activity' && ['desktop','browser'].includes(activityKind)) task.device = true
     if (type === 'error') task.failed = true
     if (!event.sender.isDestroyed()) event.sender.send('chat:event', {
       id: requestId, type, text, ...(activityKind ? { activityKind } : {}),
@@ -1850,7 +1854,7 @@ function startChat(event, request, {internal=false}={}) {
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
           },ctx:{steer,signal:controller.signal,activity:controls.activity,
             page:()=>workBrowser.current(workspace),
-            open:async url=>{await workBrowser.open(workspace,url,controller.signal)},
+            open:async url=>{await workBrowser.open(workspace,url,controller.signal,()=>controls.activity('Koneksi putus sebentar, mencoba membuka lagi','browser'))},
             emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
             ask:async card=>{send('activity','Menunggu izinmu di Cik Hermes','browser');return await ask(card)}}})
           await outcome('web.agent',true)
@@ -1871,7 +1875,7 @@ function startChat(event, request, {internal=false}={}) {
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
-          preview:preview.observe,installedNames,open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
+          preview:preview.observe,installedNames,open:name=>runQuick({op:'open',name}),openSite:url=>require('./private-session.cjs').openWeb(shell,url,true),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
             if(permissions.automatic(full,card))return ask(card)
@@ -3021,8 +3025,9 @@ function startChat(event, request, {internal=false}={}) {
     remoteIndicator.hide(requestId)
     void writes.then(()=>chatCheckpoints.delete(requestId))
     if (cancelledRuns.delete(requestId) && !event.sender.isDestroyed()) {
-      event.sender.send('chat:event', { id: requestId, type: 'error', text: 'Remote dihentikan.' + (undoNote ? ' ' + undoNote : '') })
+      event.sender.send('chat:event', { id: requestId, type: 'error', text: stopText(stopReasons.get(requestId), task) + (undoNote ? ' ' + undoNote : '') })
     }
+    stopReasons.delete(requestId)
   })
   return requestId
 }
@@ -3416,7 +3421,7 @@ async function createWindow() {
       const url = window.webContents.getURL()
       const local = app.isPackaged ? url === pathToFileURL(path.join(__dirname,'..','dist','index.html')).href : url.startsWith('http://127.0.0.1:5173/')
       if (local) await window.webContents.executeJavaScript('window.flushChatOnClose?.()')
-      for(const id of chatCheckpoints.keys())cancelRun(id)
+      for(const id of chatCheckpoints.keys())cancelRun(id,'window')
       await Promise.all([...chatCheckpoints.values()].map(checkpoint=>checkpoint('cancelled','window_closed')))
       await localStateWriteQueue
       flushed = true
@@ -3831,7 +3836,7 @@ app.whenReady().then(async () => {
     await connection.close().catch(() => {})
     return tools
   })
-  trustedLocalHandler('chat:cancel', (id) => cancelRun(id))
+  trustedLocalHandler('chat:cancel', (id) => cancelRun(id, 'chat'))
   ipcMain.handle('chat:decision',(event,id,token,allow)=>{
     assertTrustedAuthRenderer(event)
     return decide(event,id,token,allow)
@@ -3958,7 +3963,7 @@ app.whenReady().then(async () => {
   trustedLocalHandler('security:audit', async (text) => {
     const result = auditText(text)
     if (result.fatal) {
-      for (const id of activeRuns) cancelRun(id)
+      for (const id of activeRuns) cancelRun(id, 'security')
       await recordLearnedOutcome((await loadSettings()).workspacePath, { pattern:'fatal prompt injection', instruction:'Quarantine the session, retain evidence, and require explicit user review.', success:false })
     }
     return result
@@ -4173,7 +4178,7 @@ app.on('before-quit', () => {
   terminals.reset()
   // Keluar from the tray: the window saves the chat as interrupted first, then stops the runs itself.
   const windowSaves = mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed() && !mainWindow.webContents.isCrashed()
-  if (!windowSaves) for (const id of activeRuns) cancelRun(id)
+  if (!windowSaves) for (const id of activeRuns) cancelRun(id, 'window')
   hermesCodexLoginProcess?.kill()
   void fs.rm(path.join(app.getPath('userData'), 'runtime'), { recursive: true, force: true }).catch(() => {})
 })

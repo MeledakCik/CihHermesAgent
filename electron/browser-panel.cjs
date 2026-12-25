@@ -13,9 +13,12 @@ function webAddress(raw){
 const {safePage}=require('./recent-pages.cjs')
 const {dashboardIndex}=require('./dashboard.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
+const {loadPage}=require('./page-load.cjs')
+// Asking a search page again changes nothing. Any other address with parameters is never opened twice.
+const searchPage=url=>/^www\.(?:google|youtube)\.com$/.test(url.host)&&/^\/(?:search|results)$/.test(url.pathname)
 function mayRetry(url,error){
   const target=new URL(url)
-  return !target.search&&!target.hash&&!/(?:login|auth|confirm|pay|token|reset|checkout|logout|delete|remove|transfer|unsubscribe)/i.test(target.pathname)
+  return (!target.search||searchPage(target))&&!target.hash&&!/(?:login|auth|confirm|pay|token|reset|checkout|logout|delete|remove|transfer|unsubscribe)/i.test(target.pathname)
     && ['ERR_CONNECTION_REFUSED','ERR_NAME_NOT_RESOLVED','ERR_INTERNET_DISCONNECTED','ERR_NETWORK_CHANGED','ERR_ADDRESS_UNREACHABLE'].includes(error?.code)
 }
 function createPanels(projectKey,history){
@@ -77,6 +80,8 @@ function createPanels(projectKey,history){
     profile.setPermissionCheckHandler(()=>false)
     const view=new WebContentsView({webPreferences:{session:profile,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}})
     view.setVisible(false)
+    // A page without a size draws nothing, so it would read as empty until the panel is on the screen.
+    view.setBounds({x:0,y:0,width:1000,height:760})
     const t={id:randomUUID(),view,url,error:''}
     const wc=view.webContents
     const restrict=(event,target)=>{if(!webAddress(event.url||target))event.preventDefault()}
@@ -105,30 +110,32 @@ function createPanels(projectKey,history){
     p.active=target || fresh(p,url)
     const tab=p.active
     if(additional && target && !target.error){update(p);return}
-    tab.url=url;tab.error=''
+    tab.url=url;tab.error='';tab.halted=false
     const wc=tab.view.webContents
     const ticket=tab.ticket=randomUUID()
     const stillCurrent=()=>front===p&&p.active===tab&&!wc.isDestroyed()&&tab.ticket===ticket
     const stop=()=>{if(!wc.isDestroyed())wc.stop()}
     signal?.addEventListener('abort',stop,{once:true})
+    const load=()=>loadPage(wc,url,{signal,halted:()=>tab.halted||tab.ticket!==ticket||!p.tabs.includes(tab)})
     try{
       update(p)
-      try{await wc.loadURL(url)}catch(error){
+      try{await load()}catch(error){
         signal?.throwIfAborted()
         if(!recover||!stillCurrent()||!mayRetry(url,error))throw error
         recover()
         await delay(900,undefined,{signal})
         if(!stillCurrent()||!tab.error)throw Object.assign(Error('Navigasi berubah.'),{code:'ERR_ABORTED'})
         tab.error=''
-        await wc.loadURL(url)
+        await load()
       }
+      if(tab.error)throw Error(tab.error)
       if(recover&&!stillCurrent())throw Object.assign(Error('Tab telah berubah.'),{code:'ERR_ABORTED'})
       if(!p.tabs.includes(tab))throw Error('Tab ditutup sebelum halaman siap.')
     }catch(e){
       signal?.throwIfAborted()
       if(!p.tabs.includes(tab))throw Error('Tab ditutup sebelum halaman siap.')
       if(e.code==='ERR_ABORTED'||tab.ticket!==ticket)throw Error('Navigasi dihentikan atau diganti.')
-      tab.error='Halaman tidak terjangkau. Periksa alamat atau server proyek.'
+      tab.error=e.code==='ERR_TIMED_OUT'?e.message:'Halaman tidak terjangkau. Periksa alamat atau server proyek.'
       throw Error(tab.error)
     }finally{signal?.removeEventListener('abort',stop);update(p)}
   }
@@ -178,7 +185,7 @@ function createPanels(projectKey,history){
       if(op==='back'&&wc.navigationHistory.canGoBack())wc.navigationHistory.goBack()
       if(op==='forward'&&wc.navigationHistory.canGoForward())wc.navigationHistory.goForward()
       if(op==='reload'){if(p.active.error)await navigate(p,p.active.url,false);else wc.reload()}
-      if(op==='stop')wc.stop()
+      if(op==='stop'){p.active.halted=true;wc.stop()}
     }
     display(p)
     return state(p)

@@ -185,7 +185,7 @@ static partial class CikControls {
                 fixtureState="query";
                 var docs=s.root.FindAll(TreeScope.Descendants,TypeOf(ControlType.Document)).Cast<AutomationElement>().Where(Visible).ToArray();
                 // A page can hold small pages of its own (a video, a form). For reading a site the outer one counts.
-                if(docs.Length>1&&(q.action=="site"||q.action=="goto"))docs=docs.Where(d=>!Inner(d,s.root)).ToArray();
+                if(docs.Length>1&&(q.action=="site"||q.action=="goto"||q.action=="look"||q.action=="step"))docs=docs.Where(d=>!Inner(d,s.root)).ToArray();
                 fixtureState="documents-"+docs.Length;
                 if(docs.Length!=1){reason=docs.Length==0?"page":"frames";return null;}
                 var doc=docs[0];

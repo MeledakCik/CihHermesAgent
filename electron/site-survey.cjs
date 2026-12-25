@@ -5,6 +5,7 @@ const {withoutPlanted}=require('./security.cjs')
 const {redactCredentialText}=require('./redact.cjs')
 const {tidy,explains}=require('./phrasing.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
+const {loadPage}=require('./page-load.cjs')
 
 // What asks, changes or ends something by its address alone. native/SitePage.cs holds the same list.
 const unsafeAddress=/log-?(in|out)|sign-?(in|out|up)|oauth|authoriz|password|checkout|payment|billing|delete|remove|hapus|unsubscribe|unenrol|enrol|startattempt|processattempt|sesskey|token=|submit|editsubmission|upload|\bedit(=|\b)|mark(as|all)|toggle|mod\/lesson\/(view|continue)|download|forcedownload|pluginfile|confirm/i
@@ -125,7 +126,7 @@ function browserPages({page,signal,wait=delay}){
     const c=wc(),stop=()=>{if(!c.isDestroyed())c.stop()}
     signal.addEventListener('abort',stop,{once:true})
     // An aborted load is a redirect in the page itself; what is on the screen afterwards decides.
-    try{await c.loadURL(url)}catch(error){signal.throwIfAborted();if(error.code!=='ERR_ABORTED')throw Error('Halamannya tidak terjangkau.')}finally{signal.removeEventListener('abort',stop)}
+    try{await loadPage(c,url,{signal})}catch(error){signal.throwIfAborted();if(error.code!=='ERR_ABORTED')throw Error('Halamannya tidak terjangkau.')}finally{signal.removeEventListener('abort',stop)}
     const now=await read()
     if(now.host!==from.host)throw trouble('private')
     return now

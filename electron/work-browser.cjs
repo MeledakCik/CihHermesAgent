@@ -4,6 +4,7 @@ const { BrowserWindow, WebContentsView, ipcMain, session } = require('electron')
 
 const {webAddress:httpsAddress,createPanels,designStats}=require('./browser-panel.cjs')
 const {readerCode}=require('./dashboard.cjs')
+const {loadPage}=require('./page-load.cjs')
 
 function createWorkBrowser(history) {
   const projects = new Map()
@@ -98,7 +99,7 @@ function createWorkBrowser(history) {
       const stop = () => { if (!contents.isDestroyed()) contents.stop() }
       signal?.throwIfAborted()
       signal?.addEventListener('abort', stop, {once:true})
-      try { await contents.loadURL(url) } finally { signal?.removeEventListener('abort', stop) }
+      try { await loadPage(contents, url, {signal}) } finally { signal?.removeEventListener('abort', stop) }
     }
     return browser
   }

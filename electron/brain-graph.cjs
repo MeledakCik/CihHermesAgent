@@ -50,6 +50,7 @@ const stores=[
   ['settings.secure','Pengaturan dan API key','Pilihan aplikasi dan kunci model, terenkripsi.',['main']],
   ['auth-session.secure','Sesi akun','Tanda masuk akun, terenkripsi.',['main']],
   ['personal-memory.secure','Ingatan tentang kamu','Hal yang kamu minta diingat. Lihat di Pengaturan → Ingatan.',['personal-memory']],
+  ['shared-patterns.secure','Pola bersama','Tool baca mana yang cocok untuk jenis permintaan apa, dari pengguna yang mengizinkan. Isinya hanya kata umum dan nama tool.',['shared-learning']],
   ['self-lessons.secure','Pelajaran sendiri','Arti kalimat dan cara menjawab yang dipelajari Cik Hermes dari chat kalian. Salinannya ikut ke akunmu, chatnya tidak.',['self-learning']],
   ['reminders.secure','Pengingat','Alarm, timer, dan pengingat.',['reminders']],
   ['routines.secure','Rutinitas','Mode kerja dan ringkasan pagi.',['routines']],

@@ -6,6 +6,7 @@ import { catalog } from './catalog.js'
 import { base } from './base.js'
 import type { SavedTool, ToolSet } from './tools.js'
 import type { Learned } from './learned.js'
+import { agree, patternOf, routeOf, validVote, type Route, type Vote } from './shared.js'
 import { validReport, type Report } from './reports.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
@@ -19,7 +20,7 @@ const toolTables=['saved_tools','tool_results','training_runs'] as const
 const scoped=['project_knowledge','training_lessons',...toolTables] as const
 export const consentVersion='2026-12-14'
 // Far above normal use. Keeps one account from filling the shared database.
-export const quota={projects:200,lessons:5000,reports:5000,tools:5000,learned:600}
+export const quota={projects:200,lessons:5000,reports:5000,tools:5000,learned:600,votes:300}
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -66,6 +67,10 @@ export function createArchive(db:Client,key:Buffer){
     'CREATE TABLE IF NOT EXISTS base_knowledge (id TEXT PRIMARY KEY, title TEXT NOT NULL, keys TEXT NOT NULL, answer TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS tool_catalog (id TEXT PRIMARY KEY, title TEXT NOT NULL, risk TEXT NOT NULL, description TEXT NOT NULL, example TEXT NOT NULL, input_schema TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS learned_lessons (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY(owner,id))',
+    // Votes hold only fixed words and tool names, a hashed account and a day. shared_blocked is filled by hand.
+    'CREATE TABLE IF NOT EXISTS shared_votes (owner TEXT NOT NULL, pattern TEXT NOT NULL, good INTEGER NOT NULL, bad INTEGER NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(owner,pattern))',
+    'CREATE INDEX IF NOT EXISTS shared_votes_pattern ON shared_votes(pattern)',
+    'CREATE TABLE IF NOT EXISTS shared_blocked (pattern TEXT PRIMARY KEY)',
     'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
     'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
   ],'write').catch(err=>{migration=undefined;throw err})
@@ -131,7 +136,7 @@ export function createArchive(db:Client,key:Buffer){
     async clearAll(user:string){
       if(!user)throw Error('Invalid user')
       await ready()
-      await db.batch([...tables,...scoped,'training_examples','training_consent','learned_lessons'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
+      await db.batch([...tables,...scoped,'training_examples','training_consent','learned_lessons','shared_votes'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
     },
     async saveTools(user:string,set:ToolSet){
       await ready()
@@ -224,6 +229,30 @@ export function createArchive(db:Client,key:Buffer){
       const results=await db.batch(statements,rows.length?'write':'read')
       return results[results.length-1].rows.map(r=>({...open(['learned_lessons',owner,r.id].join('/'),String(r.payload)),at:Number(r.changed)}) as Learned)
     },
+    async saveVotes(user:string,votes:Vote[],now=Date.now()){
+      if(!user||!votes.every(validVote))throw Error('Invalid votes')
+      await ready()
+      const owner=id('user',user),day=Math.floor(now/86400000)
+      if(!votes.length)return 0
+      // As with examples: the permission is part of each write. The first day of a vote is kept.
+      const results=await db.batch([...votes.map(v=>({
+        sql:'INSERT INTO shared_votes(owner,pattern,good,bad,day) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM training_consent WHERE owner=? AND granted=1 AND version=?) ON CONFLICT(owner,pattern) DO UPDATE SET good=excluded.good,bad=excluded.bad',
+        args:[owner,patternOf(v),v.good,v.bad,day,owner,consentVersion]
+      })),{sql:'DELETE FROM shared_votes WHERE owner=? AND pattern NOT IN (SELECT pattern FROM shared_votes WHERE owner=? ORDER BY day DESC,pattern LIMIT '+quota.votes+')',args:[owner,owner]}],'write')
+      return results.slice(0,-1).reduce((n,r)=>n+r.rowsAffected,0)
+    },
+    // Counted again on every read, so a withdrawn vote also withdraws a pattern that no longer has enough accounts.
+    async sharedRoutes(now=Date.now()){
+      await ready()
+      const rows=(await db.execute({sql:'SELECT pattern,sum(good>bad) AS up,count(*) AS n FROM shared_votes WHERE day<=? AND pattern NOT IN (SELECT pattern FROM shared_blocked) GROUP BY pattern HAVING up>=? AND up>=n*? ORDER BY up DESC,pattern LIMIT 1000',
+        args:[Math.floor(now/86400000)-agree.days,agree.accounts,agree.share]})).rows
+      const best=new Map<string,Route>()
+      for(const row of rows){
+        const route=routeOf(String(row.pattern))
+        if(route&&!best.has(route.words.join()))best.set(route.words.join(),route)
+      }
+      return [...best.values()].slice(0,300)
+    },
     async consent(user:string){
       await ready()
       const row=(await db.execute({sql:'SELECT version,granted,changed FROM training_consent WHERE owner=?',args:[id('user',user)]})).rows[0]
@@ -235,7 +264,7 @@ export function createArchive(db:Client,key:Buffer){
       const owner=id('user',user)
       await db.batch([
         {sql:'INSERT INTO training_consent(owner,version,granted,changed) VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET version=excluded.version,granted=excluded.granted,changed=excluded.changed',args:[owner,consentVersion,granted?1:0,Date.now()]},
-        ...(granted?[]:[{sql:'DELETE FROM training_examples WHERE owner=?',args:[owner]}])
+        ...(granted?[]:[{sql:'DELETE FROM training_examples WHERE owner=?',args:[owner]},{sql:'DELETE FROM shared_votes WHERE owner=?',args:[owner]}])
       ],'write')
     },
     async addExamples(user:string,rows:Example[]){

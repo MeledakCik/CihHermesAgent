@@ -341,6 +341,8 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       },
       // Whether this account may store anything now, for data that is not bound to one project.
       async account(){return {cloud:(await load()).cloud!==false,paused:(await consent.get()).paused}},
+      // The person's own permission to help Cik Hermes learn. Off until they switch it on.
+      async helps(){const s=await load(),prefs=await consent.get();return !!owner&&prefs.granted&&!prefs.paused&&s.enabled&&s.cloud!==false},
       async sharesMemory(){return !!owner&&syncMemory.enabled(await load())&&!(await consent.get()).paused},
       // Kept only after explicit consent. Anything that is not plain, public wording is dropped here.
       async example({text,steps,program,ok,source}){

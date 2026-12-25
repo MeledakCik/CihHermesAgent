@@ -35,6 +35,7 @@ const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./q
 const deviceContext=require('./device-context.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createSelfLearning,lessonsIntent}=require('./self-learning.cjs')
+const {createSharedLearning}=require('./shared-learning.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const conversation=require('./conversation.cjs')
 const pictures=require('./generated-images.cjs')
@@ -229,6 +230,10 @@ const selfLearning=createSelfLearning({
     if(contents&&!contents.isDestroyed())contents.send('learn:changed')
     if(!fromAccount){clearTimeout(lessonTimer);lessonTimer=setTimeout(()=>void syncLessons(true),2000);lessonTimer.unref?.()}
   }})
+// Which look-up tools fit which kind of request, learned from everyone who allows it. See shared-learning.cjs.
+const sharedLearning=createSharedLearning({
+  read:()=>readLocalJson(localFile('shared-patterns.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('shared-patterns.secure'),value))})
 // “Buka aplikasi musik” becomes the app the person uses for music.
 // Calendar and mail go from this laptop straight to Google. Routines run here too.
 const google=createGoogle({
@@ -1269,6 +1274,21 @@ async function syncLessons(now=false){
     }}))
   }catch{/* offline: the rows stay marked and go with the next try */}finally{lessonSync=null}
 }
+let sharedPause=0,sharedSync=null
+function syncShared(){
+  const {owner}=trainingAuth
+  if(!owner||isQuitting||sharedSync||Date.now()<sharedPause)return sharedSync
+  const helps=async()=>trainingSession((await loadSettings()).workspacePath,owner).helps()
+  return sharedSync=(async()=>{
+    await sharedLearning.sync({owner,allowed:await helps(),call:async(method,body)=>{
+      if(trainingAuth.owner!==owner||!trainingAuth.token||body&&!await helps())throw Error('changed')
+      const res=await fetch('https://cikharmes-be.vercel.app/api/shared',{method,headers:{authorization:'Bearer '+trainingAuth.token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(16000),body:body&&JSON.stringify(body)})
+      if(!res.ok)throw Error('offline')
+      return (await res.json()).data
+    }})
+  // An older server or no internet: tried again in half an hour, and nothing here depends on it.
+  })().catch(()=>{sharedPause=Date.now()+1800000}).finally(()=>{sharedSync=null})
+}
 async function learnQuietly(){
   const {powerMonitor}=require('electron'),idle=()=>powerMonitor.getSystemIdleTime()
   const occupied=()=>quietLearning||quietPractice||practiceRun||privateSessions.busy||activeRuns.size||isQuitting
@@ -1420,6 +1440,7 @@ function startChat(event, request, {internal=false}={}) {
     // A sentence learned earlier is read as what the person meant by it. Everything below then treats it as typed.
     let learnedFrom=''
     if (!request.attachment && !request.scheduled) {
+      if(!request.scheduled)await sharedLearning.next(request.prompt).catch(()=>{})
       const dropped = await selfLearning.react(request.prompt).catch(()=>null)
       if (dropped) send('activity','Pelajaran ditarik · “' + dropped + '”','agent')
       const lesson = await selfLearning.apply(request.prompt).catch(()=>null)
@@ -2553,8 +2574,8 @@ function startChat(event, request, {internal=false}={}) {
         const asking={provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,meter:counter,signal:controller.signal,onText:part=>{started=true;draft.add(part)}}
         for(let switched=false;;)try{
           const answer=async asking=>{if(laneWorks){
-            const off=await learning.toolsOff()
-            const use=async(id,args)=>{
+            const off=await learning.toolsOff(),worked=[],failed=[]
+            const run=async(id,args)=>{
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
               started=true
               toolCallCount++
@@ -2571,10 +2592,13 @@ function startChat(event, request, {internal=false}={}) {
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
+            const use=(id,args)=>run(id,args).then(text=>{worked.push(id);return text},error=>{if(!controller.signal.aborted)failed.push(id);throw error})
+            const learned=await sharedLearning.hint(request.prompt)
             const expert=specialist(request.prompt)
             if(expert)send('activity',expert.name,'agent')
             // Same thinking effort as a plain answer in this mode: gpt-oss otherwise thinks at medium on every tool step.
-            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
+            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,learned,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
+            if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled&&await learning.helps().catch(()=>false))await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed}).catch(()=>{})
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
             laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text
@@ -3531,6 +3555,7 @@ app.whenReady().then(async () => {
     void workspace.refresh().catch(()=>{})
     void session.sync(trainingAuth.token).catch(()=>{})
     lessonPause=0;void syncLessons(true)
+    sharedPause=0;void syncShared()
     void reporter.flush(trainingAuth.token)
   })
   trustedLocalHandler('training:panel',async(op,value)=>{
@@ -3553,7 +3578,7 @@ app.whenReady().then(async () => {
         }
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
-    }else if(op==='sync'){void syncLessons();await session.sync(token)}
+    }else if(op==='sync'){void syncLessons();void syncShared();await session.sync(token)}
     else if(op==='cloudCheck'){
       // Send what is still waiting first, so the answer matches what the list shows.
       await session.idle()
@@ -3563,7 +3588,7 @@ app.whenReady().then(async () => {
     else if(op==='deleteCloud'){
       const hold=lessonPause
       lessonPause=Infinity
-      try{await lessonSync?.catch(()=>{});await session.deleteCloud(token);await selfLearning.wiped(owner)}finally{lessonPause=hold}
+      try{await lessonSync?.catch(()=>{});await sharedSync;await session.deleteCloud(token);await selfLearning.wiped(owner);await sharedLearning.forget()}finally{lessonPause=hold}
     }
     else if(op!=='view'){
       await session.action(op,value)

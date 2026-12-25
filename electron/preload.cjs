@@ -51,6 +51,12 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('studio:notice',notify)
     return ()=>ipcRenderer.removeListener('studio:notice',notify)
   },
+  selfLearning:(op='view',value='')=>ipcRenderer.invoke('learn:view',safeString(op,10),typeof value==='boolean'?value:safeString(value,40)),
+  onLearned:fn=>{
+    const changed=()=>fn()
+    ipcRenderer.on('learn:changed',changed)
+    return ()=>ipcRenderer.removeListener('learn:changed',changed)
+  },
   brainGraph:scope=>ipcRenderer.invoke('graph:load',scope==='proyek'?'proyek':'otak'),
   recordProblem:(kind,error)=>ipcRenderer.invoke('problems:record',safeString(kind,12),{name:safeString(error?.name,40),stack:safeString(error?.stack,20000)}),
   problemSettings:enabled=>ipcRenderer.invoke('problems:settings',enabled),

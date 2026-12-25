@@ -34,6 +34,7 @@ const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./quick-actions.cjs')
 const deviceContext=require('./device-context.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
+const {createSelfLearning,lessonsIntent}=require('./self-learning.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const conversation=require('./conversation.cjs')
 const pictures=require('./generated-images.cjs')
@@ -216,6 +217,13 @@ const reminders=createReminders({
 const personal=createPersonalMemory({
   read:()=>readLocalJson(localFile('personal-memory.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('personal-memory.secure'),value))})
+// What Cik Hermes learns by itself from the chats on this laptop, while the laptop is idle. Never synced.
+const selfLearning=createSelfLearning({
+  read:()=>readLocalJson(localFile('self-lessons.secure'),{rows:[]}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('self-lessons.secure'),value)),
+  chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
+  apps:async()=>(await installedNames()).map(Name=>({Name,AppID:Name})),
+  changed:()=>{const contents=mainWindow?.webContents;if(contents&&!contents.isDestroyed())contents.send('learn:changed')}})
 // “Buka aplikasi musik” becomes the app the person uses for music.
 // Calendar and mail go from this laptop straight to Google. Routines run here too.
 const google=createGoogle({
@@ -691,6 +699,7 @@ async function deleteConversation(id) {
   const store = await readLocalJson(conversationsFile(), { conversations: [] })
   const conversations = (store.conversations || []).filter((entry) => entry.id !== id)
   await writeLocalJson(conversationsFile(), { version: 1, conversations })
+  void selfLearning.forgetChat(id).catch(() => {})
   return true
 }
 
@@ -1226,6 +1235,36 @@ async function practiceQuietly(session){
   }catch{/* stopped, try again later */}finally{quietPractice=null}
 }
 
+// Learning from the chats: only after three idle minutes, and it stops as soon as the person is back. The laptop
+// model helps only on mains power, with memory to spare and no full screen game or film in front.
+let quietLearning=null
+async function learnQuietly(){
+  const {powerMonitor}=require('electron'),idle=()=>powerMonitor.getSystemIdleTime()
+  const occupied=()=>quietLearning||quietPractice||practiceRun||privateSessions.busy||activeRuns.size||isQuitting
+  if(occupied()||idle()<180||!await selfLearning.due()||occupied())return
+  const controller=quietLearning=new AbortController()
+  const watch=setInterval(()=>{if(idle()<3)controller.abort()},2000)
+  let started=false
+  try{
+    let ask=null
+    const brain=localBrain?.ready()&&localBrain.state(),awake=!!brain&&localBrain.running()
+    if(brain&&idle()>=300&&!powerMonitor.onBatteryPower&&(awake||os.freemem()>((brain.full?brain.needs:brain.light.needs)+1)*1e9)&&!await fullScreen()){
+      ask=async(prompt,signal)=>{
+        started=!awake
+        return (await localBrain.use(local=>fastLane.ask({provider:'local',base:local.base,key:local.key,model:local.model,prompt,signal,idle:120000}),signal)).text
+      }
+    }
+    await selfLearning.round({signal:controller.signal,ask})
+  }catch(error){if(!controller.signal.aborted)recordProblem('main',error)}finally{
+    clearInterval(watch);quietLearning=null
+    // Its memory goes back at once, unless a chat has just started and may want it.
+    if(started&&!activeRuns.size)localBrain.stop()
+  }
+}
+const fullScreen=()=>new Promise(resolve=>execFile(require('./native-control.cjs').bin('CikQuick'),['occupied'],{windowsHide:true,timeout:8000},(error,stdout)=>{
+  try{resolve(error?true:JSON.parse(stdout).busy!==false)}catch{resolve(true)}
+}))
+
 async function runPractice(session,id,mode,activity){
   if(practiceRun||privateSessions.busy||[...activeRuns].some(other=>other!==id))throw Error('Tunggu tugas atau sesi privat selesai.')
   const controller=new AbortController()
@@ -1297,6 +1336,7 @@ function startChat(event, request, {internal=false}={}) {
   if(!internal)assertTrustedAuthRenderer(event)
   if(practiceRun)throw Error('Tunggu latihan komputer selesai atau hentikan latihan.')
   quietPractice?.abort()
+  quietLearning?.abort()
   const fullHistory=Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-96):[]
   request={...request,conversationHistory:fullHistory.slice(-12)}
   if (privateSessions.busy || (!(internal && request.scheduled) && sessionIntent(request.prompt, request.conversationHistory))) throw new Error('Gunakan Sesi privat untuk login, logout, atau memeriksa akun.')
@@ -1346,6 +1386,14 @@ function startChat(event, request, {internal=false}={}) {
     taskWorkspace=workspace
     // Short chat shorthand is spelled out before routing. Content after a colon or in quotes stays as typed.
     if (!request.attachment) request.prompt = followDevice(casual(request.prompt),request.conversationHistory)
+    // A sentence learned earlier is read as what the person meant by it. Everything below then treats it as typed.
+    let learnedFrom=''
+    if (!request.attachment && !request.scheduled) {
+      const dropped = await selfLearning.react(request.prompt).catch(()=>null)
+      if (dropped) send('activity','Pelajaran ditarik · “' + dropped + '”','agent')
+      const lesson = await selfLearning.apply(request.prompt).catch(()=>null)
+      if (lesson) { learnedFrom = lesson.said; request.prompt = lesson.text }
+    }
     const promptAudit = auditText(request.prompt)
     // A built-in tool asks with its own card before it writes or runs anything.
     const reply = !request.attachment && replyMode(request.prompt)
@@ -1356,6 +1404,7 @@ function startChat(event, request, {internal=false}={}) {
       send('done')
       return
     }
+    if (learnedFrom) send('activity','Dari pelajaran · “' + learnedFrom + '” artinya “' + request.prompt + '”','agent')
     const actionable = !request.attachment && !reply
     const builtin = actionable && toolkit.parse(request.prompt)
     // Publishing has its own card, so it needs no “approve” first.
@@ -1373,6 +1422,8 @@ function startChat(event, request, {internal=false}={}) {
         send('provider',source);send('chunk',text);send('done')
       }
       if (unscopedAttack(request.prompt)) return answer('Keamanan','Aku belum menjalankan scan atau uji serangan ini, karena belum ada tanda sistem itu milikmu atau kamu punya izin tertulis untuk mengujinya. Kalau itu sistemmu sendiri, tulis lagi dengan jelas, misalnya “uji keamanan web-ku di localhost:3000”, lalu sebut batasnya: alamat yang boleh, waktunya, dan cara yang boleh dipakai. Aku juga bisa memeriksa kode proyek ini tanpa menyentuh server, misalnya “cek rahasia bocor di proyek ini”.')
+      const taught = lessonsIntent(request.prompt) ? { text: await selfLearning.describe() } : request.scheduled ? null : await selfLearning.teach(request.prompt)
+      if (taught) return answer('Belajar sendiri',taught.text)
       const reminder = await reminders.handle(request.prompt)
       if (reminder) return answer('Pengingat',reminder)
       const routine = routineIntent(request.prompt)
@@ -2189,7 +2240,7 @@ function startChat(event, request, {internal=false}={}) {
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?(reply==='draft'?'Tulis draf saja. Jangan buka aplikasi atau mengirim pesan. Jangan mengaku sudah mengirim.\n':'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n')+redactCredentialText(request.prompt):
-      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),[await personal.context(request.prompt),relatedFacts(request.prompt,await baseKnowledge())].filter(Boolean).join('\n\n'),slim)
+      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),[await personal.context(request.prompt),await selfLearning.style(),relatedFacts(request.prompt,await baseKnowledge())].filter(Boolean).join('\n\n'),slim)
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta?.id)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
@@ -3375,9 +3426,9 @@ app.whenReady().then(async () => {
   })
   const queueTimer=setInterval(()=>backlog.tick().catch(()=>{}),4000)
   queueTimer.unref()
-  const practiceTimer=setInterval(()=>practiceQuietly(currentStudio()?.learning).catch(()=>{}),300000)
+  const practiceTimer=setInterval(()=>practiceQuietly(currentStudio()?.learning).catch(()=>{}).then(learnQuietly).catch(()=>{}),300000)
   practiceTimer.unref()
-  app.once('will-quit',()=>{clearInterval(queueTimer);clearInterval(practiceTimer);quietPractice?.abort();backlog.stop()})
+  app.once('will-quit',()=>{clearInterval(queueTimer);clearInterval(practiceTimer);quietPractice?.abort();quietLearning?.abort();backlog.stop()})
   trustedLocalHandler('studio:view',async(op,id,scope,delay=0)=>{
     const ctx=currentStudio()
     if(!ctx||op!=='view'&&ctx.learning.scope!==scope)throw Error('Proyek berubah.')
@@ -3407,6 +3458,12 @@ app.whenReady().then(async () => {
     if(currentStudio()?.learning.scope!==learning.scope)throw Error('Proyek berubah.')
     return {scope:learning.scope,rows,feedback,tools,notes:notes||[],enabled:!!notes}
   })
+  trustedLocalHandler('learn:view',async(op,value)=>{
+    if(op==='enable'&&typeof value==='boolean'){await selfLearning.enable(value);if(!value)quietLearning?.abort()}
+    else if(op==='remove')await selfLearning.remove(value)
+    else if(op==='restore')await selfLearning.restore(value)
+    return selfLearning.view()
+  })
   // The page "Otak": names, descriptions and counts only, read again on each visit and never sent anywhere.
   trustedLocalHandler('graph:load',async scope=>{
     const {brainGraph,projectGraph}=require('./brain-graph.cjs'),settings=await loadSettings(),ctx=currentStudio()
@@ -3419,13 +3476,14 @@ app.whenReady().then(async () => {
     }
     const statuses=providerStatus(),learning=ctx?.learning,size=async(name,key)=>(await readLocalJson(localFile(name),{}))?.[key]?.length
     const [chats,reminding,remembered,scheduled]=await Promise.all([size('conversations.secure','conversations'),size('reminders.secure','rows'),size('personal-memory.secure','rows'),size('scheduled-jobs.secure','jobs')])
-    return brainGraph({catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,
+    const learned=await selfLearning.view().catch(()=>({rows:[]}))
+    return brainGraph({learned:learned.rows.filter(row=>row.active),catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,
       extra:{reminders:reminderTools,'scheduled-jobs':scheduledTools,'site-publish':publishTools,'phone-agent':phoneAgent.tools,'computer-agent':computerAgent.tools,'web-agent':webAgent.tools},
       models:Object.entries(cikHermes.names).map(([id,name])=>({id,name})),
       connected:cikHermes.ids.filter(id=>id==='local'?localBrain?.ready():settings.apiKeys?.[id]||statuses[id]?.authenticated),
       knowledge:(await knowledge)?.entries||mergeKnowledge([]),lessons:ctx?await projectLessons(ctx.folder):[],
       notes:await learning?.notes()||[],programs:learning?programs.overview(await learning.programs()):[],off:learning?await learning.toolsOff():[],
-      counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled},
+      counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled,'self-lessons.secure':learned.rows.length},
       exists:name=>fs.access(localFile(name)).then(()=>true,()=>false)})
   })
   const workspace=workspaceBridge({trash:full=>shell.trashItem(full),backups:fileBackups,register:trustedLocalHandler,settings:loadSettings,window:()=>mainWindow,browser:workBrowser,

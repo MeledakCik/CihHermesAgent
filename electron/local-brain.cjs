@@ -149,7 +149,7 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
       }
     }finally{if(!--users){timer=setTimeout(stop,idle);timer.unref?.()}}
   }
-  return {state,ready,download:fetchAll,use,stop,which:()=>active?.name||'',
+  return {state,ready,download:fetchAll,use,stop,which:()=>active?.name||'',running:()=>!!running,
     cancel(){controller?.abort();return state()},
     async remove(){
       if(download){controller.abort();await download}

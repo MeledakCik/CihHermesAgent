@@ -136,7 +136,9 @@ const fits=({provider,model='',kind,text,isolated,servers=0,interaction=false})=
 const known=new Map([...[...catalog,...reminders,...scheduled,...publishing].map(tool=>[tool.id,tool]),...['git.status','git.log','project.scripts'].map(id=>[id,{id,title:tasks[id][0],risk:'read',description:tasks[id][0]+' di proyek ini.',schema:{type:'object',properties:{}}}])])
 const limit=12
 const general=['project.scripts','script.run','shell.run','file.edit','file.write','git.status']
-function choose(text,{agent,off=[]}){
+// learned holds look-up tools that worked for others with a request like this. They only move up, or join the list.
+const lookups=new Set(require('./shared-terms.json').tools)
+function choose(text,{agent,off=[],learned=[]}){
   const matched=[...wipe.test(text)?[[0,['file.hapus','file.find','shell.run','file.list']]]:[],...sums.filter(([rule])=>rule(text)),...[...needs,...groups].filter(([rule])=>rule.test(text))].flatMap(([,list])=>list)
   // A plain sum needs no project files. Fewer tools cost less and are confused less often.
   const own=laptopTools(text)
@@ -148,7 +150,7 @@ function choose(text,{agent,off=[]}){
     if(single?.risk==='read')return off.includes(single.id)?[]:[single]
   }
   // Most specific first, so the cap below drops the general file tools before the ones the sentence asked for.
-  const ids=new Set([...own,...matched,...expert,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
+  const ids=new Set([...own,...matched,...learned.filter(id=>lookups.has(id)),...expert,...path.test(text)&&!own.includes('gambar.baca')||project.test(text)||!matched.length||!sum(text)?files:[],...matched.length<2&&!sum(text)&&!needs.some(([rule])=>rule.test(text))&&(system.test(text)||big.test(text))?general:[]])
   // Every tool offered costs tokens on every turn, and a long list confuses small models.
   return [...ids].map(id=>known.get(id)).filter(tool=>tool&&!off.includes(tool.id)&&(agent||tool.risk==='read'&&!/^todo\.(?:add|done)$/.test(tool.id))).slice(0,limit)
 }
@@ -163,11 +165,13 @@ const hints=[
   [/\b(?:ringkas|rekap|rata-rata|median|total)\w*\b[^\n]*\.(?:csv|xlsx)\b/i,'data.ringkas'],
 ]
 const wipe=/^(?![^\n]*\b(?:baris|kata|kalimat|bagian|paragraf|judul|fungsi|isi|teks|tulisan|kolom|komentar|import|spasi|variabel|kelas|duplikat)\b)[^\n]*?(?:\b(?:hapus|hapusin|hapuskan|buang|buangin|bersihkan|bersihin|hilangkan|hilangin|singkirkan|singkirin|musnahkan|kosongkan|kosongin|delete|remove)\b[^\n]{0,40}\b(?:file|berkas|folder)\b|\b(?:hapus|hapusin|hapuskan|buang|buangin|hilangkan|hilangin|singkirkan|singkirin|musnahkan|delete|remove)\b[^\n]{0,30}\.\w{2,5}\b)/i
-const hint=(text,offered)=>{
+const hint=(text,offered,learned=[])=>{
   if(wipe.test(text)&&offered.some(tool=>tool.id==='file.hapus'))return ' Untuk menghapus file: langsung panggil file_hapus satu kali dengan nama atau pola filenya, misalnya *.log. Untuk menghapus folder: pakai shell_run dengan Remove-Item dan nama folder itu saja. Jangan minta persetujuan lewat teks: kartu izin menampilkan yang akan dihapus dan menunggu jawaban pengguna. Kalau ditolak, katakan penghapusan dibatalkan dan tidak ada yang dihapus. Jangan bilang tidak bisa menghapus.'
   if(offered.some(tool=>tool.id==='guru.nilai')&&/\b(?:kkm|remedial|siswa|murid)\b/i.test(text))return ''
   const id=hints.find(([rule,id])=>rule.test(text)&&offered.some(tool=>tool.id===id))?.[1]
-  return id?' Untuk permintaan ini mulai dengan '+apiName(id)+'.':''
+  if(id)return ' Untuk permintaan ini mulai dengan '+apiName(id)+'.'
+  const usual=learned.filter(id=>lookups.has(id)&&offered.some(tool=>tool.id===id))
+  return usual.length?' Permintaan seperti ini biasanya beres dengan '+usual.map(apiName).join(', lalu ')+'. Pakai kalau memang cocok.':''
 }
 const rules=agent=>'Kamu bisa memakai tool di daftar untuk membaca dan mengerjakan proyek pengguna di laptop ini. Pakai tool seperlunya: cari dulu, lalu baca bagian yang perlu saja. Jangan menebak isi file, dan jangan menghitung sendiri kalau ada tool hitungannya. Kalau pengguna menyebut nama file, langsung pakai nama itu di tool yang paling cocok tanpa mencari filenya dulu. '+
   (agent?'Tool yang mengubah sesuatu meminta izin pengguna sendiri, jadi langsung panggil tanpa bertanya lagi. Kalau pengguna menolak, jangan ulangi. ':'Mode Rencana: hanya baca, lalu sampaikan rencana. ')+
@@ -233,15 +237,16 @@ async function round({source,provider,key,body,signal,request,idle,onText,meter,
 }
 
 // perform(id,args) runs one tool and returns its text. steps is the most tool calls one task may make.
-async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform,completion,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep,onRetry=()=>{},effort=''}){
+async function run({provider,key,model,prompt,asked,agent,off,learned=[],signal,use:perform,completion,steps=40,turns=25,repeat=0,offered:given,system='',onText=()=>{},meter,base,request=fetch,idle=60000,max=20000,wait=sleep,onRetry=()=>{},effort=''}){
   // The computer agent brings its own tools and rules. There the same step can be needed more than once.
-  const offered=given||choose(asked,{agent,off})
+  const offered=given||choose(asked,{agent,off,learned})
   const catalogueOnly=!given&&offered.length===1&&offered[0].id==='skill.daftar'&&!/\b(?:jelaskan|fungsi|bandingkan|rekomendasi|lalu|dan|urutkan|untuk|cocok|mana)\b/i.test(asked)
   const tools=offered.map(tool=>({type:'function',function:{name:apiName(tool.id),description:tool.description,parameters:tool.schema}}))
   const expert=specialist(asked)
-  const messages=[{role:'system',content:system||rules(agent)+(expert?' '+expert.rules:'')+hint(asked,offered)},{role:'user',content:prompt}]
+  const messages=[{role:'system',content:system||rules(agent)+(expert?' '+expert.rules:'')+hint(asked,offered,learned)},{role:'user',content:prompt}]
   // A page can only be opened when the person gave its address or the search found it. Text in a file cannot send data out.
   const allowed=new Set(urls(asked)),refused=new Set(),seen=new Map()
+  const billed=new WeakSet()
   let count=0,all='',told=false,closing=false,nudged=false,planted=false
   const local=provider==='local'
   if(local&&!given)steps=Math.min(steps,8)
@@ -257,6 +262,8 @@ async function run({provider,key,model,prompt,asked,agent,off,signal,use:perform
     let reply
     try{
       reply=await round({source:base?{base}:sources[provider],provider,meter,key,signal,request,idle,effort,onText:answer,body:{model,messages,...(local&&last?{}:{tools,tool_choice:last?'none':'auto'}),stream:true}})
+      // These results have now been read by the model. Later steps send them again, mostly from the provider's cache.
+      for(const row of messages)if(row.role==='tool'&&!billed.has(row)){billed.add(row);meter?.tool?.(row.name,row.content)}
     }catch(error){
       const detail=error.message
       // A per-minute limit passes by itself. A spent daily quota is reported to the person.

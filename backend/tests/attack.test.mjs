@@ -69,7 +69,7 @@ test('a website cannot use the API from a visitor browser, the app can',async t=
     assert.equal(res.status,200);assert.equal(res.headers.get('access-control-allow-origin'),origin)
   }
   const plain=await call('/api/me',{auth:aliceSession})
-  assert.equal(plain.status,200)
+  assert.equal(plain.status,200);assert.equal(plain.headers.get('access-control-allow-origin'),'*')
   assert.match(plain.headers.get('content-security-policy'),/default-src 'none'/)
 })
 test('guessing tokens gets the address blocked, others go on',async t=>{

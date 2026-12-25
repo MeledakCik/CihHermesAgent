@@ -35,6 +35,7 @@ const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./q
 const deviceContext=require('./device-context.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
 const {createSelfLearning,lessonsIntent}=require('./self-learning.cjs')
+const {createSharedLearning}=require('./shared-learning.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const conversation=require('./conversation.cjs')
 const pictures=require('./generated-images.cjs')
@@ -230,6 +231,10 @@ const selfLearning=createSelfLearning({
     if(contents&&!contents.isDestroyed())contents.send('learn:changed')
     if(!fromAccount){clearTimeout(lessonTimer);lessonTimer=setTimeout(()=>void syncLessons(true),2000);lessonTimer.unref?.()}
   }})
+// Which look-up tools fit which kind of request, learned from everyone who allows it. See shared-learning.cjs.
+const sharedLearning=createSharedLearning({
+  read:()=>readLocalJson(localFile('shared-patterns.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('shared-patterns.secure'),value))})
 // “Buka aplikasi musik” becomes the app the person uses for music.
 // Calendar and mail go from this laptop straight to Google. Routines run here too.
 const google=createGoogle({
@@ -424,6 +429,7 @@ const defaultSettings = () => ({
   maxToolCalls: 40,
   budgetTokens: 60000,
   dailyTokens: 200000,
+  weeklyTokens: 1400000,
   budgetVersion: 1,
   budgetMinutes: 90,
 })
@@ -782,7 +788,7 @@ async function loadSettings() {
     // The old default of 120,000 only measured the first prompt. A limit the person picked is kept.
     if (!JSON.parse(decoded).budgetVersion && settingsCache.budgetTokens === 120000) settingsCache.budgetTokens = 60000
     settingsCache.budgetVersion = 1
-    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
+    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',1400000,0,100000000],['budgetMinutes',90,1,1440]]) {
       const number = Number(settingsCache[key])
       settingsCache[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
     }
@@ -836,7 +842,7 @@ async function saveSettings(next) {
   candidate.smartMode = candidate.smartMode !== false
   candidate.autoFallback = candidate.autoFallback === true
   candidate.localFirst = candidate.localFirst === true
-  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
+  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',1400000,0,100000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
     candidate[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
   }
@@ -1279,6 +1285,22 @@ async function syncLessons(now=false){
     }}))
   }catch{/* offline: the rows stay marked and go with the next try */}finally{lessonSync=null}
 }
+let sharedPause=0,sharedSync=null
+function syncShared(){
+  const {owner}=trainingAuth
+  if(!owner||isQuitting||sharedSync||Date.now()<sharedPause)return sharedSync
+  const saves=async()=>{const {cloud,paused}=await trainingSession((await loadSettings()).workspacePath,owner).account();return cloud&&!paused}
+  return sharedSync=(async()=>{
+    await sharedLearning.sync({owner,allowed:await saves(),call:async(method,body)=>{
+      if(trainingAuth.owner!==owner||!trainingAuth.token||body?.votes&&!await saves())throw Error('changed')
+      const res=await fetch('https://cikharmes-be.vercel.app/api/shared',{method,headers:{authorization:'Bearer '+trainingAuth.token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(16000),body:body&&JSON.stringify(body)})
+      const data=await res.json().catch(()=>null)
+      if(!res.ok||!data?.data)throw Error(data?.error==='sharing_off'?'sharing_off':'offline')
+      return data.data
+    }})
+  // An older server or no internet: tried again in half an hour, and nothing here depends on it.
+  })().catch(()=>{sharedPause=Date.now()+1800000}).finally(()=>{sharedSync=null})
+}
 async function learnQuietly(){
   const {powerMonitor}=require('electron'),idle=()=>powerMonitor.getSystemIdleTime()
   const occupied=()=>quietLearning||quietPractice||practiceRun||privateSessions.busy||activeRuns.size||isQuitting
@@ -1386,6 +1408,8 @@ function startChat(event, request, {internal=false}={}) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) throw new Error('ID sesi tidak valid.')
   if (activeRuns.has(requestId)) throw new Error('Tugas ini sudah berjalan.')
   activeRuns.add(requestId)
+  // Where the tokens of this request are counted: the chat it was typed in, or the part of the app that sent it.
+  const place=internal?request.scheduled?'terjadwal':'terminal':/^[0-9a-f-]{36}$/i.test(request.chatId||'')?request.chatId:'lain'
   let taskWorkspace, finalState, lastStep, writes=Promise.resolve()
   const checkpoint=(state,status)=>{
     if(finalState)return writes
@@ -1430,6 +1454,7 @@ function startChat(event, request, {internal=false}={}) {
     // A sentence learned earlier is read as what the person meant by it. Everything below then treats it as typed.
     let learnedFrom=''
     if (!request.attachment && !request.scheduled) {
+      if(!request.scheduled)await sharedLearning.next(request.prompt).catch(()=>{})
       const dropped = await selfLearning.react(request.prompt).catch(()=>null)
       if (dropped) send('activity','Pelajaran ditarik · “' + dropped + '”','agent')
       const lesson = await selfLearning.apply(request.prompt).catch(()=>null)
@@ -1515,6 +1540,10 @@ function startChat(event, request, {internal=false}={}) {
     await checkpoint('started','task_received')
     const account=trainingAuth
     const learning=trainingSession(workspace,account.owner)
+    // An answer that is ready never fails because learning from it did.
+    const learnTools=async(worked,failed)=>{try{
+      if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled)await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed})
+    }catch{/* optional */}}
     trace=activityLog({workspace,secrets:extractCredentialValues(request.prompt),emit:data=>{
       if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{type:'trace',id:requestId,data})
     }})
@@ -1616,8 +1645,11 @@ function startChat(event, request, {internal=false}={}) {
         models.length=0;models.push(brain)
       }
       const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
-      let used='',before=0
-      const book=async()=>{leftover();if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      let used=''
+      const charge=async()=>{const row=counter.take();if(used&&tokenMeter.total(row)>0)await meter.record(used,row,false,place).catch(()=>{})}
+      // A task can move to another model. Each model is charged for its own part.
+      const turnTo=id=>{if(used!==id)void charge();used=id}
+      const book=async()=>{leftover();await charge()}
       // Briefs typed while this run works are read between steps. Whatever is left at the end goes back to the chat.
       const briefs=[]
       steering.set(requestId,briefs)
@@ -1662,7 +1694,7 @@ function startChat(event, request, {internal=false}={}) {
         send('provider','HP')
         try{
           const result=await phoneAgent.run({task:phoneTask.task,models,fallback:cloudRows,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-            used=row.provider
+            turnTo(row.provider)
             send('provider','HP · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
           },ctx:{steer,adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
@@ -1690,7 +1722,7 @@ function startChat(event, request, {internal=false}={}) {
         await revealBrowser(true)
         try{
           const result=await webAgent.run({task:webTask.task,url:webTask.url,reuse:!!webTask.followUp,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-            used=row.provider
+            turnTo(row.provider)
             send('provider','Browser · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
           },ctx:{steer,signal:controller.signal,activity:controls.activity,
@@ -1712,7 +1744,7 @@ function startChat(event, request, {internal=false}={}) {
       try{
         preview=require('./window-preview.cjs').start({id:requestId,sender:event.sender,signal:controller.signal,valid,ipc:ipcMain,images:require('electron').desktopCapturer})
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-          used=row.provider
+          turnTo(row.provider)
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
@@ -2315,7 +2347,7 @@ function startChat(event, request, {internal=false}={}) {
     const spend = async () => {
       if (counted || !counter.spent) return
       counted = true
-      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount).catch(() => {})
+      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount, place).catch(() => {})
     }
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
@@ -2492,9 +2524,13 @@ function startChat(event, request, {internal=false}={}) {
         if(record.type==='tool_use'||record.type==='tool_result'||record.type==='text'||record.item)started=true
         if(record.type==='result')counter.settle(record.tokens)
         else if(record.type==='turn.completed')counter.settle(record.usage)
-        else if(record.type==='tool_result')counter.guess(record.output)
+        else if(record.type==='tool_result'){counter.guess(record.output);counter.tool(String(record.name||'alat'),record.output)}
         else if(record.type==='text')counter.guess(record.text)
-        else if(record.type==='item.completed')counter.guess(record.item?.aggregated_output||record.item?.text)
+        else if(record.type==='item.completed'){
+          const item=record.item||{},read=item.type==='command_execution'?item.aggregated_output:item.type==='mcp_tool_call'?JSON.stringify(item.result||''):''
+          counter.guess(item.aggregated_output||item.text)
+          if(read)counter.tool(item.type==='mcp_tool_call'?'mcp':'terminal',read)
+        }
         if(counter.over&&!['result','turn.completed'].includes(record.type)){
           void spend()
           stopEarly(`Batas ${limit.toLocaleString('id-ID')} token per permintaan tercapai. Batas ini bisa dinaikkan di Pengaturan → Akun & model.`)
@@ -2566,8 +2602,8 @@ function startChat(event, request, {internal=false}={}) {
         const asking={provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,meter:counter,signal:controller.signal,onText:part=>{started=true;draft.add(part)}}
         for(let switched=false;;)try{
           const answer=async asking=>{if(laneWorks){
-            const off=await learning.toolsOff()
-            const use=async(id,args,{planted=false}={})=>{
+            const off=await learning.toolsOff(),worked=[],failed=[]
+            const run=async(id,args,{planted=false}={})=>{
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
               started=true
               toolCallCount++
@@ -2585,10 +2621,13 @@ function startChat(event, request, {internal=false}={}) {
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
+            const use=(id,args,info)=>run(id,args,info).then(text=>{worked.push(id);return text},error=>{if(!controller.signal.aborted)failed.push(id);throw error})
+            const learned=await sharedLearning.hint(request.prompt).catch(()=>[])
             const expert=specialist(request.prompt)
             if(expert)send('activity',expert.name,'agent')
             // Same thinking effort as a plain answer in this mode: gpt-oss otherwise thinks at medium on every tool step.
-            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
+            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,learned,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
+            await learnTools(worked,failed)
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
             laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text
@@ -3547,6 +3586,7 @@ app.whenReady().then(async () => {
     void workspace.refresh().catch(()=>{})
     void session.sync(trainingAuth.token).catch(()=>{})
     lessonPause=0;void syncLessons(true)
+    sharedPause=0;void syncShared()
     void reporter.flush(trainingAuth.token)
   })
   trustedLocalHandler('training:panel',async(op,value)=>{
@@ -3569,7 +3609,7 @@ app.whenReady().then(async () => {
         }
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
-    }else if(op==='sync'){void syncLessons();await session.sync(token)}
+    }else if(op==='sync'){void syncLessons();void syncShared();await session.sync(token)}
     else if(op==='cloudCheck'){
       // Send what is still waiting first, so the answer matches what the list shows.
       await session.idle()
@@ -3579,7 +3619,12 @@ app.whenReady().then(async () => {
     else if(op==='deleteCloud'){
       const hold=lessonPause
       lessonPause=Infinity
-      try{await lessonSync?.catch(()=>{});await session.deleteCloud(token);await selfLearning.wiped(owner)}finally{lessonPause=hold}
+      try{await lessonSync?.catch(()=>{});await sharedSync;await session.deleteCloud(token);await selfLearning.wiped(owner);await sharedLearning.forget(owner);sharedPause=0;void syncShared()}finally{lessonPause=hold}
+    }
+    else if(op==='together'||op==='togetherSeen'){
+      if(op==='togetherSeen')await sharedLearning.seen(owner)
+      else if(typeof value!=='boolean')throw Error('Pilihan tidak valid.')
+      else{await sharedSync;await sharedLearning.choose(owner,value);sharedPause=0;void syncShared()}
     }
     else if(op!=='view'){
       await session.action(op,value)
@@ -3587,7 +3632,7 @@ app.whenReady().then(async () => {
     }
     const data=await session.snapshot()
     const config=workspace.serverConfig(session)
-    return {...data,...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
+    return {...data,together:await sharedLearning.status(owner),...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
   })
   trustedLocalHandler('models:list',async provider=>{
     if(!Object.hasOwn(modelSources.sources,String(provider)))throw Error('Provider tidak dikenal.')
@@ -3642,7 +3687,7 @@ app.whenReady().then(async () => {
           signal.throwIfAborted()
           if(/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message))quotaStore.hit(id,error.message)
           failure=error
-        }finally{if(counter.spent)await meter.record(id,counter.row(),false).catch(()=>{})}
+        }finally{if(counter.spent)await meter.record(id,counter.row(),false,'editor').catch(()=>{})}
       }
       if(failure&&!/^(?:HTTP|error|timed|network|stream) ?/.test(failure.message))throw failure
       if(localBrain?.ready()&&!failure)return laptop()
@@ -3799,6 +3844,10 @@ app.whenReady().then(async () => {
       sandbox: { ready: sandbox.ready, reason: sandbox.reason } }
   })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
+  trustedLocalHandler('usage:week', async () => {
+    const settings=await loadSettings()
+    return meter.week(settings.weeklyTokens, settings.dailyTokens, { ...cikHermes.names, hermes:'Hermes' })
+  })
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })
   trustedLocalHandler('security:audit', async (text) => {
     const result = auditText(text)

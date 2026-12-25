@@ -1,6 +1,7 @@
 import {archive} from '../.build/lib/training.js'
 import {base} from '../.build/lib/base.js'
 import learned from '../.build/api/learned.js'
+import shared from '../.build/api/shared.js'
 import {catalog} from '../.build/lib/catalog.js'
 import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -68,8 +69,22 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
       const gone={id:lesson.id,at:lesson.at+1,gone:true}
       assert.deepEqual(await send(user,[gone]),[gone])
       console.log('PASS: learned lessons saved, isolated and withdrawn')
+      const share=async(who,body)=>{
+        const res=await shared.fetch(new Request('https://smoke.example/api/shared',{method:body?'POST':'GET',headers:{authorization:'Bearer '+tokenOf(who)},body:body&&JSON.stringify(body)}))
+        return {status:res.status,data:(await res.json()).data}
+      }
+      const votes={votes:[{words:['error','log'],steps:['it.log'],good:1,bad:0}]}
+      assert.equal((await share(user)).data.on,null)
+      assert.equal((await share(user,votes)).status,403)
+      assert.equal((await share(user,{on:true})).status,200)
+      assert.equal((await share(user,votes)).data.saved,1)
+      assert.equal((await share(user,{votes:[{...votes.votes[0],text:'x'}]})).status,400)
+      assert.equal((await share('other-'+user)).data.on,null)
+      assert.equal((await share(user,{on:false})).status,200)
+      assert.equal((await share(user)).data.on,false)
+      console.log('PASS: shared patterns need the choice, refuse free text and are withdrawn')
     }finally{globalThis.fetch=web;await db.forgetLimits('other-'+user)}
-  }finally{await db.forgetLimits(user);await db.clearAll(user);await db.clearAll('other-'+user)}
+  }finally{await db.forgetLimits(user);await db.clearAll(user);await db.clearAll('other-'+user);await db.forgetChoice(user)}
   assert.equal((await db.sync(user,empty)).trials.length,0)
   assert.equal((await db.learned(user,[])).length,0)
   console.log('PASS: Turso encrypted results, tool stats and project memory, saved tools, tool catalog, consent, request limits, isolated users and cleanup')

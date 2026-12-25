@@ -31,6 +31,12 @@ if (!process.versions.electron) {
   fs.mkdirSync(second,{recursive:true})
   app.setPath('userData',process.env.CIKHARMES_TEST_PHASE==='studio-resume'?path.join(tmp,'activity-profile'):path.join(tmp,['operator','activity'].includes(process.env.CIKHARMES_TEST_PHASE)?process.env.CIKHARMES_TEST_PHASE+'-profile':'profile'))
   Object.defineProperty(app,'isPackaged',{value:true})
+  // Hermes' own settings decide whether it is the same account as Codex. The test brings its own, never this computer's.
+  if(process.env.CIKHARMES_TEST_PHASE==='activity'){
+    process.env.LOCALAPPDATA=path.join(tmp,'activity-local')
+    fs.mkdirSync(path.join(process.env.LOCALAPPDATA,'hermes'),{recursive:true})
+    fs.writeFileSync(path.join(process.env.LOCALAPPDATA,'hermes','config.yaml'),'model:\n  provider: openai-codex\n')
+  }
   app.setAsDefaultProtocolClient = () => true
   app.setLoginItemSettings = () => {}
   // The person keeps using the laptop: test windows sit off screen and never take the focus. CIKHARMES_VISIBLE=1 shows them.
@@ -87,7 +93,10 @@ if (!process.versions.electron) {
       const previous = await js('document.querySelectorAll(".message.assistant").length')
       await submit(prompt)
       if(interact)await interact()
-      await until(() => js('document.querySelectorAll(".message.assistant").length > ' + previous + ' && !document.querySelector("[aria-label=\'Hentikan agent\']")'), 'completed response')
+      await until(() => js('document.querySelectorAll(".message.assistant").length > ' + previous + ' && !document.querySelector("[aria-label=\'Hentikan agent\']")'), 'completed response').catch(async error=>{
+        const card=await js('document.querySelector(".operation")?.innerText||""')
+        throw card?Error(error.message+', a card is still open: '+card.slice(0,200)):error
+      })
       return lastText()
     }
     await ready()

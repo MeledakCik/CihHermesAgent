@@ -101,5 +101,17 @@ module.exports=async({first,js,send,win,until,click,delay,item,turns,newChat,cal
       assert.doesNotMatch(JSON.stringify(last),/ExampleStringABC/)
     }else await click('[aria-label="Lepas lampiran"]')
   }
+  // With an account of its own, Hermes only gets the request after a yes.
+  fs.writeFileSync(path.join(process.env.LOCALAPPDATA,'hermes','config.yaml'),'model:\n  provider: nous\n')
+  await newChat()
+  turns.push({err:'fixture unavailable'})
+  const asked=calls.length
+  assert.match(await send('Tuliskan dua kalimat tentang manfaat kopi untuk brosur',async()=>{
+    await until(()=>js('!!document.querySelector(".accept-operation")'),'card for another account')
+    assert.match(await js('document.querySelector(".operation").innerText'),/Hermes/)
+    await click('.operation footer button')
+  }),/belum mengizinkan pindah ke Hermes/)
+  assert.equal(calls.length,asked+1)
+  console.log('PASS: another account is asked for first, and a no sends nothing')
   console.log('PASS: export and import Office / PDF, drop, model opt-in, raw sample absent from persisted chat')
 }

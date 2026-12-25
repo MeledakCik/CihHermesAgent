@@ -42,7 +42,7 @@ static partial class CikControls {
         }
         return null;
     }
-    static string Short(string s,int max){s=Regex.Replace(s??"",@"\s+"," ").Trim();return s.Length>max?s.Substring(0,max)+"…":s;}
+    static string Short(string s,int max){s=Clean(s);return s.Length>max?s.Substring(0,max)+"…":s;}
     static List<Thing> Things(Scope s,List<string> words){
         // Clearing a sum is not deleting anything.
         bool sums;using(var p=Process.GetProcessById(s.pid))sums=Eq(p.ProcessName,"CalculatorApp");
@@ -107,7 +107,7 @@ static partial class CikControls {
         var labels=new HashSet<string>(things.Select(t=>t.label));
         string text="";
         foreach(var w in words.Where(w=>!labels.Contains(w))){if(text.Length+w.Length>2600)break;text+=(text==""?"":" | ")+w;}
-        return new{surface=s.Stamp,handle=s.handle.ToInt64(),title=Short(TitleOf(s.handle),90),host=s.host,text=text,
+        return new{surface=s.Stamp,handle=s.handle.ToInt64(),title=Short(TitleOf(s.handle),90),host=s.host,url=s.url,text=text,
             items=things.Select(t=>new{key=t.key,kind=t.kind,label=t.label,value=t.value,state=t.state,ask=t.ask,at=Place(s,t.node)}).ToArray()};
     }
     [StructLayout(LayoutKind.Sequential)] struct Spot{public int X,Y;}

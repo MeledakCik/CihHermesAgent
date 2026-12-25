@@ -65,6 +65,7 @@ const fastLane=require('./fast-lane.cjs')
 const toolLane=require('./tool-lane.cjs')
 const computerAgent=require('./computer-agent.cjs')
 const webAgent=require('./web-agent.cjs')
+const siteSurvey=require('./site-survey.cjs')
 const phoneAgent=require('./phone-agent.cjs'),adbTools=require('./adb.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
@@ -1483,11 +1484,13 @@ function startChat(event, request, {internal=false}={}) {
       const connected = adb && (await adb.devices().catch(() => [])).some(d => d.state === 'device')
       if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
     }
+    // “Semua tugas di semua mata kuliah”: every page is opened by its address and read, without a model when the site is Moodle.
+    const surveyTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && siteSurvey.goal(request.prompt,request.conversationHistory)
     // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
     // Reading tasks or a page that a local reader already handles (no model needed) stay with that reader.
-    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && !parseRemote(request.prompt) && !webIntent(request.prompt,request.conversationHistory) && !workIntent(request.prompt,request.conversationHistory) && webAgent.goal(request.prompt,{history:request.conversationHistory})
-    const deckTask=actionable&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
-    const computerTask = actionable && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
+    let webTask = actionable && !surveyTask && !builtin && !publishTask && !googleTask && !phoneTask && !parseRemote(request.prompt) && !webIntent(request.prompt,request.conversationHistory) && !workIntent(request.prompt,request.conversationHistory) && webAgent.goal(request.prompt,{history:request.conversationHistory})
+    const deckTask=actionable&&!surveyTask&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
+    let computerTask = actionable && !surveyTask && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1582,6 +1585,34 @@ function startChat(event, request, {internal=false}={}) {
     }
     if(deckTask?.clarify)return respondLocal('Presentasi','Sebutkan topik dan jumlah slide yang diinginkan, antara 2 dan 12 slide.')
     if(deckTask&&!controls.agent)return respondLocal('Rencana','Saya akan menyusun '+deckTask.count+' slide, memeriksa isinya, lalu menyimpan PPTX baru di folder proyek. Pilih mode Agent atau Akses penuh untuk membuat file.')
+    if(surveyTask){
+      if(!controls.agent)throw Error('Pilih mode Agent supaya Cik Hermes bisa membuka halaman kuliahmu.')
+      const ctx={signal:controller.signal,activity:controls.activity,ask,
+        emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})}}
+      // Browser kerja is used when that site is already open and signed in there. Otherwise it is the person's Chrome.
+      const work=!surveyTask.chrome&&await workBrowser.pageState(workspace,'https://'+surveyTask.host).catch(()=>'closed')==='ready'
+      let release
+      try{
+        if(!work){
+          send('activity','Mencari '+surveyTask.host+' di Chrome','browser','Chrome')
+          release=await desktopTurn(controller.signal,()=>send('activity','Menunggu tugas komputer di chat lain selesai','desktop'))
+        }
+        const {connect}=require('./native-control.cjs'),{openWeb,focusChromeSite}=require('./private-session.cjs')
+        const pages=work?siteSurvey.browserPages({page:()=>workBrowser.current(workspace),signal:controller.signal})
+          :await siteSurvey.findInChrome({host:surveyTask.host,link:connect,signal:controller.signal,select:host=>focusChromeSite(host,controller.signal),openTab:url=>openWeb(shell,url,true)})
+        const result=await siteSurvey.run({pages,ctx})
+        if(result){
+          if(!result.refused)await outcome('site.survey',!result.found.stopped)
+          return respondLocal(work?'Browser kerja':'Chrome',result.text)
+        }
+      }catch(error){
+        if(!controller.signal.aborted)await outcome('site.survey',false)
+        throw error
+      }finally{release?.()}
+      // Not a Moodle site: a model reads the lists itself, with the same tools for many pages.
+      if(work)webTask={task:surveyTask.task,url:workBrowser.current(workspace).getURL(),followUp:true}
+      else computerTask={task:surveyTask.task+(surveyTask.chrome?'':' (di Chrome)')}
+    }
     if(computerTask||phoneTask||webTask||deckTask){
       if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':webTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di browser.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
       if(phoneTask?.battery||phoneTask?.status){

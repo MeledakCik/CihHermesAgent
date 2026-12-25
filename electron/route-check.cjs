@@ -34,6 +34,8 @@ function route(said,{apps=[],now=new Date()}={}){
     if(own&&own.length!==0)return {got:'ingatan'}
   }
   const phoneGoal=!exact&&!publish&&phone.goal(text)
+  const every=!exact&&!publish&&!phoneGoal&&need('site-survey').goal(text)
+  if(every)return {got:every.chrome?'komputer':'browser kerja'}
   const webGoal=!exact&&!publish&&!phoneGoal&&webAgent.goal(text)
   const deck=!exact&&!publish&&!phoneGoal&&!webGoal&&need('presentation-task').match(text)
   const goal=!deck&&!exact&&!publish&&!phoneGoal&&!webGoal&&computer.goal(text,{installed})

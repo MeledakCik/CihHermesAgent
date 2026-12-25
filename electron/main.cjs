@@ -415,7 +415,7 @@ const defaultSettings = () => ({
   maxToolCalls: 40,
   budgetTokens: 60000,
   dailyTokens: 200000,
-  weeklyTokens: 0,
+  weeklyTokens: 1400000,
   budgetVersion: 1,
   budgetMinutes: 90,
 })
@@ -769,7 +769,7 @@ async function loadSettings() {
     // The old default of 120,000 only measured the first prompt. A limit the person picked is kept.
     if (!JSON.parse(decoded).budgetVersion && settingsCache.budgetTokens === 120000) settingsCache.budgetTokens = 60000
     settingsCache.budgetVersion = 1
-    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',0,0,100000000],['budgetMinutes',90,1,1440]]) {
+    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',1400000,0,100000000],['budgetMinutes',90,1,1440]]) {
       const number = Number(settingsCache[key])
       settingsCache[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
     }
@@ -823,7 +823,7 @@ async function saveSettings(next) {
   candidate.smartMode = candidate.smartMode !== false
   candidate.autoFallback = candidate.autoFallback === true
   candidate.localFirst = candidate.localFirst === true
-  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',0,0,100000000],['budgetMinutes',90,1,1440]]) {
+  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',1400000,0,100000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
     candidate[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
   }

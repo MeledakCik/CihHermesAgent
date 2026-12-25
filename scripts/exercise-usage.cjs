@@ -60,7 +60,7 @@ async function run({win,js,until,send,delay,first}){
 
     await menu();await shot('menu')
     const mini=await text('.use-mini')
-    assert.match(mini,/46,8 rb/);assert.match(mini,/Tugas hari ini[\s\S]*%/)
+    assert.match(mini,/Minggu ini[^%]*\b3%/);assert.match(mini,/Tugas hari ini[\s\S]*%/)
     assert.equal(await js('(()=>{const s=document.querySelector(".sb-menu");return s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().top>=0})()'),true,'the menu fits')
     await js('document.querySelector(".use-mini button").click()')
     await until(()=>js('document.querySelectorAll(".use-rows").length===3'),'usage page')

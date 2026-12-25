@@ -77,6 +77,7 @@ static class CikQuick {
                 case "screenshot": return Screenshot(args);
                 case "quiet": return Quiet(args);
                 case "editors": return Editors();
+                case "occupied": return Occupied();
             }
             return Fail("unknown");
         } catch (Exception error) {
@@ -148,6 +149,14 @@ static class CikQuick {
         if (mode == "on" || mode == "off") Marshal.ThrowExceptionForHR(settings.SetProfile("Microsoft.QuietHoursProfile." + (mode == "on" ? "PriorityOnly" : "Unrestricted")));
         Marshal.ThrowExceptionForHR(settings.GetProfile(out profile));
         return Reply("{\"ok\":true,\"on\":" + (profile != null && !profile.EndsWith("Unrestricted") ? "true" : "false") + "}");
+    }
+
+    // Is a full screen game, film or presentation in front? Windows tells this itself. No window is read.
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    static int Occupied() {
+        int state;
+        Marshal.ThrowExceptionForHR(SHQueryUserNotificationState(out state));
+        return Reply("{\"ok\":true,\"busy\":" + (state == 2 || state == 3 || state == 4 ? "true" : "false") + "}");
     }
 
     // Window titles of code editors only. Other programs are never read.

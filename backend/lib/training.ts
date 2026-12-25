@@ -5,7 +5,10 @@ import type { Lesson } from './overflow.js'
 import { catalog } from './catalog.js'
 import { base } from './base.js'
 import type { SavedTool, ToolSet } from './tools.js'
+import type { Learned } from './learned.js'
+import { agree, patternOf, routeOf, validVote, type Route, type Vote } from './shared.js'
 import { validReport, type Report } from './reports.js'
+import { signalDays, signalKinds, type Signal } from './guard.js'
 
 const tables=['training_results','tool_stats','codebase_memory'] as const
 type Table=typeof tables[number]
@@ -18,7 +21,7 @@ const toolTables=['saved_tools','tool_results','training_runs'] as const
 const scoped=['project_knowledge','training_lessons',...toolTables] as const
 export const consentVersion='2026-12-14'
 // Far above normal use. Keeps one account from filling the shared database.
-export const quota={projects:200,lessons:5000,reports:5000,tools:5000}
+export const quota={projects:200,lessons:5000,reports:5000,tools:5000,learned:600,signals:20_000,votes:300}
 const traits=new Set(['Node.js','Python','Go','Rust','TypeScript','Java','PHP','src','tests','docs','Electron','pnpm','npm','Yarn'])
 const validNumber=(n:number,max=1000000000)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const time=(n:number)=>validNumber(n,Date.now()+300000)&&n>0
@@ -64,7 +67,15 @@ export function createArchive(db:Client,key:Buffer){
     'CREATE TABLE IF NOT EXISTS training_runs (owner TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, passed INTEGER NOT NULL, total INTEGER NOT NULL, finished_at TEXT NOT NULL, PRIMARY KEY(owner,project,kind,at))',
     'CREATE TABLE IF NOT EXISTS base_knowledge (id TEXT PRIMARY KEY, title TEXT NOT NULL, keys TEXT NOT NULL, answer TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS tool_catalog (id TEXT PRIMARY KEY, title TEXT NOT NULL, risk TEXT NOT NULL, description TEXT NOT NULL, example TEXT NOT NULL, input_schema TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS learned_lessons (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY(owner,id))',
+    // Votes hold only fixed words and tool names, a hashed account and a day. shared_blocked is filled by hand.
+    'CREATE TABLE IF NOT EXISTS shared_votes (owner TEXT NOT NULL, pattern TEXT NOT NULL, good INTEGER NOT NULL, bad INTEGER NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(owner,pattern))',
+    // The switch “Belajar bersama”. No row: this account has not been told yet, and nothing is accepted from it.
+    'CREATE TABLE IF NOT EXISTS shared_choice (owner TEXT PRIMARY KEY, sharing INTEGER NOT NULL, changed INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS shared_votes_pattern ON shared_votes(pattern)',
+    'CREATE TABLE IF NOT EXISTS shared_blocked (pattern TEXT PRIMARY KEY)',
     'CREATE TABLE IF NOT EXISTS request_limits (owner TEXT NOT NULL, bucket TEXT NOT NULL, started INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(owner,bucket))',
+    'CREATE TABLE IF NOT EXISTS attack_signals (day TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, hits INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY(day,kind,source))',
     'CREATE TABLE IF NOT EXISTS error_reports (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL)'
   ],'write').catch(err=>{migration=undefined;throw err})
   const scope=(user:string,project:string)=>[id('user',user),id('project',user,project)]
@@ -129,7 +140,9 @@ export function createArchive(db:Client,key:Buffer){
     async clearAll(user:string){
       if(!user)throw Error('Invalid user')
       await ready()
-      await db.batch([...tables,...scoped,'training_examples','training_consent'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),'write')
+      // An account that already chose stays off afterwards, so another laptop does not start sending again.
+      await db.batch([...[...tables,...scoped,'training_examples','training_consent','learned_lessons','shared_votes'].map(t=>({sql:'DELETE FROM '+t+' WHERE owner=?',args:[id('user',user)]})),
+        {sql:'UPDATE shared_choice SET sharing=0,changed=? WHERE owner=?',args:[Date.now(),id('user',user)]}],'write')
     },
     async saveTools(user:string,set:ToolSet){
       await ready()
@@ -206,6 +219,59 @@ export function createArchive(db:Client,key:Buffer){
       const [owner,project,key]=lessonKeys(user,workspace,pattern||'')
       await db.execute({sql:'DELETE FROM training_lessons WHERE owner=? AND project=?'+(pattern===null?'':' AND pattern=?'),args:pattern===null?[owner,project]:[owner,project,key]})
     },
+    // The newest change per lesson wins. A cancelled lesson overwrites its wording with only an id and a time.
+    async learned(user:string,rows:Learned[]){
+      if(!user)throw Error('Invalid user')
+      await ready()
+      const owner=id('user',user),now=Date.now()
+      const statements:InStatement[]=rows.map(({at,...row})=>{
+        const key=id('learned',user,row.id)
+        // A device clock that runs ahead must not win from every later change.
+        return {sql:'INSERT INTO learned_lessons(owner,id,payload,changed) VALUES(?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET payload=excluded.payload,changed=excluded.changed WHERE excluded.changed>learned_lessons.changed',
+          args:[owner,key,seal(['learned_lessons',owner,key].join('/'),row),Math.min(at,now)]}
+      })
+      if(rows.length)statements.push({sql:'DELETE FROM learned_lessons WHERE owner=? AND id NOT IN (SELECT id FROM learned_lessons WHERE owner=? ORDER BY changed DESC LIMIT '+quota.learned+')',args:[owner,owner]})
+      statements.push({sql:'SELECT id,payload,changed FROM learned_lessons WHERE owner=? ORDER BY changed DESC',args:[owner]})
+      const results=await db.batch(statements,rows.length?'write':'read')
+      return results[results.length-1].rows.map(r=>({...open(['learned_lessons',owner,r.id].join('/'),String(r.payload)),at:Number(r.changed)}) as Learned)
+    },
+    // null until this account has been told about it.
+    async sharing(user:string):Promise<boolean|null>{
+      await ready()
+      const row=(await db.execute({sql:'SELECT sharing FROM shared_choice WHERE owner=?',args:[id('user',user)]})).rows[0]
+      return row?Number(row.sharing)===1:null
+    },
+    async setSharing(user:string,on:boolean){
+      if(!user||typeof on!=='boolean')throw Error('Invalid choice')
+      await ready()
+      const owner=id('user',user)
+      await db.batch([{sql:'INSERT INTO shared_choice(owner,sharing,changed) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET sharing=excluded.sharing,changed=excluded.changed',args:[owner,on?1:0,Date.now()]},
+        ...(on?[]:[{sql:'DELETE FROM shared_votes WHERE owner=?',args:[owner]}])],'write')
+    },
+    async saveVotes(user:string,votes:Vote[],now=Date.now()){
+      if(!user||!votes.every(validVote))throw Error('Invalid votes')
+      await ready()
+      const owner=id('user',user),day=Math.floor(now/86400000)
+      if(!votes.length)return 0
+      // The choice is part of each write, so a switch turned off on another laptop holds. The first day of a vote is kept.
+      const results=await db.batch([...votes.map(v=>({
+        sql:'INSERT INTO shared_votes(owner,pattern,good,bad,day) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM shared_choice WHERE owner=? AND sharing=1) ON CONFLICT(owner,pattern) DO UPDATE SET good=excluded.good,bad=excluded.bad',
+        args:[owner,patternOf(v),v.good,v.bad,day,owner]
+      })),{sql:'DELETE FROM shared_votes WHERE owner=? AND pattern NOT IN (SELECT pattern FROM shared_votes WHERE owner=? ORDER BY day DESC,pattern LIMIT '+quota.votes+')',args:[owner,owner]}],'write')
+      return results.slice(0,-1).reduce((n,r)=>n+r.rowsAffected,0)
+    },
+    // Counted again on every read, so a withdrawn vote also withdraws a pattern that no longer has enough accounts.
+    async sharedRoutes(now=Date.now()){
+      await ready()
+      const rows=(await db.execute({sql:'SELECT pattern,sum(good>bad) AS up,count(*) AS n FROM shared_votes WHERE day<=? AND pattern NOT IN (SELECT pattern FROM shared_blocked) GROUP BY pattern HAVING up>=? AND up>=n*? ORDER BY up DESC,pattern LIMIT 1000',
+        args:[Math.floor(now/86400000)-agree.days,agree.accounts,agree.share]})).rows
+      const best=new Map<string,Route>()
+      for(const row of rows){
+        const route=routeOf(String(row.pattern))
+        if(route&&!best.has(route.words.join()))best.set(route.words.join(),route)
+      }
+      return [...best.values()].slice(0,300)
+    },
     async consent(user:string){
       await ready()
       const row=(await db.execute({sql:'SELECT version,granted,changed FROM training_consent WHERE owner=?',args:[id('user',user)]})).rows[0]
@@ -239,9 +305,30 @@ export function createArchive(db:Client,key:Buffer){
         args:[id('user',user),bucket,now,now-window,now-window]})).rows[0]
       return Number(row.hits)>max?Math.max(1,Math.ceil((Number(row.started)+window-now)/1000)):0
     },
+    // Only for the throwaway account of the deploy check.
+    async forgetChoice(user:string){
+      await ready()
+      await db.execute({sql:'DELETE FROM shared_choice WHERE owner=?',args:[id('user',user)]})
+    },
     async forgetLimits(user:string){
       await ready()
       await db.execute({sql:'DELETE FROM request_limits WHERE owner=?',args:[id('user',user)]})
+    },
+    // The day is part of the code, so the same source cannot be followed from one day to the next.
+    async saveSignal(kind:Signal,source:string,now=Date.now()){
+      if(!signalKinds.includes(kind))throw Error('Invalid signal')
+      await ready()
+      const day=new Date(now).toISOString().slice(0,10),code=id('signal',day,source).slice(0,32)
+      await db.batch([
+        {sql:'DELETE FROM attack_signals WHERE day<?',args:[new Date(now-signalDays*86_400_000).toISOString().slice(0,10)]},
+        {sql:'INSERT INTO attack_signals(day,kind,source,hits,last) SELECT ?,?,?,1,? WHERE (SELECT count(*) FROM attack_signals)<? OR EXISTS(SELECT 1 FROM attack_signals WHERE day=? AND kind=? AND source=?) ON CONFLICT(day,kind,source) DO UPDATE SET hits=hits+1,last=excluded.last',
+          args:[day,kind,code,now,quota.signals,day,kind,code]}
+      ],'write')
+    },
+    async listSignals(){
+      await ready()
+      return (await db.execute('SELECT day,kind,count(*) AS sources,sum(hits) AS hits FROM attack_signals GROUP BY day,kind ORDER BY day DESC,kind')).rows
+        .map(r=>({day:String(r.day),kind:String(r.kind),sources:Number(r.sources),hits:Number(r.hits)}))
     },
     // Equal crashes are counted together. Nothing here points to an account.
     async saveReports(reports:Report[],now=Date.now()){

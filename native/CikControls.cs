@@ -184,6 +184,8 @@ static partial class CikControls {
                 reason="page";
                 fixtureState="query";
                 var docs=s.root.FindAll(TreeScope.Descendants,TypeOf(ControlType.Document)).Cast<AutomationElement>().Where(Visible).ToArray();
+                // A page can hold small pages of its own (a video, a form). For reading a site the outer one counts.
+                if(docs.Length>1&&(q.action=="site"||q.action=="goto"))docs=docs.Where(d=>!Inner(d,s.root)).ToArray();
                 fixtureState="documents-"+docs.Length;
                 if(docs.Length!=1){reason=docs.Length==0?"page":"frames";return null;}
                 var doc=docs[0];
@@ -404,6 +406,8 @@ static partial class CikControls {
             if(q.action=="look")Look();else if(q.action=="step")Step();else if(q.action=="keys")Keys();else Manage();
             return;
         }
+        if(q!=null&&q.app=="chrome"&&q.action=="site"){SiteRead();return;}
+        if(q!=null&&q.app=="chrome"&&q.action=="goto"){SiteGo();return;}
         if(q==null||!Regex.IsMatch(q.app,@"^[\p{L}0-9 ._-]{1,64}$")||!new[]{"list","type","click","scroll","tab"}.Contains(q.action))throw new ArgumentException();
         if(blocked.IsMatch(q.app)){Reply(new{error="blocked"});return;}
         var windows=Windows();

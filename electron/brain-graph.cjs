@@ -20,8 +20,8 @@ const groups=[
 // The order in main.cjs. A stage that has the answer stops there, so later stages cost nothing.
 // [id, name, what happens, modules, what is decided there]
 const flow=[
-  ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, terminal, atau tugas terjadwal. Pesan baru saat tugas berjalan masuk antrean.',['main','mini-bar','voice','tui-bridge'],['Dari mana pesan datang','Ada lampiran atau tidak','Langsung jalan atau antre']],
-  ['bahasa','Pahami bahasa sehari-hari','Singkatan dan basa-basi dirapikan, lalu kata “itu” atau “di sana” dihubungkan ke obrolan sebelumnya.',['casual','device-context','phrasing','spoken-intent'],['Singkatan jadi kata biasa','Bertanya cara atau minta dikerjakan','HP atau laptop yang dimaksud']],
+  ['masuk','Pesan masuk','Pesan dari chat, bilah cepat, suara, terminal, Telegram, Discord, atau tugas terjadwal. Pesan baru saat tugas berjalan masuk antrean.',['main','mini-bar','voice','tui-bridge','connections','connect-telegram','connect-discord','customer-service'],['Dari mana pesan datang','Ada lampiran atau tidak','Langsung jalan atau antre']],
+  ['bahasa','Pahami bahasa sehari-hari','Singkatan dan basa-basi dirapikan, lalu kata “itu” atau “di sana” dihubungkan ke obrolan sebelumnya.',['casual','device-context','phrasing','spoken-intent','self-learning','lesson-sync'],['Singkatan jadi kata biasa','Kalimat yang sudah dipelajari','Bertanya cara atau minta dikerjakan','HP atau laptop yang dimaksud']],
   ['aman','Cek keamanan','Menyamarkan kunci, mengenali perintah titipan, dan menahan aksi berisiko sampai kamu setuju.',['security','redact','operator','tool-consent','session-intent'],['Login diarahkan ke Sesi privat','Perintah berbahaya ditolak','Hapus, kirim, dan bayar menunggu izin']],
   ['balasan','Tentukan bentuk balasan','Draf cukup ditulis di chat. Permintaan yang belum jelas ditanya dulu.',['reply-mode','conversation'],['Hanya menulis draf','Hanya menjelaskan','Tanya satu hal yang kurang']],
   ['tool','Tool yang disebut','Kalau pesanmu cocok dengan contoh tool bawaan, tool itu langsung jalan.',['toolkit','craft-tools','work-tools','dev-tools','hermes-tools'],['Nama dan isinya lengkap','Hanya membaca atau perlu izin']],
@@ -50,6 +50,8 @@ const stores=[
   ['settings.secure','Pengaturan dan API key','Pilihan aplikasi dan kunci model, terenkripsi.',['main']],
   ['auth-session.secure','Sesi akun','Tanda masuk akun, terenkripsi.',['main']],
   ['personal-memory.secure','Ingatan tentang kamu','Hal yang kamu minta diingat. Lihat di Pengaturan → Ingatan.',['personal-memory']],
+  ['shared-patterns.secure','Pola bersama','Tool baca mana yang cocok untuk jenis permintaan apa, dari pengguna yang mengizinkan. Isinya hanya kata umum dan nama tool.',['shared-learning']],
+  ['self-lessons.secure','Pelajaran sendiri','Arti kalimat dan cara menjawab yang dipelajari Cik Hermes dari chat kalian. Salinannya ikut ke akunmu, chatnya tidak.',['self-learning']],
   ['reminders.secure','Pengingat','Alarm, timer, dan pengingat.',['reminders']],
   ['routines.secure','Rutinitas','Mode kerja dan ringkasan pagi.',['routines']],
   ['scheduled-jobs.secure','Tugas terjadwal','Tugas yang jalan sendiri dan riwayatnya.',['scheduled-jobs']],
@@ -61,10 +63,11 @@ const stores=[
   ['job-checkpoints.jsonl','Titik lanjut tugas','Status tugas supaya bisa diteruskan.',['checkpoint']],
   ['security-audit.jsonl','Catatan keamanan','Aksi yang ditahan atau disetujui.',['security']],
   ['problems.secure','Laporan masalah','Error aplikasi yang belum terkirim.',['error-reports']],
-  ['usage.secure','Pemakaian token','Jumlah token per hari.',['token-meter']],
+  ['usage.secure','Pemakaian token','Jumlah token per hari, obrolan, dan alat.',['token-meter']],
   ['editor-drafts.secure','Draf editor','Teks di editor kode yang belum disimpan, terenkripsi.',['main','editor']],
   ['quota.json','Kuota model','Penyedia yang sedang habis jatahnya.',['quota']],
   ['google.secure','Akun Google','Izin Calendar dan Gmail, terenkripsi.',['google-account']],
+  ['connections.secure','Sambungan','Token bot Telegram dan Discord, HP yang dipasangkan, dan percakapan pelanggan, terenkripsi.',['connections']],
   ['depup.secure','Akun Depup','Izin menerbitkan website, terenkripsi.',['depup-account']],
   ['published-sites.secure','Website terbit','Link yang pernah kamu terbitkan.',['site-publish']],
 ]
@@ -153,7 +156,7 @@ async function skillParts(row){
   return {parts,text:await fs.readFile(row.path,'utf8').catch(()=>'')+texts.join('\n')}
 }
 // Counts tell how much is in a store. The rows themselves never enter the graph.
-async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],knowledge=[],lessons=[],notes=[],programs=[],off=[],counts={},extra={},folder=__dirname,exists=async()=>true}){
+async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],knowledge=[],learned=[],lessons=[],notes=[],programs=[],off=[],counts={},extra={},folder=__dirname,exists=async()=>true}){
   const names=(await fs.readdir(folder)).filter(name=>/\.cjs$/.test(name)).sort()
   const {files}=await readCode(names,name=>fs.readFile(path.join(folder,name),'utf8'))
   const g=builder(),file=name=>'kode:'+name+'.cjs'
@@ -189,6 +192,11 @@ async function brainGraph({catalog,skills=[],agents=[],models=[],connected=[],kn
   }
   for(const row of models){put('model:'+row.id,'model',row.name,{sub:connected.includes(row.id)?'Tersambung':'Belum tersambung'});g.link('alur:model','model:'+row.id,'pakai')}
   for(const row of knowledge){put('tahu:'+row.id,'tahu',row.title,{sub:'Jawaban bawaan',text:row.answer.replace(/\*\*/g,'')});g.link('tahu:'+row.id,file('base-brain'),'pakai')}
+  for(const row of learned.slice(0,200)){
+    const when=new Date(row.at).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})
+    put('belajar:'+row.id,'tahu',row.kind==='gaya'?row.said:'“'+row.said+'”',{sub:'Dipelajari sendiri · '+when+(row.uses?' · dipakai '+row.uses+' kali':''),text:(row.means?'Artinya “'+row.means+'”. ':'')+row.why,learned:row.id})
+    g.link('belajar:'+row.id,file('self-learning'),'pakai')
+  }
   lessons.slice(0,40).forEach((row,i)=>{put('ajar:'+i,'tahu',row.example,{sub:'Latihan proyek ini',text:row.instruction});g.link('ajar:'+i,file('project-lessons'),'pakai')})
   notes.slice(0,60).forEach((row,i)=>{put('catat:'+i,'tahu',String(row.text).slice(0,60),{sub:'Catatan proyek ini',text:row.text});g.link('catat:'+i,file('recall'),'pakai')})
   for(const [name,title,text,uses] of stores){

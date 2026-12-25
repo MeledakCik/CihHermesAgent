@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { betaUser, json, safeText } from '../lib/cloud.js'
+import { betaUser, json, overLimit, readJson, safeText, serve } from '../lib/cloud.js'
 
 // The devices signed in to one Google account, so the owner can check their sessions.
 // A device sends a random install id (stored hashed), its name, app version and the names of the
@@ -9,7 +9,6 @@ const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 const hashed = (id: string) => createHash('sha256').update('cikharmes-device:' + id.toLowerCase()).digest('hex')
 
 async function handler(request: Request) {
-  if (request.method === 'OPTIONS') return json({}, 204)
   try {
     const auth = await betaUser(request)
     if (auth instanceof Response) return auth
@@ -20,7 +19,7 @@ async function handler(request: Request) {
       const { data, error } = await table()
         .select('id, hwid_hash, name, app_version, platform, providers, last_seen_at, created_at')
         .eq('user_id', auth.user.id).order('last_seen_at', { ascending: false }).limit(50)
-      if (error) return json({ error: 'devices_read_failed', code: error.code }, 500)
+      if (error) return json({ error: 'devices_read_failed' }, 500)
       const mine = uuid.test(current) ? hashed(current) : ''
       return json({ data: (data || []).map(row => ({
         id: row.id, name: row.name || 'Perangkat tanpa nama', appVersion: row.app_version || '', platform: row.platform || '',
@@ -30,10 +29,9 @@ async function handler(request: Request) {
     }
 
     if (request.method === 'POST') {
-      const raw = await request.text()
-      if (raw.length > 4000) return json({ error: 'too_large' }, 413)
-      let body: Record<string, unknown> | null = null
-      try { body = JSON.parse(raw) } catch { /* answered below */ }
+      const sent=await readJson(request,4000)
+      if(sent instanceof Response)return sent
+      const body=sent.value as Record<string, unknown> | null
       if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'invalid_json' }, 400)
       if (typeof body.deviceId !== 'string' || !uuid.test(body.deviceId)) return json({ error: 'invalid_device_id' }, 400)
       const providers = Array.isArray(body.providers) ? [...new Set(body.providers.filter((p): p is string => typeof p === 'string' && providerNames.has(p)))] : []
@@ -46,7 +44,8 @@ async function handler(request: Request) {
         providers,
         last_seen_at: new Date().toISOString(),
       }, { onConflict: 'user_id,hwid_hash' })
-      if (error) return json({ error: 'device_write_failed', code: error.code }, 500)
+      if (overLimit(error)) return json({ error: 'quota_exceeded' }, 409)
+      if (error) return json({ error: 'device_write_failed' }, 500)
       return json({ data: { saved: true } })
     }
 
@@ -54,7 +53,7 @@ async function handler(request: Request) {
       const id = new URL(request.url).searchParams.get('id') || ''
       if (!uuid.test(id)) return json({ error: 'invalid_id' }, 400)
       const { error } = await table().delete().eq('user_id', auth.user.id).eq('id', id)
-      if (error) return json({ error: 'device_delete_failed', code: error.code }, 500)
+      if (error) return json({ error: 'device_delete_failed' }, 500)
       return json({ data: { removed: true } })
     }
     return json({ error: 'method_not_allowed' }, 405)
@@ -62,4 +61,4 @@ async function handler(request: Request) {
     return json({ error: 'cloud_unavailable' }, 503)
   }
 }
-export default { fetch: handler }
+export default {fetch:serve(handler)}

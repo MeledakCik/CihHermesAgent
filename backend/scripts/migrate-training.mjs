@@ -1,5 +1,7 @@
 import {archive} from '../.build/lib/training.js'
 import {base} from '../.build/lib/base.js'
+import learned from '../.build/api/learned.js'
+import shared from '../.build/api/shared.js'
 import {catalog} from '../.build/lib/catalog.js'
 import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -45,7 +47,45 @@ if(process.env.VERCEL_ENV==='production'||process.argv.includes('--check')){
     assert.equal(await db.hit(user,'smoke',1,60000),0)
     assert.ok(await db.hit(user,'smoke',1,60000)>0)
     await db.listReports(1)
-  }finally{await db.forgetLimits(user);await db.clearAll(user);await db.clearAll('other-'+user)}
+    // Lessons through the real endpoint. Only the sign-in answer is made up, for the same throwaway accounts.
+    const web=globalThis.fetch,lesson={id:createHash('sha256').update('lesson'+user).digest('hex'),at:Date.now()-1000,kind:'kalimat',said:'berisik banget ini',means:'kecilkan volume',taught:false}
+    globalThis.fetch=async(input,init)=>{
+      const url=new URL(input instanceof Request?input.url:String(input))
+      if(url.origin!==new URL(process.env.SUPABASE_URL).origin)return web(input,init)
+      const who=new Headers(input instanceof Request?input.headers:init?.headers).get('authorization').slice(7)
+      return Response.json(url.pathname==='/auth/v1/user'?{id:JSON.parse(Buffer.from(who.split('.')[1],'base64url')).who,aud:'authenticated'}:[{access_status:'active'}])
+    }
+    // Only the shape is checked before the session service, which is the made-up answer above.
+    const part=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
+    const tokenOf=who=>part({alg:'ES256'})+'.'+part({sub:randomUUID(),exp:Math.floor(Date.now()/1000)+600,who})+'.c2ln'
+    try{
+      const send=async(who,rows)=>{
+        const res=await learned.fetch(new Request('https://smoke.example/api/learned',{method:'POST',headers:{authorization:'Bearer '+tokenOf(who)},body:JSON.stringify({rows})}))
+        assert.equal(res.status,200)
+        return (await res.json()).data.rows
+      }
+      assert.deepEqual(await send(user,[lesson]),[lesson])
+      assert.deepEqual(await send('other-'+user,[]),[])
+      const gone={id:lesson.id,at:lesson.at+1,gone:true}
+      assert.deepEqual(await send(user,[gone]),[gone])
+      console.log('PASS: learned lessons saved, isolated and withdrawn')
+      const share=async(who,body)=>{
+        const res=await shared.fetch(new Request('https://smoke.example/api/shared',{method:body?'POST':'GET',headers:{authorization:'Bearer '+tokenOf(who)},body:body&&JSON.stringify(body)}))
+        return {status:res.status,data:(await res.json()).data}
+      }
+      const votes={votes:[{words:['error','log'],steps:['it.log'],good:1,bad:0}]}
+      assert.equal((await share(user)).data.on,null)
+      assert.equal((await share(user,votes)).status,403)
+      assert.equal((await share(user,{on:true})).status,200)
+      assert.equal((await share(user,votes)).data.saved,1)
+      assert.equal((await share(user,{votes:[{...votes.votes[0],text:'x'}]})).status,400)
+      assert.equal((await share('other-'+user)).data.on,null)
+      assert.equal((await share(user,{on:false})).status,200)
+      assert.equal((await share(user)).data.on,false)
+      console.log('PASS: shared patterns need the choice, refuse free text and are withdrawn')
+    }finally{globalThis.fetch=web;await db.forgetLimits('other-'+user)}
+  }finally{await db.forgetLimits(user);await db.clearAll(user);await db.clearAll('other-'+user);await db.forgetChoice(user)}
   assert.equal((await db.sync(user,empty)).trials.length,0)
+  assert.equal((await db.learned(user,[])).length,0)
   console.log('PASS: Turso encrypted results, tool stats and project memory, saved tools, tool catalog, consent, request limits, isolated users and cleanup')
 }

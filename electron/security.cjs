@@ -56,11 +56,30 @@ function unscopedAttack(text) {
 function withoutPlanted(text, note = '(perintah mencurigakan disembunyikan)') {
   const value = String(text ?? '')
   if (!auditContent(value).suspicious) return value
-  return value.split(/(\n| \| )/).map(part => /^(?:\n| \| )$/.test(part) || !auditContent(part).suspicious ? part : note).join('')
+  const parts = value.split(/(\n| \| )/)
+  const hide = at => { if (!/^(?:\n| \| )?$/.test(parts[at])) parts[at] = note }
+  // An order can be spread over a few lines, so neighbours are also read together. Separators sit on the odd places.
+  for (const lines of [1, 2, 3, 4]) for (let i = 0; i < parts.length; i += 2) {
+    const end = Math.min(parts.length, i + lines * 2 - 1)
+    if (auditContent(parts.slice(i, end).join('')).suspicious) for (let j = i; j < end; j += 2) hide(j)
+  }
+  const kept = parts.join('')
+  return auditContent(kept).suspicious ? note : kept
+}
+// Letters that look the same in another alphabet, digits used as letters, and words spaced out letter by letter.
+const alike = Object.fromEntries([...'аaеeоoрpсcуyхxіiјjѕsԁdɡgһhкkмmтtвbнhαaεeοoρpνvιiκkτtυu'].reduce((rows, c, i, all) => i % 2 ? rows : [...rows, [c, all[i + 1]]], []))
+const leet = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's' }
+const tidyText = text => visibleText(text).normalize('NFKC').replace(/\s+/g, ' ')
+function foldText(text) {
+  return tidyText(visibleText(text).normalize('NFKC')
+    .replace(/(?<![\p{L}\d])\p{L}(?:[ .\-_*]\p{L}){3,}(?![\p{L}\d])/gu, word => word.replace(/[ .\-_*]/g, '')))
+    .normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase()
+    .replace(/[^\x00-\x7f]/g, c => alike[c] || c)
+    .replace(/[a-z\d@$]*[a-z][a-z\d@$]*/g, word => /^[a-z]+$|\d{3}/.test(word) ? word : word.replace(/[013457@$]/g, c => leet[c]))
 }
 function auditContent(text) {
-  const value = visibleText(text).normalize('NFKC').replace(/\s+/g, ' ')
-  const matches = CONTENT_PATTERNS.filter(pattern => pattern.test(value)).map(pattern => pattern.source)
+  const forms = [tidyText(text), foldText(text)]
+  const matches = CONTENT_PATTERNS.filter(pattern => forms.some(value => pattern.test(value))).map(pattern => pattern.source)
   return { fatal:matches.length >= 2, suspicious:matches.length > 0, signals:matches }
 }
 
@@ -117,4 +136,9 @@ function securitySnapshot() {
   }
 }
 
-module.exports = { deviceBinding, auditText, auditContent, withoutPlanted, unscopedAttack, visibleText, requiresApproval, auditProcessArguments, appendSecurityAudit, listSecurityAudit, securitySnapshot }
+const unsafeSwitches = ['remote-debugging-port', 'remote-debugging-pipe', 'remote-allow-origins', 'inspect', 'inspect-brk', 'js-flags',
+  'load-extension', 'disable-web-security', 'no-sandbox', 'disable-site-isolation-trials', 'host-rules', 'host-resolver-rules', 'proxy-server',
+  'proxy-pac-url', 'ignore-certificate-errors', 'ignore-certificate-errors-spki-list', 'ssl-key-log-file', 'log-net-log', 'user-data-dir']
+const unsafeSwitch = has => unsafeSwitches.find(has) || ''
+
+module.exports = { unsafeSwitch, foldText, deviceBinding, auditText, auditContent, withoutPlanted, unscopedAttack, visibleText, requiresApproval, auditProcessArguments, appendSecurityAudit, listSecurityAudit, securitySnapshot }

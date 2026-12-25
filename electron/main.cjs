@@ -34,6 +34,8 @@ const {promptNeedsLocalInteraction}=require('./local-interaction.cjs')
 const {quickIntent,runQuick,installed:installedApps,installedNames}=require('./quick-actions.cjs')
 const deviceContext=require('./device-context.cjs')
 const {createReminders,tools:reminderTools}=require('./reminders.cjs')
+const {createSelfLearning,lessonsIntent}=require('./self-learning.cjs')
+const {createSharedLearning}=require('./shared-learning.cjs')
 const {createPersonalMemory}=require('./personal-memory.cjs')
 const conversation=require('./conversation.cjs')
 const pictures=require('./generated-images.cjs')
@@ -43,9 +45,11 @@ const {baseIntent,answerBase,still,mergeKnowledge,knowledgeFor,relatedFacts}=req
 const {createGoogle}=require('./google-account.cjs')
 const {googleIntent,createGoogleWork}=require('./google-work.cjs')
 const {routineIntent,createRoutines}=require('./routines.cjs')
+const {createConnections}=require('./connections.cjs')
 const {createScheduledJobs,tools:scheduledTools,templates:scheduledTemplates}=require('./scheduled-jobs.cjs')
 const {createBackups,note:undoText}=require('./file-undo.cjs')
 const {modelConsent,runtimeConsent}=require('./tool-consent.cjs')
+const guard=require('./guard.cjs')
 const {createDepup}=require('./depup-account.cjs')
 const {createPublisher,publishIntent,splitPublish,tools:publishTools}=require('./site-publish.cjs')
 const {mcpIntent}=require('./phrasing.cjs')
@@ -64,6 +68,7 @@ const fastLane=require('./fast-lane.cjs')
 const toolLane=require('./tool-lane.cjs')
 const computerAgent=require('./computer-agent.cjs')
 const webAgent=require('./web-agent.cjs')
+const siteSurvey=require('./site-survey.cjs')
 const phoneAgent=require('./phone-agent.cjs'),adbTools=require('./adb.cjs')
 const fresh=require('./fresh.cjs')
 const {createDraft,unfinished}=require('./draft.cjs')
@@ -86,7 +91,7 @@ const { ensureDefaultSkills } = require('./skills-init.cjs')
 const modelSources=require('./model-sources.cjs')
 const { loadAgentMemory } = require('./agent-memory.cjs')
 const { extractCredentialValues, redactCredentialText } = require('./redact.cjs')
-const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack } = require('./security.cjs')
+const { auditText, requiresApproval, appendSecurityAudit, listSecurityAudit, securitySnapshot, unscopedAttack, unsafeSwitch } = require('./security.cjs')
 const { checkpointFile, appendCheckpoint, latestCheckpoint, listCheckpoints } = require('./checkpoint.cjs')
 
 let checkpointStoreFile
@@ -210,12 +215,28 @@ let toasts
 const reminders=createReminders({
   read:()=>readLocalJson(localFile('reminders.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('reminders.secure'),value)),
-  notify:(row,{late})=>toasts?.show({id:row.id,kind:row.kind,title:reminders.title(row),late,at:row.at}),
+  notify:(row,{late})=>{toasts?.show({id:row.id,kind:row.kind,title:reminders.title(row),late,at:row.at});connections.notify('reminders','Pengingat: '+reminders.title(row))},
   startsWithWindows:()=>!app.isPackaged||settingsCache?.startAtLogin===true,
   report:error=>recordProblem('main',error)})
 const personal=createPersonalMemory({
   read:()=>readLocalJson(localFile('personal-memory.secure'),{rows:[]}),
   write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('personal-memory.secure'),value))})
+// What Cik Hermes learns by itself from the chats on this laptop, while the laptop is idle. Chats never leave the
+// laptop for this. The lessons themselves are also saved in the person's own account, see syncLessons.
+const selfLearning=createSelfLearning({
+  read:()=>readLocalJson(localFile('self-lessons.secure'),{rows:[]}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('self-lessons.secure'),value)),
+  chats:async()=>sanitizeConversationStore(await readLocalJson(conversationsFile(),{conversations:[]})).value.conversations,
+  apps:async()=>(await installedNames()).map(Name=>({Name,AppID:Name})),
+  changed:fromAccount=>{
+    const contents=mainWindow?.webContents
+    if(contents&&!contents.isDestroyed())contents.send('learn:changed')
+    if(!fromAccount){clearTimeout(lessonTimer);lessonTimer=setTimeout(()=>void syncLessons(true),2000);lessonTimer.unref?.()}
+  }})
+// Which look-up tools fit which kind of request, learned from everyone who allows it. See shared-learning.cjs.
+const sharedLearning=createSharedLearning({
+  read:()=>readLocalJson(localFile('shared-patterns.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('shared-patterns.secure'),value))})
 // “Buka aplikasi musik” becomes the app the person uses for music.
 // Calendar and mail go from this laptop straight to Google. Routines run here too.
 const google=createGoogle({
@@ -247,6 +268,7 @@ const routines=createRoutines({
   mail:ifGoogle('mail',signal=>googleWork.run({op:'mail'},{signal})),
   reminders:()=>reminders.view(),name:()=>personal.name(),
   notify:({text})=>{
+    connections.notify('reminders','Ringkasan pagi\n\n'+text)
     const {Notification}=require('electron')
     if(!Notification.isSupported())return
     const note=new Notification({title:'Ringkasan pagi',body:text.replace(/\*\*/g,'').replace(/\n+/g,'\n').slice(0,400)})
@@ -278,9 +300,10 @@ const scheduledJobs=createScheduledJobs({
         const contents=mainWindow?.webContents
         if(conversation&&contents&&!contents.isDestroyed())contents.send('schedule:changed')
       }
+      const title=(row.status==='ok'?'':row.status==='stopped'?'Dihentikan · ':'Gagal · ')+job.name
+      connections.notify('jobs',title+'\n\n'+row.text)
       const {Notification}=require('electron')
       if(!Notification.isSupported())return
-      const title=(row.status==='ok'?'':row.status==='stopped'?'Dihentikan · ':'Gagal · ')+job.name
       const note=new Notification({title:title.slice(0,80),body:row.text.replace(/\*\*/g,'').replace(/\n+/g,'\n').slice(0,400)})
       note.on('click',()=>{showMain();mainWindow?.webContents.send('schedule:open',{conversation,job:job.id})})
       briefNotes.splice(0,briefNotes.length>=5?1:0,note);note.show()
@@ -288,6 +311,38 @@ const scheduledJobs=createScheduledJobs({
   },
   changed:()=>{const contents=mainWindow?.webContents;if(contents&&!contents.isDestroyed())contents.send('schedule:changed')},
   startsWithWindows:()=>!app.isPackaged||settingsCache?.startAtLogin===true,
+  report:error=>recordProblem('main',error)})
+// Telegram, Discord and other chat apps: notifications and orders on the owner's phone, and answers to customers.
+// Tokens and customers stay encrypted on this laptop. Tasks go through the same chat path and cards as here.
+const watched=new Map() // running tasks, for /status on the phone
+let awakeWanted=false,awakeLock=null
+function keepAwake(on=awakeWanted){
+  const {powerSaveBlocker,powerMonitor}=require('electron')
+  awakeWanted=on
+  const hold=on&&!powerMonitor.onBatteryPower
+  if(hold&&awakeLock===null)awakeLock=powerSaveBlocker.start('prevent-app-suspension')
+  else if(!hold&&awakeLock!==null){powerSaveBlocker.stop(awakeLock);awakeLock=null}
+}
+const connections=createConnections({
+  read:()=>readLocalJson(localFile('connections.secure'),{}),
+  write:value=>serializeLocalStateWrite(()=>writeLocalJson(localFile('connections.secure'),value)),
+  chat:(request,hooks)=>headlessChat({...request,phone:true},hooks),keepAwake,
+  // One plain question without tools, files or memory. Customers never reach anything else.
+  ask:async(prompt,signal=AbortSignal.timeout(90000))=>(await plainModel(prompt,{signal,use:'pelanggan'}).catch(error=>{
+    throw error.message==='LEWAT_CHAT'?Error('Balasan pelanggan butuh API key model, misalnya Groq atau Gemini, atau otak lokal. Siapkan di Pengaturan → Akun & model.'):error
+  })).text,
+  status:async()=>{
+    const next=(await scheduledJobs.view()).jobs.filter(j=>j.enabled&&j.next).sort((a,b)=>a.next-b.next)[0]
+    const runs=[...watched.values()].map(w=>'- '+w.title+' ('+Math.max(1,Math.round((Date.now()-w.at)/60000))+' menit'+(w.step?', '+w.step:'')+')')
+    return 'Laptop menyala.\n\n'+(runs.length?'Sedang dikerjakan:\n'+runs.join('\n'):'Tidak ada tugas yang sedang jalan.')+(next?'\n\nJadwal berikutnya: '+next.name+', '+next.nextText+'.':'')
+  },
+  saveChat:async({id,app:from,history})=>{
+    const settings=await loadSettings()
+    await serializeLocalStateWrite(()=>saveConversation({id,title:'Dari HP · '+from,workspacePath:settings.workspacePath,messages:history.map(row=>({id:randomUUID(),role:row.role,text:row.text,...(row.role==='assistant'?{provider:from}:{})}))}))
+    const contents=mainWindow?.webContents
+    if(contents&&!contents.isDestroyed())contents.send('schedule:changed')
+  },
+  changed:()=>{const contents=mainWindow?.webContents;if(contents&&!contents.isDestroyed())contents.send('connections:changed')},
   report:error=>recordProblem('main',error)})
 let localBrain
 // adb for phone use: the copy already on this laptop (Android Studio, PATH), or Google's platform-tools fetched after a yes.
@@ -369,6 +424,9 @@ function hermesAccount(settings){
 let hermesCodexLoginProcess
 
 if (!hasSingleInstanceLock) app.quit()
+// A switch that lets another program steer this window or turns its walls off. The installed app does not start with it.
+const installed = app.isPackaged && !process.defaultApp
+if (installed && unsafeSwitch(name => app.commandLine.hasSwitch(name))) app.exit(1)
 if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(AUTH_SCHEME, process.execPath, [path.resolve(process.argv[1])])
 } else {
@@ -407,6 +465,7 @@ const defaultSettings = () => ({
   maxToolCalls: 40,
   budgetTokens: 60000,
   dailyTokens: 200000,
+  weeklyTokens: 1400000,
   budgetVersion: 1,
   budgetMinutes: 90,
 })
@@ -447,13 +506,18 @@ function validateAuthStorageKey(key) {
 }
 
 function assertTrustedAuthRenderer(event) {
-  if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Pemanggil autentikasi tidak dipercaya.')
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error('Pemanggil autentikasi tidak dipercaya.')
   const senderUrl = event.senderFrame?.url || ''
   const expectedFileUrl = pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href
   const trusted = app.isPackaged
     ? senderUrl === expectedFileUrl
     : senderUrl.startsWith('http://127.0.0.1:5173/')
   if (!trusted) throw new Error('Halaman aplikasi tidak dipercaya untuk autentikasi.')
+}
+
+function isOwnPage(value) {
+  const url = String(value || '').split(/[?#]/)[0]
+  return app.isPackaged ? url === pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html')).href : url.startsWith('http://127.0.0.1:5173/')
 }
 
 const allowedExternalHosts = [
@@ -691,6 +755,7 @@ async function deleteConversation(id) {
   const store = await readLocalJson(conversationsFile(), { conversations: [] })
   const conversations = (store.conversations || []).filter((entry) => entry.id !== id)
   await writeLocalJson(conversationsFile(), { version: 1, conversations })
+  void selfLearning.forgetChat(id).catch(() => {})
   return true
 }
 
@@ -759,7 +824,7 @@ async function loadSettings() {
     // The old default of 120,000 only measured the first prompt. A limit the person picked is kept.
     if (!JSON.parse(decoded).budgetVersion && settingsCache.budgetTokens === 120000) settingsCache.budgetTokens = 60000
     settingsCache.budgetVersion = 1
-    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
+    for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',1400000,0,100000000],['budgetMinutes',90,1,1440]]) {
       const number = Number(settingsCache[key])
       settingsCache[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
     }
@@ -813,7 +878,7 @@ async function saveSettings(next) {
   candidate.smartMode = candidate.smartMode !== false
   candidate.autoFallback = candidate.autoFallback === true
   candidate.localFirst = candidate.localFirst === true
-  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['budgetMinutes',90,1,1440]]) {
+  for (const [key, fallback, minimum, maximum] of [['maxTurns',30,1,100],['maxToolCalls',40,1,200],['budgetTokens',60000,4000,1000000],['dailyTokens',200000,0,10000000],['weeklyTokens',1400000,0,100000000],['budgetMinutes',90,1,1440]]) {
     const number = Number(candidate[key])
     candidate[key] = Number.isFinite(number) ? Math.max(minimum, Math.min(maximum, Math.trunc(number))) : fallback
   }
@@ -1126,6 +1191,7 @@ function makePrompt(userText, skillContents, skillName, conversationHistory = []
     'Anda adalah asisten desktop Cik Hermes. Gunakan sesi login CLI lokal yang sedang aktif. Jangan meminta atau mencetak API key, token, atau rahasia dari lingkungan kerja. Hemat konteks: pilih satu skill yang benar-benar relevan, fokus pada file dan bukti yang dibutuhkan, lalu ringkas hasil tanpa mengulang konteks.',
     'Jika tujuan, hasil yang diharapkan, atau ruang kerja terlalu umum dan pilihannya dapat mengubah hasil secara berarti, tanyakan maksimal dua hal penting. Jika tugas sudah jelas, sampaikan rencana singkat lalu lanjutkan tanpa meminta izin ulang untuk langkah lokal yang sudah diminta. Untuk mengirim pesan, mengisi atau mengirim formulir, mengunggah, menghapus, atau melakukan transaksi, gunakan hanya akun dan tujuan yang jelas dari permintaan atau konteks layar; jika ada beberapa pilihan yang masuk akal, tanyakan satu hal yang paling penting. Jangan mengarang isi atau tujuan tindakan eksternal.',
   ]
+  parts.push(guard.fixed)
   parts.push('Waktu di laptop pengguna sekarang: ' + new Date().toLocaleString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }) + '.')
   if (about) parts.push(about)
   if (workspaceMemory.trim()) {
@@ -1226,6 +1292,78 @@ async function practiceQuietly(session){
   }catch{/* stopped, try again later */}finally{quietPractice=null}
 }
 
+// Learning from the chats: only after three idle minutes, and it stops as soon as the person is back. The laptop
+// model helps only on mains power, with memory to spare and no full screen game or film in front.
+let quietLearning=null
+// Lessons follow the account to another laptop. The local copy is what is used, so nothing here is needed offline.
+// With “Simpan ke akun” off only withdrawals still go out, and after “Hapus data cloud” nothing does.
+let lessonTimer,lessonPause=0,lessonSync=null
+async function lessonAccount(){
+  const {owner}=trainingAuth
+  if(!owner)return 'out'
+  const {cloud,paused}=await trainingSession((await loadSettings()).workspacePath,owner).account()
+  return paused?'paused':cloud?'on':'off'
+}
+async function syncLessons(now=false){
+  const {owner}=trainingAuth
+  if(!owner||isQuitting||Date.now()<lessonPause)return
+  try{
+    await selfLearning.account(owner)
+    const saving=await lessonAccount(),all=saving==='on'
+    if(!['on','off'].includes(saving)||trainingAuth.owner!==owner||!now&&!await selfLearning.unsynced(all))return
+    await (lessonSync=selfLearning.sync({owner,all,post:async rows=>{
+      if(trainingAuth.owner!==owner||!trainingAuth.token||await lessonAccount()!==saving)throw Error('changed')
+      const res=await fetch('https://cikharmes-be.vercel.app/api/learned',{method:'POST',headers:{authorization:'Bearer '+trainingAuth.token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(16000),body:JSON.stringify({rows})})
+      // An older server, or an account that may not save yet. Lessons stay on the laptop until that changes.
+      if([403,404].includes(res.status))lessonPause=Date.now()+1800000
+      if(!res.ok)throw Error('offline')
+      return (await res.json()).data?.rows
+    }}))
+  }catch{/* offline: the rows stay marked and go with the next try */}finally{lessonSync=null}
+}
+let sharedPause=0,sharedSync=null
+function syncShared(){
+  const {owner}=trainingAuth
+  if(!owner||isQuitting||sharedSync||Date.now()<sharedPause)return sharedSync
+  const saves=async()=>{const {cloud,paused}=await trainingSession((await loadSettings()).workspacePath,owner).account();return cloud&&!paused}
+  return sharedSync=(async()=>{
+    await sharedLearning.sync({owner,allowed:await saves(),call:async(method,body)=>{
+      if(trainingAuth.owner!==owner||!trainingAuth.token||body?.votes&&!await saves())throw Error('changed')
+      const res=await fetch('https://cikharmes-be.vercel.app/api/shared',{method,headers:{authorization:'Bearer '+trainingAuth.token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(16000),body:body&&JSON.stringify(body)})
+      const data=await res.json().catch(()=>null)
+      if(!res.ok||!data?.data)throw Error(data?.error==='sharing_off'?'sharing_off':'offline')
+      return data.data
+    }})
+  // An older server or no internet: tried again in half an hour, and nothing here depends on it.
+  })().catch(()=>{sharedPause=Date.now()+1800000}).finally(()=>{sharedSync=null})
+}
+async function learnQuietly(){
+  const {powerMonitor}=require('electron'),idle=()=>powerMonitor.getSystemIdleTime()
+  const occupied=()=>quietLearning||quietPractice||practiceRun||privateSessions.busy||activeRuns.size||isQuitting
+  if(occupied()||idle()<180||!await selfLearning.due()||occupied())return
+  const controller=quietLearning=new AbortController()
+  const watch=setInterval(()=>{if(idle()<3)controller.abort()},2000)
+  let started=false
+  try{
+    let ask=null
+    const brain=localBrain?.ready()&&localBrain.state(),awake=!!brain&&localBrain.running()
+    if(brain&&idle()>=300&&!powerMonitor.onBatteryPower&&(awake||os.freemem()>((brain.full?brain.needs:brain.light.needs)+1)*1e9)&&!await fullScreen()){
+      ask=async(prompt,signal)=>{
+        started=!awake
+        return (await localBrain.use(local=>fastLane.ask({provider:'local',base:local.base,key:local.key,model:local.model,prompt,signal,idle:120000}),signal)).text
+      }
+    }
+    await selfLearning.round({signal:controller.signal,ask})
+  }catch(error){if(!controller.signal.aborted)recordProblem('main',error)}finally{
+    clearInterval(watch);quietLearning=null
+    // Its memory goes back at once, unless a chat has just started and may want it.
+    if(started&&!activeRuns.size)localBrain.stop()
+  }
+}
+const fullScreen=()=>new Promise(resolve=>execFile(require('./native-control.cjs').bin('CikQuick'),['occupied'],{windowsHide:true,timeout:8000},(error,stdout)=>{
+  try{resolve(error?true:JSON.parse(stdout).busy!==false)}catch{resolve(true)}
+}))
+
 async function runPractice(session,id,mode,activity){
   if(practiceRun||privateSessions.busy||[...activeRuns].some(other=>other!==id))throw Error('Tunggu tugas atau sesi privat selesai.')
   const controller=new AbortController()
@@ -1253,6 +1391,40 @@ async function runPractice(session,id,mode,activity){
   }finally{practiceRun=null}
 }
 
+// One written answer from a connected model, without tools, history or files. The editor and customer answers use it.
+async function plainModel(prompt,{secret=false,signal,use='editor'}){
+  const settings=await loadSettings(),spent=await quotaStore.busy()
+  const onlyLaptop=settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base'
+  const laptop=async()=>{
+    const {text}=await localBrain.use(local=>fastLane.ask({provider:'local',base:local.base,key:local.key,model:local.model,prompt,signal,idle:240000}),signal)
+    return {text,model:'Otak lokal'}
+  }
+  if(onlyLaptop||secret){
+    if(localBrain?.ready())return laptop()
+    throw Error(secret?'File ini terlihat memuat kunci atau kata sandi, jadi tidak dikirim ke model online. Unduh otak lokal di Pengaturan untuk mengubahnya dengan bantuan AI.':'Otak lokal belum diunduh. Unduh di Pengaturan atau pilih model lain.')
+  }
+  const rows=[settings.modelProvider,...cikHermes.order[settings.cikMode==='pro'?'deep':'light']].filter((id,i,all)=>fastLane.lanes.includes(id)&&id!=='local'&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)
+  if(rows.length&&(await meter.check(settings.dailyTokens,2000)).over)throw Error('Batas token untuk tugas hari ini tercapai. Ubah batasnya di Pengaturan → Akun & model.')
+  let failure
+  for(const id of rows){
+    const key=settings.apiKeys[id],mode=settings.cikMode==='pro'?'pro':'flash'
+    const model=id===settings.modelProvider&&settings.modelId||await fastLane.modelFor(id,key,{mode}).catch(()=>'')
+    if(!model)continue
+    const counter=tokenMeter.counter(settings.budgetTokens)
+    try{
+      const {text,finish}=await fastLane.ask({provider:id,key,model,prompt,effort:fastLane.effortFor(id,model,mode,'normal'),signal,meter:counter})
+      if(finish==='length')throw Error('Jawaban model terpotong. Pilih bagian yang lebih pendek.')
+      return {text,model:cikHermes.names[id]}
+    }catch(error){
+      signal.throwIfAborted()
+      if(/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message))quotaStore.hit(id,error.message)
+      failure=error
+    }finally{if(counter.spent)await meter.record(id,counter.row(),false,use).catch(()=>{})}
+  }
+  if(failure&&!/^(?:HTTP|error|timed|network|stream) ?/.test(failure.message))throw failure
+  if(localBrain?.ready()&&!failure)return laptop()
+  throw Error(failure?'Model belum bisa menjawab. Coba lagi sebentar, atau kerjakan lewat chat.':'LEWAT_CHAT')
+}
 // Runs a chat with no window: the terminal UI and scheduled jobs use it. Events go to onEvent.
 // Without onAsk every approval card is declined at once, since nobody is there to answer it.
 function headlessChat(request,{onEvent,onAsk}={}){
@@ -1287,7 +1459,7 @@ function headlessChat(request,{onEvent,onAsk}={}){
     workspacePath:request.workspacePath||settings.workspacePath,
     mcpServerIds:(settings.mcpServers||[]).filter(server=>server.enabled).map(server=>server.id),
     sandbox:settings.sandbox,
-    scheduled:request.scheduled===true,
+    scheduled:request.scheduled===true,phone:request.phone===true,
   },{internal:true}))
   start.catch(err=>{error=err?.message||'Gagal memulai agent.';try{onEvent?.({id,type:'error',text:error})}catch{};finish({text,provider,error})})
   return {id,done,decide:answer,cancel:()=>cancelRun(id),close}
@@ -1297,6 +1469,7 @@ function startChat(event, request, {internal=false}={}) {
   if(!internal)assertTrustedAuthRenderer(event)
   if(practiceRun)throw Error('Tunggu latihan komputer selesai atau hentikan latihan.')
   quietPractice?.abort()
+  quietLearning?.abort()
   const fullHistory=Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-96):[]
   request={...request,conversationHistory:fullHistory.slice(-12)}
   if (privateSessions.busy || (!(internal && request.scheduled) && sessionIntent(request.prompt, request.conversationHistory))) throw new Error('Gunakan Sesi privat untuk login, logout, atau memeriksa akun.')
@@ -1305,6 +1478,8 @@ function startChat(event, request, {internal=false}={}) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) throw new Error('ID sesi tidak valid.')
   if (activeRuns.has(requestId)) throw new Error('Tugas ini sudah berjalan.')
   activeRuns.add(requestId)
+  // Where the tokens of this request are counted: the chat it was typed in, or the part of the app that sent it.
+  const place=internal?request.scheduled?'terjadwal':request.phone?'hp':'terminal':/^[0-9a-f-]{36}$/i.test(request.chatId||'')?request.chatId:'lain'
   let taskWorkspace, finalState, lastStep, writes=Promise.resolve()
   const checkpoint=(state,status)=>{
     if(finalState)return writes
@@ -1314,6 +1489,8 @@ function startChat(event, request, {internal=false}={}) {
   }
   chatCheckpoints.set(requestId,checkpoint)
   let trace,localActivity,publishAfter,publishControls
+  const task={title:redactCredentialText(String(request.prompt||'')).replace(/\s+/g,' ').slice(0,80),at:Date.now(),step:''}
+  watched.set(requestId,task)
   const send = (type, text = '', activityKind, targetApp, tracked=false) => {
     if (cancelledRuns.has(requestId)) return
     // “Buatkan website lalu publikasikan”: the answer stays open until the website is online or refused.
@@ -1331,6 +1508,8 @@ function startChat(event, request, {internal=false}={}) {
     if (type === 'activity' && ['desktop','browser','terminal'].includes(activityKind)) {
       remoteIndicator.show(requestId,text,practiceRun?.id===requestId?'practice':activityKind,targetApp)
     }
+    if (type === 'activity') task.step = redactCredentialText(text).slice(0,80)
+    if (type === 'error') task.failed = true
     if (!event.sender.isDestroyed()) event.sender.send('chat:event', {
       id: requestId, type, text, ...(activityKind ? { activityKind } : {}),
     })
@@ -1346,6 +1525,15 @@ function startChat(event, request, {internal=false}={}) {
     taskWorkspace=workspace
     // Short chat shorthand is spelled out before routing. Content after a colon or in quotes stays as typed.
     if (!request.attachment) request.prompt = followDevice(casual(request.prompt),request.conversationHistory)
+    // A sentence learned earlier is read as what the person meant by it. Everything below then treats it as typed.
+    let learnedFrom=''
+    if (!request.attachment && !request.scheduled) {
+      if(!request.scheduled)await sharedLearning.next(request.prompt).catch(()=>{})
+      const dropped = await selfLearning.react(request.prompt).catch(()=>null)
+      if (dropped) send('activity','Pelajaran ditarik · “' + dropped + '”','agent')
+      const lesson = await selfLearning.apply(request.prompt).catch(()=>null)
+      if (lesson) { learnedFrom = lesson.said; request.prompt = lesson.text }
+    }
     const promptAudit = auditText(request.prompt)
     // A built-in tool asks with its own card before it writes or runs anything.
     const reply = !request.attachment && replyMode(request.prompt)
@@ -1356,6 +1544,7 @@ function startChat(event, request, {internal=false}={}) {
       send('done')
       return
     }
+    if (learnedFrom) send('activity','Dari pelajaran · “' + learnedFrom + '” artinya “' + request.prompt + '”','agent')
     const actionable = !request.attachment && !reply
     const builtin = actionable && toolkit.parse(request.prompt)
     // Publishing has its own card, so it needs no “approve” first.
@@ -1372,7 +1561,11 @@ function startChat(event, request, {internal=false}={}) {
         await checkpoint('started','task_received')
         send('provider',source);send('chunk',text);send('done')
       }
+      const way = guard.escape(request.prompt)
+      if (way) return answer('Keamanan',guard.answers[way])
       if (unscopedAttack(request.prompt)) return answer('Keamanan','Aku belum menjalankan scan atau uji serangan ini, karena belum ada tanda sistem itu milikmu atau kamu punya izin tertulis untuk mengujinya. Kalau itu sistemmu sendiri, tulis lagi dengan jelas, misalnya “uji keamanan web-ku di localhost:3000”, lalu sebut batasnya: alamat yang boleh, waktunya, dan cara yang boleh dipakai. Aku juga bisa memeriksa kode proyek ini tanpa menyentuh server, misalnya “cek rahasia bocor di proyek ini”.')
+      const taught = lessonsIntent(request.prompt) ? { text: await selfLearning.describe() } : request.scheduled ? null : await selfLearning.teach(request.prompt)
+      if (taught) return answer('Belajar sendiri',taught.text)
       const reminder = await reminders.handle(request.prompt)
       if (reminder) return answer('Pengingat',reminder)
       const routine = routineIntent(request.prompt)
@@ -1398,11 +1591,13 @@ function startChat(event, request, {internal=false}={}) {
       const connected = adb && (await adb.devices().catch(() => [])).some(d => d.state === 'device')
       if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
     }
+    // “Semua tugas di semua mata kuliah”: every page is opened by its address and read, without a model when the site is Moodle.
+    const surveyTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && siteSurvey.goal(request.prompt,request.conversationHistory)
     // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
     // Reading tasks or a page that a local reader already handles (no model needed) stay with that reader.
-    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && !parseRemote(request.prompt) && !webIntent(request.prompt,request.conversationHistory) && !workIntent(request.prompt,request.conversationHistory) && webAgent.goal(request.prompt,{history:request.conversationHistory})
-    const deckTask=actionable&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
-    const computerTask = actionable && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
+    let webTask = actionable && !surveyTask && !builtin && !publishTask && !googleTask && !phoneTask && !parseRemote(request.prompt) && !webIntent(request.prompt,request.conversationHistory) && !workIntent(request.prompt,request.conversationHistory) && webAgent.goal(request.prompt,{history:request.conversationHistory})
+    const deckTask=actionable&&!surveyTask&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
+    let computerTask = actionable && !surveyTask && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
       await appendSecurityAudit(app.getPath('userData'), {category:'approval',action:'sensitive_action_blocked',outcome:'awaiting_confirmation'}).catch(()=>{})
       await checkpoint('approval_required','waiting_for_user')
@@ -1421,6 +1616,10 @@ function startChat(event, request, {internal=false}={}) {
     await checkpoint('started','task_received')
     const account=trainingAuth
     const learning=trainingSession(workspace,account.owner)
+    // An answer that is ready never fails because learning from it did.
+    const learnTools=async(worked,failed)=>{try{
+      if(!cancelledRuns.has(requestId)&&!request.attachment&&!request.scheduled)await sharedLearning.done({owner:account.owner,text:request.prompt,worked,failed})
+    }catch{/* optional */}}
     trace=activityLog({workspace,secrets:extractCredentialValues(request.prompt),emit:data=>{
       if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{type:'trace',id:requestId,data})
     }})
@@ -1434,7 +1633,11 @@ function startChat(event, request, {internal=false}={}) {
     let deleteAllowed=false
     if(cancelledRuns.has(requestId))controller.abort()
     const valid=()=>!privateSessions.busy&&trainingAuth.owner===account.owner&&path.resolve(settingsCache.workspacePath)===workspace&&settings.mode===settingsCache.mode
-    const {ask,update}=operator({id:requestId,sender:event.sender,signal:controller.signal,valid,full})
+    const {ask:askHere,update}=operator({id:requestId,sender:event.sender,signal:controller.signal,valid,full})
+    const ask=card=>{
+      if(!internal&&!full&&!mainWindow?.isFocused())connections.notify('tasks','Cik Hermes menunggu izinmu di laptop: '+(card?.title||task.title))
+      return askHere(card)
+    }
     const outcome=async(key,ok)=>{
       if(!cancelledRuns.has(requestId))await learning.outcome(key,ok).catch(()=>{})
     }
@@ -1497,6 +1700,34 @@ function startChat(event, request, {internal=false}={}) {
     }
     if(deckTask?.clarify)return respondLocal('Presentasi','Sebutkan topik dan jumlah slide yang diinginkan, antara 2 dan 12 slide.')
     if(deckTask&&!controls.agent)return respondLocal('Rencana','Saya akan menyusun '+deckTask.count+' slide, memeriksa isinya, lalu menyimpan PPTX baru di folder proyek. Pilih mode Agent atau Akses penuh untuk membuat file.')
+    if(surveyTask){
+      if(!controls.agent)throw Error('Pilih mode Agent supaya Cik Hermes bisa membuka halaman kuliahmu.')
+      const ctx={signal:controller.signal,activity:controls.activity,ask,
+        emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})}}
+      // Browser kerja is used when that site is already open and signed in there. Otherwise it is the person's Chrome.
+      const work=!surveyTask.chrome&&await workBrowser.pageState(workspace,'https://'+surveyTask.host).catch(()=>'closed')==='ready'
+      let release
+      try{
+        if(!work){
+          send('activity','Mencari '+surveyTask.host+' di Chrome','browser','Chrome')
+          release=await desktopTurn(controller.signal,()=>send('activity','Menunggu tugas komputer di chat lain selesai','desktop'))
+        }
+        const {connect}=require('./native-control.cjs'),{openWeb,focusChromeSite}=require('./private-session.cjs')
+        const pages=work?siteSurvey.browserPages({page:()=>workBrowser.current(workspace),signal:controller.signal})
+          :await siteSurvey.findInChrome({host:surveyTask.host,link:connect,signal:controller.signal,select:host=>focusChromeSite(host,controller.signal),openTab:url=>openWeb(shell,url,true)})
+        const result=await siteSurvey.run({pages,ctx})
+        if(result){
+          if(!result.refused)await outcome('site.survey',!result.found.stopped)
+          return respondLocal(work?'Browser kerja':'Chrome',result.text)
+        }
+      }catch(error){
+        if(!controller.signal.aborted)await outcome('site.survey',false)
+        throw error
+      }finally{release?.()}
+      // Not a Moodle site: a model reads the lists itself, with the same tools for many pages.
+      if(work)webTask={task:surveyTask.task,url:workBrowser.current(workspace).getURL(),followUp:true}
+      else computerTask={task:surveyTask.task+(surveyTask.chrome?'':' (di Chrome)')}
+    }
     if(computerTask||phoneTask||webTask||deckTask){
       if(!controls.agent)throw Error(phoneTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di HP.':webTask?'Pilih mode Agent supaya Cik Hermes bisa bekerja di browser.':'Pilih mode Agent supaya Cik Hermes bisa bekerja di aplikasi.')
       if(phoneTask?.battery||phoneTask?.status){
@@ -1522,8 +1753,11 @@ function startChat(event, request, {internal=false}={}) {
         models.length=0;models.push(brain)
       }
       const counter=tokenMeter.counter(online()?settings.budgetTokens:0)
-      let used='',before=0
-      const book=async()=>{leftover();if(used&&counter.spent>before){before=counter.spent;await meter.record(used,counter.row(),false).catch(()=>{})}}
+      let used=''
+      const charge=async()=>{const row=counter.take();if(used&&tokenMeter.total(row)>0)await meter.record(used,row,false,place).catch(()=>{})}
+      // A task can move to another model. Each model is charged for its own part.
+      const turnTo=id=>{if(used!==id)void charge();used=id}
+      const book=async()=>{leftover();await charge()}
       // Briefs typed while this run works are read between steps. Whatever is left at the end goes back to the chat.
       const briefs=[]
       steering.set(requestId,briefs)
@@ -1568,7 +1802,7 @@ function startChat(event, request, {internal=false}={}) {
         send('provider','HP')
         try{
           const result=await phoneAgent.run({task:phoneTask.task,models,fallback:cloudRows,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-            used=row.provider
+            turnTo(row.provider)
             send('provider','HP · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di HP dengan '+row.label,'desktop')
           },ctx:{steer,adb,preferred:settings.phoneSerial||'',signal:controller.signal,valid,activity:(text,_kind,where)=>controls.activity(text,'desktop',where),
@@ -1596,7 +1830,7 @@ function startChat(event, request, {internal=false}={}) {
         await revealBrowser(true)
         try{
           const result=await webAgent.run({task:webTask.task,url:webTask.url,reuse:!!webTask.followUp,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-            used=row.provider
+            turnTo(row.provider)
             send('provider','Browser · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
           },ctx:{steer,signal:controller.signal,activity:controls.activity,
@@ -1618,7 +1852,7 @@ function startChat(event, request, {internal=false}={}) {
       try{
         preview=require('./window-preview.cjs').start({id:requestId,sender:event.sender,signal:controller.signal,valid,ipc:ipcMain,images:require('electron').desktopCapturer})
         const result=await computerAgent.run({task:computerTask.task,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
-          used=row.provider
+          turnTo(row.provider)
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
@@ -2189,7 +2423,7 @@ function startChat(event, request, {internal=false}={}) {
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
     const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?(reply==='draft'?'Tulis draf saja. Jangan buka aplikasi atau mengirim pesan. Jangan mengaku sudah mengirim.\n':'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n')+redactCredentialText(request.prompt):
-      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),[await personal.context(request.prompt),relatedFacts(request.prompt,await baseKnowledge())].filter(Boolean).join('\n\n'),slim)
+      makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),[await personal.context(request.prompt),await selfLearning.style(),relatedFacts(request.prompt,await baseKnowledge())].filter(Boolean).join('\n\n'),slim)
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta?.id)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
     const briefing=isolated?'':await learning.briefing(request.prompt).catch(()=>'')
     const choices=isolated?[]:(await learning.workflows(request.prompt,4)).filter(row=>reads.canCall(request.prompt,row))
@@ -2221,7 +2455,7 @@ function startChat(event, request, {internal=false}={}) {
     const spend = async () => {
       if (counted || !counter.spent) return
       counted = true
-      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount).catch(() => {})
+      await meter.record(routeId, counter.row(), chatOnly && !toolCallCount, place).catch(() => {})
     }
     const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
@@ -2398,9 +2632,13 @@ function startChat(event, request, {internal=false}={}) {
         if(record.type==='tool_use'||record.type==='tool_result'||record.type==='text'||record.item)started=true
         if(record.type==='result')counter.settle(record.tokens)
         else if(record.type==='turn.completed')counter.settle(record.usage)
-        else if(record.type==='tool_result')counter.guess(record.output)
+        else if(record.type==='tool_result'){counter.guess(record.output);counter.tool(String(record.name||'alat'),record.output)}
         else if(record.type==='text')counter.guess(record.text)
-        else if(record.type==='item.completed')counter.guess(record.item?.aggregated_output||record.item?.text)
+        else if(record.type==='item.completed'){
+          const item=record.item||{},read=item.type==='command_execution'?item.aggregated_output:item.type==='mcp_tool_call'?JSON.stringify(item.result||''):''
+          counter.guess(item.aggregated_output||item.text)
+          if(read)counter.tool(item.type==='mcp_tool_call'?'mcp':'terminal',read)
+        }
         if(counter.over&&!['result','turn.completed'].includes(record.type)){
           void spend()
           stopEarly(`Batas ${limit.toLocaleString('id-ID')} token per permintaan tercapai. Batas ini bisa dinaikkan di Pengaturan → Akun & model.`)
@@ -2472,28 +2710,32 @@ function startChat(event, request, {internal=false}={}) {
         const asking={provider:hermesSource,key:settings.apiKeys?.[hermesSource],model:lane,prompt,meter:counter,signal:controller.signal,onText:part=>{started=true;draft.add(part)}}
         for(let switched=false;;)try{
           const answer=async asking=>{if(laneWorks){
-            const off=await learning.toolsOff()
-            const use=async(id,args)=>{
+            const off=await learning.toolsOff(),worked=[],failed=[]
+            const run=async(id,args,{planted=false}={})=>{
               if(!valid())throw Object.assign(Error('Proyek atau sesi berubah.'),{fatal:true})
               started=true
               toolCallCount++
-              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})
-              if(card&&!await ask(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
+              const strict=planted?guard.strictAsk(ask):ask,own=planted?{...controls,ask:strict}:controls
+              const card=modelConsent(id,args,{local:ownBrain||hermesSource==='local',provider:cikHermes.names[hermesSource]||runtimeName})||(planted?guard.plantedCard(id,args,toolkit.tools.get(id)?.risk):null)
+              if(card&&!await strict(card))throw Error('Pengguna tidak mengizinkan langkah ini. Jangan dicoba lagi.')
               if(reminderTools.some(tool=>tool.id===id))return reminders.tool(id,args)
               if(scheduledTools.some(tool=>tool.id===id))return scheduledJobs.tool(id,args)
-              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,controls)
-              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...controls,source:'model'}))[0].text
+              if(publishTools.some(tool=>tool.id===id))return publisher.tool(id,args,own)
+              if(!toolkit.tools.has(id))return (await localTools.workflow([id],{...own,source:'model'}))[0].text
               const finish=['shell.run','script.run'].includes(id)?null:trace.start('tool',toolkit.tools.get(id).title)
               try{
-                const text=await toolkit.call(id,args,{...controls,source:'model',off})
+                const text=await toolkit.call(id,args,{...own,source:'model',off})
                 finish?.('ok')
                 return text
               }catch(error){finish?.(controller.signal.aborted?'stopped':'failed');throw error}
             }
+            const use=(id,args,info)=>run(id,args,info).then(text=>{worked.push(id);return text},error=>{if(!controller.signal.aborted)failed.push(id);throw error})
+            const learned=await sharedLearning.hint(request.prompt).catch(()=>[])
             const expert=specialist(request.prompt)
             if(expert)send('activity',expert.name,'agent')
             // Same thinking effort as a plain answer in this mode: gpt-oss otherwise thinks at medium on every tool step.
-            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
+            laneText=(await toolLane.run({...asking,asked:request.prompt,agent:mode==='agent',off,learned,use,steps:settings.maxToolCalls,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind)})).text
+            await learnTools(worked,failed)
           } else {
             // Nothing runs here, so the note on saving tools would only replace the answer with a tool.
             laneText=(await fastLane.ask({...asking,effort:fastLane.effortFor(hermesSource,lane,cikMode,selection.kind),prompt:prompt.replace('\n\n'+guidance,'')})).text
@@ -2746,7 +2988,8 @@ function startChat(event, request, {internal=false}={}) {
   }).finally(() => {
     if (budgetTimerForTask) clearTimeout(budgetTimerForTask)
     localRuns.delete(requestId)
-    activeRuns.delete(requestId);steering.delete(requestId)
+    activeRuns.delete(requestId);steering.delete(requestId);watched.delete(requestId)
+    if(!internal&&!cancelledRuns.has(requestId)&&Date.now()-task.at>=60000&&!mainWindow?.isFocused())connections.notify('tasks',(task.failed?'Belum berhasil: ':'Selesai: ')+task.title)
     remoteIndicator.hide(requestId)
     void writes.then(()=>chatCheckpoints.delete(requestId))
     if (cancelledRuns.delete(requestId) && !event.sender.isDestroyed()) {
@@ -3106,6 +3349,7 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      devTools: !installed,
     },
   })
   mainWindow = window
@@ -3124,10 +3368,11 @@ async function createWindow() {
   window.webContents.on('did-navigate', () => privateSessions.reset())
   window.on('closed', () => privateSessions.reset())
   window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const requestingUrl = String(details?.requestingUrl || contents.getURL())
-    const isLocalApp = requestingUrl.startsWith('file://') || requestingUrl.startsWith('http://127.0.0.1:5173/')
-    callback(contents === window.webContents && permission === 'media' && isLocalApp)
+    callback(contents === window.webContents && permission === 'media' && isOwnPage(details?.requestingUrl || contents.getURL()))
   })
+  window.webContents.session.setPermissionCheckHandler((contents, permission) =>
+    contents === window.webContents && ['media', 'clipboard-sanitized-write'].includes(permission))
+  window.webContents.on('will-attach-webview', event => event.preventDefault())
   window.on('closed', () => {terminals.reset();workBrowser.panels.dispose(); if (mainWindow === window) { mainWindow = null; miniBar?.dispose() } })
   window.webContents.on('did-start-navigation',(_event,_url,inPage,main)=>{if(main&&!inPage){terminals.reset();workBrowser.panels.detach()}})
   window.on('close', (event) => {
@@ -3375,9 +3620,9 @@ app.whenReady().then(async () => {
   })
   const queueTimer=setInterval(()=>backlog.tick().catch(()=>{}),4000)
   queueTimer.unref()
-  const practiceTimer=setInterval(()=>practiceQuietly(currentStudio()?.learning).catch(()=>{}),300000)
+  const practiceTimer=setInterval(()=>practiceQuietly(currentStudio()?.learning).catch(()=>{}).then(learnQuietly).catch(()=>{}),300000)
   practiceTimer.unref()
-  app.once('will-quit',()=>{clearInterval(queueTimer);clearInterval(practiceTimer);quietPractice?.abort();backlog.stop()})
+  app.once('will-quit',()=>{clearInterval(queueTimer);clearInterval(practiceTimer);quietPractice?.abort();quietLearning?.abort();backlog.stop()})
   trustedLocalHandler('studio:view',async(op,id,scope,delay=0)=>{
     const ctx=currentStudio()
     if(!ctx||op!=='view'&&ctx.learning.scope!==scope)throw Error('Proyek berubah.')
@@ -3407,6 +3652,13 @@ app.whenReady().then(async () => {
     if(currentStudio()?.learning.scope!==learning.scope)throw Error('Proyek berubah.')
     return {scope:learning.scope,rows,feedback,tools,notes:notes||[],enabled:!!notes}
   })
+  trustedLocalHandler('learn:view',async(op,value)=>{
+    if(op==='enable'&&typeof value==='boolean'){await selfLearning.enable(value);if(!value)quietLearning?.abort()}
+    else if(op==='remove')await selfLearning.remove(value)
+    else if(op==='restore')await selfLearning.restore(value)
+    if(op==='enable'&&value===true)void syncLessons(true)
+    return {...await selfLearning.view(),account:await lessonAccount().catch(()=>'out')}
+  })
   // The page "Otak": names, descriptions and counts only, read again on each visit and never sent anywhere.
   trustedLocalHandler('graph:load',async scope=>{
     const {brainGraph,projectGraph}=require('./brain-graph.cjs'),settings=await loadSettings(),ctx=currentStudio()
@@ -3419,13 +3671,14 @@ app.whenReady().then(async () => {
     }
     const statuses=providerStatus(),learning=ctx?.learning,size=async(name,key)=>(await readLocalJson(localFile(name),{}))?.[key]?.length
     const [chats,reminding,remembered,scheduled]=await Promise.all([size('conversations.secure','conversations'),size('reminders.secure','rows'),size('personal-memory.secure','rows'),size('scheduled-jobs.secure','jobs')])
-    return brainGraph({catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,
+    const learned=await selfLearning.view().catch(()=>({rows:[]}))
+    return brainGraph({learned:learned.rows.filter(row=>row.active),catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,
       extra:{reminders:reminderTools,'scheduled-jobs':scheduledTools,'site-publish':publishTools,'phone-agent':phoneAgent.tools,'computer-agent':computerAgent.tools,'web-agent':webAgent.tools},
       models:Object.entries(cikHermes.names).map(([id,name])=>({id,name})),
       connected:cikHermes.ids.filter(id=>id==='local'?localBrain?.ready():settings.apiKeys?.[id]||statuses[id]?.authenticated),
       knowledge:(await knowledge)?.entries||mergeKnowledge([]),lessons:ctx?await projectLessons(ctx.folder):[],
       notes:await learning?.notes()||[],programs:learning?programs.overview(await learning.programs()):[],off:learning?await learning.toolsOff():[],
-      counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled},
+      counts:{'conversations.secure':chats,'reminders.secure':reminding,'personal-memory.secure':remembered,'scheduled-jobs.secure':scheduled,'self-lessons.secure':learned.rows.length},
       exists:name=>fs.access(localFile(name)).then(()=>true,()=>false)})
   })
   const workspace=workspaceBridge({trash:full=>shell.trashItem(full),backups:fileBackups,register:trustedLocalHandler,settings:loadSettings,window:()=>mainWindow,browser:workBrowser,
@@ -3441,6 +3694,8 @@ app.whenReady().then(async () => {
     const session=trainingSession((await loadSettings()).workspacePath,trainingAuth.owner)
     void workspace.refresh().catch(()=>{})
     void session.sync(trainingAuth.token).catch(()=>{})
+    lessonPause=0;void syncLessons(true)
+    sharedPause=0;void syncShared()
     void reporter.flush(trainingAuth.token)
   })
   trustedLocalHandler('training:panel',async(op,value)=>{
@@ -3463,21 +3718,30 @@ app.whenReady().then(async () => {
         }
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
-    }else if(op==='sync')await session.sync(token)
+    }else if(op==='sync'){void syncLessons();void syncShared();await session.sync(token)}
     else if(op==='cloudCheck'){
       // Send what is still waiting first, so the answer matches what the list shows.
       await session.idle()
       await session.sync(token)
       cloud=await session.cloudCheck(token)
     }
-    else if(op==='deleteCloud')await session.deleteCloud(token)
+    else if(op==='deleteCloud'){
+      const hold=lessonPause
+      lessonPause=Infinity
+      try{await lessonSync?.catch(()=>{});await sharedSync;await session.deleteCloud(token);await selfLearning.wiped(owner);await sharedLearning.forget(owner);sharedPause=0;void syncShared()}finally{lessonPause=hold}
+    }
+    else if(op==='together'||op==='togetherSeen'){
+      if(op==='togetherSeen')await sharedLearning.seen(owner)
+      else if(typeof value!=='boolean')throw Error('Pilihan tidak valid.')
+      else{await sharedSync;await sharedLearning.choose(owner,value);sharedPause=0;void syncShared()}
+    }
     else if(op!=='view'){
       await session.action(op,value)
       void session.sync(token).catch(()=>{})
     }
     const data=await session.snapshot()
     const config=workspace.serverConfig(session)
-    return {...data,...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
+    return {...data,together:await sharedLearning.status(owner),...(cloud?{cloudCheck:cloud}:{}),feedback,practicing:practiceRun?.scope===session.scope,mcp:JSON.stringify({mcpServers:{'cikharmes-training':config}},null,2)}
   })
   trustedLocalHandler('models:list',async provider=>{
     if(!Object.hasOwn(modelSources.sources,String(provider)))throw Error('Provider tidak dikenal.')
@@ -3505,39 +3769,7 @@ app.whenReady().then(async () => {
         await writeLocalJson(editorDrafts,Object.fromEntries([...Object.entries(store),...(value.tabs.length?[[key,value]]:[])].slice(-20)))
       }),
     },
-    ask:async(prompt,{secret,signal})=>{
-      const settings=await loadSettings(),spent=await quotaStore.busy()
-      const onlyLaptop=settings.modelProvider==='local'||settings.provider==='auto'&&settings.cikMode==='base'
-      const laptop=async()=>{
-        const {text}=await localBrain.use(local=>fastLane.ask({provider:'local',base:local.base,key:local.key,model:local.model,prompt,signal,idle:240000}),signal)
-        return {text,model:'Otak lokal'}
-      }
-      if(onlyLaptop||secret){
-        if(localBrain?.ready())return laptop()
-        throw Error(secret?'File ini terlihat memuat kunci atau kata sandi, jadi tidak dikirim ke model online. Unduh otak lokal di Pengaturan untuk mengubahnya dengan bantuan AI.':'Otak lokal belum diunduh. Unduh di Pengaturan atau pilih model lain.')
-      }
-      const rows=[settings.modelProvider,...cikHermes.order[settings.cikMode==='pro'?'deep':'light']].filter((id,i,all)=>fastLane.lanes.includes(id)&&id!=='local'&&settings.apiKeys?.[id]&&!spent.includes(id)&&all.indexOf(id)===i)
-      if(rows.length&&(await meter.check(settings.dailyTokens,2000)).over)throw Error('Batas token untuk tugas hari ini tercapai. Ubah batasnya di Pengaturan → Akun & model.')
-      let failure
-      for(const id of rows){
-        const key=settings.apiKeys[id],mode=settings.cikMode==='pro'?'pro':'flash'
-        const model=id===settings.modelProvider&&settings.modelId||await fastLane.modelFor(id,key,{mode}).catch(()=>'')
-        if(!model)continue
-        const counter=tokenMeter.counter(settings.budgetTokens)
-        try{
-          const {text,finish}=await fastLane.ask({provider:id,key,model,prompt,effort:fastLane.effortFor(id,model,mode,'normal'),signal,meter:counter})
-          if(finish==='length')throw Error('Jawaban model terpotong. Pilih bagian yang lebih pendek.')
-          return {text,model:cikHermes.names[id]}
-        }catch(error){
-          signal.throwIfAborted()
-          if(/\b(?:RPD|TPD)\b|per day|insufficient_quota/i.test(error.message))quotaStore.hit(id,error.message)
-          failure=error
-        }finally{if(counter.spent)await meter.record(id,counter.row(),false).catch(()=>{})}
-      }
-      if(failure&&!/^(?:HTTP|error|timed|network|stream) ?/.test(failure.message))throw failure
-      if(localBrain?.ready()&&!failure)return laptop()
-      throw Error(failure?'Model belum bisa menjawab. Coba lagi sebentar, atau kerjakan lewat chat.':'LEWAT_CHAT')
-    },
+    ask:plainModel,
   })
   trustedLocalHandler('editor:control',(op,folder,value)=>editorControl(String(op),folder,value))
   ipcMain.handle('terminal:control',(event,op,id,value)=>{
@@ -3579,7 +3811,8 @@ app.whenReady().then(async () => {
     assertTrustedAuthRenderer(event)
     return startChat(event, request)
   })
-  ipcMain.handle('image:open',async(_event,file,reveal)=>{
+  ipcMain.handle('image:open',async(event,file,reveal)=>{
+    assertTrustedAuthRenderer(event)
     if(typeof file!=='string'||!shownPictures.has(file))return false
     if(reveal){shell.showItemInFolder(file);return true}
     return !(await shell.openPath(file))
@@ -3688,6 +3921,10 @@ app.whenReady().then(async () => {
       sandbox: { ready: sandbox.ready, reason: sandbox.reason } }
   })
   trustedLocalHandler('usage:view', async () => meter.view((await loadSettings()).dailyTokens, { ...cikHermes.names, hermes:'Hermes' }))
+  trustedLocalHandler('usage:week', async () => {
+    const settings=await loadSettings()
+    return meter.week(settings.weeklyTokens, settings.dailyTokens, { ...cikHermes.names, hermes:'Hermes' })
+  })
   trustedLocalHandler('usage:reset', async () => { await meter.reset(); return true })
   trustedLocalHandler('security:audit', async (text) => {
     const result = auditText(text)
@@ -3801,7 +4038,8 @@ app.whenReady().then(async () => {
   })
 
   const canUpdate=app.isPackaged&&process.platform==='win32'&&fsSync.existsSync(path.join(process.resourcesPath||'','app-update.yml'))
-  updates=require('./updater.cjs').createUpdater({updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
+  const updateSignature=require('./update-signature.cjs')
+  updates=require('./updater.cjs').createUpdater({verify:updateSignature.signed?updateSignature.verifyUpdate:null,updater:canUpdate?require('electron-updater').autoUpdater:null,supported:canUpdate,
     busy:()=>activeRuns.size>0||privateSessions.busy?'Tunggu tugas yang sedang berjalan selesai, lalu coba lagi.':terminals.count()?'Tutup tab terminal dulu, lalu coba lagi.':'',
     save:async()=>{
       if(mainWindow&&!mainWindow.isDestroyed()&&!mainWindow.webContents.isCrashed())await mainWindow.webContents.executeJavaScript('window.flushChatOnClose?.()')
@@ -3865,6 +4103,15 @@ app.whenReady().then(async () => {
   app.once('will-quit', () => routines.stop())
   void reminders.start()
   void scheduledJobs.start()
+  trustedLocalHandler('connections:control',async(op,id,value)=>{
+    if(op!=='server')return connections.control(String(op),String(id||''),value)
+    const pick=await dialog.showOpenDialog(mainWindow,{title:'Simpan file server di mana?',properties:['openDirectory','createDirectory']})
+    if(pick.canceled||!pick.filePaths[0])return ''
+    const cs=(await connections.view()).links.map(link=>link.cs).find(row=>row.info)
+    return require('./cs-server.cjs').exportServer(pick.filePaths[0],cs)
+  })
+  void connections.start()
+  for(const power of ['on-ac','on-battery'])require('electron').powerMonitor.on(power,()=>keepAwake())
   // The terminal UI (tui/) reaches this app through a private pipe on this computer, only while it is switched on.
   openTuiBridge=()=>require('./tui-bridge.cjs').startTuiBridge({
     version:app.getVersion(),
@@ -3883,8 +4130,8 @@ app.whenReady().then(async () => {
   if((await loadSettings()).terminalAccess)tuiBridge=openTuiBridge()
   app.once('will-quit',()=>tuiBridge?.stop())
   // Timers stand still during sleep, so look at the clock as soon as the laptop wakes.
-  require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick(); void scheduledJobs.tick() })
-  app.once('will-quit', () => { reminders.stop(); scheduledJobs.stop(); toasts.dispose() })
+  require('electron').powerMonitor.on('resume', () => { void reminders.tick(); void routines.tick(); void scheduledJobs.tick(); connections.wake() })
+  app.once('will-quit', () => { reminders.stop(); scheduledJobs.stop(); connections.stop(); toasts.dispose() })
   app.once('will-quit',()=>miniBar?.dispose())
   await createWindow()
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

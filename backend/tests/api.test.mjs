@@ -5,19 +5,22 @@ import me from '../.build/api/me.js'
 import lessons from '../.build/api/lessons.js'
 import usage from '../.build/api/usage.js'
 import {overflow} from '../.build/lib/overflow.js'
+import {token} from './session.mjs'
+
+const session=token()
 
 function request(path, method='GET', token='', body) {
   const headers = {'content-type':'application/json', origin:'null'}
-  if (token) headers.authorization = 'Bearer ' + token
+  if (token) headers.authorization = 'Bearer ' + (token === 'alice' ? session : token)
   return new Request('https://backend.example/api/' + path, {method,headers,body:JSON.stringify(body)})
 }
 test('health, packaged desktop preflight, and anonymous requests',async()=>{
-  assert.equal((await health.fetch(request('health')).json()).status,'ok')
+  assert.equal((await (await health.fetch(request('health'))).json()).status,'ok')
   for (const [route,path,method] of [[me,'me','GET'],[lessons,'lessons','GET'],[usage,'usage','POST']]) {
     const preflight = await route.fetch(request(path,'OPTIONS'))
     assert.equal(preflight.status,204)
     assert.equal(await preflight.text(),'')
-    assert.equal(preflight.headers.get('access-control-allow-origin'),'*')
+    assert.equal(preflight.headers.get('access-control-allow-origin'),'null')
     assert.equal((await route.fetch(request(path,method))).status,401)
   }
   assert.equal((await me.fetch(request('me','POST'))).status,405)
@@ -32,13 +35,13 @@ test('profile, usage, and lesson operations retain the verified user identity',a
   t.mock.method(globalThis,'fetch',async (input,init={})=>{
     const req = new Request(input,init)
     const url = new URL(req.url)
-    const token = req.headers.get('authorization')
+    const sent = req.headers.get('authorization')
     assert.equal(req.headers.get('apikey'),'test-public-key')
     if (url.pathname==='/auth/v1/user') {
-      if (token!=='Bearer alice') return Response.json({message:'invalid token'},{status:401})
+      if (sent!=='Bearer '+session) return Response.json({message:'invalid token'},{status:401})
       return Response.json({id:alice,aud:'authenticated',email:'alice@example.invalid'})
     }
-    assert.equal(token,'Bearer alice')
+    assert.equal(sent,'Bearer '+session)
     calls.push({path:url.pathname,params:url.searchParams,method:req.method,body:req.body ? await req.json() : null})
     if (url.pathname.endsWith('/portal_profiles')) return Response.json([{user_id:alice,display_name:'Alice',access_status:status}])
     if (url.pathname.endsWith('/cloud_lessons') && req.method==='POST' && writeFailure)
@@ -97,7 +100,7 @@ test('device sessions keep the verified user and never store the raw install id'
   t.mock.method(globalThis,'fetch',async (input,init={})=>{
     const req=new Request(input,init)
     const url=new URL(req.url)
-    if(url.pathname==='/auth/v1/user')return req.headers.get('authorization')==='Bearer alice'?Response.json({id:alice,aud:'authenticated'}):Response.json({},{status:401})
+    if(url.pathname==='/auth/v1/user')return req.headers.get('authorization')==='Bearer '+session?Response.json({id:alice,aud:'authenticated'}):Response.json({},{status:401})
     calls.push({path:url.pathname,params:url.searchParams,method:req.method,body:req.body?await req.json():null})
     if(url.pathname.endsWith('/portal_profiles'))return Response.json([{access_status:'active'}])
     if(req.method==='GET')return Response.json(rows)

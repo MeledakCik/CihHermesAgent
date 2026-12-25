@@ -51,6 +51,12 @@ contextBridge.exposeInMainWorld('hermes', {
     ipcRenderer.on('studio:notice',notify)
     return ()=>ipcRenderer.removeListener('studio:notice',notify)
   },
+  selfLearning:(op='view',value='')=>ipcRenderer.invoke('learn:view',safeString(op,10),typeof value==='boolean'?value:safeString(value,40)),
+  onLearned:fn=>{
+    const changed=()=>fn()
+    ipcRenderer.on('learn:changed',changed)
+    return ()=>ipcRenderer.removeListener('learn:changed',changed)
+  },
   brainGraph:scope=>ipcRenderer.invoke('graph:load',scope==='proyek'?'proyek':'otak'),
   recordProblem:(kind,error)=>ipcRenderer.invoke('problems:record',safeString(kind,12),{name:safeString(error?.name,40),stack:safeString(error?.stack,20000)}),
   problemSettings:enabled=>ipcRenderer.invoke('problems:settings',enabled),
@@ -193,6 +199,17 @@ contextBridge.exposeInMainWorld('hermes', {
   latestCheckpoint: (requestId) => requestId!==undefined&&!safeId(requestId)?Promise.resolve(null):ipcRenderer.invoke('agent:checkpoint-latest', safeId(requestId)),
   getSecuritySnapshot: () => ipcRenderer.invoke('security:snapshot'),
   listSecurityAudit: () => ipcRenderer.invoke('security:audit-list'),
+  connections:(op='view',id='',value)=>{
+    const part=v=>typeof v==='boolean'?v:typeof v==='string'?safeString(v,13000):undefined
+    const fields=value&&typeof value==='object'?{on:part(value.on),name:part(value.name),info:part(value.info),commands:part(value.commands),token:part(value.token),phoneId:part(value.phoneId),secret:part(value.secret),
+      notify:value.notify&&typeof value.notify==='object'?{tasks:part(value.notify.tasks),jobs:part(value.notify.jobs),reminders:part(value.notify.reminders)}:undefined}:part(value)
+    return ipcRenderer.invoke('connections:control',safeString(op,12),safeString(id,20),fields)
+  },
+  onConnectionsChanged:fn=>{
+    const changed=()=>fn()
+    ipcRenderer.on('connections:changed',changed)
+    return ()=>ipcRenderer.removeListener('connections:changed',changed)
+  },
   google:(op='view')=>ipcRenderer.invoke('google:control',safeString(op,10)),
   depup:(op='view')=>ipcRenderer.invoke('depup:control',safeString(op,10)),
   localBrain:(op='view')=>ipcRenderer.invoke('brain:control',safeString(op,10)),
@@ -204,6 +221,7 @@ contextBridge.exposeInMainWorld('hermes', {
     return ()=>ipcRenderer.removeListener('brain:state',notify)
   },
   usageView: () => ipcRenderer.invoke('usage:view'),
+  usageWeek: () => ipcRenderer.invoke('usage:week'),
   resetUsage: () => ipcRenderer.invoke('usage:reset'),
   auditAgentText: (text) => ipcRenderer.invoke('security:audit', text),
   exportTrainingData: (workspacePath) => ipcRenderer.invoke('agent:training-export', safeWorkspacePath(workspacePath)),

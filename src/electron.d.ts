@@ -1,9 +1,15 @@
 type ScheduledRun={at:number;status:'ok'|'silent'|'failed'|'stopped'|'missed'|'interrupted';label:string;when:string;text:string;ms?:number;manual?:boolean;provider?:string}
 type ScheduledView={jobs:{id:string;name:string;prompt:string;when:string;whenInput:string;schedule:{kind:'once'|'rule'|'cron'};enabled:boolean;next:number|null;nextText:string;times:number|null;done:number;catchUp:boolean;useLast:boolean;from:string|null;running:boolean;queued:boolean;last:{at:number;status:string}|null}[];runs:Record<string,ScheduledRun[]>}
+type ConnectionOp='view'|'connect'|'disconnect'|'enable'|'code'|'unpair'|'set'|'cs'|'release'|'hello'|'awake'
+type ConnectionChange={on?:boolean;name?:string;info?:string;commands?:boolean;notify?:{tasks?:boolean;jobs?:boolean;reminders?:boolean}}
+type ConnectionLink={id:string;name:string;customersOnly:boolean;hook:{port:number;path:string;verify:string}|null;connected:boolean;enabled:boolean;state:'off'|'wait'|'on'|'retry'|'refused';note:string;bot:{name:string;link:string}|null;owner:string;code:{text:string;until:number}|null;commands:boolean;
+  notify:{tasks:boolean;jobs:boolean;reminders:boolean};cs:{on:boolean;name:string;info:string};waiting:{id:string;name:string}[]}
+type ConnectionsState={awake:boolean;limits:{minute:number;day:number;all:number;info:number};links:ConnectionLink[]}
 type StudioAttachment={name:string;text?:string;png?:Uint8Array}
 type StudioData={scope:string;feedback:string;enabled:boolean;notes:{id:string;text:string;time:number}[];rows:{id:string;kind:string;title:string;due:number;finished?:number;retries:number;state:'waiting'|'running'|'paused'|'failed'|'done';step:number;created:number;report?:{details:string[];next:string};error?:string}[]
   tools:{name:string;summary:string;id:string;uses:number;version:number;canRollback:boolean;history:{version:number;summary:string;passed:number;failures:number;last:number;ms:number}[]}[]}
-type BrainNode={id:string;group:string;title:string;sub?:string;text?:string;example?:string;path?:string;hub?:boolean;total?:number;rows?:{name:string;line?:number;by?:string[]}[]}
+type BrainNode={id:string;group:string;title:string;sub?:string;text?:string;example?:string;learned?:string;path?:string;hub?:boolean;total?:number;rows?:{name:string;line?:number;by?:string[]}[]}
+type SelfLearning={account:'on'|'off'|'out'|'paused';syncedAt:number;unsent:number;enabled:boolean;at:number;looked:number;waiting:number;rows:{id:string;kind:'kalimat'|'gaya';said:string;means:string;to:string;why:string;active:boolean;at:number;uses:number}[]}
 type BrainLink={from:string;to:string;kind:'isi'|'pakai'|'alur'|'simpan'}
 type BrainGraph={groups:{id:string;title:string;count:number}[];nodes:BrainNode[];links:BrainLink[];functions:number;partial:boolean;found?:number}
 type BrowserPanelState = {recent:string[];historyError:string;tabs:{id:string;title:string}[];active:string;address:string;error:string;loading:boolean;back:boolean;forward:boolean}
@@ -23,6 +29,8 @@ type TrainingData = {
   ruleStats:{name:string;uses:number;version:number;failures:number}[]
   shareMemory:boolean; memorySynced:boolean
   consent:{granted:boolean;asked:boolean;version:string;pending:boolean;signedIn:boolean;examples:number}
+  // “Belajar bersama”. notice: this account has not been told yet.
+  together:{on:boolean;notice:boolean;pending:boolean}
   knowledge:{profile:string;notes:number;checks:number}
   job:null|{next:number;labels:string[];uncertain:boolean}
   metrics:{reused:number;saved:number;repairs:number;rollbacks:number;routes:{at:number;kind:'light'|'normal'|'deep'|'visual';model:string;provider:string;limited:boolean;ok:boolean;quota?:number}[]}
@@ -88,6 +96,7 @@ type HermesSettings = {
   maxToolCalls: number
   budgetTokens: number
   dailyTokens: number
+  weeklyTokens: number
   autoFallback: boolean
   localFirst: boolean
   budgetMinutes: number
@@ -95,6 +104,9 @@ type HermesSettings = {
   mcpServers: HermesMcpServer[]
 }
 type TokenUsageView = { used:number; chat:number; limit:number; rows:{id:string;name:string;requests:number;tokens:number;cached:number;guessed:boolean}[]; days:{day:string;tokens:number}[] }
+type TokenWeek = { start:number; resets:number; used:number; limit:number; guessed:boolean; local:number; talk:number; unknown:number
+  models:{id:string;name:string;requests:number;tokens:number;guessed:boolean}[]; chats:{id:string;tokens:number}[]; tools:{name:string;calls:number;tokens:number}[]
+  today:{used:number;limit:number;resets:number} }
 
 type DepupState = { connected:boolean; expired:boolean; waiting:boolean }
 type GoogleState = { client:boolean; connected:boolean; expired:boolean; waiting:boolean; calendar:boolean; mail:boolean; send:boolean }
@@ -196,6 +208,7 @@ interface Window {
     startChat: (request: {
       attachment?:StudioAttachment
       id: string
+      chatId?: string
       prompt: string
       conversationHistory: { role: 'user' | 'assistant'; text: string }[]
       provider: HermesSettings['provider']
@@ -220,12 +233,17 @@ interface Window {
     latestCheckpoint: (requestId?:string) => Promise<unknown|null>
     registerAgentTool: (tool:{name:string;kind:string;description:string;reusable?:boolean}) => Promise<unknown>
     depup: (op?: 'view'|'connect'|'disconnect'|'cancel') => Promise<DepupState>
+    connections(op:'try',id:string,value:string):Promise<string>
+    connections(op:'server'):Promise<string>
+    connections(op?:ConnectionOp,id?:string,value?:string|boolean|ConnectionChange|Record<string,string>):Promise<ConnectionsState>
+    onConnectionsChanged:(fn:()=>void)=>()=>void
     google: (op?: 'view'|'import'|'connect'|'disconnect'|'cancel') => Promise<GoogleState>
     localBrain: (op?: 'view'|'download'|'ringan'|'cancel'|'remove') => Promise<LocalBrainState>
     terminalAccess: (op?: 'view' | 'on' | 'off' | 'open') => Promise<{on: boolean; node: boolean}>
     phone: (op?: PhoneOp, first?: string, second?: string) => Promise<PhoneState>
     onLocalBrain: (fn: (state: LocalBrainState) => void) => () => void
     usageView: () => Promise<TokenUsageView>
+    usageWeek: () => Promise<TokenWeek>
     resetUsage: () => Promise<boolean>
     workspaceTools(action:"files"):Promise<ProjectFile[]>
     workspaceTools(action:"file",value:string):Promise<string>
@@ -238,6 +256,8 @@ interface Window {
     terminal:(op:'open'|'input'|'resize'|'close'|'ack',id:string,value?:unknown)=>Promise<void>
     onTerminal:(callback:(event:{id:string;type:'data';text:string}|{id:string;type:'ready';pid:number}|{id:string;type:'exit';code:number;error?:string})=>void)=>()=>void
     studio:(op?:string,id?:string,scope?:string,delay?:number)=>Promise<StudioData>
+    selfLearning:(op?:'view'|'enable'|'remove'|'restore',value?:string|boolean)=>Promise<SelfLearning>
+    onLearned:(fn:()=>void)=>()=>void
     brainGraph:(scope:'otak'|'proyek')=>Promise<BrainGraph>
     onStudioNotice:(fn:(text:string)=>void)=>()=>void
     recordProblem:(kind:'renderer'|'view',error:{name:string;stack:string})=>Promise<boolean>

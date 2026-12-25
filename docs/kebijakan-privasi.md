@@ -2,12 +2,12 @@
 
 Diperbarui 25 Desember 2026. Versi izin latihan model: 2026-12-14
 
-Cik Hermes berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan.
+Cik Hermes berjalan di laptop kamu. Halaman ini menjelaskan data apa yang tetap di laptop, apa yang disimpan ke akun, dan apa yang hanya dipakai kalau kamu mengizinkan. Versi publik saat ini adalah 0.49.0. Bagian [Belajar sendiri](#belajar-sendiri), [Belajar bersama](#belajar-bersama), dan [Telegram dan Discord](#sambungan) menjelaskan fitur yang belum ada di versi itu dan baru berlaku mulai versi berikutnya.
 
 ## Yang tidak pernah kami simpan di server
 
 - API key, sandi, token, kode verifikasi, dan cookie
-- Isi chat dan jawaban model, kecuali contoh permintaan singkat kalau kamu mengizinkannya (lihat [bagian izin](#yang-hanya-dipakai-dengan-izinmu) di bawah)
+- Isi chat dan jawaban model, kecuali contoh permintaan singkat kalau kamu mengizinkannya (lihat [bagian izin](#izin) di bawah) dan, mulai versi berikutnya, kalimat pendek yang menjadi pelajaran di [Belajar sendiri](#belajar-sendiri)
 - Isi file, kode sumber, nama file, dan lokasi folder
 - Tangkapan layar dan isi halaman dari Browser kerja atau Chrome
 
@@ -35,6 +35,29 @@ Pilihan **Bantu latih model Cik Hermes** mati sejak awal. Kalau kamu menyalakann
 
 Saat kamu mematikannya, contoh milikmu dihapus dari server pada sinkronisasi berikutnya. Contoh yang sudah terlanjur dipakai melatih sebuah model tidak bisa ditarik dari model itu, tetapi tidak dipakai lagi untuk latihan berikutnya.
 
+## Belajar sendiri
+
+**Berlaku mulai versi setelah 0.49.0.** Fitur ini menyala sejak awal dan bisa dimatikan di halaman Otak Cik Hermes. Saat laptop tidak dipakai beberapa menit, Cik Hermes membaca ulang chat yang tersimpan di laptopmu untuk mencari kalimat yang tadinya salah dipahami dan cara menjawab yang kamu suka. Pembacaan ini berjalan di laptop. Kalau otak lokal sudah diunduh, otak lokal bisa ikut menebak arti kalimat yang gagal.
+
+- **Yang disimpan di laptop.** Kalimatmu, artinya, cara menjawab yang kamu suka, dan paling banyak 40 kalimat yang belum dipahami. Semuanya terenkripsi. Kalimat yang terlihat memuat sandi, tautan, email, atau nomor panjang tidak dijadikan pelajaran. Penyaring ini bisa keliru.
+- **Yang disimpan ke akun.** Kalau kamu sudah masuk dan Simpan ke akun menyala, kalimat yang sudah dipelajari, artinya, dan cara menjawab yang kamu suka disimpan ke akunmu di Turso dalam bentuk terenkripsi, supaya ikut ke laptop lain dengan akun yang sama. Pengguna lain tidak bisa melihatnya. Server memegang kunci enkripsinya, jadi ini bukan enkripsi ujung ke ujung. Seluruh isi chat dan kalimat yang belum dipahami tidak ikut disimpan ke akun.
+- **Saat dipakai.** Arti kalimatnya diproses seperti pesan yang kamu ketik sendiri. Cara menjawab yang kamu suka ikut dikirim ke model yang menjawab, dalam kalimat baku seperti “Jawab singkat”.
+- **Membatalkan pelajaran.** Pelajaran bisa dilihat dan dibatalkan di halaman Otak Cik Hermes. Kalimatnya dihapus dari akunmu saat laptop tersambung. Yang tersisa di server hanya kode acak dan waktunya, supaya laptop lain ikut membatalkan. Catatan pembatalannya tetap ada di laptop.
+- **Menghapus chat.** Arti kalimat yang dipelajari otomatis dari chat itu ikut dihapus, di laptop dan di akunmu. Arti yang kamu ajarkan langsung dan cara menjawab yang sudah dipelajari tidak ikut terhapus.
+
+## Belajar bersama
+
+**Berlaku mulai versi setelah 0.49.0.** Cik Hermes belajar tool mana yang cocok untuk jenis permintaan apa dari pemakaian banyak orang. Pilihan Belajar bersama menyala sejak awal untuk pengguna yang sudah masuk dan menyalakan Simpan ke akun. Sebelum ada yang dikirim, aplikasi menampilkan pemberitahuan. Pengiriman baru dimulai setelah kamu menekan Oke, atau sehari setelah pemberitahuan itu tampil.
+
+- **Yang dikirim.** Dua sampai lima kata umum dari daftar tetap di aplikasi (misalnya “cari”, “file”, “error”), satu sampai tiga nama alat baca bawaan (misalnya “baca file”), dan berapa kali cara itu berhasil atau gagal.
+- **Yang tidak dikirim.** Kalimatmu, isi file, kode, nama file, lokasi folder, nama proyek, nama orang, kunci, dan sandi. Kata yang tidak ada di daftar tetap dibuang di laptop, dan server menolak kiriman yang memuat hal lain. Permintaan yang terlihat memuat sandi, tautan, email, atau nomor panjang tidak dihitung.
+- **Penyimpanan.** Hitungan ini disimpan di Turso tanpa enkripsi tambahan, dengan identitas akun yang disamarkan dan tanggal pertama dikirim. Pilihanmu, menyala atau mati, dan waktunya juga disimpan supaya berlaku di semua laptopmu.
+- **Kapan dipakai orang lain.** Setelah paling sedikit lima akun menunjukkan hal yang sama, paling sedikit 80 persen dari akun yang mencobanya berhasil, dan sudah lewat tiga hari. Pengguna lain hanya menerima kata umum dan nama alatnya, tanpa jumlah dan tanpa tahu dari siapa.
+- **Batasnya.** Pola ini hanya menjadi saran alat baca mana yang dicoba dulu. Pola tidak bisa menjalankan perintah, menghapus atau mengirim sesuatu, atau mengubah kartu izin.
+- **Berhenti ikut.** Matikan Belajar bersama di Pengaturan, bagian Akun & model, di kartu Data proyek. Hitungan milikmu dihapus dari server saat laptop tersambung. Mematikan Simpan ke akun hanya menghentikan pengiriman. Saran dari pengguna lain yang sudah diunduh tetap dipakai di laptopmu.
+
+Pola yang tidak lagi didukung lima akun berhenti dibagikan. Saran yang sudah diunduh laptop lain diperbarui paling cepat sehari sekali. Pilihan ini terpisah dari [Bantu latih model Cik Hermes](#izin), yang tetap mati sejak awal.
+
 ## Laporan masalah aplikasi
 
 Kalau aplikasi mengalami error atau berhenti mendadak, laporan singkat dikirim otomatis saat kamu sedang masuk. Kamu bisa mematikannya di Pengaturan, bagian Pembaruan dan laporan masalah.
@@ -43,9 +66,21 @@ Kalau aplikasi mengalami error atau berhenti mendadak, laporan singkat dikirim o
 - Pesan error, isi chat, nama file, lokasi folder, dan nama proyek tidak ikut.
 - Server memeriksa akunmu supaya laporan tidak bisa dikirim sembarang orang, tetapi akunmu tidak disimpan bersama laporan. Karena itu laporan tidak bisa dicari atau dihapus per akun.
 
-Untuk mencegah penyalahgunaan, server juga menghitung jumlah permintaan tiap akun dalam bentuk kode acak.
-
 Untuk pembaruan, aplikasi memeriksa versi baru di GitHub. GitHub menerima alamat IP kamu seperti saat membuka situs lain.
+
+## Perlindungan dari serangan
+
+Supaya server tidak dibanjiri atau dicoba-coba orang lain, Cik Hermes menjalankan beberapa pemeriksaan. Pemeriksaan di server berlaku untuk semua versi aplikasi, termasuk 0.49.0, dan selalu aktif. Blokir sementara dan catatan tanda serangan mulai berjalan setelah server diperbarui, segera sesudah halaman ini terbit.
+
+- **Batas permintaan.** Server menghitung jumlah permintaan tiap akun dan tiap alamat internet dalam waktu singkat. Akun dicatat sebagai kode acak. Alamat internet hanya ada di memori server selama dihitung dan tidak disimpan.
+- **Blokir sementara.** Alamat yang berkali-kali mengirim izin masuk palsu ditolak selama 15 menit. Pengguna lain di jaringan yang sama bisa ikut tertolak selama waktu itu.
+- **Catatan tanda serangan.** Yang dicatat hanya tanggal, jenis tandanya, jumlah kejadian, waktu terakhir, dan sebuah kode yang diganti setiap hari. Jenis tandanya adalah izin masuk palsu, permintaan terlalu cepat, akun melewati batas, kiriman terlalu besar, dan permintaan dari situs lain. Kode itu dibuat dari alamat internet atau akun dengan kunci rahasia, jadi alamat, email, dan namanya tidak tertulis di catatan.
+- **Yang tidak ikut dicatat.** Isi chat, isi kiriman, izin masuk, dan API key.
+- **Lama simpan.** Catatan yang lebih tua dari 30 hari dihapus saat catatan berikutnya masuk. Catatan ini hanya dipakai untuk mengenali serangan, tidak untuk iklan atau melatih model.
+
+Vercel, tempat server berjalan, dan Supabase, tempat proses masuk, menerima alamat IP kamu seperti saat membuka situs lain, dan punya catatan serta kebijakannya sendiri.
+
+Di laptop, Cik Hermes juga mencari kalimat yang terlihat seperti perintah tersembunyi di file, halaman web, dan pesan yang dibacanya. Pemeriksaan ini berjalan di laptop. Catatan keamanannya hanya berisi jenis kejadian, tanpa isi file atau pesan, dan tidak dikirim ke server.
 
 ## Ingatan tentang kamu dan pengingat
 
@@ -108,10 +143,23 @@ Suara yang kamu ucapkan ke Cik Hermes dikenali di laptopmu dengan model Whisper 
 Bagian ini mati sampai kamu menyambungkan akun Google sendiri di Pengaturan. Ini terpisah dari login akun Cik Hermes.
 
 - Aplikasi membaca jadwal, serta pengirim, subjek, waktu, dan cuplikan email yang belum dibaca, hanya saat kamu memintanya atau saat ringkasan pagi dibuat.
-- Data itu diambil langsung dari Google ke laptopmu. Isinya tidak dikirim ke server Cik Hermes atau ke model AI, dan tidak dipakai untuk iklan atau melatih model.
+- Data itu diambil langsung dari Google ke laptopmu. Isinya tidak dikirim ke server Cik Hermes atau ke model AI, dan tidak dipakai untuk iklan atau melatih model. Mulai versi setelah 0.49.0, kalau kamu menyambungkan Telegram atau Discord, isi itu bisa ikut terkirim lewat sana (lihat [Telegram dan Discord](#sambungan)).
 - Jawabannya tersimpan di riwayat chat terenkripsi di laptop, dan tidak ikut dikirim sebagai konteks ke model.
 - Menambah jadwal dan mengirim email selalu menampilkan isi lengkapnya dan menunggu persetujuanmu.
 - Izin dari Google disimpan terenkripsi di laptop. Tombol Putuskan menghapusnya dan mencabut izin di Google.
+
+## Telegram dan Discord
+
+**Berlaku mulai versi setelah 0.49.0.** Kamu bisa menyambungkan bot Telegram atau Discord milikmu sendiri. Bagian ini mati sampai kamu menyambungkannya.
+
+- **Token bot** disimpan terenkripsi di laptopmu dan hanya dikirim ke Telegram atau Discord.
+- **Yang lewat Telegram atau Discord.** Pemberitahuan tugas, hasil tugas terjadwal, pengingat, dan ringkasan pagi, serta status tugas, permintaan izin, dan jawaban yang kamu minta dari HP. Kebijakan privasi mereka juga berlaku. Kunci dan kata sandi yang dikenali disamarkan dulu, tetapi penyamaran ini bisa keliru. Tiap jenis pemberitahuan menyala sejak HP dipasangkan dan bisa dimatikan.
+- **Isi Google.** Kalau Google Calendar atau Gmail juga tersambung, ringkasan pagi dan jawaban yang kamu minta dari HP bisa memuat jadwal serta pengirim, subjek, dan cuplikan emailmu. Matikan pemberitahuan pengingat kalau kamu tidak mau ringkasan pagi dikirim ke sana.
+- **Perintah dari HP** mati sampai kamu menyalakannya. Hanya satu akun yang kamu pasangkan dengan kode yang bisa memberi perintah. Tugas dari HP diproses seperti chat biasa dan disimpan sebagai chat terenkripsi di laptop.
+
+**Balasan pelanggan otomatis.** Fitur ini mati sampai kamu menyalakannya. Saat menyala, pesan orang lain ke bot, beberapa pesan sebelumnya, dan informasi usaha yang kamu tulis dikirim ke penyedia model yang kamu pakai, atau tetap di laptop kalau yang menjawab otak lokal. Pesan yang butuh orang diteruskan ke HP-mu. Nama, nomor akun, dan beberapa pesan terakhir pelanggan disimpan terenkripsi di laptop, dibuang setelah 30 hari tanpa pesan saat ada pelanggan baru, dan tidak dikirim ke server Cik Hermes. Kamu yang bertanggung jawab memberi tahu pelangganmu dan mengikuti aturan yang berlaku untuk usahamu.
+
+Tombol Hapus token menghapus token, informasi usaha, dan data pelanggan itu dari laptop. Chat dari HP tetap ada di riwayat chat sampai kamu menghapusnya, dan pesan yang sudah terkirim tetap ada di Telegram atau Discord.
 
 ## Website publik lewat Depup
 
@@ -129,7 +177,8 @@ Pertanyaan yang menyebut proyek, file, akun, atau data pribadi, atau yang memuat
 
 ## Menghapus data
 
-- **Hapus data cloud** di Pengaturan menghapus ingatan proyek, catatan, tool, skor, dan contoh latihan milik akunmu di semua proyek. Penyimpanan ke akun lalu berhenti sampai kamu menyalakannya lagi.
+- **Hapus data cloud** di Pengaturan menghapus ingatan proyek, catatan, tool, skor, dan contoh latihan milik akunmu di semua proyek. Penyimpanan ke akun lalu berhenti sampai kamu menyalakannya lagi. Di versi 0.49.0 tombolnya ada di kartu Data proyek.
+- Mulai versi berikutnya, tombol itu ada di Pengaturan, bagian Akun & model, di kartu Akun Cik Hermes paling atas, dan juga menghapus pelajaran dari Belajar sendiri serta hitungan Belajar bersama. Belajar bersama ikut dimatikan. Yang tersisa hanya pilihan mati itu dan waktunya, dengan identitas akun yang disamarkan. Kalau Simpan ke akun kamu nyalakan lagi, pelajaran yang masih ada di laptop disimpan lagi ke akun.
 - Data di laptop tetap ada. Memori proyek dihapus lewat Lupakan memori di bagian Training, yang tampil di Mode lanjutan. Ingatan tentang kamu dan pengingat dihapus di bagian Ingatan. Mencopot aplikasi tidak menghapus data di laptop. Untuk menghapus semuanya, copot aplikasinya lalu hapus folder `%APPDATA%\cikharmes-agent`.
 - Akun dan statistik penggunaan belum bisa dihapus dari aplikasi. Minta penghapusannya lewat email ke [depupdev@gmail.com](mailto:depupdev@gmail.com) dari alamat email akunmu.
 

@@ -70,6 +70,8 @@ if (!process.versions.electron) {
       console.error('Page step failed:',source.slice(0,160))
       throw error
     })
+    // The window is off screen and never takes the real focus, so the page is told that it has it.
+    if(!process.env.CIKHARMES_VISIBLE)try{win.webContents.debugger.attach('1.3');await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true})}catch(error){console.log('focus emulation off:',error.message)}
     const ready = () => until(() => js('Boolean(document.querySelector(".composer-wrap textarea"))'), 'composer')
     const lastText = () => js('document.querySelector(".message.assistant:last-child .markdown-body, .message.assistant:last-child .error-box")?.innerText || ""')
     async function submit(prompt){

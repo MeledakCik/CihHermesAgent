@@ -39,7 +39,10 @@ const commands:Suggestion[]=[
   ['Cek tools MCP aktif','Lihat server yang terhubung'],
 ].map(([label,hint])=>({label,value:label,hint,type:'remote',search:label+' '+hint}))
 
-function suggestions(catalog:ToolCatalog):Suggestion[]{
+// For people who build software or train Cik Hermes. Typing them in full still works in the simple view.
+const technical=new Set(['Cek kesiapan proyek','Tinjau perubahan proyek','Uji proyek sebelum rilis','Audit tampilan halaman ini','Buka PowerShell','Buka CMD','Lihat tombol','Lihat kontrol di Chrome',
+  'Lihat kontrol di aplikasi ','Latihan remote','Uji proyek','Build proyek','Periksa proyek','Latihan computer use','Ulangi latihan gagal','Cek tools MCP aktif'])
+function suggestions(catalog:ToolCatalog,advanced:boolean):Suggestion[]{
   const tasks=Object.entries(catalog.tasks).map(([id,[label,...aliases]]):Suggestion=>({
     type:'task',label,value:aliases[0],hint:aliases[0],search:[id,label,...aliases].join(' '),
   }))
@@ -47,11 +50,11 @@ function suggestions(catalog:ToolCatalog):Suggestion[]{
     const steps=row.steps.map(id=>catalog.tasks[id]?.[0]||id).join(' → ')
     return {type:'saved' as const,label:row.trigger,value:row.trigger,hint:steps,search:row.trigger+' '+steps}
   })
-  return [...saved,...tasks,...commands]
+  return advanced?[...saved,...tasks,...commands]:[...saved,...commands.filter(row=>!technical.has(row.label))]
 }
 
-export function ToolPrompt({draft,folder,onDraft,onSend,inputRef,placeholder}:{
-  placeholder?:string;draft:string;folder:string;onDraft:(value:string)=>void;onSend:()=>void;inputRef:React.RefObject<HTMLTextAreaElement|null>
+export function ToolPrompt({advanced,draft,folder,onDraft,onSend,inputRef,placeholder}:{
+  advanced:boolean;placeholder?:string;draft:string;folder:string;onDraft:(value:string)=>void;onSend:()=>void;inputRef:React.RefObject<HTMLTextAreaElement|null>
 }){
   const [focused,setFocused]=useState(false)
   const [dismissed,dismiss]=useState(false)
@@ -67,10 +70,10 @@ export function ToolPrompt({draft,folder,onDraft,onSend,inputRef,placeholder}:{
     if(!open)return
     let alive=true
     void window.hermes.workspaceTools('catalog').then(catalog=>{
-      if(alive){setData({folder,rows:suggestions(catalog)});setFailed(false)}
+      if(alive){setData({folder,rows:suggestions(catalog,advanced)});setFailed(false)}
     }).catch(()=>{if(alive)setFailed(true)})
     return ()=>{alive=false}
-  },[folder,open])
+  },[folder,open,advanced])
   useEffect(()=>{
     if(open&&selected>=0)list.current?.children[selected]?.scrollIntoView({block:'nearest'})
   },[selected,open])
@@ -82,7 +85,7 @@ export function ToolPrompt({draft,folder,onDraft,onSend,inputRef,placeholder}:{
   }
   return <>
     {open&&<div className="tool-suggest">
-      <header><Command size={13}/> Perintah proyek <span>Enter untuk memilih</span></header>
+      <header><Command size={13}/> {advanced?'Perintah proyek':'Contoh perintah'} <span>Enter untuk memilih</span></header>
       {!rows.length&&<p>{failed?'Katalog belum tersedia.':!data?'Mencari tool…':'Perintah tidak ditemukan. Tekan Esc untuk kembali ke chat.'}</p>}
       <div className="tool-options" role="listbox" id="tool-options" ref={list} aria-label="Perintah proyek">
         {rows.map((row,i)=><button type="button" key={row.type+row.value} title={row.hint} tabIndex={-1}
@@ -94,7 +97,7 @@ export function ToolPrompt({draft,folder,onDraft,onSend,inputRef,placeholder}:{
       </div>
     </div>}
     <textarea ref={inputRef} aria-label="Pesan untuk Cik Hermes" value={draft} rows={2}
-      placeholder={placeholder||"Tulis tugas atau ketik / untuk memilih tool…"}
+      placeholder={placeholder||(advanced?"Tulis tugas atau ketik / untuk memilih tool…":"Tulis yang kamu butuhkan, atau ketik / untuk contoh…")}
       aria-controls={open?'tool-options':undefined} aria-activedescendant={open&&selected>=0?'tool-suggestion-'+selected:undefined}
       onFocus={()=>setFocused(true)} onBlur={()=>{setFocused(false);setData(null);setFailed(false)}}
       onChange={event=>{move(0);dismiss(false);onDraft(event.target.value)}}

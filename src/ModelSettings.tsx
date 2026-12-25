@@ -17,12 +17,13 @@ const cikModes=[
 ] as const
 const base={id:'base',name:'cik-base-v1',about:'Selalu memakai otak lokal di laptop ini, tanpa kuota. Isi chat tidak dikirim ke penyedia model. Lebih lambat dan kurang teliti dibanding cik-pro-v1.'} as const
 const keyed=['claude','gemini','openai','deepseek','mistral','xai','groq','openrouter'] as const
-export function ModelSettings({settings:s,providers,codexModels,modelCatalog,localModels,onPersist,onRefresh,refreshing}:Props){
+export function ModelSettings({advanced,settings:s,providers,codexModels,modelCatalog,localModels,onPersist,onRefresh,refreshing}:Props){
   const [drafts,setDrafts]=useState<Record<string,string>>({})
   const [lists,setLists]=useState<Record<string,string[]>>({})
   const [loading,setLoading]=useState('')
   const [notice,setNotice]=useState<{id:string;text:string}>()
   const [copilotNote,setCopilotNote]=useState('')
+  const [allKeys,showAllKeys]=useState(false)
   const hermes=providers.hermes.available
   const using=(id:Id)=>s.provider==='auto'?false:id==='codex'?s.provider==='codex':id==='copilot'?s.provider==='copilot':s.provider==='hermes'&&s.modelProvider===id
   const name=(id:Id)=>modelCatalog.find(m=>m.id===id)?.name||id
@@ -77,28 +78,29 @@ export function ModelSettings({settings:s,providers,codexModels,modelCatalog,loc
       <button type="button" className="icon-button model-refresh" aria-label="Periksa ulang model" disabled={refreshing} onClick={()=>void onRefresh()}><RefreshCw size={15}/></button></div>
     {[...cikModes,base].map(m=><div className="model-default-row" key={m.id}><div><b>{m.name}</b><span>{m.about}</span></div>
       <button type="button" className={cik===m.id?'primary-button':'secondary-button'} disabled={cik===m.id} onClick={()=>void onPersist({modelProvider:'default',modelId:'',cikMode:m.id})}>{cik===m.id?'Dipakai':'Pilih'}</button></div>)}
-    <div className="cik-compare"><table><caption>Hasil tes {benchmark.date}, {benchmark.questions} soal hitungan dan logika, dua putaran lewat Groq</caption>
+    {advanced&&<div className="cik-compare"><table><caption>Hasil tes {benchmark.date}, {benchmark.questions} soal hitungan dan logika, dua putaran lewat Groq</caption>
       <thead><tr><td/>{cikModes.map(m=><th scope="col" key={m.id}>{m.name}</th>)}</tr></thead>
       <tbody><tr><th scope="row">Jawaban benar</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].correct} dari {benchmark.answers}</td>)}</tr>
         <tr><th scope="row">Waktu jawab, nilai tengah</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].seconds.toLocaleString('id-ID')} detik</td>)}</tr>
         <tr><th scope="row">Model yang menjawab</th>{cikModes.map(m=><td key={m.id}>{benchmark[m.id].model}</td>)}</tr></tbody></table>
-      <p>Flash dan pro bukan model latihan sendiri. Mode ini memilih model yang kamu sambungkan, jadi hasilnya berubah sesuai model itu, dan pindah ke model lain minta izin dulu sekali.</p></div>
+      <p>Flash dan pro bukan model latihan sendiri. Mode ini memilih model yang kamu sambungkan, jadi hasilnya berubah sesuai model itu, dan pindah ke model lain minta izin dulu sekali.</p></div>}
     <LocalBrain autoFallback={s.autoFallback} localFirst={s.localFirst} onPersist={onPersist}/>
-    {accounts.map(row=><div className="model-entry" key={row.id}><div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>
+    {accounts.filter(row=>advanced||row.id!=='nous'||using('nous')).map(row=><div className="model-entry" key={row.id}><div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>
       {row.id==='copilot'&&<button type="button" className="secondary-button" onClick={()=>void window.hermes.connectCopilot().then(r=>setCopilotNote(r.message)).catch(()=>setCopilotNote('Terminal login Copilot belum bisa dibuka.'))}>Hubungkan</button>}{button(row)}</div>
       {row.id==='copilot'&&copilotNote&&<p className="model-notice" role="status">{copilotNote}</p>}
       {row.id==='codex'&&using('codex')&&codexModels.length>0&&<div className="model-pick"><AppSelect ariaLabel="Model Codex" searchable value={s.codexModel} searchPlaceholder="Cari model Codex"
         options={[{value:'',label:'Model bawaan Codex'},...codexModels.map(m=>({value:m.slug,label:m.displayName,description:m.description}))]} onChange={codexModel=>void onPersist({codexModel,thinking:''})}/></div>}</div>)}
-    <div className="model-entry"><div className="model-provider-row"><div><b>Model lokal · Ollama</b><span>{!hermes?'Perlu runtime Hermes':localReady?localModels.length+' model siap di laptop ini':localModels[0]?.name||'Ollama belum terpasang'}</span></div>
+    {(advanced||using('local'))&&<div className="model-entry"><div className="model-provider-row"><div><b>Model lokal · Ollama</b><span>{!hermes?'Perlu runtime Hermes':localReady?localModels.length+' model siap di laptop ini':localModels[0]?.name||'Ollama belum terpasang'}</span></div>
       {button({id:'local',name:'Model lokal',state:'',ready:localReady})}</div>
-      {using('local')&&localReady&&<div className="model-pick"><AppSelect ariaLabel="Model lokal" value={chosen} options={[{value:'',label:'Otomatis, model pertama'},...localModels.map(m=>({value:m.id,label:m.name}))]} onChange={localModel=>void onPersist({localModel,modelId:''})}/></div>}</div>
+      {using('local')&&localReady&&<div className="model-pick"><AppSelect ariaLabel="Model lokal" value={chosen} options={[{value:'',label:'Otomatis, model pertama'},...localModels.map(m=>({value:m.id,label:m.name}))]} onChange={localModel=>void onPersist({localModel,modelId:''})}/></div>}</div>}
     <div className="model-catalog-group"><div className="model-group-title">API key</div>
       <p className="model-notice">Kunci disimpan terenkripsi hanya di laptop ini dan tidak pernah dikirim ke server Cik Hermes. Claude memakai API key dari Claude Console, karena Anthropic tidak mengizinkan login Claude Pro/Max di aplikasi lain.</p>
-      {apis.map(row=>{const id=row.id as typeof keyed[number];return <div className="model-entry" key={id}>
+      {apis.filter(row=>advanced||allKeys||row.key||row.id==='gemini'||row.id==='groq').map(row=>{const id=row.id as typeof keyed[number];return <div className="model-entry" key={id}>
         <div className="model-provider-row"><div><b>{row.name}</b><span>{row.state}</span></div>{row.key&&button(row)}{row.key&&<button type="button" className="text-button" onClick={()=>void removeKey(id)}>Hapus key</button>}</div>
         <form className="model-pick" onSubmit={e=>{e.preventDefault();void saveKey(id)}}><input type="password" autoComplete="off" aria-label={'API key '+row.name} value={drafts[id]||''} onChange={e=>setDrafts(d=>({...d,[id]:e.target.value}))} placeholder={row.key?'Ganti API key':'Tempel API key'}/>
           <button className="secondary-button" disabled={!drafts[id]?.trim()||!!loading}>Simpan</button></form>
         {row.key&&using(id)&&modelPicker(id)}{message(id)}</div>})}
+      {!advanced&&!allKeys&&<button type="button" className="text-button" onClick={()=>showAllKeys(true)}>Tampilkan penyedia lain</button>}
     </div>
   </section>
 }

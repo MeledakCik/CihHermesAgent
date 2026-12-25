@@ -134,3 +134,5 @@
 .file-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .file-link:hover code{text-decoration:underline}
 .editor-loading{flex:1;margin:0;padding:24px;color:var(--dim);font-size:13px}
+/* Without the thinking menu (the simple view) the model menu takes over keeping the other buttons on the right. */
+.composer-controls .model-switch:has(+.voice-input-button){margin-right:auto}

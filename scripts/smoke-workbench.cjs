@@ -133,7 +133,7 @@ if (!process.versions.electron) {
     if(process.env.CIKHARMES_TEST_PHASE==='look')return require('./exercise-chat-look.cjs')({win,js,until,send,delay,first})
     if(process.env.CIKHARMES_TEST_PHASE==='computer')return require('./exercise-computer-chat.cjs').run({win,js,until,send,delay})
     if(process.env.CIKHARMES_TEST_PHASE==='fallback'){
-      return require('./exercise-fallback.cjs').run({win,js,until,send,delay})
+      return require('./exercise-fallback.cjs').run({win,js,until,send,delay,first})
     }
     if(process.env.CIKHARMES_TEST_PHASE==='scheduled')return require('./exercise-scheduled.cjs').run({win,js,until,send,delay})
     if(process.env.CIKHARMES_TEST_PHASE==='tui')return require('./exercise-tui.cjs').run({js,until,delay,first})

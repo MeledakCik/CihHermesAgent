@@ -82,7 +82,7 @@ Installer ada di `release/`. `npm run dist` memerlukan alamat Supabase di `.env.
 
 1. **0.59**: repo dirapikan dan jalur bawaan jadi utama.
 2. **Kandidat rilis**: kontrol Windows dan Android tahan gangguan, misalnya HP terputus atau jendela berpindah, dengan pesan error yang jelas.
-3. **1.0**: lulus pemeriksaan pemasangan di Windows yang masih bersih.
+3. **1.0**: lulus [daftar periksa rilis](docs/release-checklist-v1.md) di Windows yang masih bersih.
 
 ## Hak cipta
 

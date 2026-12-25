@@ -1,0 +1,47 @@
+/* Token use: a short summary in the account menu and a page with the details. */
+.use-limit{display:flex;flex-direction:column;gap:5px}
+.use-limit p{display:flex;align-items:baseline;gap:8px;margin:0;font-size:12.5px;color:var(--ink)}
+.use-limit b{font-weight:500}
+.use-limit p span{margin-left:auto;color:var(--dim)}
+.use-limit strong{min-width:34px;text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.use-bar{height:5px;overflow:hidden;border-radius:9px;background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.use-bar span{display:block;height:100%;border-radius:9px;background:var(--blue)}
+.use-bar.near span{background:var(--amber)}
+.use-bar.full span{background:var(--red)}
+
+.use-mini{display:flex;flex-direction:column;gap:9px;padding:8px 9px 4px}
+.use-mini-head{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:12px}
+.sb-menu .use-mini-head button{width:auto;height:24px;gap:4px;padding:0 4px;font-size:12px;color:var(--ink)}
+.use-mini ul{list-style:none;margin:0;padding:7px 0 0;border-top:1px solid var(--line2)}
+.use-mini li{display:flex;gap:10px;padding:2px 0;font-size:12.5px;color:var(--ink)}
+.use-mini li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.use-mini li small{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+
+.use h2{margin:30px 0 6px;font-size:15px;font-weight:600}
+.use-lead{margin:10px 0 20px;color:var(--dim);font-size:14px}
+.use-lead strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.use-limits{display:flex;flex-direction:column;gap:16px;padding:16px;border:1px solid var(--line2);border-radius:12px;background:var(--surface)}
+.use-limits .use-limit{gap:8px}
+.use-limits .use-limit p{font-size:14px}
+.use-target{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:13.5px}
+.use-target input{width:130px;height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.use-target span,.use-note{color:var(--dim);font-size:13px}
+.use-note{margin:0 0 6px;line-height:1.5}
+.use-rows+.use-note{margin-top:22px}
+.use-rows{list-style:none;margin:0;padding:0}
+.use-rows li{display:grid;grid-template-columns:minmax(0,1fr) 150px 120px;align-items:center;gap:16px;min-height:42px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line2) 60%,transparent);font-size:14px}
+.use-name{display:flex;flex-direction:column;min-width:0}
+.use-name :is(b,button){font-weight:450;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:0}
+.lib .use-name button:hover{text-decoration:underline}
+.use-name small{color:var(--dim);font-size:12.5px}
+.use-part{height:5px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.use-part i{display:block;height:100%;border-radius:9px;background:var(--blue)}
+.use-count{text-align:right;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.use-rows .quiet b{color:var(--dim)}
+.use-rows .quiet i{background:var(--dim)}
+@media(max-width:640px){.use-rows li{grid-template-columns:minmax(0,1fr) auto}.use-part{display:none}}
+/* The menu is narrow: the reset time goes on its own line. */
+.use-mini .use-limit p{flex-wrap:wrap;gap:1px 8px;white-space:nowrap}
+.use-mini .use-limit strong{margin-left:auto}
+.use-mini .use-limit p span{order:3;flex:0 0 100%;margin:0;font-size:12px}
+.sb-menu{max-height:calc(100vh - 80px);overflow-y:auto;scrollbar-width:thin}

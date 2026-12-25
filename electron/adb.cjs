@@ -26,7 +26,7 @@ function runner(file,{spawn=execFile}={}){
   return (args,{signal,timeout=20000,binary=false}={})=>new Promise((resolve,reject)=>{
     spawn(file,args,{signal,timeout,windowsHide:true,maxBuffer:32*1024*1024,encoding:binary?'buffer':'utf8'},(error,stdout,stderr)=>{
       if(error){
-        if(error.code==='ENOENT')return reject(Object.assign(Error('adb tidak bisa dijalankan. Buka Pengaturan → HP, lalu unduh adb lagi.'),{fatal:true,phoneLost:true,detail:error.message}))
+        if(error.code==='ENOENT')return reject(Object.assign(Error('adb tidak bisa dijalankan. Buka Pengaturan → Akun & model → HP, lalu unduh adb lagi.'),{fatal:true,phoneLost:true,detail:error.message}))
         if(error.killed&&!signal?.aborted)return reject(Object.assign(Error('HP tidak menjawab selama '+Math.round(timeout/1000)+' detik. Buka kunci HP dan periksa sambungannya, lalu coba lagi.'),{slow:true,detail:error.message}))
         const said=String(stderr||'').trim()||String(stdout||'').trim()
         return reject(Object.assign(Error(said.slice(0,300)||error.message),{code:error.code}))

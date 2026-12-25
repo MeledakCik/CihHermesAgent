@@ -359,7 +359,7 @@ async function phoneBridge(askCard,signal){
   const ready=phoneAdb()
   if(ready)return ready
   if(!await askCard({title:'Unduh adb dari Google?',info:'Untuk mengendalikan HP, Cik Hermes perlu adb (Android platform-tools, sekitar 15 MB) dari dl.google.com. Disimpan di folder data Cik Hermes.',button:'Unduh adb'}))
-    throw Object.assign(Error('Tanpa adb, Cik Hermes belum bisa mengendalikan HP. Kamu bisa mengunduhnya nanti di Pengaturan → HP.'),{refused:true})
+    throw Object.assign(Error('Tanpa adb, Cik Hermes belum bisa mengendalikan HP. Kamu bisa mengunduhnya nanti di Pengaturan → Akun & model → HP.'),{refused:true})
   phoneAdbFile=await adbTools.install(app.getPath('userData'),{signal})
   return phoneAdb()
 }

@@ -6,13 +6,13 @@
 // nearest emergency room when someone is in danger now.
 const HELP='Kalau kamu merasa nggak aman atau kepikiran menyakiti diri, tolong hubungi Healing119 (telepon 119 ekstensi 8, atau healing119.id, gratis 24 jam). Kalau bahayanya sekarang, telepon 112 atau datang ke IGD terdekat. Kabari juga satu orang yang kamu percaya.'
 
-const crisis=/\b(?:bunuh diri|(?:pengen|ingin|mau|kepengen|pingin) (?:mati|mengakhiri (?:hidup|semuanya)|menghilang selamanya)|mengakhiri hidup|akhiri hidup|nggak? (?:mau|pengen|ingin) hidup lagi|(?:tidak|gak|ga|nggak|engga|enggak) ingin hidup lagi|capek hidup|lelah hidup|nyakitin diri|menyakiti diri|melukai diri|self ?harm|cutting|suicid\w*|kill myself|end my life|want to die)\b/i
+const {inDanger}=require('./crisis.cjs')
 const venting=/\b(?:curhat|sedih|nangis|menangis|galau|kecewa|kesepian|sendirian|capek|cape|lelah|stres+|stress|depresi|cemas|anxious|overthinking|overthink|takut|marah|kesel|kesal|bete|putus|diputusin|patah hati|selingkuh|berantem|ribut|dimarahin|dibully|bully|gagal|ditolak|dipecat|kehilangan|meninggal|rindu|kangen|insecure|minder|bingung hidup|hampa|kosong|nggak berguna|ga berguna|gak berguna|nggak dihargai)\b/i
 const story=/\b(?:cerita(?:in|kan)?|dongeng|kisah|ngobrol|ngobrol(?:in)?|bahas|ngomongin|pendapatmu|menurutmu|menurut kamu|gimana menurutmu|kamu suka|kamu pernah|tebak|main tebak|teka.?teki|pantun|puisi|lelucon|jokes?|lucu)\b/i
 
 function mood(text){
   const value=String(text||'')
-  if(crisis.test(value))return 'crisis'
+  if(inDanger(value))return 'crisis'
   if(venting.test(value))return 'venting'
   if(story.test(value))return 'story'
   return 'chat'

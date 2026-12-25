@@ -858,11 +858,11 @@ async function chats({adb,preferred,signal,ask,want={},task=''}){
 async function choose(adb,preferred,signal){
   const list=(await adb.devices({signal})).filter(d=>d.state==='device')
   const phone=preferred?list.find(d=>d.serial===preferred):list[0]
-  if(list.length&&(!phone||!preferred&&list.length>1))throw Error('Pilih HP yang terhubung di Pengaturan → HP terlebih dahulu.')
+  if(list.length&&(!phone||!preferred&&list.length>1))throw Error('Pilih HP yang terhubung di Pengaturan → Akun & model → HP terlebih dahulu.')
   if(!phone){
     const waiting=(await adb.devices({signal}).catch(()=>[])).find(d=>d.state==='unauthorized')
     if((await adb.devices({signal}).catch(()=>[])).some(d=>d.state==='offline'))throw Error('HP terlihat, tapi sambungannya mati. Cabut lalu colok lagi kabelnya, atau matikan dan nyalakan lagi Wireless debugging.')
-    throw Error(waiting?'HP sudah tersambung tapi belum diizinkan. Buka layar HP dan ketuk **Izinkan** di pertanyaan USB debugging.':'Belum ada HP yang tersambung. Colok HP lewat kabel USB dengan USB debugging menyala, atau sambungkan lewat Pengaturan → HP (Wireless debugging).')
+    throw Error(waiting?'HP sudah tersambung tapi belum diizinkan. Buka layar HP dan ketuk **Izinkan** di pertanyaan USB debugging.':'Belum ada HP yang tersambung. Colok HP lewat kabel USB dengan USB debugging menyala, atau sambungkan lewat Pengaturan → Akun & model → HP (Wireless debugging).')
   }
   return phone
 }

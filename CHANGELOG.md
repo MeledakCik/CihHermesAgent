@@ -9,6 +9,8 @@ Versi terbaru ada di atas. Rilis publik ada di [halaman Releases](https://github
 - **Langkah Windows yang tidak terjawab tidak diulang begitu saja.** Jendelanya dilihat lagi dulu. Jendela yang dua kali diam menghentikan tugas.
 - **Hentikan dan Ambil alih lebih bersih.** Pintasan keyboard dikirim sekaligus, jadi Ctrl atau Alt tidak tertinggal ditekan.
 - **Pesan error memakai bahasa Indonesia** dengan langkah perbaikan, menggantikan teks mentah dari model, PowerShell, dan adb.
+- **Nomor bantuan krisis mengenali lebih banyak kalimat**, termasuk bahasa gaul, salah ketik, dan ungkapan tidak langsung.
+- Petunjuk letak bagian HP di Pengaturan dibetulkan.
 - Tes jendela aplikasi ikut berjalan otomatis di GitHub.
 
 ## 0.59.0

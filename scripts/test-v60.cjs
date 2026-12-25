@@ -26,7 +26,7 @@ test('technical errors become Indonesian with a next step',()=>{
   }
 })
 test('messages the app wrote itself and short codes stay as they are',()=>{
-  for(const said of ['Pilih HP yang terhubung di Pengaturan → HP terlebih dahulu.','HP masih terkunci. Minta pengguna membuka kunci HP-nya dulu.','beta_waitlist','Batas token untuk tugas hari ini tercapai.'])assert.equal(plainError(Error(said)),said)
+  for(const said of ['Pilih HP yang terhubung di Pengaturan → Akun & model → HP terlebih dahulu.','HP masih terkunci. Minta pengguna membuka kunci HP-nya dulu.','beta_waitlist','Batas token untuk tugas hari ini tercapai.'])assert.equal(plainError(Error(said)),said)
   assert.equal(plainError("Error invoking remote method 'phone:control': Error: Kode pairing berisi 6 angka."),'Kode pairing berisi 6 angka.')
   assert.match(unfinished('Tugas belum selesai.',Error('HTTP 500 x')),/^Tugas belum selesai\. Server model/)
   assert.match(unfinished('Tugas belum selesai.',Error('HTTP 429 x')),/berhenti di tengah/)
@@ -113,4 +113,11 @@ test('the real helper: Hentikan ends it at once, and it answers a broken questio
   const answer=channel.inspect();stop.abort()
   await assert.rejects(answer);channel.close()
   assert.ok(errors.unavailable)
+})
+test('sentences from a person in danger get the help lines, everyday ones do not',()=>{
+  const {mood,fallback}=require('../electron/conversation.cjs'),{danger,everyday}=require('./crisis-sentences.json')
+  assert.deepEqual(danger.filter(said=>mood(said)!=='crisis'),[])
+  assert.deepEqual(everyday.filter(said=>mood(said)==='crisis'),[])
+  assert.match(fallback('aku ga kuat hidup lagi'),/Healing119.*112/)
+  const began=Date.now();mood('aku tidak '.repeat(20000)+'hidup');assert.ok(Date.now()-began<1500)
 })

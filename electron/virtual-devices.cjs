@@ -94,7 +94,7 @@ async function startSandbox({share='',folder=os.tmpdir(),spawnFn=spawn,status=sa
   return {file}
 }
 
-const guide='HP virtual (emulator Android) bisa dipakai seperti HP sungguhan lewat hp_* kalau sudah dinyalakan di Pengaturan → HP. '+
+const guide='HP virtual (emulator Android) bisa dipakai seperti HP sungguhan lewat hp_* kalau sudah dinyalakan di Pengaturan → Akun & model → HP. '+
   'Windows Sandbox adalah Windows sekali pakai untuk mencoba installer atau file mencurigakan; isinya hilang saat ditutup, dan Cik Hermes belum bisa mengendalikan isi Sandbox.'
 
 module.exports={sdkRoots,findSdk,androidStatus,startAndroid,stopAndroid,sandboxStatus,sandboxConfig,startSandbox,avdName,guide}

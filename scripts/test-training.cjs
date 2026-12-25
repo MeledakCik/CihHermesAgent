@@ -2,6 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {recipe,extract,researchTopic,smallTalk}=require('../electron/recipes.cjs')
 const {createTraining}=require('../electron/training.cjs')
+const toolSync=require('../electron/tool-sync.cjs')
 const {research}=require('../electron/research.cjs')
 const {requiresApproval}=require('../electron/security.cjs')
 const {Client}=require('@modelcontextprotocol/sdk/client/index.js')
@@ -98,6 +99,34 @@ test('network failure survives retry, per-account restore requires approval, no 
   calls=[]
   await b.sync('test')
   assert.equal(calls.length,0)
+})
+test('a pending Supabase tool mirror is visible and manual sync retries it without rebuilding the tool',async()=>{
+  let mirror='pending',toolCalls=0
+  const request=async(url)=>{
+    const route=new URL(url).pathname
+    if(route==='/api/me')return Response.json({data:{userId:'alice',accessStatus:'active',trainingStore:'turso',trainingVersion:2,toolStore:1}})
+    if(route==='/api/consent')return Response.json({data:{granted:false,version:'2026-12-14'}})
+    if(route==='/api/training')return Response.json({data:{storage:'turso',trials:[]}})
+    if(route==='/api/tools'){
+      toolCalls++
+      return Response.json({data:{storage:'turso',mirror,tools:[],results:[],runs:[],catalog:[],stores:{turso:66,supabase:66}}})
+    }
+    if(route==='/api/lessons')return Response.json({data:[],backup:'ready'})
+    if(route==='/api/usage')return Response.json({data:{recorded:true}})
+    throw Error('unexpected route '+route)
+  }
+  const session=fixture(request)('mirror-retry','alice')
+  await session.sync('token')
+  assert.equal((await session.snapshot()).toolSync.mirror,'pending')
+  assert.equal(toolSync.received({mirror:'pending'},123).mirror,'pending')
+  await session.sync('token')
+  assert.equal(toolCalls,1,'automatic retries respect the five-minute retry window')
+  mirror='ready'
+  await session.sync('token',true)
+  assert.equal(toolCalls,2,'manual sync retries the Supabase backup immediately')
+  assert.equal((await session.snapshot()).toolSync.mirror,'ready')
+  await session.sync('token')
+  assert.equal(toolCalls,2,'a verified backup is reused without another write')
 })
 test('Wikipedia excerpts cite fixed origins and cached reads make no further requests',async()=>{
   const a=fixture()('workspace')

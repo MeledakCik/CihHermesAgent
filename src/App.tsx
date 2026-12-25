@@ -49,6 +49,11 @@ type Page = 'chat' | 'library' | 'skills' | 'mcp' | 'settings'
 type ProviderKey = 'codex' | 'hermes' | 'copilot'
 type ActivityKind = 'browser' | 'desktop' | 'terminal' | 'file' | 'agent'
 type Message = HermesStoredMessage & { status?: string; activityKind?: ActivityKind;paused?:boolean;hint?:string;draft?:string }
+const agentModeOptions:SelectOption[]=[
+  {value:'plan',label:'Rencana',description:'Baca workspace dan siapkan langkah.'},
+  {value:'agent',label:'Agent',description:'Gunakan tools lokal dan ubah workspace sesuai tugas.'},
+  {value:'full',label:'Akses penuh',description:'Kendalikan komputer tanpa izin berulang. Kirim, hapus, dan bayar tetap dikonfirmasi.'},
+]
 // Keep space for a full user/assistant pair and a partial plan without trimming earlier turns.
 function needsContinuation(messages:Message[]){
   return messages.length>238||messages.reduce((sum,m)=>sum+m.text.length+(m.partial?.length||0),0)>1_250_000
@@ -1142,7 +1147,7 @@ function ChatPage(props: {
               <ModelMenu settings={settings} providers={providers} codexModels={props.codexModels} localModels={props.localModels} modelCatalog={props.modelCatalog} onPersist={props.onPersist} configure={()=>props.onPage("settings")}/>
               <AppSelect className="thinking-select" ariaLabel="Thinking" icon={BrainCircuit} value={efforts.includes(settings.thinking) ? settings.thinking : ""} options={[{value:"",label:"Bawaan"},...efforts.map(value=>({value,label:effortLabels[value] || value}))]} onChange={thinking=>void props.onPersist({thinking})}/>
               <button className={`voice-input-button ${listening ? 'is-listening' : ''}`} type="button" title="Bicara · dikenali di PC ini dengan Whisper" aria-label={listening ? 'Hentikan dikte suara' : 'Mulai dikte suara'} onClick={()=>void toggleDictation()} disabled={Boolean(activeChat)}><Mic size={15} /></button>
-              <button className={`mode-pill ${settings.mode === 'agent' ? 'agent-mode' : ''}`} title={settings.mode === 'agent' ? 'Izinkan perubahan workspace sesuai tugas' : 'File workspace tetap hanya-baca; browser dan desktop tersedia untuk tugas yang diminta'} onClick={() => props.onPersist({ mode: settings.mode === 'plan' ? 'agent' : 'plan' })}><span className="mode-indicator" />{settings.mode === 'agent' ? 'Agent' : 'Rencana'}<ChevronDown size={12} /></button>
+              <AppSelect className={`mode-select ${settings.mode==='agent'?'agent-mode':''} ${settings.mode==='full'?'full-mode':''}`} ariaLabel="Mode kerja" icon={settings.mode==='full'?ShieldCheck:Bot} value={settings.mode} options={agentModeOptions} onChange={mode=>void props.onPersist({mode:mode as HermesSettings['mode']})}/>
               {activeChat&&draft.trim()&&!attachment&&<button className="send-button queue-button" onClick={sendFromComposer} aria-label="Kirim brief lanjutan" title="Kirim brief lanjutan · dibaca setelah tugas ini selesai"><ArrowUp size={19} /></button>}
               {activeChat ? <button className="send-button stop-button" onClick={props.onCancel} aria-label="Hentikan agent"><Square size={15} fill="currentColor" /></button> : <button className="send-button" onClick={sendFromComposer} disabled={reading||!draft.trim()} aria-label="Kirim pesan"><ArrowUp size={19} /></button>}
             </div>
@@ -1560,10 +1565,11 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     </section>
     <VoiceSettings settings={settings} onPersist={onPersist}/>
     <section className="settings-card">
-      <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Mode agent</b><p>Rencana menjaga file workspace tetap hanya-baca. Browser dan desktop tetap tersedia untuk tugas yang Anda minta.</p></div></div>
+      <div className="settings-card-heading"><div className="settings-icon amber"><ShieldCheck size={17} /></div><div><b>Izin kerja agent</b><p>Akses penuh mengurangi izin berulang untuk komputer. Konten jendela bisa diproses oleh model terpilih; tindakan kirim, hapus, dan pembayaran tetap dikonfirmasi.</p></div></div>
       <div className="mode-choice-row">
-        <button className={settings.mode === 'plan' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'plan' })}><Search size={16} /><span><b>Rencana</b><small>Baca workspace; browser untuk tugas yang diminta</small></span>{settings.mode === 'plan' && <Check size={15} />}</button>
-        <button className={settings.mode === 'agent' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'agent' })}><Bot size={16} /><span><b>Agent</b><small>Tools lokal dan browser</small></span>{settings.mode === 'agent' && <Check size={15} />}</button>
+        <button className={settings.mode === 'plan' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'plan' })}><Search size={16} /><span><b>Rencana</b><small>Baca dan siapkan langkah</small></span>{settings.mode === 'plan' && <Check size={15} />}</button>
+        <button className={settings.mode === 'agent' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'agent' })}><Bot size={16} /><span><b>Agent</b><small>Tools lokal dan perubahan workspace</small></span>{settings.mode === 'agent' && <Check size={15} />}</button>
+        <button className={settings.mode === 'full' ? 'mode-choice active' : 'mode-choice'} onClick={() => onPersist({ mode: 'full' })}><ShieldCheck size={16} /><span><b>Akses penuh</b><small>Komputer tanpa izin berulang; aksi penting tetap dicek</small></span>{settings.mode === 'full' && <Check size={15} />}</button>
       </div>
     </section>
     <AppHealth/>

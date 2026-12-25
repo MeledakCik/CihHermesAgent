@@ -2,9 +2,10 @@ import {useState} from 'react'
 import {CircleAlert,CircleCheck,Cloud,Play,RefreshCw} from 'lucide-react'
 
 const stores:Record<TrainingData['toolSync']['store'],string>={
-  ready:'Tool dan latihan tersimpan di cloud',syncing:'Menyimpan ke cloud…',pending:'Belum terkirim, dicoba lagi otomatis',
+  ready:'Tool utama tersimpan di Turso',syncing:'Menyimpan ke cloud…',pending:'Belum terkirim, dicoba lagi otomatis',
   missing:'Tersimpan di laptop. Server belum diperbarui untuk menerima tool',local:'Tersimpan di laptop ini saja',unknown:'Tersimpan di laptop, menunggu sinkronisasi pertama'
 }
+const backup:Record<TrainingData['toolSync']['mirror'],string>={ready:'Cadangan Supabase siap',pending:'Cadangan Supabase tertunda · dicoba lagi otomatis',missing:'Cadangan Supabase belum dibuat',local:'Cadangan cloud nonaktif',unknown:'Status cadangan Supabase belum diverifikasi'}
 const memoryStatus={off:'Nonaktif',unknown:'Belum terverifikasi',empty:'Belum tersimpan',verified:'Sesuai laptop',different:'Versi berbeda'}
 const when=(at:number)=>new Date(at).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
@@ -29,6 +30,7 @@ export function TrainingCheck({data,busy,onData}:{data:TrainingData;busy:boolean
   }
   return <section className="settings-card training-check" aria-label="Cek hasil training">
     <div className="learn-heading"><b>Cek hasil training</b><span role="status">{stores[toolSync.store]}{toolSync.store==='ready'&&toolSync.at?' · '+when(toolSync.at):''}</span></div>
+    <p className="tool-backup-status" role="status">{backup[toolSync.mirror]}</p>
     <p>Hasil latihan dan tool disimpan otomatis. Tidak ada yang perlu ditekan untuk menyimpan.</p>
     <div className="check-actions">
       <button type="button" className="check-primary" disabled={busy||!!working} onClick={()=>void run('practiceTools')}><Play size={13}/>{working==='practiceTools'?'Menguji tool…':'Uji tool bawaan'}</button>
@@ -38,6 +40,7 @@ export function TrainingCheck({data,busy,onData}:{data:TrainingData;busy:boolean
     {error&&<p role="alert">{error}</p>}
     {found&&<dl className="check-cloud" role="status">
       <div><dt>Tool di Turso</dt><dd>{found.tools}</dd></div>
+      <div><dt>Cadangan tool di Supabase</dt><dd>{backup[found.mirror]}</dd></div>
       <div><dt>Tool yang punya hasil</dt><dd>{found.results}</dd></div>
       <div><dt>Riwayat latihan</dt><dd>{found.runs}</dd></div>
       <div><dt>Memori proyek di Turso</dt><dd>{data.shareMemory&&data.useMemory?memoryStatus[found.memory]:'Nonaktif'}</dd>

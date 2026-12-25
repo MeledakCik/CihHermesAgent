@@ -167,7 +167,7 @@ async function runNative(intent,ctx){
   if(action!=='list'&&!agent)throw Error('Pilih mode Agent untuk klik dan mengetik.')
   const metric=action==='list'?'controls':(chrome?'chrome':'windows')+action[0].toUpperCase()+action.slice(1)
   const query={app,hwnd,host,action,label,...(fixture?{fixturePid:fixture.pid,fixtureUrl:fixture.url}: {})}
-  let channel,sent=false
+  let channel,sent=false,riskApproved=false
   // A window that has just opened is replaced once more while the app starts.
   if(intent.opening)await delay(1500,undefined,{signal})
   try{
@@ -196,6 +196,16 @@ async function runNative(intent,ctx){
       return 'Ada beberapa jendela. Gunakan nomor jendela yang ditampilkan untuk menentukan tujuan.'
     }
     if(info.error&&action==='scroll'&&['control','duplicate'].includes(info.error))throw Error(info.error==='duplicate'?'Ada beberapa area gulir. Pilih jendela dengan satu area gulir.':'Tidak ada area gulir yang dapat dikontrol di jendela ini.')
+    if(info.error==='unsafe'){
+      const operation={type:'Ketik di “'+label+'”',click:'Klik “'+label+'”',tab:'Aktifkan tab '+label,scroll:'Gulir ke '+label}[action]
+      const accepted=await ask({kind:'desktop',title:operation,info:target+(host?' · '+host:'')+'\nTombol ini ditandai berisiko. Periksa target dan dampaknya sebelum melanjutkan.',detail:action==='type'?content:undefined,button:'Konfirmasi sekali'})
+      if(!accepted){ctx.halt?.();return 'Tindakan berisiko dibatalkan.'}
+      channel.close()
+      channel=(ctx.connect||connect)({...query,allowRisky:true},signal)
+      info=await channel.inspect()
+      signal.throwIfAborted()
+      riskApproved=true
+    }
     if(info.error)throw Error(message(info.error))
     if(ctx.targets&&action!=='tab'){
       const prior=ctx.targets.get(app)
@@ -239,7 +249,7 @@ async function runNative(intent,ctx){
     const type=action==='type'
     activity('Meninjau target di '+target,'desktop',target)
     const operation={type:'Ketik di “'+info.label+'”',click:'Klik “'+info.label+'”',tab:'Aktifkan tab '+label+' · '+info.label,scroll:'Gulir ke '+label}
-    const accepted=await ask({kind:'desktop',title:operation[action],info:title+(type?'\nTanpa menekan Enter.':action==='tab'?'\nDomain di atas adalah tab asal.':''),detail:type?content:undefined,button:{type:'Ketik sekali',click:'Klik sekali',tab:'Pilih tab',scroll:'Gulir sekali'}[action]})
+    const accepted=riskApproved||ctx.fullAccess||await ask({kind:'desktop',title:operation[action],info:title+(type?'\nTanpa menekan Enter.':action==='tab'?'\nDomain di atas adalah tab asal.':''),detail:type?content:undefined,button:{type:'Ketik sekali',click:'Klik sekali',tab:'Pilih tab',scroll:'Gulir sekali'}[action]})
     if(!accepted){ctx.halt?.();return 'Tindakan dibatalkan.'}
     await ctx.indicatorReady?.()
     signal.throwIfAborted()

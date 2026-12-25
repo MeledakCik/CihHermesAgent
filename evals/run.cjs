@@ -150,7 +150,14 @@ async function main(){
     for(let rep=1;rep<=reps;rep++)for(const task of tasks){
       const id=arm+'|'+task.suite+'|'+task.name+'|'+rep
       if(done.has(id))continue
-      const r=await attempt(task,{key,model,base,rep,scratch})
+      let r=await attempt(task,{key,model,base,rep,scratch})
+      // A per-minute limit (TPM/RPM) clears by itself: wait and try the same task again, up to 3 times.
+      // A daily limit (TPD/RPD) does not, so it stops at once.
+      for(let wait=1;wait<=3&&r.skip&&/TPM|tokens per minute|per minute|rate limit|\b429\b/i.test(r.skip)&&!/TPD|RPD|per day/i.test(r.skip);wait++){
+        console.log('jeda 70 dtk (batas per menit)')
+        await new Promise(res=>setTimeout(res,70000))
+        r=await attempt(task,{key,model,base,rep,scratch})
+      }
       if(r.skip){console.log('BERHENTI '+task.suite+'/'+task.name+': '+r.skip.slice(0,200)+'\nSel ini tidak dicatat; jalankan lagi nanti untuk melanjutkan.');process.exitCode=2;return}
       const row={run,arm,provider:PROVIDER,model,app:path.basename(APP),code,suite:task.suite,task:task.name,rep,at:new Date().toISOString(),...r}
       fs.appendFileSync(file,JSON.stringify(row)+'\n')

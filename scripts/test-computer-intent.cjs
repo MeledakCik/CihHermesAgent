@@ -4,10 +4,10 @@ const intent=require('../electron/computer-intent.cjs'),agent=require('../electr
 const {sessionIntent}=require('../electron/session-intent.cjs')
 const sets=['cases','fresh','third','final'].map(name=>require('./computer-intent-'+name+'.json'))
 const item=(key,kind,label,more={})=>({key,kind,label,value:'',state:'',ask:false,...more})
-function setup(app,items,ask=()=>true,host='',task='lihat chat'){
+function setup(app,items,ask=()=>true,host='',task='lihat chat',extra={}){
   const sent=[],cards=[],rows=[]
   const link=query=>({close(){},inspect:async()=>query.action==='apps'?{items:[],apps:[app]}:query.action==='look'?{handle:'1',title:app,host,text:'',items}:(sent.push(query),{sent:true,changed:true})})
-  const hands=agent.createHands({signal:AbortSignal.timeout(20000),valid:()=>true,activity:text=>rows.push(text),emit:r=>rows.push(...r.map(x=>x.label)),open:async()=>true,where:'Isi jendela dikirim ke Groq.',task,link,ask:async c=>{cards.push(c);return ask(c)}})
+  const hands=agent.createHands({signal:AbortSignal.timeout(20000),valid:()=>true,activity:text=>rows.push(text),emit:r=>rows.push(...r.map(x=>x.label)),open:async()=>true,where:'Isi jendela dikirim ke Groq.',task,link,ask:async c=>{cards.push(c);return ask(c)},...extra})
   return {hands,sent,cards,rows}
 }
 test('everyday sentences are matched by what they ask',()=>{
@@ -20,6 +20,15 @@ test('everyday sentences are matched by what they ask',()=>{
 test('a program from the Start menu counts when it is named in full',()=>{
   assert.equal(intent.match('cek proyek terakhir di KincoBuilder'),null)
   assert.equal(intent.match('lihat rekaman terakhir di Macro Recorder',{installed:['Macro Recorder']}).app,'Macro Recorder')
+})
+test('content requests stay with the model while explicit in-app searches use the named app',()=>{
+  for(const text of ['carikan contoh tabel Excel','cari template presentasi PowerPoint'])assert.equal(intent.match(text),null,text)
+  assert.equal(intent.match('carikan contoh tabel di Excel')?.app,'Excel')
+  assert.equal(intent.match('bikinin ide tampilan di Canva')?.app,'Canva')
+})
+test('casual Windows window commands retain the app after an unnecessary-use explanation',()=>{
+  for(const text of ['tutup PowerPoint yang gak kepake','tutup aplikasi Excel yang sudah tidak dipakai lagi','close Chrome yang udah gak digunakan'])assert.equal(agent.windowIntent(text)?.op,'tutup',text)
+  assert.equal(agent.windowIntent('tutup semua jendela Chrome'),null)
 })
 test('a short follow-up goes on in the app of the turn before it',()=>{
   const history=[{role:'user',text:'lihat siapa aja yang chat di WA'},{role:'assistant',text:'Ada Rizky dan Ibu.'}]
@@ -46,6 +55,15 @@ test('private chats are read only after a yes that says so',async()=>{
   const no=setup('WhatsApp',[item('a','item','Ibu, sudah makan belum')],()=>false)
   assert.match(await no.hands.perform('komputer.lihat',{app:'WhatsApp'}),/^Dibatalkan/)
   assert.match(no.cards[0].title,/chat pribadimu di WhatsApp/);assert.match(no.cards[0].info,/Groq/)
+})
+test('full access removes routine app prompts but keeps confirmation before sending a chat',async()=>{
+  const a=setup('WhatsApp',[item('chat','item','Rizky, pesan terakhir',{state:'terpilih'}),item('send','tombol','Kirim',{ask:true})],()=>true,'','kirim pesan ke Rizky bilang otw',{fullAccess:true})
+  await a.hands.perform('komputer.lihat',{app:'WhatsApp'})
+  assert.equal(a.cards.length,0)
+  await a.hands.perform('komputer.klik',{nomor:2})
+  assert.equal(a.cards.length,1)
+  assert.match(a.cards[0].title,/Klik/)
+  assert.match(a.cards[0].detail,/Ke: Rizky/)
 })
 test('opening a chat is asked, and its text stays out of the steps',async()=>{
   const a=setup('WhatsApp',[item('a','item','Ibu, sudah makan belum')],c=>!/Buka chat/.test(c.title))

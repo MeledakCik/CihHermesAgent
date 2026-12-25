@@ -1,0 +1,32 @@
+--- /sessions/rcw-01bmqrjumjlo8xratxuyfdp3/mnt/CikHarmesAgent/electron/main.cjs	2026-12-16 05:50:54.938234900 +0000
++++ main.cjs	2026-12-16 14:39:01.482987792 +0000
+@@ -2361,6 +2361,7 @@
+     if(attempt)await outcome('fallback',succeeded)
+     // Cik Hermes moves on to the next connected provider when one is out of quota, not signed in or missing,
+     // as long as nothing has run yet. Sending the request to another provider is asked first.
++    let declinedMove=''
+     if((target||['codex','hermes','copilot'].includes(preferred))&&!succeeded&&attempt<6&&!compose&&!toolCallCount&&!answerText&&!started&&valid()&&!cancelledRuns.has(requestId)){
+       // A dropped connection is retried once with the same provider, as before.
+       const retrySame=!!target&&!spawnError&&!attempt&&modelRecovery({preferred,chosen,mode,interaction:needsLocalInteraction,servers:servers.length,count:toolCallCount,
+@@ -2381,7 +2382,9 @@
+         nous:settings.modelProvider==='nous'||settings.hermesProvider==='nous',
+         skip:[...skipped,failed,...[...cikHermes.ids,'hermes'].filter(id=>quotas.accountOf(id,hermesAccount(settings))===account)]})[0]
+       // The laptop's own model sends nothing anywhere. For other providers one yes is remembered, as the card says.
+-      if(next&&(next.id==='local'||settings.autoFallback||await ask({kind:'model',title:'Pindah ke '+next.label+'?',info:failedName+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'. Setelah ini Cik Hermes pindah sendiri ke model yang kamu sambungkan. Bisa dimatikan di Pengaturan → Akun & model.',button:'Pindah otomatis'}))){
++      const moveOn=next&&(next.id==='local'||settings.autoFallback||await ask({kind:'model',title:'Pindah ke '+next.label+'?',info:failedName+' belum bisa menjawab. Jika setuju, prompt dan konteks diproses oleh '+next.label+'. Setelah ini Cik Hermes pindah sendiri ke model yang kamu sambungkan. Bisa dimatikan di Pengaturan → Akun & model.',button:'Pindah otomatis'}))
++      if(next&&!moveOn)declinedMove=next.label
++      if(moveOn){
+         if(next.id!=='local'&&!settings.autoFallback){settings.autoFallback=true;await saveSettings({autoFallback:true}).catch(()=>{})}
+         clearTimeout(budgetTimerForTask)
+         await learning.usage(source,Math.ceil(prompt.length/4),toolCallCount,false).catch(()=>{})
+@@ -2440,7 +2443,9 @@
+       const provider=chosen==='codex'?'codex':chosen==='copilot'?'copilot':hermesSource==='default'?settings.hermesProvider:hermesSource
+       if(!textOnly&&greeting && !answerText){send('provider','Cik Hermes lokal');send('chunk',greeting);send('done')}
+       else {
+-        const reason=spentQuota&&await quotaStore.until(account)?await quotaMessage(account)
++        // Another model is connected but the person did not allow the move: say that, not "connect a model".
++        const reason=declinedMove?(spentQuota?(await quotaMessage(account)).split('. Supaya')[0]+'. ':'')+'Kamu belum mengizinkan pindah ke '+declinedMove+'. Pilih “Pindah otomatis” saat kartunya muncul, atau nyalakan Pindah model otomatis di Pengaturan → Akun & model.'
++          :spentQuota&&await quotaStore.until(account)?await quotaMessage(account)
+           :require('./provider-failure.cjs').providerFailure({chosen,detail,code:exitCode,spawnError,provider,model:modelName})
+         // Text that already arrived is kept.
+         if(draft.text){send('chunk',unfinished(draft.text,reason));send('done')}

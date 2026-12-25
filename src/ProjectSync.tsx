@@ -33,9 +33,10 @@ export function ProjectSync(){
     catch{setNotice('Data cloud belum terhapus. Pastikan kamu sudah masuk dan internet tersambung.')}
     finally{setConfirm(false);setBusy(false)}
   }
+  const toolBackupPending=!!data&&data.toolSync.store==='ready'&&data.toolSync.mirror!=='ready'
   const state=!data?'Memeriksa…':!data.cloud?'Hanya di perangkat ini':data.status==='local'?'Masuk untuk menyinkronkan':
     data.status==='waitlist'?'Menunggu akses akun':data.status==='suspended'?'Akses ditangguhkan':data.status==='expired'?'Silakan masuk kembali':
-    data.status==='offline'||data.archiveStatus==='pending'||data.toolSync.store==='pending'||data.toolSync.store==='missing'?'Tertunda · akan dicoba lagi':data.status==='syncing'||data.archiveStatus==='syncing'||data.toolSync.store==='syncing'||busy?'Menyinkronkan…':
+    data.status==='offline'||data.archiveStatus==='pending'||data.toolSync.store==='pending'||data.toolSync.store==='missing'||toolBackupPending?'Tertunda · akan dicoba lagi':data.status==='syncing'||data.archiveStatus==='syncing'||data.toolSync.store==='syncing'||busy?'Menyinkronkan…':
     data.lastSync?'Sinkron terakhir '+new Date(data.lastSync).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Menunggu koneksi'
   return <section className="settings-card simple-sync">
     <div className="sync-heading"><Cloud size={18}/><b>Data proyek</b><span role="status">{failed?'Belum bisa menyimpan pengaturan':state}</span>

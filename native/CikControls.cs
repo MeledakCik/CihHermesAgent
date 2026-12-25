@@ -22,6 +22,7 @@ sealed class Query {
     public string op {get;set;}
     public string text {get;set;}
     public bool allow {get;set;}
+    public bool allowRisky {get;set;}
 }
 sealed class Scope {
     public IntPtr handle;
@@ -273,7 +274,7 @@ static partial class CikControls {
                 item.kind="type";
             }else{
                 if(label.Length==0)continue;
-                if(Risky(label)){kept.Add(label);continue;}
+                if(Risky(label)&&!q.allowRisky){kept.Add(label);continue;}
                 item.button=Pattern<InvokePattern>(e,InvokePattern.Pattern);
                 if(item.button==null&&!Pressable(e))continue;
                 item.kind="click";

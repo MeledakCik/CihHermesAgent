@@ -31,6 +31,7 @@ const num=(view,label)=>Number(new RegExp('\\[(\\d+)\\][^\\n]*'+label).exec(view
 
 test('sentences for phone use',()=>{
   for(const t of ['pakai hp: buka whatsapp dan cari chat ibu','phone use: nyalakan wifi','buka youtube di hp','tolong kirim pesan ke ibu lewat hp ku'])assert.ok(agent.goal(t),t)
+  for(const t of ['cek di hape ku notif whatsapp','bukain whatsapp di hp terus cari chat ibu','lihat pesan yang masuk di ponsel','cek kabar wa yang baru masuk di hp','balesin chat ibu lewat hp bilang nanti ya'])assert.ok(agent.goal(t),t)
   for(const t of ['cara reset hp','apa itu hp android','buka chrome','hp ku lemot kenapa ya'])assert.equal(agent.goal(t),null,t)
 })
 test('the screen is read into numbered elements, rows get their inner text',()=>{

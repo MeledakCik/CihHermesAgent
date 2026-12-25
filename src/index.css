@@ -329,7 +329,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .status-chip.good { border-color: #333941; color: #9baac0; background: #1d2025; }
 .settings-callout { margin-top: 8px; padding: 8px; display: flex; gap: 7px; border: 1px solid #51462e; border-radius: 6px; color: #b7a476; background: #292419; font-size: 9px; line-height: 1.5; }
 .settings-callout svg { flex: 0 0 auto; }
-.mode-choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode-choice-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .mode-choice { min-height: 46px; padding: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid #313335; border-radius: 7px; color: #94979b; background: #161718; text-align: left; cursor: pointer; }
 .mode-choice.active { border-color: #5d6879; color: #b7c4d7; background: #1f2124; }
 .mode-choice > span { flex: 1; }

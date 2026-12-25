@@ -51,6 +51,7 @@ const switchedOff=rows=>toolkit.map(tool=>tool.id).filter(id=>Array.isArray(rows
 const count=n=>Number.isSafeInteger(n)&&n>=0?n:0
 function received(data,at){
   return {at,tools:count(data?.tools?.length),results:count(data?.results?.length),runs:count(data?.runs?.length),
+    mirror:['ready','pending','missing'].includes(data?.mirror)?data.mirror:'unknown',
     names:(Array.isArray(data?.tools)?data.tools:[]).map(row=>String(row?.name||'').slice(0,80)).slice(0,60),
     lastRun:count(data?.runs?.[0]?.at),catalog:{turso:count(data?.stores?.turso),supabase:count(data?.stores?.supabase)}}
 }

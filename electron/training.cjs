@@ -18,6 +18,7 @@ const {requestText}=require('./privacy.cjs')
 const {createConsent,version:policyVersion}=require('./consent.cjs')
 const toolSync=require('./tool-sync.cjs')
 const council=require('./council.cjs')
+const mirrorStatus=value=>['ready','pending','missing'].includes(value)?value:'unknown'
 
 // A small local observation window keeps one old success from dominating newer outcomes.
 function performanceOf(row){
@@ -39,7 +40,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
     const file=path.join(root,'training',scope+'.secure')
     const inbox=path.join(root,'training','inbox',scope)
     const defaultKey=hash(path.resolve(folder).toLowerCase()).slice(0,24)
-    let toolStore='unknown',status=owner?'pending':'local', backup='unknown',pendingSync=null, previousStep=null,archiveStatus='local'
+    let toolStore='unknown',toolMirror='unknown',status=owner?'pending':'local', backup='unknown',pendingSync=null, previousStep=null,archiveStatus='local'
     const load=()=>read(file,{enabled:true,cloud:true,key:defaultKey,rows:[],events:[],cache:[],lastSync:0})
     const consent=consentOf(owner)
     let indexed,profiling=null
@@ -105,7 +106,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
       let tools
       if(s.enabled)index(s)
       try{tools=library?.stats(scope)}catch{ /* optional local cache */ }
-      return {scope,key:s.key,toolSync:{...toolSync.overview(s,tools),store:owner&&s.cloud&&s.enabled?toolStore:'local',at:s.toolsAt||0,off:s.toolsOff||[]},consent:{granted:prefs.granted,asked:prefs.asked,version:policyVersion,pending:prefs.dirty,signedIn:!!owner,examples:prefs.granted?(s.examples||[]).length:0},knowledge:knowledge.overviewOf(s),shareMemory:s.shareMemory!==false,memorySynced:!!s.stamp&&!s.stamp.dirty,enabled:s.enabled,cloud:s.cloud,archiveStatus:owner&&s.cloud&&s.enabled?archiveStatus:'local',archiveAt:s.archiveAt,archiveTrials:s.archiveTrials||0,status:!s.cloud||!owner?'local':status,backup,cloudCount:s.cloudCount||0,
+      return {scope,key:s.key,toolSync:{...toolSync.overview(s,tools),store:owner&&s.cloud&&s.enabled?toolStore:'local',mirror:owner&&s.cloud&&s.enabled?mirrorStatus(s.toolsMirror||toolMirror):'local',at:s.toolsAt||0,off:s.toolsOff||[]},consent:{granted:prefs.granted,asked:prefs.asked,version:policyVersion,pending:prefs.dirty,signedIn:!!owner,examples:prefs.granted?(s.examples||[]).length:0},knowledge:knowledge.overviewOf(s),shareMemory:s.shareMemory!==false,memorySynced:!!s.stamp&&!s.stamp.dirty,enabled:s.enabled,cloud:s.cloud,archiveStatus:owner&&s.cloud&&s.enabled?archiveStatus:'local',archiveAt:s.archiveAt,archiveTrials:s.archiveTrials||0,status:!s.cloud||!owner?'local':status,backup,cloudCount:s.cloudCount||0,
         metrics:{reused:s.reused||0,saved:s.saved||0,repairs:s.repairs||0,rollbacks:s.rollbacks||0,routes:s.routes||[]},tools,job:jobs.describe(s.job),autoRead:s.autoRead!==false,useMemory:s.useMemory!==false,mcpTools:s.mcpTools===true,memory:lab.memoryOf(s),
         builds:{passed:s.rows.filter(r=>r.checked===true).length,failed:s.buildFailures||0},
         queue:owner?Number(syncMemory.enabled(s)&&!!s.stamp?.dirty)+s.events.length+s.rows.filter(r=>r.dirty).length:0,lastSync:s.lastSync,
@@ -141,7 +142,7 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
           return
         }
         if(op==='link' && typeof value==='string' && /^[a-f0-9]{24}$/.test(value) && !s.rows.length && !s.events.length) {
-          s.key=value;s.lastSync=0;delete s.stamp;delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;delete s.toolsHash;delete s.toolsAt;delete s.knowledge;archiveStatus='local';status='pending';return
+          s.key=value;s.lastSync=0;delete s.stamp;delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;delete s.toolsHash;delete s.toolsAt;delete s.toolsMirror;delete s.toolsRetryAt;delete s.knowledge;archiveStatus='local';status='pending';toolStore='unknown';toolMirror='unknown';return
         }
         const row=s.rows.find(r=>r.id===value)
         if(op==='rollback'&&row?.strategy===2){
@@ -196,18 +197,23 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
     async function syncTools(call,key){
       const state=await load()
       if(!state.cloud||!state.enabled||state.key!==key)return
+      toolMirror=mirrorStatus(state.toolsMirror||toolMirror)
       let stats
       try{stats=library?.stats(scope)}catch{ /* optional local cache */ }
       const body={project:key,...toolSync.body(state,stats)}
       const sent=hash(JSON.stringify(body))
-      if(state.toolsHash===sent&&now()-(state.toolsAt||0)<3600000){toolStore='ready';return}
+      const retryAt=Number(state.toolsRetryAt)||0
+      if(state.toolsHash===sent&&now()-(state.toolsAt||0)<3600000&&(toolMirror==='ready'||now()<retryAt)){toolStore='ready';return}
       toolStore='syncing'
       const {data}=await call('tools',body)
       if(data.storage!=='turso')throw Error('tools_unavailable')
+      toolMirror=mirrorStatus(data.mirror)
       await change(current=>{
         if(current.key!==key)return
         current.toolsHash=sent
         current.toolsAt=now()
+        current.toolsMirror=toolMirror
+        current.toolsRetryAt=toolMirror==='ready'?0:now()+300000
         current.toolsOff=toolSync.switchedOff(data.catalog)
         current.goneTools=(current.goneTools||[]).filter(id=>!body.removed.includes(id))
       })
@@ -279,8 +285,11 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
           await syncArchive(call,workspacePath,s.key,version).catch(()=>{archiveStatus='pending'})
         }else archiveStatus='local'
         // Older servers have no tool store yet. Nothing is sent to them.
-        if(profile.toolStore>=1)await syncTools(call,s.key).catch(()=>{toolStore='pending'})
-        else toolStore='missing'
+        if(profile.toolStore>=1)await syncTools(call,s.key).catch(async()=>{
+          toolStore='pending';toolMirror='pending'
+          await change(current=>{if(current.key===s.key){current.toolsMirror='pending';current.toolsRetryAt=now()+300000}})
+        })
+        else {toolStore='missing';toolMirror='missing'}
         const incoming=await call('lessons?workspace='+encodeURIComponent(workspacePath))
         backup=incoming.backup || 'unknown'
         const {dirty,memory}=await change(current=>{
@@ -361,8 +370,8 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         const res=await request('https://cikharmes-be.vercel.app/api/training?all=1',{method:'DELETE',headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(16000)})
         if(!res.ok||(await res.json()).data?.deleted!==true)throw Error('Data cloud belum terhapus. Periksa koneksi lalu coba lagi.')
         await consent.pause()
-        await change(s=>{delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;delete s.archiveStats;delete s.toolsHash;delete s.toolsAt;delete s.examples;s.events=[];s.cloudCount=0})
-        status='local';archiveStatus='local'
+        await change(s=>{delete s.archiveHash;delete s.archiveAt;delete s.archiveTrials;delete s.archiveStats;delete s.toolsHash;delete s.toolsAt;delete s.toolsMirror;delete s.toolsRetryAt;delete s.examples;s.events=[];s.cloudCount=0})
+        status='local';archiveStatus='local';toolStore='unknown';toolMirror='unknown'
       },
       // Reads back what the server really holds for this project, for the check in Training.
       async cloudCheck(token){
@@ -643,7 +652,14 @@ function createTraining({root,read,write,serialize,request=fetch,now=Date.now,li
         return s.capability || change(current=>current.capability??=require('node:crypto').randomBytes(32).toString('hex'))
       },
       idle:async()=>{await pendingSync?.catch(()=>{})},
-      sync(token){return pendingSync??=transfer(token).finally(()=>{pendingSync=null})},
+      sync(token,forceTools=false){
+        if(pendingSync)return pendingSync
+        pendingSync=(async()=>{
+          if(forceTools)await change(current=>{delete current.toolsRetryAt})
+          return transfer(token)
+        })().finally(()=>{pendingSync=null})
+        return pendingSync
+      },
       async match(text){
         const s=await load()
         if(!s.enabled)return

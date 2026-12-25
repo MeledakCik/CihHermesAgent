@@ -32,7 +32,7 @@ function workspaceBridge({register,settings,currentSession,window,browser,busy,s
         return response===1
       }
       try{
-        const text=await toolkit.call(value?.id,value?.args,{folder,browser,learning:session,source:'mcp',signal:stop,agent:current.mode==='agent',ask,
+        const text=await toolkit.call(value?.id,value?.args,{folder,browser,learning:session,source:'mcp',signal:stop,agent:current.mode==='agent'||current.mode==='full',ask,
           valid:()=>live?.key===key,off:await session.toolsOff(),timeout:240000,
           revealBrowser:async()=>{if(!browser.panels.attached(folder))await browser.panels.control(window(),folder,'attach')},activity:label=>show(id,'MCP · '+label)})
         still()

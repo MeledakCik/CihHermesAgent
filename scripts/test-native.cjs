@@ -51,6 +51,26 @@ test('only send reviewed content once over the existing channel after approval',
   assert.doesNotMatch(JSON.stringify([events,outcomes]),/ujian/)
   assert.deepEqual(outcomes,[['chromeType',true]])
 })
+test('full access skips routine desktop approval but still respects native safety blocks',options,async()=>{
+  const {ctx,writes,ops,events}=setup()
+  ctx.fullAccess=true
+  ctx.ask=async()=>assert.fail('routine approval should be skipped in full access')
+  assert.match(await runNative(nativeIntent(sample),ctx),/terverifikasi/)
+  assert.deepEqual(writes,['Catatan: ujian di kelas'])
+  assert.equal(ops.length,0)
+  ctx.response={error:'unsafe'}
+  const before=events.length,approvals=[]
+  ctx.ask=async card=>{approvals.push(card);return true}
+  ctx.connect=query=>{
+    events.push(query)
+    return {inspect:async()=>query.allowRisky?{review:true,host:'contoh.id',handle:145,label:'Simpan'}:{error:'unsafe'},apply:async action=>{writes.push(action);return {sent:true,verified:true}},close(){}}
+  }
+  assert.match(await runNative(nativeIntent('klik tombol Simpan di Chrome'),ctx),/Klik dilakukan sekali/)
+  assert.equal(approvals.length,1)
+  assert.match(approvals[0].info,/ditandai berisiko/)
+  assert.equal(events.at(-1).allowRisky,true)
+  assert.deepEqual(writes,['Catatan: ujian di kelas','click'])
+})
 test('plan, cancellation, rejection and occupied field have zero writes',options,async()=>{
   const {ctx,writes,events,controller}=setup()
   ctx.agent=false

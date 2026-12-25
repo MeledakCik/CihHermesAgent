@@ -45,6 +45,8 @@ const command=new RegExp('(?:^|\\b(?:lalu|terus|trus|dan|abis itu|kemudian|buat|
 const everyday=/^(?!(?:mungkin|yakin|main|lain|kemarin|bukan|akan|makan|ikan|kan|sedangkan|bahkan|silakan|kemungkinan|mesin|admin|kawin|angin|dingin|izin|rajin|ingin|pengin)\b)\p{L}{3,}(?:in|kan)(?![\p{L}\d])/iu
 // Facts about the app itself are general knowledge.
 const general=/\b(?:kepanjangan(?:nya)?|pengguna(?:nya)?|di dunia|(?:dibuat|rilis|berdiri) (?:tahun|kapan)|(?:punya|milik|buatan) siapa|shortcut|tombol pintas|berita|sejarah|saham|enak(?:nya)?|biasanya|sebaiknya|mending|cari ?tahu|down|fitur(?:nya)?|versi (?:terbaru|baru)|aman (?:gak|nggak|ga|tidak)|bisa (?:dipakai|dipake|buat|untuk))\b/i
+const exampleLookup=/^(?:tolong\s+)?(?:cari(?:kan|in)?|carikan|kasih|bikin(?:in)?|buat(?:kan|in)?)\b.{0,100}\b(?:contoh|template|ide|inspirasi|format|rekomendasi)\b/i
+const explicitlyInApp=new RegExp('\\b(?:di|dalam|pada|pakai|pake|lewat|via)\\s+(?:aplikasi\\s+|app\\s+)?(?:'+list.map(row=>row.words).join('|')+')\\b','i')
 // A question about what is in the app right now.
 const state=/\b(?:siapa|ada|apa (?:aja|saja|yang)|apa$|lagi|sedang|barusan|terakhir|terbaru|terbuka|kebuka|belum|masuk|berapa|judul(?:nya)?|isi(?:nya)?|yang mana|rame|ramai|sepi|penuh|(?:chat|bilang|kirim|bales|balas|ngomong|bahas|nulis) apa)\b/i
 const message='(?:chat|pesan|dm|notif(?:ikasi)?|mention|obrolan|percakapan|email|panggilan|telepon)'
@@ -84,6 +86,7 @@ function match(text,{installed=[],history=[]}={}){
   // What stands in quotes or after a colon is content, not the request.
   const ask=q.replace(/["“][^"”]*["”]/g,' ').split(/:\s/)[0].replace(/^(kirim\S* e-?mail)\b.*$/i,'$1').replace(/\s+(?:bilang|isinya|katanya|bunyinya)\s+(?!apa\b|siapa\b).*$/i,'')
   if(explain.test(ask)||general.test(ask))return null
+  if(exampleLookup.test(ask)&&!explicitlyInApp.test(ask))return null
   if(bankName.test(ask)&&(orders(ask)||state.test(ask)))return {app:'',kind:'bank',task:value}
   // Only opening things, one after the other, is for the planner.
   if(ask.split(/\s+(?:lalu|terus|trus|dan|kemudian)\s+/i).every(part=>/^buka(?:in)?\s+\S+(?:\s\S+)?$/i.test(part)))return null

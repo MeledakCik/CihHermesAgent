@@ -716,6 +716,7 @@ async function loadSettings() {
       : content.toString('utf8')
     settingsCache = { ...defaultSettings(), ...JSON.parse(decoded) }
     if (!['auto', 'codex', 'hermes', 'copilot'].includes(settingsCache.provider)) settingsCache.provider = 'auto'
+    if (!['plan', 'agent', 'full'].includes(settingsCache.mode)) settingsCache.mode = 'agent'
     settingsCache.cikMode = cikHermes.modeOf(settingsCache.cikMode)
     for (const key of ['codexModel', 'hermesModel']) {
       if (typeof settingsCache[key] !== 'string' || (settingsCache[key] && !/^[A-Za-z0-9][A-Za-z0-9_.:/+-]{0,159}$/.test(settingsCache[key]))) settingsCache[key] = ''
@@ -765,6 +766,7 @@ async function saveSettings(next) {
     }
   })
   const candidate = { ...current, ...next, mcpServers }
+  if (!['plan', 'agent', 'full'].includes(candidate.mode)) candidate.mode = 'agent'
   if (!['','none','minimal','low','medium','high','xhigh','max','ultra'].includes(candidate.thinking)) candidate.thinking = ''
   candidate.projectFolders = [...new Set([candidate.workspacePath, ...(Array.isArray(candidate.projectFolders) ? candidate.projectFolders : [])]
     .filter(folder => typeof folder === 'string' && path.isAbsolute(folder)).map(folder => path.resolve(folder)))].slice(0,50)
@@ -1409,6 +1411,8 @@ function startChat(event, request, {internal=false}={}) {
   const childTask = (async () => {
     const settings = await loadSettings()
     const workspace = path.resolve(request.workspacePath || settings.workspacePath || DEFAULT_WORKSPACE)
+    const requestedMode = ['plan', 'agent', 'full'].includes(request.mode) ? request.mode : settings.mode
+    const modeMatchesSettings = requestedMode === settings.mode
     taskWorkspace=workspace
     // Short chat shorthand is spelled out before routing. Content after a colon or in quotes stays as typed.
     if (!request.attachment) request.prompt = casual(request.prompt)
@@ -1419,7 +1423,7 @@ function startChat(event, request, {internal=false}={}) {
     const builtin = actionable && toolkit.parse(request.prompt)
     // Publishing has its own card, so it needs no “approve” first.
     const publishTask = actionable && !builtin && publishIntent(request.prompt)
-    const split = actionable && !builtin && !publishTask && request.mode === 'agent' && settings.mode === 'agent' && splitPublish(request.prompt)
+    const split = actionable && !builtin && !publishTask && modeMatchesSettings && requestedMode !== 'plan' && splitPublish(request.prompt)
     if (split) {
       publishAfter = { ...split.publish, since: Date.now() }
       request.prompt = split.build
@@ -1497,7 +1501,8 @@ function startChat(event, request, {internal=false}={}) {
       point:(position,physical)=>remoteIndicator.point(requestId,position,physical),
       press:()=>remoteIndicator.press(requestId),
       indicatorReady:()=>remoteIndicator.ready(requestId),
-      activity:(label,kind,targetApp,tracked)=>send('activity',label,kind,targetApp,tracked),agent:request.mode==='agent'&&settings.mode==='agent',
+      activity:(label,kind,targetApp,tracked)=>send('activity',label,kind,targetApp,tracked),
+      agent:modeMatchesSettings&&requestedMode!=='plan',fullAccess:modeMatchesSettings&&requestedMode==='full',
       timeout:Math.min(settings.budgetMinutes,15)*60000}
     publishControls=controls
     if(!request.attachment&&/^\s*(?:latihan|latih|uji|training) (?:agent|agen)(?: lokal)?[.!]?\s*$/i.test(request.prompt)){
@@ -1634,6 +1639,7 @@ function startChat(event, request, {internal=false}={}) {
           send('provider','Komputer · '+row.label)
           send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah dengan '+row.label,'desktop')
         },ctx:{steer,signal:controller.signal,valid,activity:controls.activity,point:controls.point,press:controls.press,indicatorReady:controls.indicatorReady,
+          fullAccess:controls.fullAccess,
           open:name=>runQuick({op:'open',name}),ocr:ocrWindow,history:Array.isArray(request.conversationHistory)?request.conversationHistory.slice(-6):[],
           emit:rows=>{if(!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'plan',data:{rows}})},
           ask:async card=>{
@@ -2327,7 +2333,7 @@ function startChat(event, request, {internal=false}={}) {
       send('status', `Menjalankan ${providerLabel} dalam mode ${mode === 'plan' ? 'Rencana' : 'Agent'}…`)
     }
     const editing=promptNeedsWorkspaceEdits(request.prompt)||/\b(?:perbarui|tambah(?:kan)?|fix|patch|rapi(?:kan)?|update|ganti|implementasi)\b/i.test(request.prompt)
-    if(mode==='agent'&&settings.mode==='agent'&&editing)await trace.prepare(controller.signal).catch(()=>{})
+    if(mode==='agent'&&modeMatchesSettings&&requestedMode!=='plan'&&editing)await trace.prepare(controller.signal).catch(()=>{})
     controller.signal.throwIfAborted()
     if (!lane) { counter.guess(prompt); if (chosen === 'hermes') counter.guess(22000) }
     const child = lane ? null : spawn(command, args, {
@@ -3321,7 +3327,7 @@ app.whenReady().then(async () => {
     await session.idle()
     await session.sync(trainingAuth.token)
     const {status,archiveStatus,toolSync}=await session.snapshot()
-    return status!=='offline'&&archiveStatus!=='pending'&&toolSync.store!=='pending'
+    return status!=='offline'&&archiveStatus!=='pending'&&toolSync.store!=='pending'&&!(toolSync.store==='ready'&&toolSync.mirror!=='ready')
   }})
   app.once('will-quit',()=>autosave.stop())
   trainingSession=createTraining({root:app.getPath('userData'),library,changed:(session,owner)=>autosave.touch(session.scope,{session,owner}),read:readLocalJson,write:writeLocalJson,serialize:serializeLocalStateWrite})
@@ -3337,7 +3343,7 @@ app.whenReady().then(async () => {
   const currentStudio=()=>{
     if(!settingsCache?.workspacePath||isQuitting)return
     const folder=path.resolve(settingsCache.workspacePath)
-    return {folder,learning:trainingSession(folder,trainingAuth.owner),ready:!privateSessions.busy&&settingsCache.mode==='agent'}
+    return {folder,learning:trainingSession(folder,trainingAuth.owner),ready:!privateSessions.busy&&settingsCache.mode!=='plan'}
   }
   backlog=require('./backlog.cjs').createBacklog(currentStudio,crew.evaluate,(row,scope)=>{
     if(!mainWindow||mainWindow.isDestroyed()||scope!==currentStudio()?.learning.scope)return
@@ -3412,11 +3418,11 @@ app.whenReady().then(async () => {
         }
       }
       if(op==='practiceAgent')void session.sync(token).catch(()=>{})
-    }else if(op==='sync')await session.sync(token)
+    }else if(op==='sync')await session.sync(token,true)
     else if(op==='cloudCheck'){
       // Send what is still waiting first, so the answer matches what the list shows.
       await session.idle()
-      await session.sync(token)
+      await session.sync(token,true)
       cloud=await session.cloudCheck(token)
     }
     else if(op==='deleteCloud')await session.deleteCloud(token)

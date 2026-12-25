@@ -37,6 +37,15 @@
 .model-popover > :not(.choice-scroll) { flex:none; }
 .composer-controls .mode-pill { border-color:transparent; background:transparent; padding-inline:7px; height:30px; }
 .composer-controls .mode-pill:hover { background:#303640; }
+.composer-controls .mode-select .app-select-trigger { border:1px solid transparent; background:transparent; padding-inline:7px; height:30px; }
+.composer-controls .mode-select .app-select-trigger:hover,.composer-controls .mode-select .app-select-trigger[aria-expanded=true] { background:#303640; }
+.composer-controls .mode-select.agent-mode .app-select-trigger { color:#c4d6f7; }
+.composer-controls .mode-select.full-mode .app-select-trigger { border-color:#59779f; color:#d7e5fb; background:#26364c; }
+.composer-controls .mode-select .app-select-trigger { anchor-name:--mode-button; }
+.composer-controls .mode-select .app-select-menu { position-anchor:--mode-button; width:min(276px,calc(100vw - 28px)); min-width:220px; left:clamp(0px,anchor(left),100% - min(276px,100%)); bottom:calc(anchor(top) + 5px); }
+.composer-controls .mode-select .app-select-option { min-height:42px; padding:8px 10px; }
+.composer-controls .mode-select .app-select-option b { font-size:12px; }
+.composer-controls .mode-select .app-select-option small { font-size:11px; line-height:1.35; }
 .composer-controls .send-button { border-radius:50%; width:31px; height:31px; flex:none; }
 .composer-controls .voice-input-button { margin:0; }
 .model-switch { min-width:0; max-width:42%; }

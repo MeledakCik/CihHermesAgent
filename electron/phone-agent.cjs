@@ -37,7 +37,7 @@ const words={kalkulator:'calculator',calculator:'calculator',kamera:'camera',cam
 const actions={pengaturan:'android.settings.SETTINGS',settings:'android.settings.SETTINGS',setelan:'android.settings.SETTINGS',wifi:'android.settings.WIFI_SETTINGS','wi-fi':'android.settings.WIFI_SETTINGS',bluetooth:'android.settings.BLUETOOTH_SETTINGS'}
 
 // “Pakai HP: …”, “di HP …”, and an everyday order that names a phone app.
-const doing=/\b(?:buka|klik|pencet|tap|ketik|tulis|cari|kirim|putar|setel|atur|nyala(?:kan|in)|mati(?:kan|in)|aktif(?:kan|in)|nonaktifkan|ganti|ubah|lihat|cek|scroll|gulir|foto|potret|ambil|balas|hapus|buat|bikin|tambah|isi|pilih|naikkan|turunkan|play|pause|lanjutkan|screenshot)\w*\b/i
+const doing=/\b(?:buka|klik|pencet|tap|ketik|tulis|cari|kirim|putar|setel|atur|nyala(?:kan|in)|mati(?:kan|in)|aktif(?:kan|in)|nonaktifkan|ganti|ubah|lihat|cek|scroll|gulir|foto|potret|ambil|balas|bales(?:in)?|hapus|buat|bikin|tambah|isi|pilih|naikkan|turunkan|geser|play|pause|lanjutkan|screenshot)\w*\b/i
 // This request needs only one read-only ADB call, never a screenshot or a model.
 function batteryGoal(text){
   const q=tidy(text).toLowerCase().replace(/[?!.,]+$/,'').replace(/\s+/g,' ')

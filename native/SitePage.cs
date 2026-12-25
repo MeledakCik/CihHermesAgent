@@ -12,7 +12,7 @@ using System.Windows.Automation;
 // page of the same site. Only for a task the person allowed on that site. Nothing is pressed inside a page here.
 static partial class CikControls {
     // What asks, changes or ends something by its address alone. The same list stands in site-survey.cjs.
-    static readonly Regex unsafeAddress=new Regex(@"log-?(in|out)|sign-?(in|out|up)|oauth|authoriz|password|checkout|payment|billing|delete|remove|hapus|unsubscribe|unenrol|enrol|startattempt|processattempt|sesskey|token=|submit|editsubmission|upload|\bedit(=|\b)|mark(as|all)|toggle|download|forcedownload|pluginfile|confirm",RegexOptions.IgnoreCase);
+    static readonly Regex unsafeAddress=new Regex(@"log-?(in|out)|sign-?(in|out|up)|oauth|authoriz|password|checkout|payment|billing|delete|remove|hapus|unsubscribe|unenrol|enrol|startattempt|processattempt|sesskey|token=|submit|editsubmission|upload|\bedit(=|\b)|mark(as|all)|toggle|mod\/lesson\/(view|continue)|download|forcedownload|pluginfile|confirm",RegexOptions.IgnoreCase);
     static bool PageAddress(string raw,out Uri uri){
         return Uri.TryCreate(raw,UriKind.Absolute,out uri)&&uri.UserInfo==""&&(uri.Scheme=="https"||uri.Scheme=="http"&&uri.IsLoopback);
     }
@@ -49,7 +49,8 @@ static partial class CikControls {
             return;
         }
         if(type==ControlType.Button||type==ControlType.MenuItem||type==ControlType.TabItem){Say(r,name,mark);return;}
-        if(type==ControlType.Text){Say(r,name,mark);return;}
+        // Chrome gives a notice (role=alert) as a text without a name; its sentence is in the parts below it.
+        if(type==ControlType.Text&&(Clean(name)!=""||e.CachedChildren.Count==0)){Say(r,name,mark);return;}
         int from=r.text.Length;
         // The first cell of a row starts a line, so a due date stays with its own task.
         if(cell)cell=!object.Equals(e.GetCachedPropertyValue(GridItemPattern.ColumnProperty,true),0);

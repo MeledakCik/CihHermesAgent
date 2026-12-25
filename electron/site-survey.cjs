@@ -7,7 +7,7 @@ const {tidy,explains}=require('./phrasing.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
 
 // What asks, changes or ends something by its address alone. native/SitePage.cs holds the same list.
-const unsafeAddress=/log-?(in|out)|sign-?(in|out|up)|oauth|authoriz|password|checkout|payment|billing|delete|remove|hapus|unsubscribe|unenrol|enrol|startattempt|processattempt|sesskey|token=|submit|editsubmission|upload|\bedit(=|\b)|mark(as|all)|toggle|download|forcedownload|pluginfile|confirm/i
+const unsafeAddress=/log-?(in|out)|sign-?(in|out|up)|oauth|authoriz|password|checkout|payment|billing|delete|remove|hapus|unsubscribe|unenrol|enrol|startattempt|processattempt|sesskey|token=|submit|editsubmission|upload|\bedit(=|\b)|mark(as|all)|toggle|mod\/lesson\/(view|continue)|download|forcedownload|pluginfile|confirm/i
 const parse=value=>{try{return new URL(value)}catch{return null}}
 const local=url=>url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)
 function mayOpen(value,host){
@@ -159,7 +159,7 @@ const handIn={assign:'Tugas',quiz:'Kuis',workshop:'Workshop',turnitintooltwo:'Tu
 
 // A Moodle site has fixed pages that list everything: all courses, all assignments of a course, all quizzes of a course.
 // Returns null when the site is not Moodle. No model is needed, so nothing leaves the laptop.
-async function moodle({pages,now=new Date(),signal,activity=()=>{},step=()=>{},limit=60}){
+async function moodle({pages,now=new Date(),signal,activity=()=>{},step=()=>{},limit=60,openTasks=true}){
   const start=await pages.read(),origin=new URL(start.url).origin,base=(/^(.*?)\/(?:my|course|mod|grade|calendar|user|login)(?:\/|$)/.exec(new URL(start.url).pathname)?.[1]||'')
   const at=path=>origin+base+path
   const courses=new Map(),sources=[],unread=[]
@@ -204,6 +204,9 @@ async function moodle({pages,now=new Date(),signal,activity=()=>{},step=()=>{},l
   }
   if(!courses.size){if(!home||!looks(home))return null;throw Error('Daftar mata kuliahnya tidak terbaca di '+new URL(origin).host+'.')}
   const list=[...courses.values()],known=new Set()
+  // “2026/2027 Gasal - Sistem Operasi - Dr. Budi” is “Sistem Operasi”, unless two courses would then look the same.
+  const short=list.map(c=>{const parts=c.name.split(' - ');return parts.length>1&&/^20\d\d\s*\/\s*20\d\d\b/.test(parts[0])?parts.slice(1,parts.length>2?-1:undefined).join(' - '):c.name})
+  list.forEach((c,i)=>{if(short.filter(n=>n===short[i]).length===1)c.name=short[i]})
   // One row of a list page holds the name, the date and what was handed in.
   function rows(page,type,course){
     let n=0
@@ -227,6 +230,9 @@ async function moodle({pages,now=new Date(),signal,activity=()=>{},step=()=>{},l
   }
   async function detail(type,id,course,name){
     if(known.has(type+id))return
+    // Opening a task can count as having viewed it. Without that, it is named and left closed.
+    // A lesson begins when its page opens, so that one always stays closed.
+    if(!openTasks||type==='lesson'){known.add(type+id);course.closed=[...(course.closed||[]),name||handIn[type]+' '+id];return}
     const page=await visit('Membaca '+(name||'satu tugas').slice(0,60),'/mod/'+type+'/view.php?id='+id)
     known.add(type+id)
     if(!page||broken(page)){course.failed.push(name||handIn[type]+' '+id);return}
@@ -248,8 +254,15 @@ async function moodle({pages,now=new Date(),signal,activity=()=>{},step=()=>{},l
       const index=await visit(name+' · daftar '+handIn[type].toLowerCase(),'/mod/'+type+'/index.php?id='+course.id)
       if(index&&!broken(index)&&(rows(index,type,course)||nothing.test(index.text)))course.read.push(type)
     }
+    // Sections that are folded up only say “Lesson: 1”. The list page names them without opening any.
+    for(const [type,word] of [['lesson',/\b(?:lesson|pelajaran)\b/i],['workshop',/\b(?:workshop|lokakarya)\b/i]])if(page&&!broken(page)&&(links.some(l=>l.type===type)||word.test(page.text))){
+      const index=await visit(name+' · daftar '+handIn[type].toLowerCase(),'/mod/'+type+'/index.php?id='+course.id)
+      if(index&&!broken(index))rows(index,type,course)
+    }
     for(const link of links)if(!stopped)await detail(link.type,link.id,course,squeeze(link.label))
-    course.complete=!stopped&&(['page','assign','quiz'].every(k=>course.read.includes(k))||course.read.includes('page')&&course.tasks.length>0)
+    // Without both lists the page itself has to show everything: nothing folded up, nothing left closed.
+    const folded=page&&/\b(?:expand all|perluas semua|bentangkan semua|buka semua|progress: \d|kemajuan: \d)/i.test(page.text)
+    course.complete=!stopped&&(['page','assign','quiz'].every(k=>course.read.includes(k))||course.read.includes('page')&&course.tasks.length>0&&openTasks&&!folded)
   }
   // The calendar shows the deadlines of all courses at once. What it knows and the lists did not is added.
   const calendar=await visit('Mencocokkan dengan kalender','/calendar/view.php?view=upcoming')
@@ -269,7 +282,7 @@ async function moodle({pages,now=new Date(),signal,activity=()=>{},step=()=>{},l
   }
   if(!stopped)await pages.open(start.url).catch(()=>{signal.throwIfAborted()})
   for(const course of list)if(!course.complete)unread.push(course.name)
-  return {host:new URL(origin).host,courses:list,tasks:list.flatMap(c=>c.tasks),unread,failed:list.flatMap(c=>c.failed.map(name=>({name,course:c.name}))),stopped,sources,calendar:checked,now,where:pages.name}
+  return {host:new URL(origin).host,courses:list,tasks:list.flatMap(c=>c.tasks),unread,failed:list.flatMap(c=>c.failed.map(name=>({name,course:c.name}))),closed:list.flatMap(c=>(c.closed||[]).map(name=>({name,course:c.name}))),stopped,sources,calendar:checked,now,where:pages.name}
 }
 
 const pad=n=>String(n).padStart(2,'0')
@@ -293,6 +306,7 @@ function report(found){
   const gaps=[]
   if(found.unread.length)gaps.push('**Belum selesai dicek**: '+found.unread.map(plain).join(', ')+'.'+(found.stopped?' Alasannya: '+found.stopped:' Halamannya tidak terbuka atau tidak terbaca.'))
   if(found.failed.length)gaps.push('Tidak terbuka: '+found.failed.map(f=>plain(f.name)+' ('+plain(f.course)+')').join(', ')+'.')
+  if(found.closed?.length)gaps.push('**Ada, tapi tenggatnya belum terbaca**: '+found.closed.map(f=>plain(f.name)+' ('+plain(f.course)+')').join(', ')+'. Halaman tugasnya sengaja tidak kubuka.')
   if(!found.sources.some(s=>s==='nilai'||s==='mata kuliahku'))gaps.push('Daftar mata kuliahnya cuma terbaca dari dashboard, jadi mungkin ada yang tidak tampil di sana.')
   if(!found.calendar)gaps.push('Kalender LMS tidak terbaca, jadi hasil ini belum dicocokkan dengan kalender.')
   return [...parts,...gaps].join('\n\n')

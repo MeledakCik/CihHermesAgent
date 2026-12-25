@@ -199,6 +199,17 @@ contextBridge.exposeInMainWorld('hermes', {
   latestCheckpoint: (requestId) => requestId!==undefined&&!safeId(requestId)?Promise.resolve(null):ipcRenderer.invoke('agent:checkpoint-latest', safeId(requestId)),
   getSecuritySnapshot: () => ipcRenderer.invoke('security:snapshot'),
   listSecurityAudit: () => ipcRenderer.invoke('security:audit-list'),
+  connections:(op='view',id='',value)=>{
+    const part=v=>typeof v==='boolean'?v:typeof v==='string'?safeString(v,13000):undefined
+    const fields=value&&typeof value==='object'?{on:part(value.on),name:part(value.name),info:part(value.info),commands:part(value.commands),
+      notify:value.notify&&typeof value.notify==='object'?{tasks:part(value.notify.tasks),jobs:part(value.notify.jobs),reminders:part(value.notify.reminders)}:undefined}:part(value)
+    return ipcRenderer.invoke('connections:control',safeString(op,12),safeString(id,20),fields)
+  },
+  onConnectionsChanged:fn=>{
+    const changed=()=>fn()
+    ipcRenderer.on('connections:changed',changed)
+    return ()=>ipcRenderer.removeListener('connections:changed',changed)
+  },
   google:(op='view')=>ipcRenderer.invoke('google:control',safeString(op,10)),
   depup:(op='view')=>ipcRenderer.invoke('depup:control',safeString(op,10)),
   localBrain:(op='view')=>ipcRenderer.invoke('brain:control',safeString(op,10)),

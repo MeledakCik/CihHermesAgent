@@ -18,6 +18,7 @@ import { DeleteCloud } from './DeleteCloud'
 import { AppHealth, UpdateNotice } from './AppHealth'
 import { MemorySettings } from './MemorySettings'
 import { ScheduledJobs } from './ScheduledJobs'
+import { Connections } from './Connections'
 import { AppSelect, type SelectOption } from './AppSelect'
 import { TokenUsage } from './TokenUsage'
 import { UsagePage } from './UsagePage'
@@ -1539,7 +1540,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     </section>
   </>
   return <div className="secondary-page settings-page">
-    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced?['Training']:[]),'Ingatan','Tugas terjadwal','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
+    <nav className="settings-tabs" aria-label="Bagian pengaturan">{['Akun & model',...(advanced?['Training']:[]),'Ingatan','Tugas terjadwal','Sambungan','Proyek','Komputer'].map(name=><button aria-pressed={tab===name} key={name} onClick={e=>{setTab(name);e.currentTarget.closest('.settings-page')?.scrollTo(0,0)}}>{name}</button>)}<button className="mode-switch" aria-pressed={advanced} aria-label="Mode lanjutan" onClick={()=>{if(tab==='Training')setTab('Akun & model');changeMode(!advanced)}}><Settings2 size={14}/>{advanced?'Tampilan sederhana':'Mode lanjutan'}</button></nav>
     {tab==='Akun & model' && <>
       <CloudAccountCard />
       <ProjectSync key={settings.workspacePath}/>
@@ -1584,6 +1585,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     </>}
     {tab==='Ingatan' && <MemorySettings/>}
     {tab==='Tugas terjadwal' && <ScheduledJobs/>}
+    {tab==='Sambungan' && <Connections startAtLogin={settings.startAtLogin} onStartAtLogin={startAtLogin=>void onPersist({startAtLogin})}/>}
     {tab==='Proyek' && <>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon"><FolderOpen size={17} /></div><div><b>Workspace agent</b><p>Folder utama yang dapat dibaca agent pada sesi baru.</p></div></div>

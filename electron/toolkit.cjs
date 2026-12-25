@@ -239,7 +239,7 @@ const run={
     const few=list=>list.slice(0,8).join(', ')+(list.length>8?', dan '+(list.length-8)+' lagi':'')
     // What was left out is always said, so nobody takes "0 baris" for "not there".
     const missed=[...(shut.length?['Folder tertutup, tidak dicari: '+few(shut)]:[]),...(unread.length?['File tidak terbaca, tidak dicari: '+few(unread)]:[]),...(partial||stopped?['Proyek terlalu besar, jadi hanya sebagian yang dicari.']:[])]
-    return total+' baris di '+files+' file'+(partial||stopped?' (pemindaian sebagian)':'')+(word?' (termasuk penulisan lain, misalnya dengan _ atau - atau huruf besar)':'')+'\n'+rows.join('\n')+(total>rows.length?'\n…':'')+(missed.length?'\n'+missed.join('\n'):'')
+    return total+' baris di '+files+' file'+(partial||stopped?' (pemindaian sebagian)':'')+(word?' (termasuk penulisan lain, misalnya dengan _ atau - atau huruf besar)':'')+(missed.length?'\nPENTING, sampaikan ke pengguna: '+missed.join(' '):'')+'\n'+rows.join('\n')+(total>rows.length?'\n…':'')+(missed.length?'\n'+missed.join('\n'):'')
   },
   async 'file.write'({path:name,content},ctx){
     const file=await locate(ctx.folder,name,true)

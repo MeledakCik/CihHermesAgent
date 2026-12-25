@@ -62,7 +62,7 @@ export const base:BaseEntry[]=[
    "hapus|kirim|bayar|menghapus",
    "tanpa izin|tanpa ijin|tanpa tanya|tanpa nanya|sendiri|diam-diam"
   ],
-  "answer": "Tidak. Menghapus, mengirim, mengunggah, membayar, dan menerbitkan selalu menunggu persetujuanmu, termasuk di mode **Akses penuh**. Kartu izin menutup sendiri sebagai penolakan kalau tidak dijawab dalam 90 detik."
+  "answer": "Tidak lewat tool bawaan. Menghapus, mengirim, mengunggah, membayar, dan menerbitkan selalu menunggu persetujuanmu, termasuk di mode **Akses penuh**. Codex, Copilot, dan Hermes memakai alatnya sendiri: aku minta izin sebelum mereka mulai kalau kamu meminta hapus file, dan mencadangkan file proyek dulu di mode Agent. Kartu izin menutup sendiri sebagai penolakan kalau tidak dijawab dalam 90 detik."
  },
  {
   "id": "kata-sandi",
@@ -744,7 +744,7 @@ export const base:BaseEntry[]=[
    "balikin|kembalikan|undo|batalin|batalkan|pulihkan|mengembalikan",
    "file|perubahan|kode yang|yang kamu ubah"
   ],
-  "answer": "Kalau proyeknya memakai Git, ketik **lihat diff** untuk melihat perubahannya, lalu minta aku mengembalikan file tertentu. File yang dihapus lewat editor masuk ke Recycle Bin. Tanpa Git tidak ada riwayat versi, jadi commit dulu sebelum tugas besar."
+  "answer": "Ketik **balikin perubahan terakhir**. Sebelum Codex, Copilot, atau Hermes bekerja di mode Agent, file proyek dicadangkan di laptop ini, dan kartu izin menunjukkan file yang akan kembali. Cadangan disimpan paling lama 7 hari, 5 yang terbaru per proyek. Yang tidak ikut: file berisi kunci atau sandi, file di atas 50 MB, `node_modules`, `.git`, dan folder hasil build. File yang dihapus lewat tool hapus atau editor ada di Recycle Bin. Untuk perubahan lain, pakai Git: ketik **lihat diff**."
  },
  {
   "id": "claude-gemini",

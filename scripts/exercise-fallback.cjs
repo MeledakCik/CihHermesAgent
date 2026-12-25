@@ -48,17 +48,34 @@ async function deleting({js,until,send,first,delay,win}){
     groq=200;wipe=true
     await js('window.hermes.saveSettings({provider:"auto",cikMode:"flash",mode:'+JSON.stringify(mode)+',modelId:"",modelProvider:""})');await reload()
     let before=asked.length
-    await send('buang file uji-lama.log di folder ini',card(false))
+    await send('buang semua file uji-lama di folder ini',card(false))
     assert.ok(asked.length>before,'the model was used');assert.ok(fs.existsSync(file),'declined in '+mode)
     // “Approve” only opens the door for the request. A card still follows, whichever runtime answers.
-    await send('approve hapus file uji-lama.log di folder ini',async()=>{const seen=await card(false)();console.log('approve:',seen.split('\n')[0],'|',mode);assert.match(seen,/uji-lama\.log/)});assert.ok(fs.existsSync(file),'declined after approve in '+mode)
+    await send('approve hapus semua file uji-lama yang ada di folder ini',async()=>{const seen=await card(false)();console.log('approve:',seen.split('\n')[0],'|',mode);assert.match(seen,/uji-lama/)});assert.ok(fs.existsSync(file),'declined after approve in '+mode)
     wipe=false
     await js('window.hermes.saveSettings({provider:"codex",mode:'+JSON.stringify(mode)+'})');await reload()
     before=calls.length
-    const no=await send('buang file uji-lama.log di folder ini',card(false))
+    const no=await send('buang semua file uji-lama di folder ini',card(false))
     assert.match(no,/tidak ada file yang dihapus/);assert.equal(calls.length,before,'Codex never started')
-    turns.push({events:[{type:'item.completed',item:{type:'agent_message',text:'Selesai.'}},{type:'turn.completed'}]})
-    await send('buang file uji-lama.log di folder ini',card(true))
+    const other=path.join(first,'uji-penting.txt');fs.writeFileSync(other,'isi penting')
+    turns.push({edit:()=>{fs.rmSync(file);fs.rmSync(other)},events:[{type:'item.completed',item:{type:'agent_message',text:'Selesai.'}},{type:'turn.completed'}]})
+    const told=await send('buang semua file uji-lama di folder ini',card(true));console.log('after Codex:',told.replace(/\s+/g,' '))
+    assert.match(told,/2 file dihapus/);assert.ok(!fs.existsSync(other))
+    // Both files come back from the copy, after a card that names them.
+    const back=await send('balikin perubahan terakhir',async()=>{
+      await until(()=>js('!!document.querySelector(".accept-operation")'),'restore card')
+      assert.match(await js('document.querySelector(".accept-operation").closest("section").innerText'),/uji-penting\.txt/)
+      await js('document.querySelector(".accept-operation").click()')
+    });console.log('restore:',back.replace(/\s+/g,' '))
+    assert.equal(fs.readFileSync(other,'utf8'),'isi penting');assert.ok(fs.existsSync(file))
+    // The built-in delete tool: no model, the name on the card, then the Recycle Bin.
+    const used=asked.length+calls.length,bin=[],{shell}=require('electron'),trash=shell.trashItem
+    if(!process.env.CIKHARMES_REAL_BIN)shell.trashItem=async full=>{bin.push(full);fs.rmSync(full)}
+    try{
+      await send('hapus file uji-penting.txt',card(false).bind(null));assert.ok(fs.existsSync(other),'declined delete tool in '+mode)
+      const gone=await send('hapus file uji-penting.txt',async()=>{await until(()=>js('!!document.querySelector(".accept-operation")'),'delete tool card');assert.match(await js('document.querySelector(".accept-operation").closest("section").innerText'),/uji-penting\.txt/);await js('document.querySelector(".accept-operation").click()')})
+      console.log('delete tool:',gone.replace(/\s+/g,' '));assert.match(gone,/Recycle Bin/);assert.ok(!fs.existsSync(other));assert.equal(asked.length+calls.length,used,'no model was needed')
+    }finally{shell.trashItem=trash}
     assert.equal(calls.length,before+1,'Codex starts after the yes')
   }
   fs.rmSync(file,{force:true})

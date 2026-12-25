@@ -229,3 +229,66 @@ test('deleting files always waits for a card, in the tool lane and before anothe
   }
   for(const text of ['gimana cara hapus file di windows','hapus baris kosong di app.js','rapikan kode di app.js','buat file laporan.md'])assert.equal(runtimeConsent(text,{mode:'agent'}),null,text)
 })
+
+test('the project is copied before another runtime, and what it changed comes back',async()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),toolkit=require('../electron/toolkit.cjs'),{createBackups,note}=require('../electron/file-undo.cjs')
+  const top=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cik-cadangan-'))),folder=path.join(top,'proyek'),root=path.join(top,'simpan'),at=name=>path.join(folder,name)
+  const put=(name,text)=>{fs.mkdirSync(path.dirname(at(name)),{recursive:true});fs.writeFileSync(at(name),text)},has=name=>fs.existsSync(at(name)),text=name=>fs.readFileSync(at(name),'utf8')
+  const backups=createBackups({root}),cards=[],ctx={folder,agent:true,signal:new AbortController().signal,valid:()=>true,backups,ask:async card=>{cards.push(card);return true}}
+  const back=(args={},more={})=>toolkit.call('file.pulihkan',args,{...ctx,...more}),kept=()=>fs.existsSync(root)?fs.readdirSync(root):[]
+  try{
+    put('a.txt','satu');put('src/b.js','dua');put('foto.bin',Buffer.from([0,1,2]));put('.env','KUNCI=x');put('.github/ci.yml','ci');put('node_modules/x.js','x')
+    await assert.rejects(back(),/Belum ada cadangan/)
+    // Nothing changed: the copy goes away and nothing is said.
+    let copy=await backups.take({folder});assert.equal(copy.count,4);assert.equal(note(await backups.finish(copy.id,folder)),'');assert.equal(kept().length,0)
+    copy=await backups.take({folder,label:'sebelum Codex CLI'})
+    assert.ok(!kept().some(id=>fs.readdirSync(path.join(root,id)).some(name=>name!=='isi.json'&&fs.readFileSync(path.join(root,id,name),'utf8').includes('KUNCI'))),'keys are not copied')
+    put('a.txt','rusak!');fs.rmSync(at('src'),{recursive:true});fs.rmSync(at('foto.bin'));fs.rmSync(at('.github'),{recursive:true});fs.rmSync(at('.env'));put('baru.txt','baru')
+    const done=await backups.finish(copy.id,folder)
+    assert.deepEqual(done,{changed:['a.txt'],removed:['.github/ci.yml','foto.bin','src/b.js'],added:['baru.txt'],gone:['.env']})
+    assert.match(note(done),/1 file diubah.*3 file dihapus.*balikin perubahan terakhir[\s\S]*tidak ikut dicadangkan: `\.env`/)
+    // A no changes nothing. One file can come back alone.
+    assert.match(await back({},{ask:async()=>false}),/Dibatalkan/);assert.ok(!has('foto.bin'))
+    await back({files:['foto.bin']});assert.deepEqual([...fs.readFileSync(at('foto.bin'))],[0,1,2]);assert.ok(!has('src/b.js'))
+    // The person went on in a.txt: the card says so, and that version is kept too.
+    put('a.txt','tulisanku')
+    await back();assert.match(cards.at(-1).detail,/src\/b\.js {2}\(terhapus/);assert.match(cards.at(-1).detail,/a\.txt {2}\(kamu ubah lagi/)
+    assert.equal(text('a.txt'),'satu');assert.equal(text('src/b.js'),'dua');assert.equal(text('.github/ci.yml'),'ci');assert.ok(has('baru.txt'))
+    await back();assert.equal(text('a.txt'),'tulisanku')
+    // A folder that became a link never leads outside the project.
+    copy=await backups.take({folder});fs.rmSync(at('src'),{recursive:true});const out=path.join(top,'luar');fs.mkdirSync(out);fs.symlinkSync(out,at('src'),'junction')
+    await backups.finish(copy.id,folder);await assert.rejects(back(),/Tidak ada file yang bisa dikembalikan/);assert.equal(fs.readdirSync(out).length,0);fs.rmSync(at('src'))
+    // The app closed during a run: the copy is still usable. An unfinished copy is never offered.
+    copy=await backups.take({folder});fs.rmSync(at('foto.bin'));await createBackups({root}).plan(folder).then(plan=>assert.deepEqual(plan.rows.map(row=>row.name),['foto.bin']))
+    // Copies do not pile up, and a file that did not change is stored once.
+    for(let i=0;i<8;i++){put('a.txt','isi '+i);copy=await backups.take({folder});put('a.txt','isi baru '+i);await backups.finish(copy.id,folder)}
+    assert.ok(kept().length<=5)
+    const rows=await Promise.all(kept().slice(-2).map(async id=>{const meta=JSON.parse(fs.readFileSync(path.join(root,id,'isi.json')));return fs.statSync(path.join(root,id,String(meta.files.find(row=>row.name==='baru.txt').n))).nlink}))
+    assert.ok(rows.every(n=>n>1))
+    const small=await createBackups({root:path.join(top,'kecil'),limits:{files:1}}).take({folder});assert.equal(small.partial,true)
+  }finally{fs.rmSync(top,{recursive:true,force:true})}
+})
+test('the delete tool names every file and only moves those to the Recycle Bin',async()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),toolkit=require('../electron/toolkit.cjs')
+  const folder=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cik-hapus-'))),bin=[],cards=[],at=name=>path.join(folder,name)
+  const run=(files,more={})=>toolkit.call('file.hapus',{files},{folder,agent:true,signal:new AbortController().signal,valid:()=>true,ask:async card=>{cards.push(card);return true},trash:async full=>{bin.push(path.basename(full));fs.rmSync(full)},...more})
+  try{
+    fs.mkdirSync(at('logs'));for(const name of ['satu.log','logs/dua.log','catatan.md','logs/tiga.txt','.env','baru.log'])fs.writeFileSync(at(name),'x')
+    assert.match(await run(['*.log'],{ask:async card=>{cards.push(card);return false}}),/Dibatalkan/);assert.equal(bin.length,0)
+    assert.equal(cards[0].title,'Hapus 3 file ini?');for(const name of ['satu.log','logs/dua.log','baru.log'])assert.ok(cards[0].detail.includes(name),name)
+    // A file that changed while the card waited stays.
+    const text=await run(['*.log'],{ask:async()=>{fs.writeFileSync(at('baru.log'),'isi lain');return true}})
+    assert.deepEqual(bin.sort(),['dua.log','satu.log']);assert.match(text,/Tidak terhapus:\n- baru\.log/);assert.ok(fs.existsSync(at('baru.log')))
+    await run(['tiga.txt']);assert.ok(!fs.existsSync(at('logs/tiga.txt')))
+    await assert.rejects(run(['.env']),/dilindungi/);await assert.rejects(run(['../luar.txt']),/dalam folder proyek/);await assert.rejects(run(['*.zip']),/Tidak ada yang dihapus/)
+    await assert.rejects(run(['catatan.md'],{agent:false}),/mode Agent/);await assert.rejects(run(['catatan.md'],{trash:undefined}),/Recycle Bin tidak tersedia/);assert.ok(fs.existsSync(at('catatan.md')))
+    for(let i=0;i<205;i++)fs.writeFileSync(at('n'+i+'.tmp'),'');await assert.rejects(run(['*.tmp']),/lebih dari 200/)
+  }finally{fs.rmSync(folder,{recursive:true,force:true})}
+  const {casual}=require('../electron/casual.cjs'),parse=text=>toolkit.parse(casual(text))
+  assert.deepEqual(parse('hapusin semua file .log di folder ini sekarang'),{id:'file.hapus',args:{files:['*.log']}})
+  assert.deepEqual(parse('hapus semua file log'),{id:'file.hapus',args:{files:['*.log']}})
+  assert.deepEqual(parse('hapus file a.txt dan b.txt di folder logs'),{id:'file.hapus',args:{files:['logs/a.txt','logs/b.txt']}})
+  for(const text of ['balikin perubahan terakhir','balikin file yang kehapus tadi','kembalikan file yang diubah codex','undo perubahan'])assert.deepEqual(parse(text),{id:'file.pulihkan',args:{}},text)
+  for(const text of ['gimana cara hapus file a.txt','hapus file laporan.docx di hp','hapus baris 3 di a.txt','hapus semua file','balikin uang temanku','cara balikin file yang kehapus'])assert.ok(!['file.hapus','file.pulihkan'].includes(parse(text)?.id),text)
+  assert.equal(require('../electron/tool-lane.cjs').choose('hapus semua file .log di folder ini sekarang',{agent:true})[0].id,'file.hapus')
+})

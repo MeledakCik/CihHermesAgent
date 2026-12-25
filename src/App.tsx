@@ -1520,7 +1520,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
     const folder = await onChooseFolder()
     if (folder) await onPersist({ [field]: folder })
   }
-  // Setup of the Hermes runtime: first in the full view, after the everyday settings in the simple one.
+  // Setup of the optional Hermes runtime: first in the full view, last in the simple one and only once it is installed.
   const runtimeCards = <>
     <section className="settings-card">
       <div className="settings-card-heading"><div className="settings-icon blue"><Terminal size={17} /></div><div><b>Sandbox tools Hermes</b><p>Docker mengisolasi terminal dan file tools. Browser serta kontrol desktop tetap berjalan pada perangkat.</p></div></div>
@@ -1618,8 +1618,8 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
         <div><b>Login Codex untuk Hermes</b><span>{providers.hermes.available ? 'Sesi OAuth terpisah dari Codex CLI. Login ulang di sini jika browser lokal berhenti dengan HTTP 401.' : 'Runtime Hermes belum ditemukan di perangkat.'}</span></div>
         <button className="secondary-button" disabled={!providers.hermes.available} onClick={() => void onConnectHermesCodex().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Login Hermes tidak dapat dibuka.'))}>Hubungkan ulang</button>
       </div>}
-      {/* API keys need the Hermes runtime, so its guide stays in the simple view while the runtime is missing. */}
-      {(advanced || !providers.hermes.available) && <div className="provider-settings-row hermes-connection">
+      {/* The app calls API key providers itself, so Hermes is only an extra for the full view. */}
+      {advanced && <div className="provider-settings-row hermes-connection">
         <div className="provider-logo hermes-logo">H</div>
         <div><b>Provider dan model lainnya</b><span>Atur daftar model langsung di pemilih resmi Hermes, termasuk model per akun yang sudah Anda hubungkan.</span></div>
         <button className="secondary-button" onClick={() => void onConnectHermes().then((result) => setConnectionMessage(result.message)).catch((error) => setConnectionMessage(error instanceof Error ? error.message : 'Pemilih model Hermes tidak dapat dibuka.'))}>{providers.hermes.available ? 'Atur provider' : 'Panduan Hermes'}</button>
@@ -1660,7 +1660,7 @@ function SettingsPage({ advanced, changeMode, initialTraining, initialSchedule, 
       </div>
     </section>
     <AppHealth/>
-    {!advanced && runtimeCards}
+    {!advanced && providers.hermes.available && runtimeCards}
     </>}
     <div className="settings-version">Cik Hermes <span>v{__APP_VERSION__}</span></div>
   </div>

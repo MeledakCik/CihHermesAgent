@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, Settings2, Star } from 'lucide-react'
+import { ownPath, picksModel } from './model-paths'
 
 type Change = Partial<HermesSettings>
 // A row either chooses a model, opens the list of one provider, or leads to the settings when something is missing.
@@ -57,10 +58,10 @@ export function ModelMenu({settings:s,codexModels,providers,modelCatalog,localMo
         ...(s.provider==='copilot'&&s.modelId?[{key:'copilot/'+s.modelId,label:s.modelId,group:'',change:{provider:'copilot',modelProvider:'copilot',modelId:s.modelId} as Change}]:[])]},
     ...modelCatalog.filter(m=>!['default','codex','copilot'].includes(m.id)).sort((a,b)=>Number(a.id==='nous')-Number(b.id==='nous')).map((m):Provider=>{
       const local=m.id==='local',id=m.id as HermesSettings['modelProvider']
-      const missing=!hermes?'Perlu Hermes':m.apiKeyRequired&&!s.apiKeys?.[id as keyof typeof s.apiKeys]?'Perlu kunci':local&&!localModels.some(l=>l.available)?'Perlu Ollama':''
+      const missing=!hermes&&!ownPath.includes(m.id)?'Perlu Hermes':m.apiKeyRequired&&!s.apiKeys?.[id as keyof typeof s.apiKeys]?'Perlu kunci':local&&!localModels.some(l=>l.available)?'Perlu Ollama':''
       const change=(modelId:string):Change=>({provider:'hermes',modelProvider:id,modelId})
       return {id:m.id,name:local?'Ollama · di laptop':m.name,ready:!missing,missing,remote:m.apiKeyRequired,custom:change,rows:models=>[
-        {key:'provider/'+m.id,label:'Otomatis',note:'Dipilihkan sesuai tugas',group:'',change:change('')},
+        ...(hermes||picksModel.includes(m.id)?[{key:'provider/'+m.id,label:'Otomatis',note:'Dipilihkan sesuai tugas',group:'',change:change('')}]:[]),
         ...[...new Set([...(s.provider==='hermes'&&s.modelProvider===m.id&&customId?[customId]:[]),...(local?localModels.filter(l=>l.available).map(l=>l.id):models)])]
           .map((model):Choice=>({key:'provider/'+m.id+'/'+model,label:model,note:m.id==='groq'?good[model]:'',group:'',change:change(model)})),
       ]}

@@ -2356,7 +2356,7 @@ function startChat(event, request, {internal=false}={}) {
     const mode = !isolated&&controls.agent ? 'agent' : 'plan'
     const needsLocalInteraction = !isolated&&promptNeedsLocalInteraction(request.prompt)
     const brainReady=!!localBrain?.ready()&&!(settings.localModel&&settings.localModel!=='local-auto')
-    if (needsLocalInteraction && !statuses.hermes.available) throw new Error('Untuk mengendalikan aplikasi Windows, pasang runtime Hermes di Pengaturan. Browser kerja tersedia langsung dari chat.')
+    if (needsLocalInteraction && !statuses.hermes.available) throw new Error('Aku belum tahu aplikasi mana yang dimaksud, jadi belum ada yang kusentuh. Sebutkan nama aplikasinya dan yang mau dikerjakan, misalnya “buka Notepad lalu ketik daftar belanja”. Untuk website, tulis alamatnya.')
     if (needsLocalInteraction && ['codex','copilot'].includes(preferred)) send('status', 'Mengalihkan kontrol desktop ke runtime Hermes.')
     const autoRoute=settings.smartMode&&preferred==='auto'&&!attempt
     const limits=preferred==='auto'?await learning.limited():[]
@@ -2402,7 +2402,13 @@ function startChat(event, request, {internal=false}={}) {
     if (chosen === 'codex' && statuses.codex.authenticated === false) throw new Error('Akun ChatGPT belum terhubung. Buka Pengaturan → Hubungkan akun, lalu pilih Periksa status login.')
     if (chosen === 'copilot' && !statuses.copilot.available) throw new Error('GitHub Copilot CLI belum terpasang. Buka Pengaturan → Akun & model, lalu pilih Hubungkan Copilot.')
     const ownBrain = brainReady && hermesSource === 'local' && !needsLocalInteraction
-    if (chosen === 'hermes' && !ownBrain && !statuses.hermes.available) throw new Error('Runtime Hermes belum terpasang. Buka Pengaturan → Model tambahan untuk memasang runtime resmi dan memilih model.')
+    // Providers the app calls itself need no Hermes on this laptop.
+    const canBuiltIn = chosen === 'hermes' && !ownBrain && !needsLocalInteraction && !!settings.apiKeys?.[hermesSource] && cikHermes.builtIn(hermesSource,{provider:settings.modelProvider,id:settings.modelId})
+    const builtIn = canBuiltIn && !statuses.hermes.available
+    if (chosen === 'hermes' && !ownBrain && !builtIn && !statuses.hermes.available) {
+      if (fastLane.lanes.includes(hermesSource) && hermesSource !== 'local') throw new Error(!settings.apiKeys?.[hermesSource] ? 'API key ' + modelSources.sources[hermesSource].name + ' belum disimpan. Buka Pengaturan → Akun & model.' : 'Pilih dulu model ' + modelSources.sources[hermesSource].name + ' di Pengaturan → Akun & model.')
+      throw new Error('Pilihan model ini perlu Hermes Agent, dan itu belum terpasang. Pakai cik-flash-v1 dengan API key Groq atau Gemini, atau hubungkan ChatGPT (Codex), di Pengaturan → Akun & model.')
+    }
     if (chosen === 'codex' && statuses.codex.authenticated === null) send('status', 'Codex terdeteksi; status login akan diperiksa saat permintaan dimulai.')
     const runtimeName = chosen === 'codex' ? 'Codex CLI' : chosen === 'copilot' ? 'Copilot CLI' : 'Hermes Agent'
     const providerBudgetName = runtimeName
@@ -2433,7 +2439,7 @@ function startChat(event, request, {internal=false}={}) {
     }
     const skillMeta = skillsSnapshot.skills.find((item) => item.id === selectedSkillId) || (guideText ? {id:null,name:ownSkill?ownSkill.name:guide.label} : undefined)
     const laneTask={provider:hermesSource,kind:router.classify(request.prompt),text:request.prompt,isolated,servers:isolated?0:(request.mcpServerIds||[]).length,interaction:needsLocalInteraction}
-    const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask))
+    const slim=chosen==='hermes'&&!skill&&(fastLane.fits(laneTask)||toolLane.fits(laneTask)||toolLane.only(laneTask)||builtIn)
     const basePrompt = documentPrompt?documentPrompt:compose&&program?.goal?programs.prompt(redactCredentialText(program.goal)):goal?jobs.planningPrompt(redactCredentialText(goal)):compose?reads.composePrompt(request.prompt):textOnly?(reply==='draft'?'Tulis draf saja. Jangan buka aplikasi atau mengirim pesan. Jangan mengaku sudah mengirim.\n':'Jawab hanya dari teks berikut. Jangan gunakan alat atau akses proyek.\n')+redactCredentialText(request.prompt):
       makePrompt(request.prompt, skillContents, skillMeta?.name || 'tanpa skill yang dipilih', extendedHistory,await loadWorkspaceMemory(workspace),[await personal.context(request.prompt),await selfLearning.style(),relatedFacts(request.prompt,await baseKnowledge())].filter(Boolean).join('\n\n'),slim)
     if(!isolated&&reuse?.tool.action==='skill' && !skillMeta?.id)throw Error('Skill pintasan tidak terpasang di perangkat ini. Tinjau di Pengaturan → Training.')
@@ -2495,6 +2501,13 @@ function startChat(event, request, {internal=false}={}) {
       // The laptop model has no agent runtime behind it (cik-base-v1 must never start Hermes, which then stops with code 1):
       // whatever the tools cannot take, it answers in text.
       if(ownBrain&&(!lane||plainBrain)){lane='cik-lokal';laneWorks=false}
+      // The app's own path takes the whole task when Hermes is missing, or when its Docker sandbox is not running.
+      if(!lane&&(builtIn||canBuiltIn&&mode==='agent'&&sandbox==='docker'&&!dockerStatus().running)){
+        lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys[hermesSource],{mode:cikMode&&'pro'}).catch(()=>'')
+        if(!lane&&builtIn)throw new Error('Model '+modelSources.sources[hermesSource].name+' belum bisa dihubungi. Periksa internet dan API key di Pengaturan → Akun & model, lalu coba lagi.')
+        laneWorks=!!lane&&!isolated&&toolLane.lanes.includes(hermesSource)&&!toolLane.unsupported.has(hermesSource+'|'+lane)
+        if(laneWorks&&servers.length)send('status','Server MCP dari Pengaturan hanya dipakai lewat Codex. Tugas ini memakai alat bawaan.')
+      }
     }
     if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
       throw new Error('Docker Desktop belum berjalan. Jalankan Docker, atau ubah sandbox ke Perangkat di Pengaturan.')
@@ -3048,7 +3061,8 @@ async function deviceSummary() {
   const providers = [
     ...(status.codex.available && status.codex.authenticated !== false ? ['codex'] : []),
     ...(status.copilot.available ? ['copilot'] : []),
-    ...(status.hermes.available ? ['hermes', ...modelSources.keyed.filter(id => settings.apiKeys?.[id])] : []),
+    ...(status.hermes.available ? ['hermes'] : []),
+    ...modelSources.keyed.filter(id => settings.apiKeys?.[id] && (status.hermes.available || fastLane.lanes.includes(id))),
   ]
   return { deviceId, name: os.hostname().slice(0, 80), appVersion: app.getVersion(), platform: process.platform === 'win32' ? 'Windows' : process.platform, providers }
 }

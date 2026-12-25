@@ -38,6 +38,7 @@
     "test:publish": "node scripts/exercise-publish.cjs",
     "test:tui": "node scripts/smoke-workbench.cjs --tui-only",
     "test:fallback": "node scripts/smoke-workbench.cjs --fallback-only",
+    "test:builtin": "node scripts/smoke-workbench.cjs --builtin-only",
     "test:crisis": "node scripts/smoke-workbench.cjs --crisis-only",
     "test:routines": "node scripts/smoke-workbench.cjs --routines-only",
     "test:connections": "node scripts/smoke-workbench.cjs --connections-only",

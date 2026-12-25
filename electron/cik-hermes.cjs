@@ -2,6 +2,7 @@
 // providers the user has connected on this laptop, by kind of task, and moves to the next one when a provider
 // is out of quota or not signed in. The answer always names the provider that really answered.
 const {classify}=require('./smart-router.cjs')
+const direct=require('./fast-lane.cjs').lanes.filter(id=>id!=='local')
 
 const names={codex:'Codex',copilot:'Copilot',claude:'Claude',gemini:'Gemini',openai:'OpenAI',deepseek:'DeepSeek',
   mistral:'Mistral',xai:'Grok',groq:'Groq',openrouter:'OpenRouter',nous:'Nous Portal',local:'Model lokal'}
@@ -20,6 +21,9 @@ const modes={flash:'cik-flash-v1',pro:'cik-pro-v1',base:'cik-base-v1'}
 const modeOf=value=>Object.hasOwn(modes,value)?value:'flash'
 // Hermes providers that need a model id chosen by the user before they can answer.
 const needsModel=['openai','local']
+// The app's own path: it calls these providers itself, with the built-in tools, so nothing has to be installed.
+// Groq and Gemini get a sensible model by themselves; the others need the one the person picked.
+const builtIn=(id,model={})=>direct.includes(id)&&(['groq','gemini'].includes(id)||model.provider===id&&!!model.id)
 
 // ready: {codex,copilot,hermes} runtime states, keys: providers with a saved key, model: {provider,id} the user picked.
 function targets({ready={},keys=[],local=false,brain=false,nous=false,model={}}){
@@ -34,11 +38,13 @@ function targets({ready={},keys=[],local=false,brain=false,nous=false,model={}})
     if(local)list.local={runtime:'hermes',modelProvider:'local'}
     if(nous)list.nous={runtime:'hermes',modelProvider:'nous'}
   }
+  else for(const id of keys)if(builtIn(id,model))list[id]={runtime:'hermes',modelProvider:id}
   // The downloaded model on this laptop runs without any runtime or account.
   if(brain)list.local={runtime:'hermes',modelProvider:'local'}
   return list
 }
 // Returns the providers to try, best first. Tasks that control Windows apps need the Hermes runtime.
+// Runtime 'hermes' also covers the app's own path: main.cjs answers those providers itself when it can.
 // direct: the request can be answered without the full agent runtime.
 function plan({text='',interaction=false,skip=[],mode='',direct=false,...state}){
   const kind=classify(text)
@@ -59,4 +65,4 @@ function plan({text='',interaction=false,skip=[],mode='',direct=false,...state})
   return rows
 }
 const label=(row,mode)=>(modes[mode]||'Cik Hermes')+' · '+(row?.label||'model')
-module.exports={modes,modeOf,plan,targets,label,names,order,ids:Object.keys(names)}
+module.exports={modes,modeOf,plan,targets,builtIn,label,names,order,ids:Object.keys(names)}

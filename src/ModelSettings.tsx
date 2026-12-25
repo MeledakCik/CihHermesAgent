@@ -2,6 +2,7 @@ import { LocalBrain } from './LocalBrain'
 import {useState} from 'react'
 import {RefreshCw,Sparkles} from 'lucide-react'
 import {AppSelect} from './AppSelect'
+import {ownPath} from './model-paths'
 import benchmark from './cik-benchmark.json'
 
 type Id=HermesSettings['modelProvider']
@@ -34,7 +35,7 @@ export function ModelSettings({advanced,settings:s,providers,codexModels,modelCa
       state:providers.copilot?.available?'Copilot CLI terpasang. Login GitHub dicek saat dipakai.':'Belum terpasang. Pilih Hubungkan untuk memasang Copilot CLI resmi dan login GitHub.'},
     {id:'nous',name:name('nous'),ready:hermes,state:hermes?'Lewat Hermes, memakai akun Nous Portal':'Perlu runtime Hermes'},
   ]
-  const apis=keyed.map((id):Row=>({id,name:name(id),key:!!s.apiKeys?.[id],ready:hermes&&!!s.apiKeys?.[id],state:!hermes?'Perlu runtime Hermes':s.apiKeys?.[id]?'API key tersimpan terenkripsi di laptop ini':modelCatalog.find(m=>m.id===id)?.description||'Belum ada API key'}))
+  const apis=keyed.map((id):Row=>({id,name:name(id),key:!!s.apiKeys?.[id],ready:(hermes||ownPath.includes(id))&&!!s.apiKeys?.[id],state:!hermes&&!ownPath.includes(id)?'Perlu runtime Hermes':s.apiKeys?.[id]?'API key tersimpan terenkripsi di laptop ini':modelCatalog.find(m=>m.id===id)?.description||'Belum ada API key'}))
   const localReady=hermes&&localModels.some(m=>m.available)
   const chosen=s.modelId||(s.localModel==='local-auto'?'':s.localModel)||s.hermesModel
   const cik=s.provider==='auto'?s.cikMode:undefined

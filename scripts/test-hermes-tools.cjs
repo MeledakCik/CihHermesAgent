@@ -4,7 +4,6 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {execFileSync}=require('node:child_process')
 const tk=require('../electron/toolkit.cjs')
-const repo=path.join(__dirname,'..')
 let passed=0,failed=0
 const check=(name,ok,detail='')=>{ok?passed++:failed++;console.log((ok?'LULUS ':'GAGAL ')+name+(detail?'\n   '+String(detail).replace(/\n/g,'\n   ').slice(0,700):''))}
 async function run(id,args,ctx){try{return {text:await tk.call(id,args,ctx)}}catch(e){return {error:e.message}}}
@@ -32,8 +31,11 @@ async function run(id,args,ctx){try{return {text:await tk.call(id,args,ctx)}}cat
   // chats
   r=await run('chat.cari',{kata:'turso'},ctx);check('chat.cari',/^2 pesan cocok/.test(r.text||''),r.text||r.error)
   r=await run('chat.cari',{kata:'gajah terbang'},ctx);check('chat.cari tidak ketemu',/Tidak ada chat lama/.test(r.text||''),r.text||r.error)
-  // skills, on the real project
-  const real={...ctx,folder:repo}
+  // Exercise discovery on disk even when the checkout has no personal skills.
+  const fixture=path.join(folder,'.agents','skills','checkpoint')
+  fs.mkdirSync(fixture,{recursive:true})
+  fs.writeFileSync(path.join(fixture,'SKILL.md'),'---\nname: checkpoint\ndescription: Catat hasil uji.\n---\nTulis ringkasan hasil uji.')
+  const real=ctx
   r=await run('skill.daftar',{},real);check('skill.daftar di repo',/skill di proyek/.test(r.text||'')&&/checkpoint/.test(r.text),(r.text||r.error).slice(0,300))
   r=await run('skill.lihat',{nama:'checkpoint'},real);check('skill.lihat checkpoint',/\.agents\/skills\/checkpoint\/SKILL\.md/.test(r.text||''),(r.text||r.error).slice(0,300))
   r=await run('skill.lihat',{nama:'../../package'},real);check('skill.lihat menolak nama aneh',!!r.error,r.error||r.text)

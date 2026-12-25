@@ -423,9 +423,12 @@ function App() {
     void window.hermes.voiceState().then(state => setVoiceModel(state.recognizer)).catch(() => {})
     return window.hermes.onVoice(event => { if (event.type === 'state') setVoiceModel(event.state.recognizer) })
   }, [])
+  const quickMic = useRef<{id:string;stop:(cancel?:boolean)=>void}|null>(null)
   useEffect(() => window.hermes.onVoice(event => {
+    if (event.type === 'finish' && quickMic.current?.id === event.id) quickMic.current.stop(event.cancel)
     if (event.type !== 'listen') return
     const session = listen(undefined, stage => { if (stage === 'thinking') void window.hermes.voiceResult(event.id, 'thinking', '') })
+    quickMic.current = {id:event.id, stop:session.stop}
     session.result.then(text => window.hermes.voiceResult(event.id, 'heard', text), error => window.hermes.voiceResult(event.id, 'error', reason(error, '')))
   }), [])
   useEffect(() => {

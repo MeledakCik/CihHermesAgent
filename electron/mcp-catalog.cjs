@@ -1,8 +1,12 @@
 const {createHash}=require('node:crypto')
 // Changing, adding or disabling a server must never show an older list.
-function signature(servers){
-  const rows=servers.map(s=>[s.id,s.name,s.transport,s.url,s.command,s.args,s.cwd]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
-  return createHash('sha256').update(JSON.stringify(rows)).digest('hex')
+function signature(servers,scope='',resolve=value=>value){
+  // Only the final digest is used as a cache key. Changing an account or
+  // resolving a new credential must invalidate the previous tool listing.
+  const fields=obj=>Object.keys(obj||{}).sort().map(key=>[key,resolve(obj[key])])
+  const rows=servers.map(s=>[s.id,s.name,s.transport,s.url,s.command,s.args,s.cwd,s.sourceProvider,fields(s.env),fields(s.headers)])
+    .sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+  return createHash('sha256').update(JSON.stringify([scope,rows])).digest('hex')
 }
 function reason(error){
   const text=String(error?.message||'')+' '+String(error?.code||'')

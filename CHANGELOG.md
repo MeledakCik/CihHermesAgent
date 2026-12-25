@@ -2,6 +2,15 @@
 
 Versi terbaru ada di atas. Rilis publik ada di [halaman Releases](https://github.com/MeledakCik/CihHermesAgent/releases). Versi yang tidak ada di sana hanya dipakai untuk pengujian.
 
+## Berikutnya
+
+- **Kartu izin HP tampil lagi.** Meminta baterai, status layar, atau daftar aplikasi HP tidak lagi menghentikan tampilan.
+- **Jendela tidak ikut menunggu** saat status Codex, Claude, dan Docker diperiksa.
+- **Mikrofon di Tanya cepat**: klik sekali lagi kalau sudah selesai bicara. Menutup bar membatalkan rekaman.
+- Ruang disk diperiksa sebelum model laptop diunduh.
+- Sambungan HP lewat Wi-Fi hanya disebut tersambung kalau memang tersambung.
+- Hasil alat yang disimpan dibatasi ukurannya dan dibersihkan sendiri.
+
 ## 0.60.0
 
 - **Google dan YouTube tidak lagi gagal dibuka** di browser Cik Hermes maupun Chrome. Pencarian langsung membuka halaman hasilnya.

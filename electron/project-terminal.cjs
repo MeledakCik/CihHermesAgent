@@ -9,10 +9,16 @@ function shellSpec(shell,root=process.env.SystemRoot){
   if(shell==='cmd')return [path.join(system,'cmd.exe'),['/D']]
   throw Error('Shell tidak tersedia.')
 }
+function availableShells(root=process.env.SystemRoot,stat=fs.statSync){
+  if(!root||!path.win32.isAbsolute(root))return []
+  return ['powershell','cmd'].filter(shell=>{
+    try{return stat(shellSpec(shell,root)[0],{throwIfNoEntry:false})?.isFile()===true}catch{return false}
+  })
+}
 function terminalEnv(source,codex){
   const env={}
   for(const [name,value] of Object.entries(source)){
-    if(/^(?:CIKHARMES_|VITE_|ELECTRON_|NODE_OPTIONS$|NODE_PATH$|SUPABASE_|TURSO_|VERCEL_|.*(?:_API_KEY|_SECRET|_TOKEN|_PASSWORD|_PRIVATE_KEY)$)/i.test(name))continue
+    if(/^(?:CIKHARMES_|CIK_|VITE_|ELECTRON_|NODE_OPTIONS$|NODE_PATH$|SUPABASE_|TURSO_|VERCEL_|AWS_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)|(?:DIRECT_URL|DATABASE_URL|POSTGRES_URL|REDIS_URL)$|.*(?:_API_KEY|_SECRET|_TOKEN|_PASSWORD|_PRIVATE_KEY|_CREDENTIALS|_CONNECTION_STRING)$)/i.test(name))continue
     env[name]=value
   }
   // Explorer and a Start menu launch may not include the installed Codex CLI.
@@ -51,6 +57,7 @@ function createTerminals({workspace,sessionBusy,send}){
       const folder=workspace()
       if(!folder||folder!==params.folder||!fs.statSync(folder,{throwIfNoEntry:false})?.isDirectory())throw Error('Buka kembali folder proyek yang aktif.')
       const [file,args]=shellSpec(params.shell)
+      if(!availableShells().includes(params.shell))throw Error('Shell tidak ditemukan di Windows. Pilih shell lain.')
       const host=path.join(__dirname.replace(/app\.asar(?=[\\/]|$)/,'app.asar.unpacked'),'terminal-host.cjs')
       const codex=require('./codex-location.cjs').windowsCodex()
       const child=fork(host,[],{cwd:folder,windowsHide:true,stdio:['ignore','ignore','ignore','ipc'],
@@ -81,4 +88,4 @@ function createTerminals({workspace,sessionBusy,send}){
   }
   return {control,reset,count:()=>sessions.size}
 }
-module.exports={createTerminals,shellSpec,terminalEnv,dimensions}
+module.exports={createTerminals,shellSpec,terminalEnv,dimensions,availableShells}

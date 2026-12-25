@@ -57,6 +57,7 @@ jobs:
       - run: npm run test:desktop
       - run: npm run test:simple
       - run: npm run test:crisis
+      - run: npm run test:phone-card
       - run: npm run test:builtin
       - run: npm run test:fallback
 

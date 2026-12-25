@@ -61,4 +61,10 @@ test('an MCP list is never reused after the server set changes',()=>{
   assert.equal(mcp.signature([a,b]),mcp.signature([b,a]))
   assert.notEqual(mcp.signature([a,b]),mcp.signature([a]))
   assert.notEqual(mcp.signature([a]),mcp.signature([{...a,url:'https://c.test'}]))
+  const config={...a,headers:{Authorization:'$AUTH'},env:{B:'beta',A:'alpha'}}
+  const first=mcp.signature([config],'account-a',v=>v==='$AUTH'?'one':v)
+  assert.equal(first,mcp.signature([{...config,env:{A:'alpha',B:'beta'}}],'account-a',v=>v==='$AUTH'?'one':v))
+  assert.notEqual(first,mcp.signature([config],'account-b',v=>v==='$AUTH'?'one':v))
+  assert.notEqual(first,mcp.signature([config],'account-a',v=>v==='$AUTH'?'two':v))
+  assert.match(first,/^[a-f0-9]{64}$/)
 })

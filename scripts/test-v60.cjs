@@ -72,6 +72,9 @@ test('pairing, connecting and an offline phone say what to do',async()=>{
   await assert.rejects(adb.pair('192.168.1.5:4000','123456'),/kode yang baru/)
   await assert.rejects(adb.connect('192.168.1.5:4000'),/Wi-Fi yang sama/)
   await assert.rejects(phone.choose({devices:async()=>[{serial:'a',state:'offline'}]},''),/Cabut lalu colok/)
+  // An error from adb that repeats the code never reaches the screen or a log.
+  const loud=adbTools.createAdb({file:'adb',run:async()=>{throw Error('error: 123456 rejected')}})
+  await assert.rejects(loud.pair('192.168.1.5:4000','123456'),error=>/kode yang baru/.test(error.message)&&!JSON.stringify(error).includes('123456'))
 })
 const view={title:'Catatan',handle:7,surface:'s',host:'',text:'halo dunia ini teks yang cukup panjang untuk dibaca',items:[{key:'b',kind:'tombol',label:'Simpan catatan',value:'',state:'',ask:false},{key:'c',kind:'tombol',label:'Tutup',value:'',state:''},{key:'d',kind:'kolom',label:'Isi',value:'',state:''}]}
 function pc(step){

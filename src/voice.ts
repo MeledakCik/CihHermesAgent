@@ -36,14 +36,16 @@ function ask(audio?: Float32Array) {
 export const warmVoice = () => ask().then(() => true)
 export function stopVoiceEngine() { worker?.terminate(); worker = null }
 
-type Listening = { stop: () => void; result: Promise<string> }
+type Listening = { stop: (cancel?: boolean) => void; result: Promise<string> }
 // Stops by itself after a short pause once speech was heard, or after 15 seconds.
 export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'listening' | 'thinking') => void): Listening {
-  let finish = () => {}
+  let finish = () => {}, ended = false, canceled = false
   const result = (async () => {
     let stream: MediaStream
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }) }
     catch { throw new Error('Mikrofon tidak bisa dipakai. Izinkan mikrofon untuk aplikasi desktop di Pengaturan Windows, Privasi, Mikrofon.') }
+    // Stopped while Windows was still opening the microphone.
+    if (ended) { for (const track of stream.getTracks()) track.stop(); throw new Error('Dikte dihentikan.') }
     const context = new AudioContext({ sampleRate: 16000 })
     const source = context.createMediaStreamSource(stream)
     const analyser = context.createAnalyser()
@@ -84,6 +86,7 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
     if (recorder.state === 'recording') recorder.stop()
     await stopped
     for (const track of stream.getTracks()) track.stop()
+    if (canceled) { await context.close(); throw new Error('Dikte dibatalkan.') }
     if (!heard) { await context.close(); throw new Error('Tidak terdengar suara. Coba bicara lebih dekat ke mikrofon.') }
     onStage?.('thinking')
     const decoded = await context.decodeAudioData(await new Blob(chunks, { type: recorder.mimeType }).arrayBuffer())
@@ -93,5 +96,5 @@ export function listen(onLevel?: (level: number) => void, onStage?: (stage: 'lis
     if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) throw new Error('Suaranya belum jelas. Coba ulangi.')
     return text
   })()
-  return { stop: () => finish(), result }
+  return { stop: (cancel = false) => { ended = true; canceled ||= cancel; finish() }, result }
 }

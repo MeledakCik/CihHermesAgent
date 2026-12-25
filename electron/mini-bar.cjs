@@ -6,7 +6,7 @@ const shortcuts=['Alt+Space','Control+Alt+Space','Control+Shift+Space','off']
 const WIDTH=640
 
 // A small always-on-top bar for quick questions. It only talks to the main process through four channels.
-function createMiniBar({submit,openMain,icon}){
+function createMiniBar({submit,openMain,icon,onShow,onDismissVoice}){
   const file=path.join(__dirname,'mini.html')
   const address=pathToFileURL(file).href
   let win,loaded,bound='',wanted='Alt+Space',last={state:'idle',at:0},working=false,listener=()=>{}
@@ -21,7 +21,8 @@ function createMiniBar({submit,openMain,icon}){
     win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
     win.webContents.on('will-navigate',event=>event.preventDefault())
     win.on('blur',()=>{if(win&&!win.isDestroyed()&&!win.webContents.isDevToolsOpened())win.hide()})
-    win.on('closed',()=>{win=null;loaded=null})
+    win.on('hide',dismissVoice)
+    win.on('closed',()=>{win=null;loaded=null;dismissVoice()})
     loaded=win.loadFile(file).catch(()=>{})
     return win
   }
@@ -36,11 +37,17 @@ function createMiniBar({submit,openMain,icon}){
     await loaded
     if(!win||win.isDestroyed())return
     place()
+    onShow?.()
     const fresh=!working&&Date.now()-last.at>90000
     win.webContents.send('mini:open',{fresh,shortcut:bound})
     win.show();win.focus()
   }
-  function hide(){if(win&&!win.isDestroyed())win.hide()}
+  function dismissVoice(){
+    if(!working||last.state!=='listening'||!onDismissVoice?.())return
+    working=false;last={state:'idle',at:0}
+    if(win&&!win.isDestroyed())win.webContents.send('mini:state',last)
+  }
+  function hide(){dismissVoice();if(win&&!win.isDestroyed())win.hide()}
   function toggle(){if(win&&!win.isDestroyed()&&win.isVisible()&&win.isFocused())hide();else void show()}
   function reply(state){
     if(!['working','listening','answer','error'].includes(state.state))return
@@ -65,7 +72,7 @@ function createMiniBar({submit,openMain,icon}){
     return {shortcut:wanted,active:ok}
   }
   function status(){return {shortcut:wanted,active:wanted==='off'||Boolean(bound)}}
-  ipcMain.on('mini:listen',event=>{if(trusted(event)&&!working)listener()})
+  ipcMain.on('mini:listen',event=>{if(trusted(event)&&(!working||last.state==='listening'))listener()})
   ipcMain.handle('mini:submit',async(event,text,spoken)=>{
     if(!trusted(event))throw Error('Pemanggil tidak dipercaya.')
     if(typeof text!=='string'||!text.trim()||text.length>2000)return {state:'error',text:'Tulis pertanyaan atau perintah dulu.'}

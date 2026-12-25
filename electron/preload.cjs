@@ -105,9 +105,11 @@ contextBridge.exposeInMainWorld('hermes', {
   onVoice:fn=>{
     const state=(_,value)=>fn({type:'state',state:value})
     const listen=(_,value)=>{if(safeId(value?.id))fn({type:'listen',id:value.id})}
+    const finish=(_,value)=>{if(safeId(value?.id))fn({type:'finish',id:value.id,cancel:value.cancel===true})}
     ipcRenderer.on('voice:state',state)
     ipcRenderer.on('voice:listen',listen)
-    return ()=>{ipcRenderer.removeListener('voice:state',state);ipcRenderer.removeListener('voice:listen',listen)}
+    ipcRenderer.on('voice:finish',finish)
+    return ()=>{ipcRenderer.removeListener('voice:state',state);ipcRenderer.removeListener('voice:listen',listen);ipcRenderer.removeListener('voice:finish',finish)}
   },
   exportAnswer:(format,text)=>ipcRenderer.invoke('studio:export',format,text),
   trainingPanel:(op='view',value)=>ipcRenderer.invoke('training:panel',safeString(op,20),typeof value==='boolean'?value:safeString(value,80)),

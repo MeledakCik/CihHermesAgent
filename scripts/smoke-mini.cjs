@@ -10,8 +10,8 @@ const {createMiniBar}=require('../electron/mini-bar.cjs')
 const out=process.argv.find(arg=>arg.startsWith('--out='))?.slice(6)
 app.whenReady().then(async()=>{
   const asked=[]
-  let bar
-  bar=createMiniBar({openMain:()=>{},submit:async text=>{
+  let bar,heard=0,dropped=0
+  bar=createMiniBar({openMain:()=>{},onDismissVoice:()=>{dropped++;return true},submit:async text=>{
     asked.push(text)
     if(text==='volume 50')return {state:'answer',text:'Volume sekarang 50%.'}
     setTimeout(()=>bar.reply({state:'answer',text:'**Ibu kota** Indonesia adalah Jakarta.'}),300)
@@ -35,6 +35,16 @@ app.whenReady().then(async()=>{
   assert.ok(win.getBounds().height>76,'bar grows to fit the answer')
   if(out)fs.writeFileSync(out+'-answer.png',(await win.webContents.capturePage()).toPNG())
   assert.deepEqual(asked,['volume 50','ibu kota indonesia?'])
+  // The microphone: a second click finishes the sentence, and closing the bar lets go of it.
+  bar.onListen(()=>{heard++;bar.reply({state:'listening',text:'Mendengarkan…'})})
+  await js('document.getElementById("mic").click()');await delay(200)
+  assert.equal(await js('document.querySelector("main").dataset.state'),'listening')
+  assert.equal(await js('document.getElementById("mic").disabled'),false)
+  assert.equal(await js('document.getElementById("mic").title'),'Selesai bicara')
+  await js('document.getElementById("mic").click()');await delay(200)
+  assert.equal(heard,2);assert.equal(dropped,0)
+  bar.hide();await delay(200)
+  assert.equal(dropped,1);assert.equal(await js('document.querySelector("main").dataset.state'),'idle')
   const binding=bar.bind('Control+Shift+Space')
   assert.equal(typeof binding.active,'boolean')
   bar.dispose()

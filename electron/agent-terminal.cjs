@@ -18,7 +18,9 @@ function terminalIntent(text){
 // The lines inside a private key carry no name, only 64 characters of base64. A plain hex checksum is fine.
 const keyBody=line=>/^\s*(?:[A-Za-z\d+/]{64}|MI[A-Za-z\d+/]{40,})={0,2}\s*$/.test(line)&&!/^\s*[a-f\d]{64}\s*$/i.test(line)
 function cleanLine(text){
+  if(text.length>12000)return '[baris panjang dipotong]'
   const stripped=stripVTControlCharacters(text.slice(0,12000))
+  if(/\b(?:database_url|direct_url|postgres_url|redis_url|aws_access_key_id|aws_secret_access_key|cik_training_key)\b|(?:libsql|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/\S+@/i.test(stripped))return '[baris sensitif disamarkan]'
   if(/password|passwd|api[_ -]?key|auth[_ -]?token|secret|bearer |cookie|private key|authorization:|https?:\/\/\S+@|\bsk-(?=[\w-]*\d)[\w-]{12,}|gh[pousr]_\w{10,}|eyJ[\w-]{16,}\./i.test(stripped)||hasKey(stripped)||keyBody(stripped))return '[baris sensitif disamarkan]'
   // oxlint-disable-next-line no-control-regex
   return stripped.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,1500)
@@ -87,13 +89,18 @@ function execute({folder,key,command,args,signal,emit,timeout}){
       total+=value.length
     }
     for(const stream of [child.stdout,child.stderr]){
-      let buffer=''
+      let buffer='',discard=false
       stream.setEncoding('utf8')
       stream.on('data',data=>{
         const rows=(buffer+data).split(/\r\n?|\n/)
         buffer=rows.pop()
-        if(buffer.length>12000)buffer='[baris panjang dipotong]'
+        if(discard){
+          if(!rows.length){buffer='';return}
+          rows.shift()
+          discard=false
+        }
         for(const row of rows)line(row)
+        if(buffer.length>12000){line('[baris panjang dipotong]');buffer='';discard=true}
       })
       stream.on('end',()=>{if(buffer)line(buffer)})
     }
@@ -136,7 +143,7 @@ async function runTask(task,{folder,agent,signal,activity,ask,update,learning,ou
     const title='npm run '+name
     activity(title,'terminal')
     recent=''
-    const finish=trace?.start('terminal',title)
+    const finish=trace?.start('terminal',title,undefined,'npm')
     if(!finish)update({kind:'terminal',title,info:'Berjalan di Windows',log:''})
     let result
     try{

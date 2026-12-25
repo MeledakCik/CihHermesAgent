@@ -52,4 +52,20 @@ function createCatalog(load,now=Date.now){
     return cache.rows
   }
 }
-module.exports={sources,keyed,keyEnv,route,list,createCatalog,validId}
+// The first message and the settings screen may request the same list during startup.
+function asyncCatalog(load,now=Date.now){
+  let running, at=0, ok=false, rows=[]
+  return async force=>{
+    if(running)return running
+    if(!force&&at&&now()-at<(ok?600000:20000))return rows
+    running=Promise.resolve().then(load).catch(()=>null).then(result=>{
+      ok=Array.isArray(result)&&result.length>0
+      if(ok)rows=result
+      if(result===undefined)rows=[]
+      at=now()
+      return rows
+    }).finally(()=>{running=undefined})
+    return running
+  }
+}
+module.exports={sources,keyed,keyEnv,route,list,createCatalog,asyncCatalog,validId}

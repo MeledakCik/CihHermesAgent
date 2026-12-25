@@ -4,10 +4,16 @@ const {cleanLine}=require('../electron/agent-terminal.cjs')
 const {redactCredentialText,hasKey}=require('../electron/redact.cjs')
 const {auditText,auditContent,visibleText,requiresApproval}=require('../electron/security.cjs')
 const toolLane=require('../electron/tool-lane.cjs')
+test('terminal suppresses database connection strings and oversized lines',()=>{
+  for(const raw of ['postgresql://user:placeholder@test.invalid/db','DATABASE_URL=local','cik_training_key=local','abc'.repeat(4500)]){
+    assert.match(cleanLine(raw),/^\[baris (?:sensitif disamarkan|panjang dipotong)\]$/)
+  }
+})
 
 // Built here from pieces, so no line in this file looks like a real key.
 const body='a1B2'.repeat(10)
 const keys=['gsk_'+body,'AIza'+body,'AKIA'+'ABCDEFGHIJ234567','github_pat_'+body,'ghp_'+body,'GOCSPX-'+body.slice(0,28),'xoxb-'+body,'npm_'+body.slice(0,36),'glpat-'+body.slice(0,20),
+  'sk-'+'aBcD'.repeat(6),'sk-proj-'+'XYZ'.repeat(8),
   'hf_'+body.slice(0,34),'sk-proj-'+body,'sk_live_'+body,'sbp_'+body,'eyJ'+body.slice(0,20)+'.eyJ'+body+'.'+body,'123456789:AA'+body.slice(0,33)]
 test('keys of common services are hidden in tool results and in chat',()=>{
   for(const key of keys){

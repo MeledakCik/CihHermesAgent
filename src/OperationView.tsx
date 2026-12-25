@@ -1,14 +1,15 @@
 import {useEffect,useRef,useState} from 'react'
-import {Globe2,Monitor,Terminal,RotateCw,X,CalendarDays,Mail,TextCursorInput,MousePointer2,ChevronRight} from 'lucide-react'
+import {Globe2,Monitor,Smartphone,Terminal,RotateCw,X,CalendarDays,Mail,TextCursorInput,MousePointer2,ChevronRight,ShieldQuestion} from 'lucide-react'
 import './operation.css'
 
 export type LocalOperation=Operation & {id:string}
+const icons:Record<Operation['kind'],typeof Monitor>={browser:Globe2,desktop:Monitor,phone:Smartphone,terminal:Terminal,model:RotateCw,calendar:CalendarDays,mail:Mail}
 export function OperationView({task,onClose,onPick}:{task:LocalOperation;onClose:()=>void;onPick?:(draft:string)=>void}){
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
   const view=useRef<HTMLPreElement>(null)
   const pinned=useRef(true)
-  const Icon={browser:Globe2,desktop:Monitor,terminal:Terminal,model:RotateCw,calendar:CalendarDays,mail:Mail}[task.kind]
+  const Icon=Object.prototype.hasOwnProperty.call(icons,task.kind)?icons[task.kind]:ShieldQuestion
   useEffect(()=>{
     const el=view.current
     if(el&&pinned.current)el.scrollTop=el.scrollHeight

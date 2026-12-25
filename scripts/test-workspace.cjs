@@ -109,8 +109,11 @@ test('explicit work browser uses the work panel and never foregrounds Chrome',as
     browser:{timeline:async()=>'empty'}}),/Browser kerja/)
 })
 test('only installed system shells are selectable and Cik Hermes credentials stay out of them',()=>{
-  const {terminalEnv,shellSpec,dimensions}=require('../electron/project-terminal.cjs')
-  const env=terminalEnv({PATH:'a',USERPROFILE:'b',OPENAI_API_KEY:'x',TURSO_AUTH_TOKEN:'x',CIKHARMES_TRAINING_KEY:'x',ELECTRON_RUN_AS_NODE:'x',VITE_URL:'x',NODE_OPTIONS:'x'})
+  const {terminalEnv,shellSpec,dimensions,availableShells}=require('../electron/project-terminal.cjs')
+  const env=terminalEnv({PATH:'a',USERPROFILE:'b',OPENAI_API_KEY:'x',TURSO_AUTH_TOKEN:'x',CIKHARMES_TRAINING_KEY:'x',ELECTRON_RUN_AS_NODE:'x',VITE_URL:'x',NODE_OPTIONS:'x',CIK_TRAINING_KEY:'x',database_url:'x',AWS_SECRET_ACCESS_KEY:'x',AWS_ACCESS_KEY_ID:'x'})
+  assert.deepEqual(availableShells('C:\\Windows',file=>({isFile:()=>file.endsWith('cmd.exe')})),['cmd'])
+  assert.deepEqual(availableShells('relative',()=>({isFile:()=>true})),[])
+  assert.deepEqual(availableShells('C:\\Windows',()=>{throw Error('blocked')}),[])
   assert.ok(!Object.values(env).includes('x'))
   assert.equal(env.PATH,'a')
   assert.equal(env.USERPROFILE,'b')

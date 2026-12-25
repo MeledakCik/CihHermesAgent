@@ -2,7 +2,8 @@
 // Keys and tokens with a recognisable shape. One list for chat, windows, the phone and tool results.
 const keyShapes = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/,
-  /\bsk-(?=[\w-]*\d)[\w-]{16,}/, /\b(?:sk|rk)_(?:live|test)_\w{12,}/, /\bwhsec_\w{16,}/,
+  // Some keys have no digits. Keep hyphenated CSS names such as sk-loading-spinner visible.
+  /\bsk-(?=[\w-]*\d|(?:proj-)?[a-zA-Z_]{16,})[\w-]{16,}/, /\b(?:sk|rk)_(?:live|test)_\w{12,}/, /\bwhsec_\w{16,}/,
   /\bgsk_\w{16,}/, /\bgh[pousr]_\w{16,}/, /\bgithub_pat_\w{16,}/, /\bglpat-[\w-]{16,}/, /\bnpm_\w{30,}/, /\bhf_\w{24,}/,
   /\b(?:AKIA|ASIA)[A-Z\d]{12,}/, /\bAIza[\w-]{20,}/, /\bGOCSPX-[\w-]{20,}/, /\bya29\.[\w-]{20,}/,
   /\bxox[abeprs]-[\w-]{10,}/, /\bsbp_\w{20,}/, /\bsb_secret_[\w-]{16,}/, /\bSG\.[\w-]{16,}\.[\w-]{16,}/, /\b\d{8,10}:AA[\w-]{30,}/,

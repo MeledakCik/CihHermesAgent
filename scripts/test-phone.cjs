@@ -128,10 +128,15 @@ test('adb helpers',()=>{
   assert.equal(adbTools.locate('',f=>f.replace(/\\/g,'/').endsWith('platform-tools/'+(process.platform==='win32'?'adb.exe':'adb'))&&f.includes('Sdk')||false)!=='',true)
 })
 test('adb commands sent to the phone',async()=>{
-  const calls=[]
-  const adb=adbTools.createAdb({file:'adb',run:async(args)=>{calls.push(args);if(args.includes('pair'))return 'Successfully paired to 192.168.1.5:37000';return 'connected'}})
+  const calls=[],typed=[]
+  const adb=adbTools.createAdb({file:'adb',run:async(args,opts)=>{calls.push(args);if(opts?.input)typed.push(opts.input);if(args.includes('pair'))return 'Successfully paired to 192.168.1.5:37000';return 'connected'}})
   await adb.pair('192.168.1.5:37000','123456')
-  await assert.rejects(adb.pair('hp saya','123456'),/192\.168/)
+  // The code goes in through the input, never on the command line.
+  assert.deepEqual(calls,[['pair','192.168.1.5:37000']])
+  assert.deepEqual(typed,['123456\n'])
+  for(const wrong of ['hp saya','8.8.8.8:37000','192.168.1.999:37000','192.168.1.5:70000','127.0.0.1:5555'])await assert.rejects(adb.pair(wrong,'123456'),/192\.168/)
+  assert.equal(calls.length,1)
+  for(const fine of ['10.0.0.4:5555','172.20.10.2:41235','100.101.1.2:5555'])assert.equal(adbTools.address(fine),true,fine)
   await adb.type('R5','halo dunia')
   await adb.tap('R5',10.4,20.6)
   assert.deepEqual(calls.at(-2),['-s','R5','shell',"input text 'halo%sdunia'"])

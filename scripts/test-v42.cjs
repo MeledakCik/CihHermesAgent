@@ -180,6 +180,18 @@ test('the local brain uses the light model when free memory is short, and says w
   await assert.rejects(made.use(async()=>{}),/Unduh versi ringan/)
   await fsp.writeFile(path.join(root,'local-brain','small.gguf'),Buffer.alloc(300))
   await made.use(async()=>{});assert.match(started.at(-1),/small\.gguf$/);assert.equal(made.which(),'Ringan')
+  // An older process that ends late must not make the app forget the one that is running now.
+  made.stop()
+  const children=[]
+  const slow=createLocalBrain({root,idle:60000,free:()=>5000,request:async()=>new Response(''),engine,launch:()=>{const child=new EventEmitter();child.kill=()=>{};children.push(child);return child},
+    model:{name:'Besar',file:'big.gguf',size:1000,sha256:'',url:'https://huggingface.co/b'}})
+  await slow.use(async()=>{});slow.stop();await slow.use(async()=>{})
+  children[0].emit('exit')
+  assert.equal(slow.running(),true);slow.stop()
+  // A nearly full disk stops the download before anything is fetched.
+  let fetched=0
+  const full=createLocalBrain({root:path.join(root,'penuh'),engine,space:async()=>({bavail:1,bsize:1024}),request:async()=>{fetched++;return new Response('')}})
+  assert.match((await full.download()).error,/Ruang disk kurang/);assert.equal(fetched,0)
   made.stop();room=100
   await assert.rejects(made.use(async()=>{}),/bahkan versi ringan/)
   // With only the light model downloaded, it is ready on its own.

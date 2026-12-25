@@ -1,6 +1,7 @@
 // Talks to an Android phone through Google's adb, over a USB cable or Wireless debugging.
 // Nothing is installed on the phone: adb only reads the screen's layout, takes pictures and sends taps and keys.
 const {execFile}=require('node:child_process')
+const {isIPv4}=require('node:net')
 const {setTimeout:delay}=require('node:timers/promises')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 
@@ -23,8 +24,8 @@ function candidates(dataDir){
 function locate(dataDir,exists=fs.existsSync){return candidates(dataDir).find(file=>exists(file))||''}
 
 function runner(file,{spawn=execFile}={}){
-  return (args,{signal,timeout=20000,binary=false}={})=>new Promise((resolve,reject)=>{
-    spawn(file,args,{signal,timeout,windowsHide:true,maxBuffer:32*1024*1024,encoding:binary?'buffer':'utf8'},(error,stdout,stderr)=>{
+  return (args,{signal,timeout=20000,binary=false,input}={})=>new Promise((resolve,reject)=>{
+    const child=spawn(file,args,{signal,timeout,windowsHide:true,maxBuffer:32*1024*1024,encoding:binary?'buffer':'utf8'},(error,stdout,stderr)=>{
       if(error){
         if(error.code==='ENOENT')return reject(Object.assign(Error('adb tidak bisa dijalankan. Buka Pengaturan → Akun & model → HP, lalu unduh adb lagi.'),{fatal:true,phoneLost:true,detail:error.message}))
         if(error.killed&&!signal?.aborted)return reject(Object.assign(Error('HP tidak menjawab selama '+Math.round(timeout/1000)+' detik. Buka kunci HP dan periksa sambungannya, lalu coba lagi.'),{slow:true,detail:error.message}))
@@ -33,6 +34,7 @@ function runner(file,{spawn=execFile}={}){
       }
       resolve(stdout)
     })
+    if(input!==undefined){child.stdin.on('error',()=>{});child.stdin.end(input)}
   })
 }
 
@@ -45,7 +47,12 @@ function parseDevices(text){
   }).filter(d=>d.serial&&d.state)
 }
 
-const address=/^(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}$/
+// Only an address inside the home network, a hotspot or a private VPN: a phone is never looked for on the open internet.
+const near=/^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/
+function address(value){
+  const [,ip,port]=/^((?:\d{1,3}\.){3}\d{1,3}):([1-9]\d{1,4})$/.exec(String(value))||[]
+  return !!ip&&isIPv4(ip)&&near.test(ip)&&Number(port)<=65535
+}
 const quote=text=>"'"+String(text).replace(/'/g,"'\\''")+"'"
 // `input text` takes ASCII only. %s stands for a space there and nothing escapes it, so a piece always ends after a
 // percent sign. Short pieces also keep the phone's input from dropping letters.
@@ -103,16 +110,17 @@ function createAdb({file,run=runner(file),pause=(ms,signal)=>delay(ms,undefined,
     version:opts=>adb(['version'],opts).then(t=>/version ([\d.]+)/.exec(t)?.[1]||''),
     devices:async opts=>parseDevices(await adb(['devices','-l'],opts)),
     async pair(host,code,opts){
-      if(!address.test(host))throw Error('Alamat pairing harus berbentuk 192.168.x.x:port, seperti yang muncul di HP.')
+      if(!address(host))throw Error('Alamat pairing harus berbentuk 192.168.x.x:port, seperti yang muncul di HP.')
       if(!/^\d{6}$/.test(String(code)))throw Error('Kode pairing berisi 6 angka.')
-      const said=await adb(['pair',host,String(code)],{...opts,timeout:30000})
-      if(!/success/i.test(said))throw Object.assign(Error('Pairing gagal. Kodenya mungkin salah atau sudah kedaluwarsa. Buka lagi kode pairing di HP, lalu isi alamat dan kode yang baru.'),{detail:said.trim().slice(0,200)})
-      return said.trim()
+      // adb reads the code from its input. As an argument, other programs on this laptop could see it.
+      const said=String(await adb(['pair',host],{...opts,input:code+'\n',timeout:30000}).catch(error=>{if(error.phoneLost||opts?.signal?.aborted)throw error;return ''}))
+      if(!said.includes('Successfully paired to '+host))throw Object.assign(Error('Pairing gagal. Kodenya mungkin salah atau sudah kedaluwarsa. Buka lagi kode pairing di HP, lalu isi alamat dan kode yang baru.'),{detail:said.replaceAll(String(code),'******').trim().slice(0,200)})
+      return host
     },
     async connect(host,opts){
-      if(!address.test(host))throw Error('Alamat harus berbentuk 192.168.x.x:port, dari layar Wireless debugging di HP.')
+      if(!address(host))throw Error('Alamat harus berbentuk 192.168.x.x:port, dari layar Wireless debugging di HP.')
       const said=await adb(['connect',host],{...opts,timeout:20000})
-      if(/unable|failed|cannot|refused/i.test(said))throw Object.assign(Error('HP tidak bisa dihubungi di alamat itu. Pastikan HP dan laptop di Wi-Fi yang sama, lalu salin lagi alamat dari layar Wireless debugging karena angkanya bisa berubah.'),{detail:said.trim().slice(0,200)})
+      if(!/^(?:already )?connected to /m.test(said))throw Object.assign(Error('HP tidak bisa dihubungi di alamat itu. Pastikan HP dan laptop di Wi-Fi yang sama, lalu salin lagi alamat dari layar Wireless debugging karena angkanya bisa berubah.'),{detail:said.trim().slice(0,200)})
       return said.trim()
     },
     disconnect:(host,opts)=>adb(['disconnect',host],opts),

@@ -12,12 +12,14 @@ function render(state){
   text.textContent=showing?plain(state.text)||(state.state==='working'?'Sedang berpikir…':''):''
   const busy=state.state==='working'||state.state==='listening'
   send.disabled=busy||!input.value.trim()
-  mic.disabled=state.state==='working'
+  mic.disabled=state.state==='working'||state.state==='listening'&&state.text==='Mengenali suara…'
+  mic.title=state.state==='listening'?'Selesai bicara':'Bicara'
+  mic.setAttribute('aria-label',mic.title)
   requestAnimationFrame(measure)
 }
 async function submit(value,spoken=false){
   const prompt=String(value||'').trim()
-  if(!prompt||main.dataset.state==='working')return
+  if(!prompt||main.dataset.state==='working'||(!spoken&&main.dataset.state==='listening'))return
   render({state:'working',text:spoken?'“'+prompt+'”\n\nSedang berpikir…':'Sedang berpikir…'})
   const reply=await ipcRenderer.invoke('mini:submit',prompt,spoken).catch(()=>({state:'error',text:'Perintah gagal dikirim.'}))
   if(reply.state!=='working')input.value=''
@@ -43,7 +45,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(main.dataset.state==='idle'){chips.hidden=Boolean(input.value.trim());requestAnimationFrame(measure)}
   })
   for(const chip of chips.querySelectorAll('button'))chip.addEventListener('click',()=>void submit(chip.dataset.text))
-  mic.addEventListener('click',()=>{if(main.dataset.state!=='listening'){render({state:'listening',text:'Mendengarkan…'});ipcRenderer.send('mini:listen')}})
+  mic.addEventListener('click',()=>{if(main.dataset.state!=='listening')render({state:'listening',text:'Mendengarkan…'});ipcRenderer.send('mini:listen')})
   document.getElementById('open').addEventListener('click',()=>ipcRenderer.send('mini:open-main'))
   window.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!event.repeat){event.preventDefault();ipcRenderer.send('mini:hide')}

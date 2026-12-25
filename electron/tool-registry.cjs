@@ -37,6 +37,19 @@ function keyFor(name, input) {
   return crypto.createHash('sha256').update(name + '\n' + json).digest('hex')
 }
 
+const limits={total:4*1024*1024,entry:256*1024,count:500}
+function trimCache(store,now=Date.now()){
+  let bytes=2,count=0
+  const entries=Object.entries(store.invocations)
+  entries.sort((a,b)=>(b[1]?.createdAt||0)-(a[1]?.createdAt||0))
+  for(const [key,row] of entries){
+    const size=Buffer.byteLength(JSON.stringify({[key]:row}))-1
+    if(!Number.isFinite(row?.expires)||row.expires<=now||size>limits.entry||bytes+size>limits.total||count>=limits.count){
+      delete store.invocations[key]
+    }else{bytes+=size;count++}
+  }
+  return entries.length-count
+}
 function createToolRegistry({ readLocalJson, writeLocalJson, file }) {
   let memoryQueue = Promise.resolve()
   const operations = new Map()
@@ -54,8 +67,8 @@ function createToolRegistry({ readLocalJson, writeLocalJson, file }) {
   async function persistMutator(mutator) {
     const task = memoryQueue.then(async () => {
       const store = await load()
-      await mutator(store)
-      await writeLocalJson(file, store)
+      const changed=await mutator(store)
+      if(trimCache(store)||changed!==false)await writeLocalJson(file, store)
       return store
     })
     memoryQueue = task.catch(() => {})
@@ -82,21 +95,13 @@ function createToolRegistry({ readLocalJson, writeLocalJson, file }) {
         createdAt:Date.now(),
         expires:Date.now()+Math.max(60_000,ttlMs),
       }
-      const entries = Object.entries(store.invocations)
-      if (entries.length > 500) {
-        for (const [key,value] of entries) if (!value.expires || value.expires < Date.now()) delete store.invocations[key]
-      }
-      if (Object.keys(store.invocations).length > 500) {
-        const newest = Object.entries(store.invocations).sort((a,b)=>(b[1].expires||0)-(a[1].expires||0)).slice(0,500)
-        store.invocations = Object.fromEntries(newest)
-      }
     })
   }
 
   async function getInvocation(name, input) {
     const store = await load()
     const entry = store.invocations[keyFor(name, input)]
-    if (!entry || entry.expires < Date.now()) return null
+    if (!Number.isFinite(entry?.expires) || entry.expires <= Date.now()) return null
     return entry.result
   }
 
@@ -147,7 +152,11 @@ function createToolRegistry({ readLocalJson, writeLocalJson, file }) {
     return match
   }
 
-  return { load, register, invoke, setInvocation, getInvocation, invalidate, addLesson, rejectLesson, matchLesson }
+  async function cacheStats(){
+    const {invocations}=await load()
+    return {bytes:Buffer.byteLength(JSON.stringify(invocations))-2,count:Object.keys(invocations).length,limit:limits.total}
+  }
+  return { load, register, invoke, setInvocation, getInvocation, invalidate, addLesson, rejectLesson, matchLesson,cacheStats,prune:()=>persistMutator(()=>false) }
 }
 
-module.exports = { createToolRegistry, DEFAULT_TOOLS }
+module.exports = { createToolRegistry, DEFAULT_TOOLS,trimCache,limits }

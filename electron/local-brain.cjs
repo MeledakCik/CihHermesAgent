@@ -22,7 +22,7 @@ const IDLE=10*60000
 const room=out=>new Promise(resolve=>{const go=()=>{out.off('drain',go);out.off('close',go);resolve()};out.once('drain',go);out.once('close',go)})
 const freePort=()=>new Promise((resolve,reject)=>{const server=net.createServer();server.once('error',reject);server.listen(0,'127.0.0.1',()=>{const {port}=server.address();server.close(()=>resolve(port))})})
 
-function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,light=LIGHT,launch=spawn,idle=IDLE,patience=90000,free=os.freemem,graphics=true}){
+function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=ENGINE,model=MODEL,light=LIGHT,launch=spawn,idle=IDLE,patience=90000,free=os.freemem,graphics=true,space=fs.statfs}){
   const folder=path.join(root,'local-brain'),engineDir=path.join(folder,engine.name)
   const exe=path.join(engineDir,'llama-server.exe'),weights=path.join(folder,model.file)
   let download=null,controller,progress=0,failure='',running=null,timer,users=0,loading=model,active=null
@@ -32,12 +32,19 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
   const need=item=>item.size*1.4
   const state=()=>({state:download?'downloading':ready()?'ready':'missing',progress,size:model.size+30_000_000,name:has(model)||!has(light)?model.name:light.name,error:failure,
     full:has(model),light:{name:light.name,ready:has(light),size:light.size+30_000_000,downloading:!!download&&loading===light,needs:Math.ceil(need(light)/1e9)},needs:Math.ceil(need(model)/1e9)})
+  // A disk that fills up halfway hurts the whole laptop, so half a gigabyte always stays free.
+  async function checkSpace(remaining){
+    const disk=await space(folder).catch(()=>null)
+    if(disk&&disk.bavail*disk.bsize<remaining+512*1024*1024)
+      throw Object.assign(Error('Ruang disk kurang. Unduhan ini masih perlu '+((remaining+512*1024*1024)/1e9).toLocaleString('id-ID',{maximumFractionDigits:1})+' GB kosong. Kosongkan sebagian disk, lalu lanjutkan unduhannya.'),{fatal:true})
+  }
   async function fetchTo(item,target,onBytes){
     const part=target+'.part'
     for(let attempt=0;;attempt++){
       let have=await fs.stat(part).then(s=>s.size,()=>0)
       if(item.size&&have>item.size){await fs.rm(part,{force:true});have=0}
       if(item.size&&have===item.size)break
+      await checkSpace(Math.max(0,item.size-have))
       // A connection that sends nothing for a minute is dropped and continued with a new one.
       const stall=new AbortController(),quiet=()=>setTimeout(()=>stall.abort(),60000),before=have
       let clock=quiet()
@@ -110,7 +117,7 @@ function createLocalBrain({root,notify=()=>{},request=globalThis.fetch,engine=EN
     while(!gone&&Date.now()<end){
       if(signal?.aborted)break
       const ok=await request('http://127.0.0.1:'+port+'/health',{signal:AbortSignal.timeout(2000)}).then(r=>r.ok,()=>false)
-      if(ok){child.once('exit',()=>{running=null});return {child,base:'http://127.0.0.1:'+port+'/v1',key,model:'cik-lokal'}}
+      if(ok){const mine=running;child.once('exit',()=>{if(running===mine)running=null});return {child,base:'http://127.0.0.1:'+port+'/v1',key,model:'cik-lokal'}}
       await new Promise(resolve=>setTimeout(resolve,300))
     }
     child.kill()

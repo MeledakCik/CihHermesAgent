@@ -361,7 +361,7 @@ function phoneAdb(){
 async function phoneBridge(askCard,signal){
   const ready=phoneAdb()
   if(ready)return ready
-  if(!await askCard({title:'Unduh adb dari Google?',info:'Untuk mengendalikan HP, Cik Hermes perlu adb (Android platform-tools, sekitar 15 MB) dari dl.google.com. Disimpan di folder data Cik Hermes.',button:'Unduh adb'}))
+  if(!await askCard({kind:'phone',title:'Unduh adb dari Google?',info:'Untuk mengendalikan HP, Cik Hermes perlu adb (Android platform-tools, sekitar 15 MB) dari dl.google.com. Disimpan di folder data Cik Hermes.',button:'Unduh adb'}))
     throw Object.assign(Error('Tanpa adb, Cik Hermes belum bisa mengendalikan HP. Kamu bisa mengunduhnya nanti di Pengaturan → Akun & model → HP.'),{refused:true})
   phoneAdbFile=await adbTools.install(app.getPath('userData'),{signal})
   return phoneAdb()
@@ -955,12 +955,19 @@ function findExecutable(name) {
   return file
 }
 
-const codexModelCatalog = modelSources.createCatalog(() => {
+// Asking another program must not freeze the window, so it runs beside the app.
+function probe(command, args, timeout, maxBuffer = 128 * 1024) {
+  return new Promise(resolve => {
+    const done = (error, stdout = '', stderr = '') => resolve({ error, stdout, stderr, status: error ? error.code ?? 1 : 0 })
+    // Windows refuses some launchers at once instead of through the callback.
+    try { execFile(command, args, { encoding: 'utf8', windowsHide: true, timeout, maxBuffer }, done).stdin?.end() } catch (error) { done(error) }
+  })
+}
+
+const codexModelCatalog = modelSources.asyncCatalog(async () => {
   const command = findExecutable('codex')
   if (!command) return undefined
-  const result = spawnSync(command, ['debug', 'models'], {
-    encoding: 'utf8', windowsHide: true, timeout: 6_000, maxBuffer: 12 * 1024 * 1024,
-  })
+  const result = await probe(command, ['debug', 'models'], 6_000, 12 * 1024 * 1024)
   if (result.status !== 0 || !result.stdout) throw new Error('catalog unavailable')
   const parsed = JSON.parse(result.stdout)
   const models = (Array.isArray(parsed.models) ? parsed.models : [])
@@ -978,10 +985,11 @@ const codexModelCatalog = modelSources.createCatalog(() => {
 
 async function appBootstrap(refresh = false) {
   const settings = await loadSettings()
-  const providers = providerStatus(refresh)
-  const ollama = findExecutable('ollama')
-  const installed = ollama || fsSync.existsSync(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Ollama', 'ollama.exe'))
-    ? await modelSources.list('local').catch(() => null) : undefined
+  const [providers, docker, codexModels, installed] = await Promise.all([
+    providerStatus(refresh), dockerStatus(), codexModelCatalog(refresh),
+    findExecutable('ollama') || fsSync.existsSync(path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Ollama', 'ollama.exe'))
+      ? modelSources.list('local').catch(() => null) : undefined,
+  ])
   const localModels = installed?.length
     ? installed.slice(0,60).map(id => ({ id, name:id, runtime:'Ollama', available:true }))
     : [{ id:'local-auto', name:installed === undefined ? 'Ollama belum terpasang' : installed ? 'Belum ada model di Ollama' : 'Ollama belum berjalan', runtime:'Ollama', available:false }]
@@ -1003,8 +1011,8 @@ async function appBootstrap(refresh = false) {
   return {
     settings: publicSettings(settings),
     providers,
-    docker: dockerStatus(),
-    codexModels: codexModelCatalog(refresh),
+    docker,
+    codexModels,
     modelCatalog,
     localModels,
     usage: await meter.view(settings.dailyTokens, { ...cikHermes.names, hermes:'Hermes' }),
@@ -1051,28 +1059,33 @@ function hermesPowerShellCommand(invocation, args = []) {
   return `& ${[invocation.command, ...invocation.prefixArgs, ...args].map(quotePowerShell).join(' ')}`
 }
 
-function dockerStatus() {
+async function dockerStatus() {
   const command = findExecutable('docker')
   if (!command) return { available: false, running: false, version: '' }
-  const result = spawnSync(command, ['info', '--format', '{{.ServerVersion}}'], {
-    encoding: 'utf8', windowsHide: true, timeout: 1_400, maxBuffer: 16 * 1024,
-  })
+  const result = await probe(command, ['info', '--format', '{{.ServerVersion}}'], 1_400, 16 * 1024)
   const version = result.status === 0 ? String(result.stdout || '').trim().slice(0, 40) : ''
   return { available: true, running: Boolean(version), version }
 }
 
-function checkProviderLogin(command, args, parseOutput) {
+async function checkProviderLogin(command, args, parseOutput) {
   try {
-    const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 3000, maxBuffer: 128 * 1024 })
-    if (result.error?.code === 'ETIMEDOUT') return null
-    if (result.error) return null
+    const result = await probe(command, args, 3000)
+    // Stopped for taking too long, or never started. An exit code is still an answer.
+    if (result.error && (result.error.killed || typeof result.error.code !== 'number')) return null
     return parseOutput(`${result.stdout || ''}\n${result.stderr || ''}`)
   } catch {
     return null
   }
 }
 
+let providerProbe = null
 function providerStatus(forceRefresh = false) {
+  // The first message and the settings page may ask at the same time. One check answers both.
+  if (providerProbe) return providerProbe
+  providerProbe = readProviders(forceRefresh).finally(() => { providerProbe = null })
+  return providerProbe
+}
+async function readProviders(forceRefresh) {
   if (forceRefresh) executables.clear()
   // A signed-in account stays valid for a while. A missing one is checked again soon, since the user may be signing in.
   const fresh = providerStatusCache?.value.codex.authenticated === true ? 300_000 : 15_000
@@ -1101,7 +1114,7 @@ function providerStatus(forceRefresh = false) {
     },
     claude: {
       available: Boolean(claudeCommand),
-      authenticated: claudeCommand ? checkProviderLogin(claudeCommand, ['status'], (output) => /logged in|authenticated|ready/i.test(output) ? true : /not logged|login required|unauthenticated/i.test(output) ? false : null) : false,
+      authenticated: claudeCommand ? checkProviderLogin(claudeCommand, ['status'], (output) => /not logged|not authenticated|login required|unauthenticated/i.test(output) ? false : /logged in|authenticated|ready/i.test(output) ? true : null) : false,
       command: 'claude',
     },
     gemini: {
@@ -1116,6 +1129,9 @@ function providerStatus(forceRefresh = false) {
       command: 'copilot',
     },
   }
+  const [codex, claude] = await Promise.all([value.codex.authenticated, value.claude.authenticated])
+  value.codex.authenticated = codex
+  value.claude.authenticated = claude
   providerStatusCache = { time: Date.now(), value }
   return value
 }
@@ -1785,7 +1801,7 @@ function startChat(event, request, {internal=false}={}) {
         if(steering.get(requestId)!==briefs)return
         steering.delete(requestId)
         const rest=briefs.splice(0)
-        if(rest.length&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'briefs',data:rest})
+        if(rest.length&&!cancelledRuns.has(requestId)&&!event.sender.isDestroyed())event.sender.send('chat:event',{id:requestId,type:'briefs',data:rest})
       }
       const waitFor=async card=>{
         if(permissions.automatic(full,card))return ask(card)
@@ -1980,7 +1996,7 @@ function startChat(event, request, {internal=false}={}) {
       let ran
       const result=await programs.handle(program,{...controls,ran:rule=>{ran=rule}},async()=>{
         compose=true
-        statuses=providerStatus()
+        statuses=await providerStatus()
         controls.activity('Menyusun aturan dari deskripsi','agent')
         try{return await executeProvider(initial,0)}
         finally{compose=false;clearTimeout(budgetTimerForTask)}
@@ -1990,7 +2006,7 @@ function startChat(event, request, {internal=false}={}) {
     }
     if(goal){
       compose=true
-      statuses=providerStatus()
+      statuses=await providerStatus()
       try{proposalPlan=await executeProvider(initial,0)}
       finally{compose=false;clearTimeout(budgetTimerForTask)}
       controller.signal.throwIfAborted()
@@ -2003,7 +2019,7 @@ function startChat(event, request, {internal=false}={}) {
     }
     if(!goal&&textOnly){
       if(reply==='draft')send('activity','Menyusun draf tanpa membuka aplikasi','agent')
-      statuses=providerStatus()
+      statuses=await providerStatus()
       return executeProvider(initial,0)
     }
     const continuing=/^(?:lanjut(?:kan|in)?|sambung(?:kan|in)?|terus(?:kan|in)) (?:rencana|tugas)(?: (?:terakhir|tertunda|yang terputus|(?:yang )?tadi))?[.!]?$/i.test(request.prompt.trim())
@@ -2192,7 +2208,7 @@ function startChat(event, request, {internal=false}={}) {
     if(steps){
       let author
       if(!reuse&&!shortcut&&intent.recurring&&settings.smartMode&&controls.agent&&await learning.canLearnRead(steps)){
-        statuses=providerStatus()
+        statuses=await providerStatus()
         compose=true
         send('activity','Menyusun pemeriksaan berulang','agent')
         try{
@@ -2297,7 +2313,7 @@ function startChat(event, request, {internal=false}={}) {
     }
     if (mcpIntent(request.prompt)) {
       const servers = settings.mcpServers.filter(server=>server.enabled)
-      const cacheInput = { workspace, servers:mcpCatalog.signature(servers) }
+      const cacheInput = { workspace, servers:mcpCatalog.signature(servers,learning.scope,interpolateEnvironment) }
       const cachedMcp = await getCachedTool('mcp.catalog', cacheInput)
       if (cachedMcp) {
         await noteUse()
@@ -2322,7 +2338,7 @@ function startChat(event, request, {internal=false}={}) {
       send('chunk',result)
       send('done'); return
     }
-    statuses = providerStatus()
+    statuses = await providerStatus()
     // A greeting or a short reaction is answered here at once: no model, no agent run, nothing that can fail.
     if(greeting){
       send('provider','Cik Hermes lokal');send('chunk',greeting);send('done');return
@@ -2482,7 +2498,7 @@ function startChat(event, request, {internal=false}={}) {
       counted = true
       await meter.record(routeId, counter.row(), chatOnly && !toolCallCount, place).catch(() => {})
     }
-    const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?codexModelCatalog():[],
+    const selection=router.choose({models:chosen==='codex'&&autoRoute&&!settings.codexModel?await codexModelCatalog():[],
       model:chosen==='codex'?(ownModel?settings.codexModel:''):chosen==='copilot'?(ownModel&&settings.modelProvider==='copilot'?settings.modelId:''):ownModel?settings.modelId||(settings.localModel==='local-auto'?'':settings.localModel)||settings.hermesModel:'',
       thinking:settings.thinking||(chosen==='codex'&&cikMode==='pro'?'high':chosen==='codex'&&settings.smartMode!==false?router.effort(request.prompt):''),text:request.prompt,quota,remaining:limit?Math.max(0,limit-promptTokens):settings.budgetTokens,budget:settings.budgetTokens,
       enabled:autoRoute&&chosen==='codex',blocked:limits.filter(r=>r.provider===chosen&&r.model).map(r=>r.model)})
@@ -2509,14 +2525,14 @@ function startChat(event, request, {internal=false}={}) {
       // whatever the tools cannot take, it answers in text.
       if(ownBrain&&(!lane||plainBrain)){lane='cik-lokal';laneWorks=false}
       // The app's own path takes the whole task when Hermes is missing, or when its Docker sandbox is not running.
-      if(!lane&&(builtIn||canBuiltIn&&mode==='agent'&&sandbox==='docker'&&!dockerStatus().running)){
+      if(!lane&&(builtIn||canBuiltIn&&mode==='agent'&&sandbox==='docker'&&!(await dockerStatus()).running)){
         lane=ownModel&&settings.modelId||await fastLane.modelFor(hermesSource,settings.apiKeys[hermesSource],{mode:cikMode&&'pro'}).catch(()=>'')
         if(!lane&&builtIn)throw new Error('Model '+modelSources.sources[hermesSource].name+' belum bisa dihubungi. Periksa internet dan API key di Pengaturan → Akun & model, lalu coba lagi.')
         laneWorks=!!lane&&!isolated&&toolLane.lanes.includes(hermesSource)&&!toolLane.unsupported.has(hermesSource+'|'+lane)
         if(laneWorks&&servers.length)send('status','Server MCP dari Pengaturan hanya dipakai lewat Codex. Tugas ini memakai alat bawaan.')
       }
     }
-    if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !dockerStatus().running) {
+    if (!lane && chosen === 'hermes' && mode === 'agent' && (!needsLocalInteraction || promptNeedsWorkspaceEdits(request.prompt)) && sandbox === 'docker' && !(await dockerStatus()).running) {
       throw new Error('Docker Desktop belum berjalan. Jalankan Docker, atau ubah sandbox ke Perangkat di Pengaturan.')
     }
     if (chosen === 'codex' && servers.some((server) => server.transport === 'sse')) {
@@ -2544,7 +2560,8 @@ function startChat(event, request, {internal=false}={}) {
       if(isolated)args.push('--disable','shell_tool','-c','web_search="disabled"')
       if (selection.model) args.push('--model', selection.model)
       if (selection.thinking) {
-        const model = codexModelCatalog().find(row => row.slug === selection.model) || (!selection.model && codexModelCatalog()[0])
+        const models = await codexModelCatalog()
+        const model = models.find(row => row.slug === selection.model) || (!selection.model && models[0])
         if (model?.efforts.includes(selection.thinking)) args.push('-c', 'model_reasoning_effort=' + tomlString(selection.thinking))
       }
       args.push('-c', `approval_policy=${tomlString('never')}`)
@@ -3065,7 +3082,7 @@ async function deviceSummary() {
     await fs.writeFile(file, deviceId, 'utf8')
   }
   const settings = await loadSettings()
-  const status = providerStatus()
+  const status = await providerStatus()
   const providers = [
     ...(status.codex.available && status.codex.authenticated !== false ? ['codex'] : []),
     ...(status.copilot.available ? ['copilot'] : []),
@@ -3461,6 +3478,7 @@ function setupQuickAsk(shortcut) {
   miniBar = require('./mini-bar.cjs').createMiniBar({
     icon: path.join(__dirname, 'tray.png'),
     openMain: showMain,
+    onDismissVoice: cancelMiniVoice,
     submit: async (text, spoken) => {
       const reminder = await reminders.handle(text)
       if (reminder) { if (spoken) speakAnswer(reminder); return { state: 'answer', text: reminder } }
@@ -3525,14 +3543,27 @@ function applyWakeWord() {
   if (settingsCache?.wakeWord && voice.state().model === 'ready') wake.start()
   else wake.stop()
 }
+// The bar was closed while it listened: the microphone goes off and nothing is sent.
+function cancelMiniVoice() {
+  if (!voiceAsk) return false
+  const { id, timer } = voiceAsk
+  clearTimeout(timer); voiceAsk = null
+  const contents = mainWindow?.webContents
+  if (contents && !contents.isDestroyed() && !contents.isCrashed()) contents.send('voice:finish', { id, cancel: true })
+  return true
+}
 function listenFromMini() {
   const contents = mainWindow?.webContents
   if (voice.state().model !== 'ready') return miniBar.reply({ state: 'error', text: 'Model pengenal ucapan belum diunduh. Buka Pengaturan, bagian Suara, lalu klik Unduh model suara.' })
   if (!contents || contents.isDestroyed() || contents.isCrashed()) return miniBar.reply({ state: 'error', text: 'Jendela Cik Hermes belum siap.' })
-  if (voiceAsk) return
+  if (voiceAsk) {
+    // A second click on the microphone means the person is done speaking.
+    if (!voiceAsk.thinking) contents.send('voice:finish', { id: voiceAsk.id })
+    return
+  }
   voice.stop()
   const id = randomUUID()
-  voiceAsk = { id, timer: setTimeout(() => { if (voiceAsk?.id === id) { voiceAsk = null; miniBar.reply({ state: 'error', text: 'Mikrofon tidak menjawab. Coba lagi.' }) } }, 60000) }
+  voiceAsk = { id, timer: setTimeout(() => { if (voiceAsk?.id === id) { cancelMiniVoice(); miniBar.reply({ state: 'error', text: 'Mikrofon tidak menjawab. Coba lagi.' }) } }, 60000) }
   miniBar.reply({ state: 'listening', text: 'Mendengarkan…' })
   contents.send('voice:listen', { id })
 }
@@ -3555,7 +3586,7 @@ function setupVoice() {
   trustedLocalHandler('voice:result', (id, stage, text) => {
     if (!voiceAsk || id !== voiceAsk.id || !['thinking', 'heard', 'error'].includes(stage)) return false
     const value = typeof text === 'string' ? text.slice(0, 2000) : ''
-    if (stage === 'thinking') { miniBar.reply({ state: 'listening', text: 'Mengenali suara…' }); return true }
+    if (stage === 'thinking') { voiceAsk.thinking = true; miniBar.reply({ state: 'listening', text: 'Mengenali suara…' }); return true }
     clearTimeout(voiceAsk.timer); voiceAsk = null
     if (stage === 'error') miniBar.reply({ state: 'error', text: value || 'Suara tidak dikenali.' })
     else miniBar.heard(value)
@@ -3622,6 +3653,7 @@ app.whenReady().then(async () => {
   const problemTimer=setInterval(()=>void reporter.flush(trainingAuth.token),600000)
   problemTimer.unref()
   await initializeAgentMemory()
+  await toolRegistryReady().prune().catch(() => {})
   const library=require('./tool-library.cjs').createLibrary(app.getPath('userData'))
   app.once('will-quit',()=>library?.close())
   // Every training change of a signed-in account is saved to the cloud by itself a few seconds later.
@@ -3703,7 +3735,7 @@ app.whenReady().then(async () => {
       if(!same())throw Error('Proyek berubah.')
       return graph
     }
-    const statuses=providerStatus(),learning=ctx?.learning,size=async(name,key)=>(await readLocalJson(localFile(name),{}))?.[key]?.length
+    const statuses=await providerStatus(),learning=ctx?.learning,size=async(name,key)=>(await readLocalJson(localFile(name),{}))?.[key]?.length
     const [chats,reminding,remembered,scheduled]=await Promise.all([size('conversations.secure','conversations'),size('reminders.secure','rows'),size('personal-memory.secure','rows'),size('scheduled-jobs.secure','jobs')])
     const learned=await selfLearning.view().catch(()=>({rows:[]}))
     return brainGraph({learned:learned.rows.filter(row=>row.active),catalog:toolkit.catalog,skills:(await listSkills()).skills,agents:require('./specialists.cjs').specialists,

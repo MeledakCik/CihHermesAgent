@@ -133,7 +133,7 @@ type HermesBootstrap = {
   skillsDirectory: string | null
   skills: HermesSkill[]
 }
-type Operation={kind:'terminal'|'browser'|'desktop'|'model'|'calendar'|'mail';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
+type Operation={kind:'terminal'|'browser'|'desktop'|'phone'|'model'|'calendar'|'mail';title:string;info:string;token?:string;button?:string;detail?:string;image?:string;log?:string;controls?:{kind:'type'|'click';label:string;draft:string}[]}
 type ChatImage={src:string;file:string}
 type WindowPreview = { app:string; image:string; w:number; h:number }
 type HermesChatEvent = {id:string;type:'trace';data:ActivityRow}|{id:string;type:'image';data:ChatImage}|{ id: string; type: 'panel' | 'chunk' | 'draft' | 'status' | 'activity' | 'done' | 'error' | 'provider' | 'output'; text: string; activityKind?: 'browser' | 'desktop' | 'terminal' | 'file' | 'agent' }|{id:string;type:'operation';data:Partial<Operation>&{append?:string;clear?:boolean}}|{id:string;type:'plan';data:{rows:PlanRow[];paused:boolean;hint:string;partial:string}}|{id:string;type:'phone-frame';data:import('./PhoneLive').PhoneFrame}|{id:string;type:'briefs';data:string[]}
@@ -280,7 +280,7 @@ interface Window {
     voiceIndonesian:()=>Promise<boolean>
     voiceSpeechSettings:()=>Promise<boolean>
     voiceResult:(id:string,stage:'thinking'|'heard'|'error',text:string)=>Promise<boolean>
-    onVoice:(fn:(event:{type:'state';state:VoiceState}|{type:'listen';id:string})=>void)=>()=>void
+    onVoice:(fn:(event:{type:'state';state:VoiceState}|{type:'listen';id:string}|{type:'finish';id:string;cancel:boolean})=>void)=>()=>void
     updateState:()=>Promise<UpdateState>
     checkUpdate:()=>Promise<UpdateState>
     installUpdate:()=>Promise<void>

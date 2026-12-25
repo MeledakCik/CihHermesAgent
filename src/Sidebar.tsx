@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {BookOpen, BrainCircuit, CodeXml, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SquarePen, Terminal, Trash2} from 'lucide-react'
+import {BookOpen, BrainCircuit, CodeXml, ChevronRight, Library, CircleAlert, CircleUserRound, Folder, FolderOpen, Globe2, Loader2, LogIn, LogOut, MessageSquare, Network, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, SquarePen, Terminal, Trash2} from 'lucide-react'
 import {supabase} from './supabase'
 import './sidebar.css'
 
@@ -27,7 +27,7 @@ type Props={
   waiting:string[]
   locked:boolean
   advanced:boolean
-  onAdvanced:()=>void
+  onAdvanced:(next:boolean)=>void
   skills:number
   servers:number
   model:{name:string;line:string;online:boolean}
@@ -116,8 +116,8 @@ export function Sidebar(p:Props){
     onOpen={()=>void open(chat)} onDelete={()=>p.onDeleteChat(chat.id)}/>
   const initials=(user?.name||'Cik Hermes').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()
 
-  const [hinted,setHinted]=useState(()=>{try{return localStorage.getItem('hint-advanced-tools')==='1'}catch{return true}})
-  const seen=()=>{setHinted(true);try{localStorage.setItem('hint-advanced-tools','1')}catch{/* private window */}}
+  const [hinted,setHinted]=useState(()=>{try{return localStorage.getItem('hint-simple-view')==='1'}catch{return true}})
+  const seen=()=>{setHinted(true);try{localStorage.setItem('hint-simple-view','1')}catch{/* private window */}}
   return <aside className="sidebar sb">
     <div className="sb-brand">{p.mark}<b>Cik Hermes</b></div>
     <nav className="side-nav sb-nav" aria-label="Navigasi utama">
@@ -132,13 +132,13 @@ export function Sidebar(p:Props){
         <button type="button" className={p.page==='skills'?'active':''} onClick={()=>p.onPage('skills')}><BookOpen size={16}/><span>Skills</span><i>{p.skills}</i></button>
         <button type="button" className={p.page==='mcp'?'active':''} onClick={()=>p.onPage('mcp')}><Network size={16}/><span>Server MCP</span><i>{p.servers}</i></button>
       </>}
-      {/* Editor kode and Terminal moved to Mode lanjutan in 0.43.1. Said once, with the switch right here. */}
-      {!p.advanced&&!hinted&&<div className="sb-hint" role="note"><span>Editor kode dan Terminal sekarang ada di Mode lanjutan.</span>
-        <div><button type="button" onClick={()=>{seen();p.onAdvanced()}}>Nyalakan</button><button type="button" onClick={seen}>Oke</button></div></div>}
+      {/* Said once, with the switch right here. It is also in the account menu and in the settings. */}
+      {!p.advanced&&!hinted&&<div className="sb-hint" role="note"><span>Tampilannya dibuat simpel. Editor kode, Terminal, skill, dan Training ada di Mode lanjutan.</span>
+        <div><button type="button" onClick={()=>{seen();p.onAdvanced(true)}}>Nyalakan</button><button type="button" onClick={seen}>Oke</button></div></div>}
     </nav>
 
     <div className="sb-scroll">
-      <section className="sb-section">
+      {(p.advanced||p.projects.length>1)&&<section className="sb-section">
         <div className="sb-head">
           <button type="button" aria-expanded={fold.section('proyek')} onClick={()=>fold.toggleSection('proyek')}>Proyek<ChevronRight size={13}/></button>
           <button type="button" className="sb-icon" disabled={p.busy||p.locked} onClick={p.onAddProject} title="Tambah folder proyek" aria-label="Tambah folder proyek"><Plus size={15}/></button>
@@ -161,7 +161,7 @@ export function Sidebar(p:Props){
             </div>}
           </div>
         })}
-      </section>
+      </section>}
 
       {sorted.length>0&&<section className="sb-section">
         <div className="sb-head"><button type="button" aria-expanded={fold.section('terbaru')} onClick={()=>fold.toggleSection('terbaru')}>Terbaru<ChevronRight size={13}/></button></div>
@@ -178,6 +178,7 @@ export function Sidebar(p:Props){
         <hr/>
         <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('settings')}}><Settings2 size={15}/>Pengaturan<kbd>Ctrl ,</kbd></button>
         <button type="button" role="menuitem" onClick={()=>{setMenu(false);p.onPage('brain')}}><BrainCircuit size={15}/>Otak Cik Hermes</button>
+        <button type="button" role="menuitem" className="sb-mode" onClick={()=>{setMenu(false);seen();p.onAdvanced(!p.advanced)}}><SlidersHorizontal size={15}/>{p.advanced?'Tampilan sederhana':'Mode lanjutan'}</button>
         <button type="button" role="menuitem" disabled={p.busy||p.locked} onClick={()=>{setMenu(false);p.onPrivate()}}><ShieldCheck size={15}/>Mulai sesi privat</button>
         <hr/>
         {user?<button type="button" role="menuitem" onClick={()=>{setMenu(false);void supabase?.auth.signOut({scope:'local'})}}><LogOut size={15}/>Keluar dari akun</button>

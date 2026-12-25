@@ -79,16 +79,19 @@ function Entry({row,latest,single,onTraining}:{row:ActivityRow;latest:boolean;si
     {open&&<TraceBody row={row} latest={latest}/>}
   </li>
 }
-export function ActivityTrail({rows,latest,onTraining}:{rows:ActivityRow[];latest:boolean;onTraining:()=>void}){
+export function ActivityTrail({rows:all,advanced,latest,onTraining}:{rows:ActivityRow[];advanced:boolean;latest:boolean;onTraining:()=>void}){
   const [choice,setChoice]=useState<boolean>()
+  // Training notes open the training screen, which the simple view does not have.
+  const rows=advanced?all:all.filter(r=>r.kind!=='training')
   const files=rows.filter(r=>r.kind==='file').length
   const commands=rows.filter(r=>r.kind==='terminal').length
   const failed=rows.filter(r=>r.state==='failed').length
   const running=rows.some(r=>r.state==='running')
   const extra=rows.length-files-commands
   const title=[files&&'Mengedit '+files+' file',commands&&'menjalankan '+commands+' perintah',extra&&extra+' langkah lain'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())
-  const open=choice??(running||(!rows[0].archived&&rows.length<=5))
+  const open=choice??(running||(!rows[0]?.archived&&rows.length<=5))
   const single=rows.length===1
+  if(!rows.length)return null
   return <section className="trace" aria-label="Aktivitas tugas">
     {!single&&<button type="button" className="trace-summary" aria-expanded={open} onClick={()=>setChoice(!open)}>
       {files?<Pencil size={15}/>:commands?<SquareTerminal size={15}/>:<Wrench size={15}/>}

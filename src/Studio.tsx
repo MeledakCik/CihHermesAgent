@@ -22,8 +22,9 @@ export function Studio({ui,folder,chats,onSelect,actions}:{ui:ReturnType<typeof 
   const list=useRef<HTMLDivElement>(null)
   const close=()=>ui.open(undefined)
   const tasks=[
-    ['Chat baru',Plus,actions[0]],['Evaluasi proyek di latar belakang',ClipboardList,()=>ui.open('Antrean')],
-    ['Tool proyek',Workflow,()=>ui.open('Tool proyek')],['Catatan proyek',ClipboardList,()=>ui.open('Catatan')],['Otak Cik Hermes',BrainCircuit,actions[5]],['Terminal',SquareTerminal,actions[1]],['Browser kerja',Globe2,actions[2]],
+    ['Chat baru',Plus,actions[0]],
+    ...(ui.advanced?[['Evaluasi proyek di latar belakang',ClipboardList,()=>ui.open('Antrean')],['Tool proyek',Workflow,()=>ui.open('Tool proyek')],['Catatan proyek',ClipboardList,()=>ui.open('Catatan')]] as const:[]),
+    ['Otak Cik Hermes',BrainCircuit,actions[5]],...(ui.advanced?[['Terminal',SquareTerminal,actions[1]]] as const:[]),['Browser kerja',Globe2,actions[2]],
     ...(ui.advanced?[['Training',Settings2,actions[3]] as const]:[]),['Tambah folder proyek',Plus,actions[4]],
     ...chats.map(c=>[c.title,MessageSquare,()=>onSelect(c.id)] as const)
   ] as const
@@ -60,7 +61,7 @@ export function Studio({ui,folder,chats,onSelect,actions}:{ui:ReturnType<typeof 
   },[ui.tab])
   return <dialog className="studio" ref={modal} onCancel={close} aria-label="Perintah dan aktivitas" onClick={e=>{if(e.target===modal.current)close()}}>
     <div>
-      <header>{(['Perintah','Antrean','Tool proyek','Catatan'] as const).map(k=><button key={k} aria-pressed={ui.tab===k} onClick={()=>{ui.open(k);confirm('');inform('');fail('')}}>{k}</button>)}
+      <header>{(['Perintah','Antrean','Tool proyek','Catatan'] as const).filter(k=>ui.advanced||k==='Perintah'||k===ui.tab).map(k=><button key={k} aria-pressed={ui.tab===k} onClick={()=>{ui.open(k);confirm('');inform('');fail('')}}>{k}</button>)}
       <button aria-label="Tutup perintah" onClick={close}><X size={16}/></button></header>
       {ui.tab==='Perintah'?<>
         <label><Search size={18}/><input ref={el=>{if(el&&document.activeElement!==el)el.focus()}} placeholder="Cari perintah atau chat proyek" value={query} onChange={e=>{select(0);setQuery(e.target.value)}}

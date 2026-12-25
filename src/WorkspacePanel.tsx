@@ -6,7 +6,7 @@ const destinations={terminal:['Terminal',Terminal],web:['Halaman',Globe2],files:
 const message=(err:unknown)=>String(err).split('Error: ').at(-1)||'Tindakan gagal.'
 const blank:BrowserPanelState={recent:[],historyError:'',tabs:[],active:'',address:'',error:'',loading:false,forward:false,back:false}
 export type PanelRequest={view:'web'|'terminal'|'cmd'|'powershell'}
-export function WorkspacePanel({folder,path,reveal,onClose,onTraining,covered}:{covered?:boolean;folder:string;path:string;reveal:PanelRequest;onClose:()=>void;onTraining:()=>void}){
+export function WorkspacePanel({advanced,folder,path,reveal,onClose,onTraining,covered}:{advanced:boolean;covered?:boolean;folder:string;path:string;reveal:PanelRequest;onClose:()=>void;onTraining:()=>void}){
   const [web,setWeb]=useState(blank)
   const [page,setPage]=useState<Page>(reveal.view==='web'?'web':'terminal')
   const [expanded,expand]=useState(false)
@@ -112,8 +112,8 @@ export function WorkspacePanel({folder,path,reveal,onClose,onTraining,covered}:{
         {(!web.active||page!=='web')&&<div className="work-tab" data-active="true"><button title="Beranda panel" onClick={()=>void nav('new')}><Icon size={14}/><span>{page==='web'?'Tab baru':heading}</span></button></div>}
         <button aria-label="Tab baru" title="Tab baru" onClick={()=>void nav('new')}><Plus size={16}/></button>
       </div>
-      <button title="Terminal" aria-label="Terminal proyek" onClick={()=>show('terminal')}><Terminal size={15}/></button>
-      <button title="Tool proyek" aria-label="Tool proyek" onClick={()=>show('tools')}><Blocks size={15}/></button>
+      {advanced&&<><button title="Terminal" aria-label="Terminal proyek" onClick={()=>show('terminal')}><Terminal size={15}/></button>
+      <button title="Tool proyek" aria-label="Tool proyek" onClick={()=>show('tools')}><Blocks size={15}/></button></>}
       <button aria-label={expanded?'Bagi layar':'Perbesar'} onClick={()=>expand(!expanded)}>{expanded?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button>
       <button aria-label="Tutup panel kerja" onClick={onClose}><X size={16}/></button>
     </div>}
@@ -132,21 +132,21 @@ export function WorkspacePanel({folder,path,reveal,onClose,onTraining,covered}:{
         </form>
         {!!web.active&&<>
           <button aria-label="Pratinjau ponsel" aria-pressed={phone} title={phone?'Lebar penuh':'Pratinjau ponsel'} onClick={()=>setPhone(!phone)}>{phone?<Monitor size={15}/>:<Smartphone size={15}/>}</button>
-          <button aria-label="Audit desain" title="Audit desain" disabled={!!web.error||web.loading||busy} onClick={()=>void run('design.audit')}><Palette size={15}/></button>
+          {advanced&&<button aria-label="Audit desain" title="Audit desain" disabled={!!web.error||web.loading||busy} onClick={()=>void run('design.audit')}><Palette size={15}/></button>}
         </>}
       </div>
       {web.active?web.error?<div className="work-empty"><Globe2 size={24}/><b>{web.error}</b><button onClick={()=>void nav('reload')}>Coba lagi</button></div>:
         <div ref={slot} className={'web-slot'+(phone?' phone':'')}/>:
         <><div className="work-label"><span>Buka</span><span><Folder size={13}/>{folder}</span></div>
           <div className="work-launch">
-            {(['terminal','web','files','tools'] as const).map(key=>{
+            {(['terminal','web','files','tools'] as const).filter(key=>advanced||key==='web'||key==='files').map(key=>{
               const [title,Glyph]=destinations[key]
               return <button key={key} onClick={()=>show(key)}><Glyph size={18}/>{title}</button>
             })}
           </div>
-          <div className="work-examples"><span>Jalankan langsung</span>
+          {advanced&&<div className="work-examples"><span>Jalankan langsung</span>
             {['project.files','cli.versions','computer.info'].map(id=><button key={id} onClick={()=>void run(id)}>{catalog.tasks[id]?.[0]}<ChevronRight size={13}/></button>)}
-          </div>
+          </div>}
           {!!web.recent.length&&<div className="recent-pages"><div className="work-label"><span>Terakhir dibuka</span><span>Di perangkat ini</span></div>
             {web.recent.map(url=><div className="recent-page" key={url}>
               <button title={url} onClick={()=>void nav('open',url)}><Globe2 size={14}/><span>{url.replace(/^https?:\/\//,'').replace(/\/$/,'')}</span></button>

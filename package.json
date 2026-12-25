@@ -28,6 +28,7 @@
     "test:native-ui": "node scripts/smoke-workbench.cjs --native-only",
     "test:editor": "node scripts/smoke-workbench.cjs --editor-only",
     "test:web": "node scripts/smoke-workbench.cjs --web-only",
+    "test:simple": "node scripts/smoke-workbench.cjs --simple-only",
     "test:quick": "node scripts/smoke-workbench.cjs --quick-only",
     "test:phone": "node scripts/phone-training/standin-scenarios.cjs 0.01 --check",
     "test:device-form": "node scripts/smoke-device-form.cjs",

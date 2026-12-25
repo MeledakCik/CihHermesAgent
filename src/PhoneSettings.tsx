@@ -4,7 +4,7 @@ import { Smartphone } from 'lucide-react'
 const reason = (error: unknown) => error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : 'Belum berhasil. Coba lagi.'
 
 // Phone use: Cik Hermes on this laptop works on the person's Android phone through adb, over USB or Wireless debugging.
-export function PhoneSettings() {
+export function PhoneSettings({ advanced }: { advanced: boolean }) {
   const [state, setState] = useState<PhoneState>()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -39,11 +39,11 @@ export function PhoneSettings() {
       <button type="button" className="secondary-button" disabled={busy || !connectAt} onClick={() => void run('connect', connectAt, undefined, 'HP tersambung tanpa kabel.')}>Hubungkan</button>
     </div>}
     {!ready.length && state?.adb && !wireless && <p className="model-notice">Lewat kabel: di HP buka Pengaturan → Tentang ponsel, ketuk Nomor bentukan 7 kali, lalu nyalakan Opsi pengembang → USB debugging dan colok ke laptop.</p>}
-    {state?.virtual && <div className="provider-settings-row background-setting-row"><div><b>HP virtual</b><span>{state.virtual.running ? 'Menyala tanpa jendela (' + state.virtual.running + '). Cik Hermes bisa latihan di sini tanpa menyentuh HP-mu.'
+    {state?.virtual && (advanced || state.virtual.running) && <div className="provider-settings-row background-setting-row"><div><b>HP virtual</b><span>{state.virtual.running ? 'Menyala tanpa jendela (' + state.virtual.running + '). Cik Hermes bisa latihan di sini tanpa menyentuh HP-mu.'
       : state.virtual.ready ? 'Emulator Android dari Android Studio (' + state.virtual.avds[0] + '). Butuh sekitar 2,5 GB RAM; matikan sebelum main game.' : state.virtual.reason}</span></div>
       {state.virtual.running ? <button type="button" className="text-button" disabled={busy} onClick={() => void run('vstop', undefined, undefined, 'HP virtual dimatikan.')}>Matikan</button>
         : <button type="button" className="secondary-button" disabled={busy || !state.virtual.ready} onClick={() => void run('vstart', state.virtual?.avds[0], undefined, 'HP virtual menyala dan dipilih.')}>{busy ? 'Menyalakan…' : 'Nyalakan'}</button>}</div>}
-    {state?.sandbox && <div className="provider-settings-row background-setting-row"><div><b>Windows Sandbox</b><span>{state.sandbox.ready ? 'Windows sekali pakai tanpa internet, untuk mencoba installer atau file asing. Isinya hilang saat ditutup.' : state.sandbox.reason}</span></div>
+    {advanced && state?.sandbox && <div className="provider-settings-row background-setting-row"><div><b>Windows Sandbox</b><span>{state.sandbox.ready ? 'Windows sekali pakai tanpa internet, untuk mencoba installer atau file asing. Isinya hilang saat ditutup.' : state.sandbox.reason}</span></div>
       {state.sandbox.ready && <button type="button" className="text-button" disabled={busy} onClick={() => void run('sandbox', undefined, undefined, 'Windows Sandbox dibuka.')}>Buka</button>}</div>}
     {notice && <p className="model-notice" role="status">{notice}</p>}
   </section>

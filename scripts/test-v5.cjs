@@ -25,7 +25,7 @@ test('history budget keeps recent and relevant pairs in chronological order',()=
   const output=brain.context(history,'dependencies',5000)
   assert.equal(output[0].text,'cek daftar paket')
   assert.equal(output.at(-2).text,'terakhir')
-  assert.ok(output.length<=6&&output.reduce((n,r)=>n+r.text.length,0)<=5000)
+  assert.ok(output.length<=12&&output.reduce((n,r)=>n+r.text.length,0)<=5000)
 })
 test('evaluation resumes at a verified checkpoint and restarts on changed dependencies',()=>fixture(signal,async({folder,manifest})=>{
   let checkpoint,labels=[]

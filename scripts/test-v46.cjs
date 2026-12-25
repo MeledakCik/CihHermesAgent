@@ -73,3 +73,25 @@ test('a casual call such as woe or woy gets a friendly reply, not a worried one'
   for(const q of ['woe','woy!','woee cik','oy','uy','wey bro'])assert.match(smallTalk(q,[],'Proyek')||'',/aku di sini/,q)
   assert.equal(smallTalk('woe aku lagi sedih banget',[],'Proyek'),null)
 })
+
+test('a long chat keeps the last three exchanges and an older one that matches, so follow-ups still make sense',()=>{
+  const recall=require('../electron/recall.cjs')
+  const chat=[['namaku Dimas, aku kerja di toko roti','Salam kenal Dimas!'],['buka yt lalu cari lagu tenang buat kerja','Sudah diputar: Lagu Tenang (Lo-fi).'],
+    ...Array.from({length:20},(_,i)=>['soal '+i+' tentang matematika','jawaban '+i+' '+'x'.repeat(3000)]),
+    ['rangkum tiga ide nama usaha','1. Roti Pagi 2. Remah Hangat 3. Adonan Kita'],['yang kedua kenapa bagus?','Karena hangat dan akrab.']].flatMap(([u,a])=>[{role:'user',text:u},{role:'assistant',text:a}])
+  const kept=recall.context(chat,'ganti jadi lagu yang lebih semangat di yt',7600).map(t=>t.text)
+  assert.ok(kept.includes('rangkum tiga ide nama usaha')&&kept.some(t=>/Remah Hangat/.test(t)),'the exchange before last stays')
+  assert.ok(kept.includes('yang kedua kenapa bagus?'))
+  assert.ok(kept.some(t=>/lagu tenang/.test(t)),'the earlier YouTube task is found again')
+  assert.ok(kept.join('').length<=7600)
+  const name=recall.context(chat,'siapa namaku dan aku kerja di mana',7600).map(t=>t.text)
+  assert.ok(name.some(t=>/Dimas/.test(t)))
+})
+
+test('a short follow-up after a task on a site goes on on that site, and only then',()=>{
+  const web=require('../electron/web-agent.cjs')
+  const h=[{role:'user',text:'buka yt terus putar lagu santai buat masak'},{role:'assistant',text:'Sudah diputar.'}]
+  for(const q of ['cari lagu Dewi Hujan','putar yang lain dong','terus cari video resep nasi goreng'])assert.match(web.goal(q,{history:h})?.url||'',/youtube/,q)
+  for(const q of ['cari file catatan rapat','cari lagu di spotify','kenapa lagunya enak','cari lagu di hp'])assert.equal(web.goal(q,{history:h}),null,q)
+  assert.equal(web.goal('cari lagu Dewi Hujan'),null)
+})

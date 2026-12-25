@@ -1118,7 +1118,7 @@ function environmentName(server, key) {
 
 function makePrompt(userText, skillContents, skillName, conversationHistory = [], workspaceMemory = '', about = '', slim = false) {
   // A direct answer runs no command line and opens no app, so it needs none of those rules.
-  const parts = slim ? ['Kamu Cik Hermes, asisten desktop. Jawab langsung, jelas, dan seperlunya dalam bahasa pengguna. Jangan meminta atau menampilkan sandi, token, atau API key. Kalau permintaan belum jelas, tanyakan satu hal terpenting.'] : [
+  const parts = slim ? ['Kamu Cik Hermes, asisten desktop. Jawab langsung, jelas, dan seperlunya dalam bahasa pengguna. Jangan meminta atau menampilkan sandi, token, atau API key. Kalau permintaan belum jelas, tanyakan satu hal terpenting. Di jawaban ini kamu tidak membuka aplikasi, situs, atau lagu apa pun, jadi jangan pernah bilang sudah membuka, mencari, memutar, mengirim, atau mengklik sesuatu. Kalau pengguna minta itu, bilang bahwa langkahnya belum dijalankan dan sarankan kalimat perintah yang jelas, misalnya dengan menyebut situs atau aplikasinya.'] : [
     'Anda adalah asisten desktop Cik Hermes. Gunakan sesi login CLI lokal yang sedang aktif. Jangan meminta atau mencetak API key, token, atau rahasia dari lingkungan kerja. Hemat konteks: pilih satu skill yang benar-benar relevan, fokus pada file dan bukti yang dibutuhkan, lalu ringkas hasil tanpa mengulang konteks.',
     'Jika tujuan, hasil yang diharapkan, atau ruang kerja terlalu umum dan pilihannya dapat mengubah hasil secara berarti, tanyakan maksimal dua hal penting. Jika tugas sudah jelas, sampaikan rencana singkat lalu lanjutkan tanpa meminta izin ulang untuk langkah lokal yang sudah diminta. Untuk mengirim pesan, mengisi atau mengirim formulir, mengunggah, menghapus, atau melakukan transaksi, gunakan hanya akun dan tujuan yang jelas dari permintaan atau konteks layar; jika ada beberapa pilihan yang masuk akal, tanyakan satu hal yang paling penting. Jangan mengarang isi atau tujuan tindakan eksternal.',
   ]
@@ -1393,7 +1393,7 @@ function startChat(event, request, {internal=false}={}) {
       if (!connected) { phoneTask = null; laptopPrompt = 'Buka WhatsApp di laptop dan hanya baca daftar chat: siapa saja yang mengirim pesan dan berapa yang belum dibaca. Jangan mengetik, membalas, atau mengirim apa pun. Permintaan: ' + request.prompt }
     }
     // Web tasks on a named site run in Cik Hermes' own browser, beside the chat, without taking the mouse.
-    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt)
+    const webTask = actionable && !builtin && !publishTask && !googleTask && !phoneTask && webAgent.goal(request.prompt,{history:request.conversationHistory})
     const deckTask=actionable&&!builtin&&!publishTask&&!googleTask&&!phoneTask&&!webTask&&presentations.match(request.prompt)
     const computerTask = actionable && !deckTask && !builtin && !publishTask && !googleTask && !phoneTask && !webTask && computerAgent.goal(laptopPrompt,{history:request.conversationHistory,installed:installedApps()})
     if (!reply && !builtin && !publishTask && !googleTask && !computerTask && !phoneTask && requiresApproval(request.prompt) && !/\b(?:approve|approved|konfirmasi|ya lanjutkan)\b/i.test(request.prompt)) {
@@ -1586,7 +1586,7 @@ function startChat(event, request, {internal=false}={}) {
         send('provider','Browser')
         await revealBrowser(true)
         try{
-          const result=await webAgent.run({task:webTask.task,url:webTask.url,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
+          const result=await webAgent.run({task:webTask.task,url:webTask.url,reuse:!!webTask.followUp,models,meter:counter,steps:Math.max(settings.maxToolCalls,40),onModel:row=>{
             used=row.provider
             send('provider','Browser · '+row.label)
             send('activity',row.provider==='local'?'Menyiapkan otak lokal di laptop':'Merencanakan langkah di browser dengan '+row.label,'browser')
